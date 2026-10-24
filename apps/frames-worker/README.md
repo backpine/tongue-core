@@ -1,0 +1,107 @@
+# frames-worker (showcase)
+
+**An agent writes a film, POSTs it, and gets frames back.** A Cloudflare Worker compiles the
+film's TSX, loads it into a [Dynamic Worker](https://developers.cloudflare.com/dynamic-workers/)
+together with `@tongue/film`, `@tongue/engine` and the WebAssembly raster, and returns PNGs. It is
+the same engine as the CLI and the browser player, so a frame from the Worker is byte-identical to
+the same frame drawn by `tongue stills`.
+
+A showcase and a test bed for running Tongue on Workers, not a production service: it runs locally
+with `wrangler dev` (worker name `tongue-frames-lab`; nothing is deployed).
+
+## Run it
+
+```bash
+bun packages/cli/src/bin.ts info apps/demo/src/film.tsx   # (repo root) imports the demo's assets: the library is built from them
+cd apps/frames-worker
+bun run build      # gen/ (engine, runner, raster) and library/ from ../demo/.tongue/assets
+bun run dev        # build + wrangler dev on 127.0.0.1:8787; the token is TOKEN in .dev.vars (dev-token)
+bun run check      # typecheck the Worker code and the scripts (`bun run types` after changing wrangler.jsonc)
+bun scripts/try.ts # (from the repo root: bun apps/frames-worker/scripts/try.ts) the end-to-end check below
+```
+
+`.dev.vars` holds `TOKEN=dev-token` (gitignored); `worker-configuration.d.ts` is what `wrangler
+types` writes, kept so the code typechecks on a fresh checkout.
+
+## Endpoints
+
+```bash
+T=dev-token; U=http://127.0.0.1:8787
+curl $U/                                                                             # instructions for agents
+curl -H "authorization: Bearer $T" --data-binary @film.tsx "$U/render?at=45&scale=0.5" -o frame.png
+curl -H "authorization: Bearer $T" --data-binary @film.tsx "$U/render?at=0,45,intro+30"   # JSON, base64 PNGs
+curl -H "authorization: Bearer $T" -H "content-type: application/json" \
+     -d '{"files": {"src/film.tsx": "…", "src/scenes/a.tsx": "…"}, "entry": "src/film.tsx", "at": ["site+30"]}' "$U/render"
+curl -H "authorization: Bearer $T" --data-binary @film.tsx "$U/info"                 # the plan: tracks, clips, assets
+curl -H "authorization: Bearer $T" "$U/library"                                     # fonts, images, videos, audio
+```
+
+`at` is a frame, a time (`"12.5s"`), a clip id (`"site"`) or a clip plus frames (`"site+30"`);
+`scale` is 0.05–1 (default 0.5); up to 24 frames per request, spread over 4 isolates. Errors are
+JSON `{error: {phase, message, file?, detail?}}` with phase `compile`, `load`, `film`, `assets`,
+`request` or `render`, so an agent can fix its film from the reply.
+
+Films import `@tongue/film` (and relative files: TSX, TS, JS, JSON) and nothing else. Assets come
+from the library by name: `font("inter")`, `image("food-pizza")`, `video("launch")`. **Video clips
+show their poster** (a Worker can't decode video); a video the library doesn't have draws the
+engine's play-mark placeholder and the PNG carries `x-tongue-video-placeholders: <names>`. Audio
+is never loaded (frames have no sound), but the library lists its lengths so timelines plan.
+
+## How it works
+
+```
+POST /render (TSX or {files})
+   │  host Worker (src/host.ts)
+   │    compile (src/compile.ts, sucrase): TSX/TS → JS with JSX going to @tongue/film; every import
+   │    resolved against the uploaded files and rewritten; only @tongue/film and relative imports
+   ▼
+env.LOADER.get(<engine version + hash of the compiled film>#shard, …)    one isolate per film (per shard),
+   │  Dynamic Worker:  runner.js   (src/runner.ts)                         reused while warm
+   │                   engine.js   (src/engine.ts: @tongue/film + JSX runtime + the renderer, one bundle)
+   │                   raster.wasm (precompiled; Workers can't compile wasm from bytes)
+   │                   film/…      (the agent's modules)
+   │    import (collectAssets) → planFilm → loadAssets from the library → FilmRenderer
+   │    no network (globalOutbound: null), 30 s CPU budget; assets only through
+   │    env.LIBRARY → the host's Library entrypoint → static assets (library/)
+   ▼
+PNG (or JSON of PNGs for several frames)
+```
+
+The engine bundle leaves out the engine's embedded base64 raster (the Worker passes the
+precompiled module to `Raster.create`), which keeps it at 165 KB; the runner is 5 KB, the raster
+236 KB. No engine change was needed: `Raster.create(module)` already takes a precompiled module.
+
+## Validation (2026-10-24, local `wrangler dev`, wrangler 4.105.0)
+
+`bun apps/frames-worker/scripts/try.ts` (all checks pass; run twice, cold and warm):
+
+- **A film written from scratch** (two scenes with a fade, a photo, two fonts, entrances, typing)
+  renders four frames at half size, addressed as frames and as `card+60` / `late+45`: 0.2–0.45 s
+  cold, then ~50–70 ms for one more frame from the warm isolate.
+- **The demo film**, all 20 files plus its transcript, plans in the Worker exactly as the CLI
+  plans it (1065 frames, 4 tracks; the cold-open video shows its poster). 8 frames across it
+  (`300`, `560`, `site`, `640`, `700`, `message+20`, `800`, `1000` at half size, 0.85–1.5 s for
+  all 8) are **byte-identical PNGs** to `tongue stills` of the same frames (same wasm raster).
+  A 1080p frame takes ~0.5 s and is a 2.8 MB PNG.
+- **Broken films** come back as the right phase: syntax error and unknown import (compile), a
+  throw at load (load), a default export that isn't `<Film>` and a transition with nothing after
+  it (film), a missing font (assets, also on the retry in a warm isolate), a frame outside the
+  film (request). A video the library lacks renders as a placeholder. No token gives 401.
+
+Timings are local workerd on this machine, not Cloudflare's network.
+
+## Limits
+
+- **Assets come from a fixed library** (the demo's three fonts, ten photos and one video poster).
+  Adding assets means importing them into the demo and rebuilding; an upload endpoint could import
+  in the Worker (the JPEG/PNG decoders and QOI encoder are Node-free).
+- **No video frames, no sound.** Posters stand in for video; WebCodecs isn't available in Workers.
+- **PNG only.** Deflate is the slow part of a 1080p frame; a fast level or a JPEG encoder would cut
+  latency and size for previews.
+- **Memory:** an isolate has 128 MB; single 1080p frames fit, 4K doesn't yet.
+- **The host recompiles the film on every request** (it's stateless). Caching compiled modules by
+  hash and PNGs by film hash + frame + scale (frames never go stale) is the obvious next step, as is
+  a per-agent token. Bump `ENGINE_VERSION` in `src/host.ts` when the engine changes, so warm
+  isolates of the old engine aren't reused.
+- **TSX is compiled with [sucrase](https://github.com/alangpierce/sucrase)** 3.35.1: the one
+  third-party dependency, in the host only.

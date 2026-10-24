@@ -1,0 +1,16 @@
+[package]
+name = "gpu-raster"
+version = "0.1.0"
+edition = "2021"
+description = "Tongue's display list rasterized on the GPU (headless EGL + GLES 3.1) for render servers: within a few levels of the CPU raster, not byte-identical. No crates."
+license = "UNLICENSED"
+publish = false
+
+[dependencies]
+raster = { path = "../raster" }
+
+[profile.release]
+opt-level = 3
+
+[lib]
+crate-type = ["cdylib", "rlib"]

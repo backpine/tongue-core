@@ -1,0 +1,15 @@
+{
+  "name": "@tongue/engine",
+  "version": "0.1.0",
+  "description": "Frame to pixels for Tongue films: evaluate, layout, paint and rasterize, deterministic everywhere.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": ["src", "README.md"],
+  "dependencies": {
+    "@tongue/film": "workspace:*"
+  }
+}

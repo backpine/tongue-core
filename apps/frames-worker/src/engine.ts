@@ -1,0 +1,11 @@
+// The engine module every film's Dynamic Worker shares: the whole @tongue/film API and its JSX
+// runtime (what films import), plus the renderer pieces the runner uses, bundled into one file
+// (gen/engine.js.txt). Films and the runner resolve to this one module, so there is one set of
+// registered nodes and assets.
+export * from "@tongue/film";
+export { jsx, jsxs, Fragment } from "@tongue/film/jsx-runtime";
+export { allClips } from "@tongue/film/model";
+export {
+  FilmRenderer, Raster, loadAssets, parseVideoInfo, PLACEHOLDER_SIZE, qoiSize, videoInfoPath, videoPosterPath,
+  type LoadedAssets, type LoadedVideo, type VideoInfo,
+} from "@tongue/engine";

@@ -1,0 +1,56 @@
+import { join } from "node:path";
+import { FilmRenderer, loadAssets } from "@tongue/engine";
+import type { VideoAsset } from "@tongue/film";
+import { encoderSpec, openEncoder } from "../encode/encoders.ts";
+import { frameBytes, rendersInto } from "../raster/direct.ts";
+import { rasterPlugin } from "../raster/rasters.ts";
+import { loadPlannedFilm } from "./film-loader.ts";
+import { frameWithVideo } from "./frame.ts";
+import { formatReport, parseJob, parseSegment, type WorkerReport } from "./protocol.ts";
+import { FfmpegVideoFrames } from "./video-frames.ts";
+
+// A render worker: a process that loads the film and its raster once, then renders every segment the
+// coordinator sends (JSON lines on stdin) into that segment's own encoder, reporting on stdout.
+// Staying alive across segments keeps the JIT warm and the glyphs and images uploaded. The frame
+// loop is plain TypeScript; it is the hot path.
+//   bun worker.ts '<job json>'
+
+const started = performance.now();
+const say = (r: WorkerReport) => console.log(formatReport(r));
+const job = parseJob(process.argv[2] ?? "");
+const plan = await loadPlannedFilm(job.film, job.assetsDir);
+const loaded = await loadAssets(plan.assets, (path) => Bun.file(join(job.assetsDir, path)).bytes(), { audio: false });
+const backend = await rasterPlugin(job.raster).create();
+const renderer = await FilmRenderer.create(plan, loaded, backend);
+const video = new FfmpegVideoFrames(job.ffmpeg, (asset: VideoAsset) => {
+  const info = loaded.videos.get(asset.name)?.info;
+  return info ? { path: join(job.root, asset.source), info } : null;
+});
+const spec = encoderSpec(job.encoder, job.settings, plan.fps);
+const { width, height } = renderer.sizeAt(job.scale);
+// Frames go to the encoder one in flight while the next is drawn, so three buffers cycle.
+const pool = [0, 1, 2].map(() => new Uint8Array(frameBytes(width, height, "yuv420p")));
+say({ kind: "ready", ms: performance.now() - started });
+
+for await (const line of console) {
+  if (!line.trim()) continue;
+  const segment = parseSegment(line);
+  const t0 = performance.now();
+  const encoder = openEncoder({ ffmpeg: job.ffmpeg, ffprobe: job.ffprobe }, spec, { width, height, fps: plan.fps, out: segment.out });
+  for (let f = segment.from; f < segment.to; f++) {
+    const drawn = await frameWithVideo(renderer, f, job.scale, video);
+    const frame = pool[f % pool.length] ?? new Uint8Array(0);
+    if (rendersInto(backend)) backend.renderInto(renderer.upload(drawn), "yuv420p", frame);
+    else {
+      renderer.draw(drawn);
+      frame.set(renderer.yuv420());
+    }
+    await encoder.write(frame);
+    const done = f - segment.from + 1;
+    if (done % 4 === 0 && f < segment.to - 1) say({ kind: "progress", id: segment.id, frames: done });
+  }
+  await encoder.finish();
+  say({ kind: "done", id: segment.id, ms: performance.now() - t0 });
+}
+video.close();
+backend.dispose();

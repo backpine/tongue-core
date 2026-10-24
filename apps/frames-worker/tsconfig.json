@@ -1,0 +1,11 @@
+{
+  // The Worker code (host, runner, compiler) against the Workers runtime types that `wrangler
+  // types` writes to worker-configuration.d.ts (kept in the repo so a fresh checkout typechecks).
+  // The Bun scripts have their own config: tsconfig.scripts.json.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": ["./worker-configuration.d.ts"]
+  },
+  "include": ["src"]
+}

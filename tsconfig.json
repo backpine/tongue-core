@@ -1,0 +1,5 @@
+{
+  // The repo's own scripts and tools. Each package and app has its own tsconfig.json.
+  "extends": "./tsconfig.base.json",
+  "include": ["scripts", "tools"]
+}

@@ -1,0 +1,20 @@
+[package]
+name = "raster"
+version = "0.1.0"
+edition = "2021"
+description = "Tongue's CPU rasterizer: a display list in, pixels out. Runs as WebAssembly in browsers, workers and Bun."
+license = "UNLICENSED"
+publish = false
+
+[features]
+# Per-op timing inside the wasm build (imports `env.now` for a clock). Bench use only.
+profile = []
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

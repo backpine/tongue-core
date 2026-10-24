@@ -1,0 +1,100 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { rmSync } from "node:fs";
+import { join } from "node:path";
+import { BunServices } from "@effect/platform-bun";
+import { Effect, Exit } from "effect";
+import { checkFilm } from "../src/check.ts";
+import { describeFilm, openFilm } from "../src/project.ts";
+import { renderVideo } from "../src/render/pipeline.ts";
+import { renderStills } from "../src/render/stills.ts";
+import { runTool } from "../src/tools.ts";
+
+// The SDK end to end on the tiny fixture film: import, plan, check, stills and a video render.
+
+const tiny = join(import.meta.dir, "fixtures/tiny");
+const broken = join(import.meta.dir, "fixtures/broken");
+const run = <A, E>(effect: Effect.Effect<A, E, BunServices.BunServices>) => Effect.runPromise(effect.pipe(Effect.provide(BunServices.layer)));
+const clean = () => {
+  for (const dir of [tiny, broken]) for (const sub of [".tongue", "out"]) rmSync(join(dir, sub), { recursive: true, force: true });
+};
+beforeAll(clean);
+afterAll(clean);
+
+describe("openFilm", () => {
+  test("imports the film's assets, then skips them while unchanged", async () => {
+    const first = await run(openFilm(join(tiny, "film.tsx")));
+    expect([...first.imported.imported].sort()).toEqual(["audio:tiny-tone", "font:tiny-figtree", "video:tiny-pattern"]);
+    expect(first.imported.durations.get("video:tiny-pattern")).toBeCloseTo(2, 1);
+    const again = await run(openFilm(join(tiny, "film.tsx")));
+    expect(again.imported.imported).toEqual([]);
+    expect(again.imported.skipped.length).toBe(3);
+  });
+
+  test("plans the timeline: title, a fade, one second of video", async () => {
+    const film = await run(openFilm(join(tiny, "film.tsx")));
+    expect(film.project.root).toBe(tiny);
+    // 20 frames of title, then the 30 frames of video; the fade extends the title under the video.
+    expect(film.plan.length).toBe(50);
+    const { text, summary } = describeFilm(film);
+    expect(summary.tracks.map((t) => t.id)).toEqual(["main", "sound"]);
+    expect(text).toContain("tiny-pattern");
+  });
+
+  test("a missing film fails with what to fix", async () => {
+    const exit = await Effect.runPromiseExit(openFilm(join(tiny, "nope.tsx")).pipe(Effect.provide(BunServices.layer)));
+    expect(Exit.isFailure(exit)).toBe(true);
+    expect(JSON.stringify(exit)).toContain("There is no film at");
+  });
+});
+
+describe("checkFilm", () => {
+  test("a good film is ok, with its timeline", async () => {
+    const report = await run(checkFilm(join(tiny, "film.tsx")));
+    expect(report.ok).toBe(true);
+    expect(report.summary?.length).toBe(50);
+  });
+
+  test("a broken film comes back as problems, not a failure", async () => {
+    const report = await run(checkFilm(join(broken, "film.tsx")));
+    expect(report.ok).toBe(false);
+    expect(report.problems[0]?.kind).toBe("timeline");
+    expect(report.problems[0]?.message).toContain("ends with a transition");
+  });
+});
+
+describe("rendering", () => {
+  test("stills are PNGs at the asked scale, and the video clip shows decoded frames", async () => {
+    const film = await run(openFilm(join(tiny, "film.tsx")));
+    const outDir = join(tiny, "out/stills");
+    const stills = await run(renderStills(film, { frames: [5, 30, 40], scale: 1, outDir }));
+    expect(stills.map((s) => s.frame)).toEqual([5, 30, 40]);
+    const png = await Bun.file(stills[0]?.path ?? "").bytes();
+    expect([...png.subarray(1, 4)].map((c) => String.fromCharCode(c)).join("")).toBe("PNG");
+    expect(new DataView(png.buffer, png.byteOffset).getUint32(16)).toBe(320);
+    // The pattern moves every frame: two frames of the clip differ (a poster would not).
+    const [a, b] = await Promise.all([Bun.file(stills[1]?.path ?? "").bytes(), Bun.file(stills[2]?.path ?? "").bytes()]);
+    expect(Bun.hash(a)).not.toBe(Bun.hash(b));
+  });
+
+  test("frames outside the film are refused", async () => {
+    const film = await run(openFilm(join(tiny, "film.tsx")));
+    const exit = await Effect.runPromiseExit(renderStills(film, { frames: [50], outDir: join(tiny, "out/x") }).pipe(Effect.provide(BunServices.layer)));
+    expect(JSON.stringify(exit)).toContain("outside the film");
+  });
+
+  test("renders a video with sound, from several workers' segments", async () => {
+    const film = await run(openFilm(join(tiny, "film.tsx")));
+    const out = join(tiny, "out/tiny.mp4");
+    const result = await run(renderVideo(film, { out, raster: "wasm", encoder: "x264", workers: 2, segment: { min: 8, max: 12 } }));
+    expect(result).toMatchObject({ frames: 50, width: 320, height: 180, raster: "wasm", workers: 2 });
+    const { stdout } = await run(runTool("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", out]).pipe(Effect.scoped));
+    expect(stdout.trim().split("\n").sort()).toEqual(["audio", "video"]);
+  }, 60_000);
+
+  test("renders part of the film at half size", async () => {
+    const film = await run(openFilm(join(tiny, "film.tsx")));
+    const result = await run(renderVideo(film, { out: join(tiny, "out/part.mp4"), from: 10, to: 30, scale: 0.5, raster: "wasm", encoder: "x264", workers: 1 }));
+    expect(result).toMatchObject({ frames: 20, width: 160, height: 90 });
+    expect(result.duration).toBeCloseTo(20 / 30);
+  }, 60_000);
+});

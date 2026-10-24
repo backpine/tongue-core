@@ -1,0 +1,5755 @@
+{
+  "format": 1,
+  "engine": "whisper-wav2vec2-v1",
+  "model": "base",
+  "createdAt": "2026-10-22T00:39:06.660Z",
+  "audio": {
+    "path": "/Users/matthewsessions/Library/Application Support/Audio Studio/projects/session-bad9fa66-0e9/exports/websites-cover-r91-9337-f4f-studio.mp4",
+    "sha256": "eea5ba8dfbaedc49d0e3553a4f9760b807eeee243ca31163950fa73bf01ab7bc",
+    "downloadId": "export-a45f9337-f4f-studio"
+  },
+  "sampleRate": 16000,
+  "frames": 3871403,
+  "text": "AI is fundamentally changing the services agencies offer, and websites are no exception. We used to spend hours filling in basic website templates. Now, we can build beautiful, highly custom websites tailored to the exact expectation of business owners. Building is no longer the hard part. There are dozens of idecoding platforms out there, and they all basically do the same thing. But when it comes to building with AI, the absolute best way to build a website is to use the products that the two core AI labs offer, Cloud Code, and OpenAI codecs. Using these tools give you access to world-class models. They can work on tasks for hours on end, and by using the subscriptions they offer, you get around 50x the usage compared to any Vibe coding platform out there. CLAWD is becoming more than just an AI harness. It is becoming an ecosystem of tooling that can be directed entirely by AI. This is ultimately why we built HAYSEGMENT SITES, a website platform controlled by your favorite AI agent. To get started with Hay Segment sites, all you have to do is install our MCP server, then go to your favorite agent and say something like, use a segment to go analyze these five websites, find the best images from each site, and then build out a beautiful, high converting homepage for each business. Out of the box, Hay Segment builds forms that send leads directly to the inbox of your client. You can even instruct your agent to craft beautiful custom templates that match the business owners branding. Once you close a deal, send over a simple onboarding form to the business owner, get access to their Google Business profile, then prompt something like, create a live review grid of all the reviews for the business and embed their Google Map link at the footer of the website. In parallel, you can test the agent to go build out all the service pages and any other content that makes sense for the business. If your client wants an advanced integration with their CRM or some other software, ask your agent to go read API docs to see if it's possible. Your agent can then go build the back end function that integrates directly into the website. Hey segment tracks the health of back end functions and surfaces any issues to your agent. If your client has information that changes frequently on the website, have your agent build the table. From here, your client can update information whenever they need and it will be directly updated on their website. When you're ready to take a site live, onboard the business's domain. In your white-labeled portal, the business owner will be able to see the exact DNS records that need to be updated. Within minutes, the website should be live, and if there's any issues, just simply have your agent go investigate. Once your site is live, your client will have access to analytics and a UI to submit change requests. You can simply instruct your agent to go read the change requests, make the updates, and then deploy the new version of the website. Everything that you have access to in the agency dashboard, your agent has access to with the MCP server. And because this is a bring your own agent platform, you can leverage the most advanced capabilities of your agent while getting all the advantages of a managed website platform. You can build skills for crafting niche specific websites. Your agent can follow these skills to repeatedly build out websites within a specific structure for whatever type of business you're working with. You can create schedules that periodically run to find problems, address issues, and fulfill change requests. You can even create schedules to go analyze analytics, view the change requests that have been fulfilled in the last month, and draft emails for progress updates that you can send over to your clients. With the combination of agent skills, schedules, and RMCP server, you can truly build out advanced service offerings that are essentially run on autopilot. At this point in time, the limiting factor for your agency is no longer technology. It is only creativity. So with that said, go give hay segment sites a try.",
+  "words": [
+    {
+      "text": "AI",
+      "start": 0.6005625,
+      "end": 0.76075,
+      "startFrame": 9609,
+      "endFrame": 12172,
+      "timing": "aligned"
+    },
+    {
+      "text": "is",
+      "start": 0.8608125,
+      "end": 0.920875,
+      "startFrame": 13773,
+      "endFrame": 14734,
+      "timing": "aligned"
+    },
+    {
+      "text": "fundamentally",
+      "start": 1.021,
+      "end": 1.6015,
+      "startFrame": 16336,
+      "endFrame": 25624,
+      "timing": "aligned"
+    },
+    {
+      "text": "changing",
+      "start": 1.701625,
+      "end": 2.0219375,
+      "startFrame": 27226,
+      "endFrame": 32351,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 2.082,
+      "end": 2.1420625,
+      "startFrame": 33312,
+      "endFrame": 34273,
+      "timing": "aligned"
+    },
+    {
+      "text": "services",
+      "start": 2.1820625,
+      "end": 2.5424375,
+      "startFrame": 34913,
+      "endFrame": 40679,
+      "timing": "aligned"
+    },
+    {
+      "text": "agencies",
+      "start": 2.6825625,
+      "end": 2.9428125,
+      "startFrame": 42921,
+      "endFrame": 47085,
+      "timing": "aligned"
+    },
+    {
+      "text": "offer,",
+      "start": 3.123,
+      "end": 3.263125,
+      "startFrame": 49968,
+      "endFrame": 52210,
+      "timing": "aligned"
+    },
+    {
+      "text": "and",
+      "start": 3.9838125,
+      "end": 4.043875,
+      "startFrame": 63741,
+      "endFrame": 64702,
+      "timing": "aligned"
+    },
+    {
+      "text": "websites",
+      "start": 4.1039375,
+      "end": 4.48425,
+      "startFrame": 65663,
+      "endFrame": 71748,
+      "timing": "aligned"
+    },
+    {
+      "text": "are",
+      "start": 4.604375,
+      "end": 4.6844375,
+      "startFrame": 73670,
+      "endFrame": 74951,
+      "timing": "aligned"
+    },
+    {
+      "text": "no",
+      "start": 4.7245,
+      "end": 4.8045625,
+      "startFrame": 75592,
+      "endFrame": 76873,
+      "timing": "aligned"
+    },
+    {
+      "text": "exception.",
+      "start": 4.864625,
+      "end": 5.2049375,
+      "startFrame": 77834,
+      "endFrame": 83279,
+      "timing": "aligned"
+    },
+    {
+      "text": "We",
+      "start": 5.8455625,
+      "end": 5.925625,
+      "startFrame": 93529,
+      "endFrame": 94810,
+      "timing": "aligned"
+    },
+    {
+      "text": "used",
+      "start": 5.9856875,
+      "end": 6.06575,
+      "startFrame": 95771,
+      "endFrame": 97052,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 6.0858125,
+      "end": 6.1258125,
+      "startFrame": 97373,
+      "endFrame": 98013,
+      "timing": "aligned"
+    },
+    {
+      "text": "spend",
+      "start": 6.165875,
+      "end": 6.3460625,
+      "startFrame": 98654,
+      "endFrame": 101537,
+      "timing": "aligned"
+    },
+    {
+      "text": "hours",
+      "start": 6.5061875,
+      "end": 6.8665625,
+      "startFrame": 104099,
+      "endFrame": 109865,
+      "timing": "aligned"
+    },
+    {
+      "text": "filling",
+      "start": 7.1268125,
+      "end": 7.3870625,
+      "startFrame": 114029,
+      "endFrame": 118193,
+      "timing": "aligned"
+    },
+    {
+      "text": "in",
+      "start": 7.4070625,
+      "end": 7.4470625,
+      "startFrame": 118513,
+      "endFrame": 119153,
+      "timing": "aligned"
+    },
+    {
+      "text": "basic",
+      "start": 7.507125,
+      "end": 7.6673125,
+      "startFrame": 120114,
+      "endFrame": 122677,
+      "timing": "aligned"
+    },
+    {
+      "text": "website",
+      "start": 7.7073125,
+      "end": 7.987625,
+      "startFrame": 123317,
+      "endFrame": 127802,
+      "timing": "aligned"
+    },
+    {
+      "text": "templates.",
+      "start": 8.1878125,
+      "end": 8.5681875,
+      "startFrame": 131005,
+      "endFrame": 137091,
+      "timing": "aligned"
+    },
+    {
+      "text": "Now,",
+      "start": 9.3689375,
+      "end": 9.5290625,
+      "startFrame": 149903,
+      "endFrame": 152465,
+      "timing": "aligned"
+    },
+    {
+      "text": "we",
+      "start": 9.829375,
+      "end": 9.9294375,
+      "startFrame": 157270,
+      "endFrame": 158871,
+      "timing": "aligned"
+    },
+    {
+      "text": "can",
+      "start": 9.9895,
+      "end": 10.0695625,
+      "startFrame": 159832,
+      "endFrame": 161113,
+      "timing": "aligned"
+    },
+    {
+      "text": "build",
+      "start": 10.129625,
+      "end": 10.22975,
+      "startFrame": 162074,
+      "endFrame": 163676,
+      "timing": "aligned"
+    },
+    {
+      "text": "beautiful,",
+      "start": 10.349875,
+      "end": 10.6901875,
+      "startFrame": 165598,
+      "endFrame": 171043,
+      "timing": "aligned"
+    },
+    {
+      "text": "highly",
+      "start": 11.0705625,
+      "end": 11.3308125,
+      "startFrame": 177129,
+      "endFrame": 181293,
+      "timing": "aligned"
+    },
+    {
+      "text": "custom",
+      "start": 11.3708125,
+      "end": 11.6310625,
+      "startFrame": 181933,
+      "endFrame": 186097,
+      "timing": "aligned"
+    },
+    {
+      "text": "websites",
+      "start": 11.691125,
+      "end": 12.1115625,
+      "startFrame": 187058,
+      "endFrame": 193785,
+      "timing": "aligned"
+    },
+    {
+      "text": "tailored",
+      "start": 12.612,
+      "end": 12.9123125,
+      "startFrame": 201792,
+      "endFrame": 206597,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 13.252625,
+      "end": 13.3326875,
+      "startFrame": 212042,
+      "endFrame": 213323,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 13.39275,
+      "end": 13.4528125,
+      "startFrame": 214284,
+      "endFrame": 215245,
+      "timing": "aligned"
+    },
+    {
+      "text": "exact",
+      "start": 13.532875,
+      "end": 13.8731875,
+      "startFrame": 216526,
+      "endFrame": 221971,
+      "timing": "aligned"
+    },
+    {
+      "text": "expectation",
+      "start": 13.9733125,
+      "end": 14.4938125,
+      "startFrame": 223573,
+      "endFrame": 231901,
+      "timing": "aligned"
+    },
+    {
+      "text": "of",
+      "start": 14.5338125,
+      "end": 14.573875,
+      "startFrame": 232541,
+      "endFrame": 233182,
+      "timing": "aligned"
+    },
+    {
+      "text": "business",
+      "start": 14.593875,
+      "end": 14.93425,
+      "startFrame": 233502,
+      "endFrame": 238948,
+      "timing": "aligned"
+    },
+    {
+      "text": "owners.",
+      "start": 14.99425,
+      "end": 15.2545,
+      "startFrame": 239908,
+      "endFrame": 244072,
+      "timing": "aligned"
+    },
+    {
+      "text": "Building",
+      "start": 15.9351875,
+      "end": 16.2354375,
+      "startFrame": 254963,
+      "endFrame": 259767,
+      "timing": "aligned"
+    },
+    {
+      "text": "is",
+      "start": 16.5758125,
+      "end": 16.655875,
+      "startFrame": 265213,
+      "endFrame": 266494,
+      "timing": "aligned"
+    },
+    {
+      "text": "no",
+      "start": 16.695875,
+      "end": 16.796,
+      "startFrame": 267134,
+      "endFrame": 268736,
+      "timing": "aligned"
+    },
+    {
+      "text": "longer",
+      "start": 16.8560625,
+      "end": 17.07625,
+      "startFrame": 269697,
+      "endFrame": 273220,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 17.1163125,
+      "end": 17.176375,
+      "startFrame": 273861,
+      "endFrame": 274822,
+      "timing": "aligned"
+    },
+    {
+      "text": "hard",
+      "start": 17.2564375,
+      "end": 17.3565,
+      "startFrame": 276103,
+      "endFrame": 277704,
+      "timing": "aligned"
+    },
+    {
+      "text": "part.",
+      "start": 17.4165625,
+      "end": 17.4966875,
+      "startFrame": 278665,
+      "endFrame": 279947,
+      "timing": "aligned"
+    },
+    {
+      "text": "There",
+      "start": 18.1773125,
+      "end": 18.3174375,
+      "startFrame": 290837,
+      "endFrame": 293079,
+      "timing": "aligned"
+    },
+    {
+      "text": "are",
+      "start": 18.3374375,
+      "end": 18.4175625,
+      "startFrame": 293399,
+      "endFrame": 294681,
+      "timing": "aligned"
+    },
+    {
+      "text": "dozens",
+      "start": 18.5576875,
+      "end": 18.878,
+      "startFrame": 296923,
+      "endFrame": 302048,
+      "timing": "aligned"
+    },
+    {
+      "text": "of",
+      "start": 18.9380625,
+      "end": 18.9780625,
+      "startFrame": 303009,
+      "endFrame": 303649,
+      "timing": "aligned"
+    },
+    {
+      "text": "idecoding",
+      "start": 19.058125,
+      "end": 19.4585625,
+      "startFrame": 304930,
+      "endFrame": 311337,
+      "timing": "aligned"
+    },
+    {
+      "text": "platforms",
+      "start": 19.4985625,
+      "end": 19.818875,
+      "startFrame": 311977,
+      "endFrame": 317102,
+      "timing": "aligned"
+    },
+    {
+      "text": "out",
+      "start": 19.838875,
+      "end": 19.8989375,
+      "startFrame": 317422,
+      "endFrame": 318383,
+      "timing": "aligned"
+    },
+    {
+      "text": "there,",
+      "start": 19.919,
+      "end": 20.081,
+      "startFrame": 318704,
+      "endFrame": 321296,
+      "timing": "aligned"
+    },
+    {
+      "text": "and",
+      "start": 20.4213125,
+      "end": 20.501375,
+      "startFrame": 326741,
+      "endFrame": 328022,
+      "timing": "aligned"
+    },
+    {
+      "text": "they",
+      "start": 20.521375,
+      "end": 20.6215,
+      "startFrame": 328342,
+      "endFrame": 329944,
+      "timing": "aligned"
+    },
+    {
+      "text": "all",
+      "start": 20.6815,
+      "end": 20.761625,
+      "startFrame": 330904,
+      "endFrame": 332186,
+      "timing": "aligned"
+    },
+    {
+      "text": "basically",
+      "start": 20.821625,
+      "end": 21.182,
+      "startFrame": 333146,
+      "endFrame": 338912,
+      "timing": "aligned"
+    },
+    {
+      "text": "do",
+      "start": 21.222,
+      "end": 21.322125,
+      "startFrame": 339552,
+      "endFrame": 341154,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 21.342125,
+      "end": 21.4021875,
+      "startFrame": 341474,
+      "endFrame": 342435,
+      "timing": "aligned"
+    },
+    {
+      "text": "same",
+      "start": 21.4221875,
+      "end": 21.582375,
+      "startFrame": 342755,
+      "endFrame": 345318,
+      "timing": "aligned"
+    },
+    {
+      "text": "thing.",
+      "start": 21.7024375,
+      "end": 21.8225625,
+      "startFrame": 347239,
+      "endFrame": 349161,
+      "timing": "aligned"
+    },
+    {
+      "text": "But",
+      "start": 22.56325,
+      "end": 22.6233125,
+      "startFrame": 361012,
+      "endFrame": 361973,
+      "timing": "aligned"
+    },
+    {
+      "text": "when",
+      "start": 22.683375,
+      "end": 22.7834375,
+      "startFrame": 362934,
+      "endFrame": 364535,
+      "timing": "aligned"
+    },
+    {
+      "text": "it",
+      "start": 22.8235,
+      "end": 22.8835,
+      "startFrame": 365176,
+      "endFrame": 366136,
+      "timing": "aligned"
+    },
+    {
+      "text": "comes",
+      "start": 22.9435625,
+      "end": 23.12375,
+      "startFrame": 367097,
+      "endFrame": 369980,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 23.1838125,
+      "end": 23.243875,
+      "startFrame": 370941,
+      "endFrame": 371902,
+      "timing": "aligned"
+    },
+    {
+      "text": "building",
+      "start": 23.283875,
+      "end": 23.544125,
+      "startFrame": 372542,
+      "endFrame": 376706,
+      "timing": "aligned"
+    },
+    {
+      "text": "with",
+      "start": 23.6241875,
+      "end": 23.70425,
+      "startFrame": 377987,
+      "endFrame": 379268,
+      "timing": "aligned"
+    },
+    {
+      "text": "AI,",
+      "start": 23.7243125,
+      "end": 23.784375,
+      "startFrame": 379589,
+      "endFrame": 380550,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 24.5850625,
+      "end": 24.665125,
+      "startFrame": 393361,
+      "endFrame": 394642,
+      "timing": "aligned"
+    },
+    {
+      "text": "absolute",
+      "start": 24.78525,
+      "end": 25.165625,
+      "startFrame": 396564,
+      "endFrame": 402650,
+      "timing": "aligned"
+    },
+    {
+      "text": "best",
+      "start": 25.34575,
+      "end": 25.586,
+      "startFrame": 405532,
+      "endFrame": 409376,
+      "timing": "aligned"
+    },
+    {
+      "text": "way",
+      "start": 25.6460625,
+      "end": 25.766125,
+      "startFrame": 410337,
+      "endFrame": 412258,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 26.1064375,
+      "end": 26.1665,
+      "startFrame": 417703,
+      "endFrame": 418664,
+      "timing": "aligned"
+    },
+    {
+      "text": "build",
+      "start": 26.2265625,
+      "end": 26.3266875,
+      "startFrame": 419625,
+      "endFrame": 421227,
+      "timing": "aligned"
+    },
+    {
+      "text": "a",
+      "start": 26.3466875,
+      "end": 26.3666875,
+      "startFrame": 421547,
+      "endFrame": 421867,
+      "timing": "aligned"
+    },
+    {
+      "text": "website",
+      "start": 26.42675,
+      "end": 26.6269375,
+      "startFrame": 422828,
+      "endFrame": 426031,
+      "timing": "aligned"
+    },
+    {
+      "text": "is",
+      "start": 26.6469375,
+      "end": 26.687,
+      "startFrame": 426351,
+      "endFrame": 426992,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 27.2275,
+      "end": 27.3075625,
+      "startFrame": 435640,
+      "endFrame": 436921,
+      "timing": "aligned"
+    },
+    {
+      "text": "use",
+      "start": 27.4876875,
+      "end": 27.5878125,
+      "startFrame": 439803,
+      "endFrame": 441405,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 27.647875,
+      "end": 27.7079375,
+      "startFrame": 442366,
+      "endFrame": 443327,
+      "timing": "aligned"
+    },
+    {
+      "text": "products",
+      "start": 27.788,
+      "end": 28.208375,
+      "startFrame": 444608,
+      "endFrame": 451334,
+      "timing": "aligned"
+    },
+    {
+      "text": "that",
+      "start": 28.4285625,
+      "end": 28.5286875,
+      "startFrame": 454857,
+      "endFrame": 456459,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 28.5686875,
+      "end": 28.64875,
+      "startFrame": 457099,
+      "endFrame": 458380,
+      "timing": "aligned"
+    },
+    {
+      "text": "two",
+      "start": 28.6888125,
+      "end": 28.8289375,
+      "startFrame": 459021,
+      "endFrame": 461263,
+      "timing": "aligned"
+    },
+    {
+      "text": "core",
+      "start": 29.1091875,
+      "end": 29.309375,
+      "startFrame": 465747,
+      "endFrame": 468950,
+      "timing": "aligned"
+    },
+    {
+      "text": "AI",
+      "start": 29.4295,
+      "end": 29.609625,
+      "startFrame": 470872,
+      "endFrame": 473754,
+      "timing": "aligned"
+    },
+    {
+      "text": "labs",
+      "start": 29.6896875,
+      "end": 29.9499375,
+      "startFrame": 475035,
+      "endFrame": 479199,
+      "timing": "aligned"
+    },
+    {
+      "text": "offer,",
+      "start": 30.0700625,
+      "end": 30.970875,
+      "startFrame": 481121,
+      "endFrame": 495534,
+      "timing": "aligned"
+    },
+    {
+      "text": "Cloud",
+      "start": 30.990875,
+      "end": 31.1710625,
+      "startFrame": 495854,
+      "endFrame": 498737,
+      "timing": "aligned"
+    },
+    {
+      "text": "Code,",
+      "start": 31.251125,
+      "end": 31.4313125,
+      "startFrame": 500018,
+      "endFrame": 502901,
+      "timing": "aligned"
+    },
+    {
+      "text": "and",
+      "start": 32.1319375,
+      "end": 32.192,
+      "startFrame": 514111,
+      "endFrame": 515072,
+      "timing": "aligned"
+    },
+    {
+      "text": "OpenAI",
+      "start": 32.2920625,
+      "end": 32.7525,
+      "startFrame": 516673,
+      "endFrame": 524040,
+      "timing": "aligned"
+    },
+    {
+      "text": "codecs.",
+      "start": 32.8525625,
+      "end": 33.2329375,
+      "startFrame": 525641,
+      "endFrame": 531727,
+      "timing": "aligned"
+    },
+    {
+      "text": "Using",
+      "start": 34.0336875,
+      "end": 34.2138125,
+      "startFrame": 544539,
+      "endFrame": 547421,
+      "timing": "aligned"
+    },
+    {
+      "text": "these",
+      "start": 34.253875,
+      "end": 34.394,
+      "startFrame": 548062,
+      "endFrame": 550304,
+      "timing": "aligned"
+    },
+    {
+      "text": "tools",
+      "start": 34.434,
+      "end": 34.7343125,
+      "startFrame": 550944,
+      "endFrame": 555749,
+      "timing": "aligned"
+    },
+    {
+      "text": "give",
+      "start": 35.1346875,
+      "end": 35.23475,
+      "startFrame": 562155,
+      "endFrame": 563756,
+      "timing": "aligned"
+    },
+    {
+      "text": "you",
+      "start": 35.2748125,
+      "end": 35.334875,
+      "startFrame": 564397,
+      "endFrame": 565358,
+      "timing": "aligned"
+    },
+    {
+      "text": "access",
+      "start": 35.4149375,
+      "end": 35.6951875,
+      "startFrame": 566639,
+      "endFrame": 571123,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 35.7351875,
+      "end": 35.79525,
+      "startFrame": 571763,
+      "endFrame": 572724,
+      "timing": "aligned"
+    },
+    {
+      "text": "world",
+      "start": 35.8753125,
+      "end": 36.0755,
+      "startFrame": 574005,
+      "endFrame": 577208,
+      "timing": "aligned"
+    },
+    {
+      "text": "-class",
+      "start": 36.195625,
+      "end": 36.435875,
+      "startFrame": 579130,
+      "endFrame": 582974,
+      "timing": "aligned"
+    },
+    {
+      "text": "models.",
+      "start": 36.5159375,
+      "end": 36.85625,
+      "startFrame": 584255,
+      "endFrame": 589700,
+      "timing": "aligned"
+    },
+    {
+      "text": "They",
+      "start": 37.6169375,
+      "end": 37.697,
+      "startFrame": 601871,
+      "endFrame": 603152,
+      "timing": "aligned"
+    },
+    {
+      "text": "can",
+      "start": 37.7570625,
+      "end": 37.817125,
+      "startFrame": 604113,
+      "endFrame": 605074,
+      "timing": "aligned"
+    },
+    {
+      "text": "work",
+      "start": 37.8771875,
+      "end": 37.99725,
+      "startFrame": 606035,
+      "endFrame": 607956,
+      "timing": "aligned"
+    },
+    {
+      "text": "on",
+      "start": 38.0573125,
+      "end": 38.097375,
+      "startFrame": 608917,
+      "endFrame": 609558,
+      "timing": "aligned"
+    },
+    {
+      "text": "tasks",
+      "start": 38.1574375,
+      "end": 38.55775,
+      "startFrame": 610519,
+      "endFrame": 616924,
+      "timing": "aligned"
+    },
+    {
+      "text": "for",
+      "start": 38.8780625,
+      "end": 38.9781875,
+      "startFrame": 622049,
+      "endFrame": 623651,
+      "timing": "aligned"
+    },
+    {
+      "text": "hours",
+      "start": 39.09825,
+      "end": 39.3985625,
+      "startFrame": 625572,
+      "endFrame": 630377,
+      "timing": "aligned"
+    },
+    {
+      "text": "on",
+      "start": 39.498625,
+      "end": 39.5386875,
+      "startFrame": 631978,
+      "endFrame": 632619,
+      "timing": "aligned"
+    },
+    {
+      "text": "end,",
+      "start": 39.63875,
+      "end": 39.7188125,
+      "startFrame": 634220,
+      "endFrame": 635501,
+      "timing": "aligned"
+    },
+    {
+      "text": "and",
+      "start": 40.4613125,
+      "end": 40.521375,
+      "startFrame": 647381,
+      "endFrame": 648342,
+      "timing": "aligned"
+    },
+    {
+      "text": "by",
+      "start": 40.5614375,
+      "end": 40.6415,
+      "startFrame": 648983,
+      "endFrame": 650264,
+      "timing": "aligned"
+    },
+    {
+      "text": "using",
+      "start": 40.801625,
+      "end": 40.9818125,
+      "startFrame": 652826,
+      "endFrame": 655709,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 41.061875,
+      "end": 41.1219375,
+      "startFrame": 656990,
+      "endFrame": 657951,
+      "timing": "aligned"
+    },
+    {
+      "text": "subscriptions",
+      "start": 41.202,
+      "end": 41.7225,
+      "startFrame": 659232,
+      "endFrame": 667560,
+      "timing": "aligned"
+    },
+    {
+      "text": "they",
+      "start": 41.7625,
+      "end": 41.8425625,
+      "startFrame": 668200,
+      "endFrame": 669481,
+      "timing": "aligned"
+    },
+    {
+      "text": "offer,",
+      "start": 41.9226875,
+      "end": 42.142875,
+      "startFrame": 670763,
+      "endFrame": 674286,
+      "timing": "aligned"
+    },
+    {
+      "text": "you",
+      "start": 42.8235,
+      "end": 42.8835,
+      "startFrame": 685176,
+      "endFrame": 686136,
+      "timing": "aligned"
+    },
+    {
+      "text": "get",
+      "start": 42.9435625,
+      "end": 43.0236875,
+      "startFrame": 687097,
+      "endFrame": 688379,
+      "timing": "aligned"
+    },
+    {
+      "text": "around",
+      "start": 43.0836875,
+      "end": 43.263875,
+      "startFrame": 689339,
+      "endFrame": 692222,
+      "timing": "aligned"
+    },
+    {
+      "text": "50x",
+      "start": 43.283875,
+      "end": 43.5841875,
+      "startFrame": 692542,
+      "endFrame": 697347,
+      "timing": "estimated"
+    },
+    {
+      "text": "the",
+      "start": 43.66425,
+      "end": 43.7643125,
+      "startFrame": 698628,
+      "endFrame": 700229,
+      "timing": "aligned"
+    },
+    {
+      "text": "usage",
+      "start": 44.24475,
+      "end": 44.525,
+      "startFrame": 707916,
+      "endFrame": 712400,
+      "timing": "aligned"
+    },
+    {
+      "text": "compared",
+      "start": 44.5450625,
+      "end": 45.5459375,
+      "startFrame": 712721,
+      "endFrame": 728735,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 45.586,
+      "end": 45.6460625,
+      "startFrame": 729376,
+      "endFrame": 730337,
+      "timing": "aligned"
+    },
+    {
+      "text": "any",
+      "start": 45.8261875,
+      "end": 45.9663125,
+      "startFrame": 733219,
+      "endFrame": 735461,
+      "timing": "aligned"
+    },
+    {
+      "text": "Vibe",
+      "start": 46.046375,
+      "end": 46.2065625,
+      "startFrame": 736742,
+      "endFrame": 739305,
+      "timing": "aligned"
+    },
+    {
+      "text": "coding",
+      "start": 46.286625,
+      "end": 46.4868125,
+      "startFrame": 740586,
+      "endFrame": 743789,
+      "timing": "aligned"
+    },
+    {
+      "text": "platform",
+      "start": 46.5268125,
+      "end": 46.807125,
+      "startFrame": 744429,
+      "endFrame": 748914,
+      "timing": "aligned"
+    },
+    {
+      "text": "out",
+      "start": 46.827125,
+      "end": 47.5878125,
+      "startFrame": 749234,
+      "endFrame": 761405,
+      "timing": "aligned"
+    },
+    {
+      "text": "there.",
+      "start": 47.6078125,
+      "end": 47.7479375,
+      "startFrame": 761725,
+      "endFrame": 763967,
+      "timing": "aligned"
+    },
+    {
+      "text": "CLAWD",
+      "start": 47.768,
+      "end": 48.08825,
+      "startFrame": 764288,
+      "endFrame": 769412,
+      "timing": "aligned"
+    },
+    {
+      "text": "is",
+      "start": 48.3485,
+      "end": 48.4085625,
+      "startFrame": 773576,
+      "endFrame": 774537,
+      "timing": "aligned"
+    },
+    {
+      "text": "becoming",
+      "start": 48.4485625,
+      "end": 48.7088125,
+      "startFrame": 775177,
+      "endFrame": 779341,
+      "timing": "aligned"
+    },
+    {
+      "text": "more",
+      "start": 48.788875,
+      "end": 48.9690625,
+      "startFrame": 780622,
+      "endFrame": 783505,
+      "timing": "aligned"
+    },
+    {
+      "text": "than",
+      "start": 49.009125,
+      "end": 49.1091875,
+      "startFrame": 784146,
+      "endFrame": 785747,
+      "timing": "aligned"
+    },
+    {
+      "text": "just",
+      "start": 49.16925,
+      "end": 49.309375,
+      "startFrame": 786708,
+      "endFrame": 788950,
+      "timing": "aligned"
+    },
+    {
+      "text": "an",
+      "start": 49.3894375,
+      "end": 49.4295,
+      "startFrame": 790231,
+      "endFrame": 790872,
+      "timing": "aligned"
+    },
+    {
+      "text": "AI",
+      "start": 49.5095625,
+      "end": 49.5495625,
+      "startFrame": 792153,
+      "endFrame": 792793,
+      "timing": "aligned"
+    },
+    {
+      "text": "harness.",
+      "start": 49.609625,
+      "end": 50.130125,
+      "startFrame": 793754,
+      "endFrame": 802082,
+      "timing": "aligned"
+    },
+    {
+      "text": "It",
+      "start": 50.990875,
+      "end": 51.0309375,
+      "startFrame": 815854,
+      "endFrame": 816495,
+      "timing": "aligned"
+    },
+    {
+      "text": "is",
+      "start": 51.071,
+      "end": 51.111,
+      "startFrame": 817136,
+      "endFrame": 817776,
+      "timing": "aligned"
+    },
+    {
+      "text": "becoming",
+      "start": 51.1710625,
+      "end": 51.531375,
+      "startFrame": 818737,
+      "endFrame": 824502,
+      "timing": "aligned"
+    },
+    {
+      "text": "an",
+      "start": 51.771625,
+      "end": 51.811625,
+      "startFrame": 828346,
+      "endFrame": 828986,
+      "timing": "aligned"
+    },
+    {
+      "text": "ecosystem",
+      "start": 51.91175,
+      "end": 52.4121875,
+      "startFrame": 830588,
+      "endFrame": 838595,
+      "timing": "aligned"
+    },
+    {
+      "text": "of",
+      "start": 52.47225,
+      "end": 52.5123125,
+      "startFrame": 839556,
+      "endFrame": 840197,
+      "timing": "aligned"
+    },
+    {
+      "text": "tooling",
+      "start": 52.5523125,
+      "end": 52.8325625,
+      "startFrame": 840837,
+      "endFrame": 845321,
+      "timing": "aligned"
+    },
+    {
+      "text": "that",
+      "start": 53.172875,
+      "end": 53.2529375,
+      "startFrame": 850766,
+      "endFrame": 852047,
+      "timing": "aligned"
+    },
+    {
+      "text": "can",
+      "start": 53.293,
+      "end": 53.3730625,
+      "startFrame": 852688,
+      "endFrame": 853969,
+      "timing": "aligned"
+    },
+    {
+      "text": "be",
+      "start": 53.433125,
+      "end": 53.4731875,
+      "startFrame": 854930,
+      "endFrame": 855571,
+      "timing": "aligned"
+    },
+    {
+      "text": "directed",
+      "start": 53.55325,
+      "end": 53.953625,
+      "startFrame": 856852,
+      "endFrame": 863258,
+      "timing": "aligned"
+    },
+    {
+      "text": "entirely",
+      "start": 54.13375,
+      "end": 54.5741875,
+      "startFrame": 866140,
+      "endFrame": 873187,
+      "timing": "aligned"
+    },
+    {
+      "text": "by",
+      "start": 54.65425,
+      "end": 54.7543125,
+      "startFrame": 874468,
+      "endFrame": 876069,
+      "timing": "aligned"
+    },
+    {
+      "text": "AI.",
+      "start": 54.9345,
+      "end": 54.9945625,
+      "startFrame": 878952,
+      "endFrame": 879913,
+      "timing": "aligned"
+    },
+    {
+      "text": "This",
+      "start": 55.9954375,
+      "end": 56.1155625,
+      "startFrame": 895927,
+      "endFrame": 897849,
+      "timing": "aligned"
+    },
+    {
+      "text": "is",
+      "start": 56.175625,
+      "end": 56.2356875,
+      "startFrame": 898810,
+      "endFrame": 899771,
+      "timing": "aligned"
+    },
+    {
+      "text": "ultimately",
+      "start": 56.33575,
+      "end": 56.6960625,
+      "startFrame": 901372,
+      "endFrame": 907137,
+      "timing": "aligned"
+    },
+    {
+      "text": "why",
+      "start": 56.7761875,
+      "end": 56.87625,
+      "startFrame": 908419,
+      "endFrame": 910020,
+      "timing": "aligned"
+    },
+    {
+      "text": "we",
+      "start": 56.9563125,
+      "end": 57.016375,
+      "startFrame": 911301,
+      "endFrame": 912262,
+      "timing": "aligned"
+    },
+    {
+      "text": "built",
+      "start": 57.1165,
+      "end": 57.2365625,
+      "startFrame": 913864,
+      "endFrame": 915785,
+      "timing": "aligned"
+    },
+    {
+      "text": "HAYSEGMENT",
+      "start": 57.576875,
+      "end": 57.97725,
+      "startFrame": 921230,
+      "endFrame": 927636,
+      "timing": "aligned"
+    },
+    {
+      "text": "SITES,",
+      "start": 58.0173125,
+      "end": 58.357625,
+      "startFrame": 928277,
+      "endFrame": 933722,
+      "timing": "aligned"
+    },
+    {
+      "text": "a",
+      "start": 58.958125,
+      "end": 58.9781875,
+      "startFrame": 943330,
+      "endFrame": 943651,
+      "timing": "aligned"
+    },
+    {
+      "text": "website",
+      "start": 59.0539375,
+      "end": 59.35425,
+      "startFrame": 944863,
+      "endFrame": 949668,
+      "timing": "aligned"
+    },
+    {
+      "text": "platform",
+      "start": 59.39425,
+      "end": 59.774625,
+      "startFrame": 950308,
+      "endFrame": 956394,
+      "timing": "aligned"
+    },
+    {
+      "text": "controlled",
+      "start": 60.255125,
+      "end": 60.6755,
+      "startFrame": 964082,
+      "endFrame": 970808,
+      "timing": "aligned"
+    },
+    {
+      "text": "by",
+      "start": 61.1559375,
+      "end": 61.236,
+      "startFrame": 978495,
+      "endFrame": 979776,
+      "timing": "aligned"
+    },
+    {
+      "text": "your",
+      "start": 61.316125,
+      "end": 61.3961875,
+      "startFrame": 981058,
+      "endFrame": 982339,
+      "timing": "aligned"
+    },
+    {
+      "text": "favorite",
+      "start": 61.43625,
+      "end": 61.8165625,
+      "startFrame": 982980,
+      "endFrame": 989065,
+      "timing": "aligned"
+    },
+    {
+      "text": "AI",
+      "start": 61.856625,
+      "end": 61.97675,
+      "startFrame": 989706,
+      "endFrame": 991628,
+      "timing": "aligned"
+    },
+    {
+      "text": "agent.",
+      "start": 62.0568125,
+      "end": 62.2169375,
+      "startFrame": 992909,
+      "endFrame": 995471,
+      "timing": "aligned"
+    },
+    {
+      "text": "To",
+      "start": 63.0978125,
+      "end": 63.197875,
+      "startFrame": 1009565,
+      "endFrame": 1011166,
+      "timing": "aligned"
+    },
+    {
+      "text": "get",
+      "start": 63.2379375,
+      "end": 63.338,
+      "startFrame": 1011807,
+      "endFrame": 1013408,
+      "timing": "aligned"
+    },
+    {
+      "text": "started",
+      "start": 63.3980625,
+      "end": 63.698375,
+      "startFrame": 1014369,
+      "endFrame": 1019174,
+      "timing": "aligned"
+    },
+    {
+      "text": "with",
+      "start": 63.7584375,
+      "end": 63.9185625,
+      "startFrame": 1020135,
+      "endFrame": 1022697,
+      "timing": "aligned"
+    },
+    {
+      "text": "Hay",
+      "start": 63.9986875,
+      "end": 64.09875,
+      "startFrame": 1023979,
+      "endFrame": 1025580,
+      "timing": "aligned"
+    },
+    {
+      "text": "Segment",
+      "start": 64.1588125,
+      "end": 64.3990625,
+      "startFrame": 1026541,
+      "endFrame": 1030385,
+      "timing": "aligned"
+    },
+    {
+      "text": "sites,",
+      "start": 64.459125,
+      "end": 64.759375,
+      "startFrame": 1031346,
+      "endFrame": 1036150,
+      "timing": "aligned"
+    },
+    {
+      "text": "all",
+      "start": 64.8194375,
+      "end": 65.259875,
+      "startFrame": 1037111,
+      "endFrame": 1044158,
+      "timing": "aligned"
+    },
+    {
+      "text": "you",
+      "start": 65.299875,
+      "end": 65.4,
+      "startFrame": 1044798,
+      "endFrame": 1046400,
+      "timing": "aligned"
+    },
+    {
+      "text": "have",
+      "start": 65.5000625,
+      "end": 65.6001875,
+      "startFrame": 1048001,
+      "endFrame": 1049603,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 65.66025,
+      "end": 65.7203125,
+      "startFrame": 1050564,
+      "endFrame": 1051525,
+      "timing": "aligned"
+    },
+    {
+      "text": "do",
+      "start": 65.780375,
+      "end": 65.8604375,
+      "startFrame": 1052486,
+      "endFrame": 1053767,
+      "timing": "aligned"
+    },
+    {
+      "text": "is",
+      "start": 66.2408125,
+      "end": 66.300875,
+      "startFrame": 1059853,
+      "endFrame": 1060814,
+      "timing": "aligned"
+    },
+    {
+      "text": "install",
+      "start": 66.3609375,
+      "end": 66.72125,
+      "startFrame": 1061775,
+      "endFrame": 1067540,
+      "timing": "aligned"
+    },
+    {
+      "text": "our",
+      "start": 66.861375,
+      "end": 66.9214375,
+      "startFrame": 1069782,
+      "endFrame": 1070743,
+      "timing": "aligned"
+    },
+    {
+      "text": "MCP",
+      "start": 67.0215625,
+      "end": 67.24175,
+      "startFrame": 1072345,
+      "endFrame": 1075868,
+      "timing": "aligned"
+    },
+    {
+      "text": "server,",
+      "start": 67.361875,
+      "end": 67.5820625,
+      "startFrame": 1077790,
+      "endFrame": 1081313,
+      "timing": "aligned"
+    },
+    {
+      "text": "then",
+      "start": 68.402875,
+      "end": 68.5029375,
+      "startFrame": 1094446,
+      "endFrame": 1096047,
+      "timing": "aligned"
+    },
+    {
+      "text": "go",
+      "start": 68.563,
+      "end": 68.6430625,
+      "startFrame": 1097008,
+      "endFrame": 1098289,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 68.683125,
+      "end": 68.7431875,
+      "startFrame": 1098930,
+      "endFrame": 1099891,
+      "timing": "aligned"
+    },
+    {
+      "text": "your",
+      "start": 68.7831875,
+      "end": 68.8833125,
+      "startFrame": 1100531,
+      "endFrame": 1102133,
+      "timing": "aligned"
+    },
+    {
+      "text": "favorite",
+      "start": 68.923375,
+      "end": 69.183625,
+      "startFrame": 1102774,
+      "endFrame": 1106938,
+      "timing": "aligned"
+    },
+    {
+      "text": "agent",
+      "start": 69.243625,
+      "end": 69.463875,
+      "startFrame": 1107898,
+      "endFrame": 1111422,
+      "timing": "aligned"
+    },
+    {
+      "text": "and",
+      "start": 69.744125,
+      "end": 69.8041875,
+      "startFrame": 1115906,
+      "endFrame": 1116867,
+      "timing": "aligned"
+    },
+    {
+      "text": "say",
+      "start": 69.84425,
+      "end": 69.9443125,
+      "startFrame": 1117508,
+      "endFrame": 1119109,
+      "timing": "aligned"
+    },
+    {
+      "text": "something",
+      "start": 70.004375,
+      "end": 70.244625,
+      "startFrame": 1120070,
+      "endFrame": 1123914,
+      "timing": "aligned"
+    },
+    {
+      "text": "like,",
+      "start": 70.284625,
+      "end": 70.4448125,
+      "startFrame": 1124554,
+      "endFrame": 1127117,
+      "timing": "aligned"
+    },
+    {
+      "text": "use",
+      "start": 71.6678125,
+      "end": 71.8079375,
+      "startFrame": 1146685,
+      "endFrame": 1148927,
+      "timing": "aligned"
+    },
+    {
+      "text": "a",
+      "start": 71.8279375,
+      "end": 71.8479375,
+      "startFrame": 1149247,
+      "endFrame": 1149567,
+      "timing": "aligned"
+    },
+    {
+      "text": "segment",
+      "start": 71.9480625,
+      "end": 72.2283125,
+      "startFrame": 1151169,
+      "endFrame": 1155653,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 72.4285,
+      "end": 72.5085625,
+      "startFrame": 1158856,
+      "endFrame": 1160137,
+      "timing": "aligned"
+    },
+    {
+      "text": "go",
+      "start": 72.568625,
+      "end": 72.6286875,
+      "startFrame": 1161098,
+      "endFrame": 1162059,
+      "timing": "aligned"
+    },
+    {
+      "text": "analyze",
+      "start": 72.72875,
+      "end": 73.009,
+      "startFrame": 1163660,
+      "endFrame": 1168144,
+      "timing": "aligned"
+    },
+    {
+      "text": "these",
+      "start": 73.129125,
+      "end": 73.28925,
+      "startFrame": 1170066,
+      "endFrame": 1172628,
+      "timing": "aligned"
+    },
+    {
+      "text": "five",
+      "start": 73.3493125,
+      "end": 73.5094375,
+      "startFrame": 1173589,
+      "endFrame": 1176151,
+      "timing": "aligned"
+    },
+    {
+      "text": "websites,",
+      "start": 73.5495,
+      "end": 74.0499375,
+      "startFrame": 1176792,
+      "endFrame": 1184799,
+      "timing": "aligned"
+    },
+    {
+      "text": "find",
+      "start": 74.6505,
+      "end": 74.790625,
+      "startFrame": 1194408,
+      "endFrame": 1196650,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 74.810625,
+      "end": 74.8906875,
+      "startFrame": 1196970,
+      "endFrame": 1198251,
+      "timing": "aligned"
+    },
+    {
+      "text": "best",
+      "start": 74.93075,
+      "end": 75.0308125,
+      "startFrame": 1198892,
+      "endFrame": 1200493,
+      "timing": "aligned"
+    },
+    {
+      "text": "images",
+      "start": 75.090875,
+      "end": 75.371125,
+      "startFrame": 1201454,
+      "endFrame": 1205938,
+      "timing": "aligned"
+    },
+    {
+      "text": "from",
+      "start": 75.3911875,
+      "end": 75.51125,
+      "startFrame": 1206259,
+      "endFrame": 1208180,
+      "timing": "aligned"
+    },
+    {
+      "text": "each",
+      "start": 75.5713125,
+      "end": 75.7114375,
+      "startFrame": 1209141,
+      "endFrame": 1211383,
+      "timing": "aligned"
+    },
+    {
+      "text": "site,",
+      "start": 75.7515,
+      "end": 75.9716875,
+      "startFrame": 1212024,
+      "endFrame": 1215547,
+      "timing": "aligned"
+    },
+    {
+      "text": "and",
+      "start": 76.57225,
+      "end": 76.6323125,
+      "startFrame": 1225156,
+      "endFrame": 1226117,
+      "timing": "aligned"
+    },
+    {
+      "text": "then",
+      "start": 76.6523125,
+      "end": 76.732375,
+      "startFrame": 1226437,
+      "endFrame": 1227718,
+      "timing": "aligned"
+    },
+    {
+      "text": "build",
+      "start": 76.7924375,
+      "end": 76.9325625,
+      "startFrame": 1228679,
+      "endFrame": 1230921,
+      "timing": "aligned"
+    },
+    {
+      "text": "out",
+      "start": 76.992625,
+      "end": 77.0726875,
+      "startFrame": 1231882,
+      "endFrame": 1233163,
+      "timing": "aligned"
+    },
+    {
+      "text": "a",
+      "start": 77.13275,
+      "end": 77.15275,
+      "startFrame": 1234124,
+      "endFrame": 1234444,
+      "timing": "aligned"
+    },
+    {
+      "text": "beautiful,",
+      "start": 77.1928125,
+      "end": 77.513125,
+      "startFrame": 1235085,
+      "endFrame": 1240210,
+      "timing": "aligned"
+    },
+    {
+      "text": "high",
+      "start": 77.793375,
+      "end": 77.8934375,
+      "startFrame": 1244694,
+      "endFrame": 1246295,
+      "timing": "aligned"
+    },
+    {
+      "text": "converting",
+      "start": 77.9134375,
+      "end": 78.2738125,
+      "startFrame": 1246615,
+      "endFrame": 1252381,
+      "timing": "aligned"
+    },
+    {
+      "text": "homepage",
+      "start": 78.3138125,
+      "end": 78.75425,
+      "startFrame": 1253021,
+      "endFrame": 1260068,
+      "timing": "aligned"
+    },
+    {
+      "text": "for",
+      "start": 79.0144375,
+      "end": 79.1145625,
+      "startFrame": 1264231,
+      "endFrame": 1265833,
+      "timing": "aligned"
+    },
+    {
+      "text": "each",
+      "start": 79.1345625,
+      "end": 79.2946875,
+      "startFrame": 1266153,
+      "endFrame": 1268715,
+      "timing": "aligned"
+    },
+    {
+      "text": "business.",
+      "start": 79.35475,
+      "end": 79.735125,
+      "startFrame": 1269676,
+      "endFrame": 1275762,
+      "timing": "aligned"
+    },
+    {
+      "text": "Out",
+      "start": 80.4758125,
+      "end": 80.575875,
+      "startFrame": 1287613,
+      "endFrame": 1289214,
+      "timing": "aligned"
+    },
+    {
+      "text": "of",
+      "start": 80.595875,
+      "end": 80.6359375,
+      "startFrame": 1289534,
+      "endFrame": 1290175,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 80.676,
+      "end": 80.7560625,
+      "startFrame": 1290816,
+      "endFrame": 1292097,
+      "timing": "aligned"
+    },
+    {
+      "text": "box,",
+      "start": 80.856125,
+      "end": 80.97625,
+      "startFrame": 1293698,
+      "endFrame": 1295620,
+      "timing": "aligned"
+    },
+    {
+      "text": "Hay",
+      "start": 81.4766875,
+      "end": 81.55675,
+      "startFrame": 1303627,
+      "endFrame": 1304908,
+      "timing": "aligned"
+    },
+    {
+      "text": "Segment",
+      "start": 81.6168125,
+      "end": 81.8770625,
+      "startFrame": 1305869,
+      "endFrame": 1310033,
+      "timing": "aligned"
+    },
+    {
+      "text": "builds",
+      "start": 81.8970625,
+      "end": 82.09725,
+      "startFrame": 1310353,
+      "endFrame": 1313556,
+      "timing": "aligned"
+    },
+    {
+      "text": "forms",
+      "start": 82.1773125,
+      "end": 82.5576875,
+      "startFrame": 1314837,
+      "endFrame": 1320923,
+      "timing": "aligned"
+    },
+    {
+      "text": "that",
+      "start": 82.797875,
+      "end": 82.898,
+      "startFrame": 1324766,
+      "endFrame": 1326368,
+      "timing": "aligned"
+    },
+    {
+      "text": "send",
+      "start": 82.9780625,
+      "end": 83.1381875,
+      "startFrame": 1327649,
+      "endFrame": 1330211,
+      "timing": "aligned"
+    },
+    {
+      "text": "leads",
+      "start": 83.2183125,
+      "end": 83.4385,
+      "startFrame": 1331493,
+      "endFrame": 1335016,
+      "timing": "aligned"
+    },
+    {
+      "text": "directly",
+      "start": 83.6586875,
+      "end": 84.0990625,
+      "startFrame": 1338539,
+      "endFrame": 1345585,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 84.159125,
+      "end": 84.2191875,
+      "startFrame": 1346546,
+      "endFrame": 1347507,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 84.25925,
+      "end": 84.3393125,
+      "startFrame": 1348148,
+      "endFrame": 1349429,
+      "timing": "aligned"
+    },
+    {
+      "text": "inbox",
+      "start": 84.419375,
+      "end": 84.6195625,
+      "startFrame": 1350710,
+      "endFrame": 1353913,
+      "timing": "aligned"
+    },
+    {
+      "text": "of",
+      "start": 84.679625,
+      "end": 84.7396875,
+      "startFrame": 1354874,
+      "endFrame": 1355835,
+      "timing": "aligned"
+    },
+    {
+      "text": "your",
+      "start": 84.7796875,
+      "end": 84.85975,
+      "startFrame": 1356475,
+      "endFrame": 1357756,
+      "timing": "aligned"
+    },
+    {
+      "text": "client.",
+      "start": 84.999875,
+      "end": 85.12,
+      "startFrame": 1359998,
+      "endFrame": 1361920,
+      "timing": "aligned"
+    },
+    {
+      "text": "You",
+      "start": 85.90075,
+      "end": 85.9808125,
+      "startFrame": 1374412,
+      "endFrame": 1375693,
+      "timing": "aligned"
+    },
+    {
+      "text": "can",
+      "start": 86.0208125,
+      "end": 86.100875,
+      "startFrame": 1376333,
+      "endFrame": 1377614,
+      "timing": "aligned"
+    },
+    {
+      "text": "even",
+      "start": 86.1609375,
+      "end": 86.3010625,
+      "startFrame": 1378575,
+      "endFrame": 1380817,
+      "timing": "aligned"
+    },
+    {
+      "text": "instruct",
+      "start": 86.361125,
+      "end": 86.6614375,
+      "startFrame": 1381778,
+      "endFrame": 1386583,
+      "timing": "aligned"
+    },
+    {
+      "text": "your",
+      "start": 86.7014375,
+      "end": 86.7815,
+      "startFrame": 1387223,
+      "endFrame": 1388504,
+      "timing": "aligned"
+    },
+    {
+      "text": "agent",
+      "start": 86.881625,
+      "end": 87.161875,
+      "startFrame": 1390106,
+      "endFrame": 1394590,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 87.6623125,
+      "end": 87.7624375,
+      "startFrame": 1402597,
+      "endFrame": 1404199,
+      "timing": "aligned"
+    },
+    {
+      "text": "craft",
+      "start": 87.8425,
+      "end": 88.0626875,
+      "startFrame": 1405480,
+      "endFrame": 1409003,
+      "timing": "aligned"
+    },
+    {
+      "text": "beautiful",
+      "start": 88.4430625,
+      "end": 88.843375,
+      "startFrame": 1415089,
+      "endFrame": 1421494,
+      "timing": "aligned"
+    },
+    {
+      "text": "custom",
+      "start": 89.624125,
+      "end": 89.884375,
+      "startFrame": 1433986,
+      "endFrame": 1438150,
+      "timing": "aligned"
+    },
+    {
+      "text": "templates",
+      "start": 89.9844375,
+      "end": 90.34475,
+      "startFrame": 1439751,
+      "endFrame": 1445516,
+      "timing": "aligned"
+    },
+    {
+      "text": "that",
+      "start": 90.807,
+      "end": 90.927125,
+      "startFrame": 1452912,
+      "endFrame": 1454834,
+      "timing": "aligned"
+    },
+    {
+      "text": "match",
+      "start": 91.04725,
+      "end": 91.3475,
+      "startFrame": 1456756,
+      "endFrame": 1461560,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 91.5476875,
+      "end": 91.7278125,
+      "startFrame": 1464763,
+      "endFrame": 1467645,
+      "timing": "aligned"
+    },
+    {
+      "text": "business",
+      "start": 91.767875,
+      "end": 92.0881875,
+      "startFrame": 1468286,
+      "endFrame": 1473411,
+      "timing": "aligned"
+    },
+    {
+      "text": "owners",
+      "start": 92.16825,
+      "end": 92.3884375,
+      "startFrame": 1474692,
+      "endFrame": 1478215,
+      "timing": "aligned"
+    },
+    {
+      "text": "branding.",
+      "start": 92.4685,
+      "end": 92.848875,
+      "startFrame": 1479496,
+      "endFrame": 1485582,
+      "timing": "aligned"
+    },
+    {
+      "text": "Once",
+      "start": 93.9298125,
+      "end": 94.0099375,
+      "startFrame": 1502877,
+      "endFrame": 1504159,
+      "timing": "aligned"
+    },
+    {
+      "text": "you",
+      "start": 94.0299375,
+      "end": 94.11,
+      "startFrame": 1504479,
+      "endFrame": 1505760,
+      "timing": "aligned"
+    },
+    {
+      "text": "close",
+      "start": 94.1500625,
+      "end": 94.3301875,
+      "startFrame": 1506401,
+      "endFrame": 1509283,
+      "timing": "aligned"
+    },
+    {
+      "text": "a",
+      "start": 94.35025,
+      "end": 94.37025,
+      "startFrame": 1509604,
+      "endFrame": 1509924,
+      "timing": "aligned"
+    },
+    {
+      "text": "deal,",
+      "start": 94.4303125,
+      "end": 94.550375,
+      "startFrame": 1510885,
+      "endFrame": 1512806,
+      "timing": "aligned"
+    },
+    {
+      "text": "send",
+      "start": 95.231,
+      "end": 95.3911875,
+      "startFrame": 1523696,
+      "endFrame": 1526259,
+      "timing": "aligned"
+    },
+    {
+      "text": "over",
+      "start": 95.45125,
+      "end": 95.651375,
+      "startFrame": 1527220,
+      "endFrame": 1530422,
+      "timing": "aligned"
+    },
+    {
+      "text": "a",
+      "start": 95.7114375,
+      "end": 95.7315,
+      "startFrame": 1531383,
+      "endFrame": 1531704,
+      "timing": "aligned"
+    },
+    {
+      "text": "simple",
+      "start": 95.7715,
+      "end": 96.03175,
+      "startFrame": 1532344,
+      "endFrame": 1536508,
+      "timing": "aligned"
+    },
+    {
+      "text": "onboarding",
+      "start": 96.151875,
+      "end": 96.4921875,
+      "startFrame": 1538430,
+      "endFrame": 1543875,
+      "timing": "aligned"
+    },
+    {
+      "text": "form",
+      "start": 96.5321875,
+      "end": 96.712375,
+      "startFrame": 1544515,
+      "endFrame": 1547398,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 96.8325,
+      "end": 96.8725,
+      "startFrame": 1549320,
+      "endFrame": 1549960,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 96.8925625,
+      "end": 96.9525625,
+      "startFrame": 1550281,
+      "endFrame": 1551241,
+      "timing": "aligned"
+    },
+    {
+      "text": "business",
+      "start": 96.992625,
+      "end": 97.272875,
+      "startFrame": 1551882,
+      "endFrame": 1556366,
+      "timing": "aligned"
+    },
+    {
+      "text": "owner,",
+      "start": 97.3329375,
+      "end": 97.4930625,
+      "startFrame": 1557327,
+      "endFrame": 1559889,
+      "timing": "aligned"
+    },
+    {
+      "text": "get",
+      "start": 98.093625,
+      "end": 98.1536875,
+      "startFrame": 1569498,
+      "endFrame": 1570459,
+      "timing": "aligned"
+    },
+    {
+      "text": "access",
+      "start": 98.23375,
+      "end": 98.494,
+      "startFrame": 1571740,
+      "endFrame": 1575904,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 98.514,
+      "end": 98.5740625,
+      "startFrame": 1576224,
+      "endFrame": 1577185,
+      "timing": "aligned"
+    },
+    {
+      "text": "their",
+      "start": 98.654125,
+      "end": 98.75425,
+      "startFrame": 1578466,
+      "endFrame": 1580068,
+      "timing": "aligned"
+    },
+    {
+      "text": "Google",
+      "start": 98.77425,
+      "end": 98.9544375,
+      "startFrame": 1580388,
+      "endFrame": 1583271,
+      "timing": "aligned"
+    },
+    {
+      "text": "Business",
+      "start": 98.9944375,
+      "end": 99.31475,
+      "startFrame": 1583911,
+      "endFrame": 1589036,
+      "timing": "aligned"
+    },
+    {
+      "text": "profile,",
+      "start": 99.575,
+      "end": 99.9753125,
+      "startFrame": 1593200,
+      "endFrame": 1599605,
+      "timing": "aligned"
+    },
+    {
+      "text": "then",
+      "start": 100.595875,
+      "end": 100.696,
+      "startFrame": 1609534,
+      "endFrame": 1611136,
+      "timing": "aligned"
+    },
+    {
+      "text": "prompt",
+      "start": 100.7760625,
+      "end": 100.99625,
+      "startFrame": 1612417,
+      "endFrame": 1615940,
+      "timing": "aligned"
+    },
+    {
+      "text": "something",
+      "start": 101.0363125,
+      "end": 101.3165625,
+      "startFrame": 1616581,
+      "endFrame": 1621065,
+      "timing": "aligned"
+    },
+    {
+      "text": "like,",
+      "start": 101.3565625,
+      "end": 101.51675,
+      "startFrame": 1621705,
+      "endFrame": 1624268,
+      "timing": "aligned"
+    },
+    {
+      "text": "create",
+      "start": 102.8379375,
+      "end": 103.018125,
+      "startFrame": 1645407,
+      "endFrame": 1648290,
+      "timing": "aligned"
+    },
+    {
+      "text": "a",
+      "start": 103.0781875,
+      "end": 103.0981875,
+      "startFrame": 1649251,
+      "endFrame": 1649571,
+      "timing": "aligned"
+    },
+    {
+      "text": "live",
+      "start": 103.15825,
+      "end": 103.4184375,
+      "startFrame": 1650532,
+      "endFrame": 1654695,
+      "timing": "aligned"
+    },
+    {
+      "text": "review",
+      "start": 103.4785,
+      "end": 103.71875,
+      "startFrame": 1655656,
+      "endFrame": 1659500,
+      "timing": "aligned"
+    },
+    {
+      "text": "grid",
+      "start": 103.7788125,
+      "end": 103.999,
+      "startFrame": 1660461,
+      "endFrame": 1663984,
+      "timing": "aligned"
+    },
+    {
+      "text": "of",
+      "start": 104.399375,
+      "end": 104.439375,
+      "startFrame": 1670390,
+      "endFrame": 1671030,
+      "timing": "aligned"
+    },
+    {
+      "text": "all",
+      "start": 104.5194375,
+      "end": 104.6195625,
+      "startFrame": 1672311,
+      "endFrame": 1673913,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 104.659625,
+      "end": 104.719625,
+      "startFrame": 1674554,
+      "endFrame": 1675514,
+      "timing": "aligned"
+    },
+    {
+      "text": "reviews",
+      "start": 104.7596875,
+      "end": 105.0399375,
+      "startFrame": 1676155,
+      "endFrame": 1680639,
+      "timing": "aligned"
+    },
+    {
+      "text": "for",
+      "start": 105.1,
+      "end": 105.1800625,
+      "startFrame": 1681600,
+      "endFrame": 1682881,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 105.220125,
+      "end": 105.2801875,
+      "startFrame": 1683522,
+      "endFrame": 1684483,
+      "timing": "aligned"
+    },
+    {
+      "text": "business",
+      "start": 105.3201875,
+      "end": 105.6805,
+      "startFrame": 1685123,
+      "endFrame": 1690888,
+      "timing": "aligned"
+    },
+    {
+      "text": "and",
+      "start": 106.0208125,
+      "end": 106.080875,
+      "startFrame": 1696333,
+      "endFrame": 1697294,
+      "timing": "aligned"
+    },
+    {
+      "text": "embed",
+      "start": 106.1209375,
+      "end": 106.321125,
+      "startFrame": 1697935,
+      "endFrame": 1701138,
+      "timing": "aligned"
+    },
+    {
+      "text": "their",
+      "start": 106.341125,
+      "end": 106.46125,
+      "startFrame": 1701458,
+      "endFrame": 1703380,
+      "timing": "aligned"
+    },
+    {
+      "text": "Google",
+      "start": 106.50125,
+      "end": 106.7615,
+      "startFrame": 1704020,
+      "endFrame": 1708184,
+      "timing": "aligned"
+    },
+    {
+      "text": "Map",
+      "start": 106.7815,
+      "end": 106.881625,
+      "startFrame": 1708504,
+      "endFrame": 1710106,
+      "timing": "aligned"
+    },
+    {
+      "text": "link",
+      "start": 107.06175,
+      "end": 107.161875,
+      "startFrame": 1712988,
+      "endFrame": 1714590,
+      "timing": "aligned"
+    },
+    {
+      "text": "at",
+      "start": 107.6823125,
+      "end": 107.742375,
+      "startFrame": 1722917,
+      "endFrame": 1723878,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 107.7624375,
+      "end": 107.8225,
+      "startFrame": 1724199,
+      "endFrame": 1725160,
+      "timing": "aligned"
+    },
+    {
+      "text": "footer",
+      "start": 107.8825,
+      "end": 108.0826875,
+      "startFrame": 1726120,
+      "endFrame": 1729323,
+      "timing": "aligned"
+    },
+    {
+      "text": "of",
+      "start": 108.10275,
+      "end": 108.2228125,
+      "startFrame": 1729644,
+      "endFrame": 1731565,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 108.3029375,
+      "end": 108.3629375,
+      "startFrame": 1732847,
+      "endFrame": 1733807,
+      "timing": "aligned"
+    },
+    {
+      "text": "website.",
+      "start": 108.383,
+      "end": 108.66325,
+      "startFrame": 1734128,
+      "endFrame": 1738612,
+      "timing": "aligned"
+    },
+    {
+      "text": "In",
+      "start": 109.5840625,
+      "end": 109.624125,
+      "startFrame": 1753345,
+      "endFrame": 1753986,
+      "timing": "aligned"
+    },
+    {
+      "text": "parallel,",
+      "start": 109.7241875,
+      "end": 110.0645,
+      "startFrame": 1755587,
+      "endFrame": 1761032,
+      "timing": "aligned"
+    },
+    {
+      "text": "you",
+      "start": 110.5049375,
+      "end": 110.605,
+      "startFrame": 1768079,
+      "endFrame": 1769680,
+      "timing": "aligned"
+    },
+    {
+      "text": "can",
+      "start": 110.6450625,
+      "end": 110.7265,
+      "startFrame": 1770321,
+      "endFrame": 1771624,
+      "timing": "aligned"
+    },
+    {
+      "text": "test",
+      "start": 110.7465,
+      "end": 110.9265625,
+      "startFrame": 1771944,
+      "endFrame": 1774825,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 110.986625,
+      "end": 111.0866875,
+      "startFrame": 1775786,
+      "endFrame": 1777387,
+      "timing": "aligned"
+    },
+    {
+      "text": "agent",
+      "start": 111.1466875,
+      "end": 111.3668125,
+      "startFrame": 1778347,
+      "endFrame": 1781869,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 111.727,
+      "end": 111.807,
+      "startFrame": 1787632,
+      "endFrame": 1788912,
+      "timing": "aligned"
+    },
+    {
+      "text": "go",
+      "start": 111.8470625,
+      "end": 111.9070625,
+      "startFrame": 1789553,
+      "endFrame": 1790513,
+      "timing": "aligned"
+    },
+    {
+      "text": "build",
+      "start": 112.007125,
+      "end": 112.1671875,
+      "startFrame": 1792114,
+      "endFrame": 1794675,
+      "timing": "aligned"
+    },
+    {
+      "text": "out",
+      "start": 112.26725,
+      "end": 112.34725,
+      "startFrame": 1796276,
+      "endFrame": 1797556,
+      "timing": "aligned"
+    },
+    {
+      "text": "all",
+      "start": 112.607375,
+      "end": 112.7074375,
+      "startFrame": 1801718,
+      "endFrame": 1803319,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 112.7475,
+      "end": 112.8075,
+      "startFrame": 1803960,
+      "endFrame": 1804920,
+      "timing": "aligned"
+    },
+    {
+      "text": "service",
+      "start": 112.8875625,
+      "end": 113.1676875,
+      "startFrame": 1806201,
+      "endFrame": 1810683,
+      "timing": "aligned"
+    },
+    {
+      "text": "pages",
+      "start": 113.2076875,
+      "end": 113.627875,
+      "startFrame": 1811323,
+      "endFrame": 1818046,
+      "timing": "aligned"
+    },
+    {
+      "text": "and",
+      "start": 114.2681875,
+      "end": 114.34825,
+      "startFrame": 1828291,
+      "endFrame": 1829572,
+      "timing": "aligned"
+    },
+    {
+      "text": "any",
+      "start": 114.38825,
+      "end": 114.5083125,
+      "startFrame": 1830212,
+      "endFrame": 1832133,
+      "timing": "aligned"
+    },
+    {
+      "text": "other",
+      "start": 114.548375,
+      "end": 114.7084375,
+      "startFrame": 1832774,
+      "endFrame": 1835335,
+      "timing": "aligned"
+    },
+    {
+      "text": "content",
+      "start": 114.7284375,
+      "end": 114.9685625,
+      "startFrame": 1835655,
+      "endFrame": 1839497,
+      "timing": "aligned"
+    },
+    {
+      "text": "that",
+      "start": 115.0085625,
+      "end": 115.108625,
+      "startFrame": 1840137,
+      "endFrame": 1841738,
+      "timing": "aligned"
+    },
+    {
+      "text": "makes",
+      "start": 115.188625,
+      "end": 115.34875,
+      "startFrame": 1843018,
+      "endFrame": 1845580,
+      "timing": "aligned"
+    },
+    {
+      "text": "sense",
+      "start": 115.36875,
+      "end": 115.5488125,
+      "startFrame": 1845900,
+      "endFrame": 1848781,
+      "timing": "aligned"
+    },
+    {
+      "text": "for",
+      "start": 115.628875,
+      "end": 115.7289375,
+      "startFrame": 1850062,
+      "endFrame": 1851663,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 115.7489375,
+      "end": 115.889,
+      "startFrame": 1851983,
+      "endFrame": 1854224,
+      "timing": "aligned"
+    },
+    {
+      "text": "business.",
+      "start": 115.909,
+      "end": 116.169125,
+      "startFrame": 1854544,
+      "endFrame": 1858706,
+      "timing": "aligned"
+    },
+    {
+      "text": "If",
+      "start": 116.8895,
+      "end": 116.9495,
+      "startFrame": 1870232,
+      "endFrame": 1871192,
+      "timing": "aligned"
+    },
+    {
+      "text": "your",
+      "start": 116.9895,
+      "end": 117.0895625,
+      "startFrame": 1871832,
+      "endFrame": 1873433,
+      "timing": "aligned"
+    },
+    {
+      "text": "client",
+      "start": 117.129625,
+      "end": 117.40975,
+      "startFrame": 1874074,
+      "endFrame": 1878556,
+      "timing": "aligned"
+    },
+    {
+      "text": "wants",
+      "start": 117.44975,
+      "end": 117.649875,
+      "startFrame": 1879196,
+      "endFrame": 1882398,
+      "timing": "aligned"
+    },
+    {
+      "text": "an",
+      "start": 117.689875,
+      "end": 117.729875,
+      "startFrame": 1883038,
+      "endFrame": 1883678,
+      "timing": "aligned"
+    },
+    {
+      "text": "advanced",
+      "start": 117.7899375,
+      "end": 118.0900625,
+      "startFrame": 1884639,
+      "endFrame": 1889441,
+      "timing": "aligned"
+    },
+    {
+      "text": "integration",
+      "start": 118.1300625,
+      "end": 118.53025,
+      "startFrame": 1890081,
+      "endFrame": 1896484,
+      "timing": "aligned"
+    },
+    {
+      "text": "with",
+      "start": 118.5503125,
+      "end": 118.6503125,
+      "startFrame": 1896805,
+      "endFrame": 1898405,
+      "timing": "aligned"
+    },
+    {
+      "text": "their",
+      "start": 118.690375,
+      "end": 118.8304375,
+      "startFrame": 1899046,
+      "endFrame": 1901287,
+      "timing": "aligned"
+    },
+    {
+      "text": "CRM",
+      "start": 118.8904375,
+      "end": 119.230625,
+      "startFrame": 1902247,
+      "endFrame": 1907690,
+      "timing": "aligned"
+    },
+    {
+      "text": "or",
+      "start": 119.730875,
+      "end": 119.790875,
+      "startFrame": 1915694,
+      "endFrame": 1916654,
+      "timing": "aligned"
+    },
+    {
+      "text": "some",
+      "start": 119.8509375,
+      "end": 119.971,
+      "startFrame": 1917615,
+      "endFrame": 1919536,
+      "timing": "aligned"
+    },
+    {
+      "text": "other",
+      "start": 119.991,
+      "end": 120.1510625,
+      "startFrame": 1919856,
+      "endFrame": 1922417,
+      "timing": "aligned"
+    },
+    {
+      "text": "software,",
+      "start": 120.1710625,
+      "end": 120.49125,
+      "startFrame": 1922737,
+      "endFrame": 1927860,
+      "timing": "aligned"
+    },
+    {
+      "text": "ask",
+      "start": 121.2315625,
+      "end": 121.371625,
+      "startFrame": 1939705,
+      "endFrame": 1941946,
+      "timing": "aligned"
+    },
+    {
+      "text": "your",
+      "start": 121.3863125,
+      "end": 121.5264375,
+      "startFrame": 1942181,
+      "endFrame": 1944423,
+      "timing": "aligned"
+    },
+    {
+      "text": "agent",
+      "start": 121.5465,
+      "end": 121.7666875,
+      "startFrame": 1944744,
+      "endFrame": 1948267,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 121.7866875,
+      "end": 121.84675,
+      "startFrame": 1948587,
+      "endFrame": 1949548,
+      "timing": "aligned"
+    },
+    {
+      "text": "go",
+      "start": 121.9068125,
+      "end": 121.986875,
+      "startFrame": 1950509,
+      "endFrame": 1951790,
+      "timing": "aligned"
+    },
+    {
+      "text": "read",
+      "start": 122.1270625,
+      "end": 122.3071875,
+      "startFrame": 1954033,
+      "endFrame": 1956915,
+      "timing": "aligned"
+    },
+    {
+      "text": "API",
+      "start": 122.6075,
+      "end": 122.767625,
+      "startFrame": 1961720,
+      "endFrame": 1964282,
+      "timing": "aligned"
+    },
+    {
+      "text": "docs",
+      "start": 122.9678125,
+      "end": 123.248125,
+      "startFrame": 1967485,
+      "endFrame": 1971970,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 123.5684375,
+      "end": 123.6485,
+      "startFrame": 1977095,
+      "endFrame": 1978376,
+      "timing": "aligned"
+    },
+    {
+      "text": "see",
+      "start": 123.6885,
+      "end": 123.768625,
+      "startFrame": 1979016,
+      "endFrame": 1980298,
+      "timing": "aligned"
+    },
+    {
+      "text": "if",
+      "start": 123.788625,
+      "end": 123.8286875,
+      "startFrame": 1980618,
+      "endFrame": 1981259,
+      "timing": "aligned"
+    },
+    {
+      "text": "it's",
+      "start": 123.8886875,
+      "end": 123.9688125,
+      "startFrame": 1982219,
+      "endFrame": 1983501,
+      "timing": "aligned"
+    },
+    {
+      "text": "possible.",
+      "start": 124.0088125,
+      "end": 124.309125,
+      "startFrame": 1984141,
+      "endFrame": 1988946,
+      "timing": "aligned"
+    },
+    {
+      "text": "Your",
+      "start": 124.8896875,
+      "end": 124.98975,
+      "startFrame": 1998235,
+      "endFrame": 1999836,
+      "timing": "aligned"
+    },
+    {
+      "text": "agent",
+      "start": 125.0498125,
+      "end": 125.23,
+      "startFrame": 2000797,
+      "endFrame": 2003680,
+      "timing": "aligned"
+    },
+    {
+      "text": "can",
+      "start": 125.25,
+      "end": 125.3300625,
+      "startFrame": 2004000,
+      "endFrame": 2005281,
+      "timing": "aligned"
+    },
+    {
+      "text": "then",
+      "start": 125.4101875,
+      "end": 125.51025,
+      "startFrame": 2006563,
+      "endFrame": 2008164,
+      "timing": "aligned"
+    },
+    {
+      "text": "go",
+      "start": 125.5903125,
+      "end": 125.650375,
+      "startFrame": 2009445,
+      "endFrame": 2010406,
+      "timing": "aligned"
+    },
+    {
+      "text": "build",
+      "start": 125.7505,
+      "end": 125.8505625,
+      "startFrame": 2012008,
+      "endFrame": 2013609,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 125.870625,
+      "end": 125.9306875,
+      "startFrame": 2013930,
+      "endFrame": 2014891,
+      "timing": "aligned"
+    },
+    {
+      "text": "back",
+      "start": 125.9706875,
+      "end": 126.0908125,
+      "startFrame": 2015531,
+      "endFrame": 2017453,
+      "timing": "aligned"
+    },
+    {
+      "text": "end",
+      "start": 126.170875,
+      "end": 126.2509375,
+      "startFrame": 2018734,
+      "endFrame": 2020015,
+      "timing": "aligned"
+    },
+    {
+      "text": "function",
+      "start": 126.291,
+      "end": 126.5913125,
+      "startFrame": 2020656,
+      "endFrame": 2025461,
+      "timing": "aligned"
+    },
+    {
+      "text": "that",
+      "start": 126.911625,
+      "end": 127.0116875,
+      "startFrame": 2030586,
+      "endFrame": 2032187,
+      "timing": "aligned"
+    },
+    {
+      "text": "integrates",
+      "start": 127.1118125,
+      "end": 127.472125,
+      "startFrame": 2033789,
+      "endFrame": 2039554,
+      "timing": "aligned"
+    },
+    {
+      "text": "directly",
+      "start": 127.712375,
+      "end": 128.1928125,
+      "startFrame": 2043398,
+      "endFrame": 2051085,
+      "timing": "aligned"
+    },
+    {
+      "text": "into",
+      "start": 128.5731875,
+      "end": 128.7333125,
+      "startFrame": 2057171,
+      "endFrame": 2059733,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 128.793375,
+      "end": 128.8534375,
+      "startFrame": 2060694,
+      "endFrame": 2061655,
+      "timing": "aligned"
+    },
+    {
+      "text": "website.",
+      "start": 128.8935,
+      "end": 129.2338125,
+      "startFrame": 2062296,
+      "endFrame": 2067741,
+      "timing": "aligned"
+    },
+    {
+      "text": "Hey",
+      "start": 129.7943125,
+      "end": 129.9545,
+      "startFrame": 2076709,
+      "endFrame": 2079272,
+      "timing": "aligned"
+    },
+    {
+      "text": "segment",
+      "start": 130.0145625,
+      "end": 130.2948125,
+      "startFrame": 2080233,
+      "endFrame": 2084717,
+      "timing": "aligned"
+    },
+    {
+      "text": "tracks",
+      "start": 130.3148125,
+      "end": 130.536,
+      "startFrame": 2085037,
+      "endFrame": 2088576,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 130.5769375,
+      "end": 130.657,
+      "startFrame": 2089231,
+      "endFrame": 2090512,
+      "timing": "aligned"
+    },
+    {
+      "text": "health",
+      "start": 130.6970625,
+      "end": 130.8171875,
+      "startFrame": 2091153,
+      "endFrame": 2093075,
+      "timing": "aligned"
+    },
+    {
+      "text": "of",
+      "start": 130.87725,
+      "end": 130.93725,
+      "startFrame": 2094036,
+      "endFrame": 2094996,
+      "timing": "aligned"
+    },
+    {
+      "text": "back",
+      "start": 130.9773125,
+      "end": 131.0974375,
+      "startFrame": 2095637,
+      "endFrame": 2097559,
+      "timing": "aligned"
+    },
+    {
+      "text": "end",
+      "start": 131.1975,
+      "end": 131.2575625,
+      "startFrame": 2099160,
+      "endFrame": 2100121,
+      "timing": "aligned"
+    },
+    {
+      "text": "functions",
+      "start": 131.297625,
+      "end": 131.6979375,
+      "startFrame": 2100762,
+      "endFrame": 2107167,
+      "timing": "aligned"
+    },
+    {
+      "text": "and",
+      "start": 132.178375,
+      "end": 132.2585,
+      "startFrame": 2114854,
+      "endFrame": 2116136,
+      "timing": "aligned"
+    },
+    {
+      "text": "surfaces",
+      "start": 132.2985,
+      "end": 132.718875,
+      "startFrame": 2116776,
+      "endFrame": 2123502,
+      "timing": "aligned"
+    },
+    {
+      "text": "any",
+      "start": 132.9390625,
+      "end": 133.0591875,
+      "startFrame": 2127025,
+      "endFrame": 2128947,
+      "timing": "aligned"
+    },
+    {
+      "text": "issues",
+      "start": 133.1593125,
+      "end": 133.4795625,
+      "startFrame": 2130549,
+      "endFrame": 2135673,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 133.63975,
+      "end": 133.6998125,
+      "startFrame": 2138236,
+      "endFrame": 2139197,
+      "timing": "aligned"
+    },
+    {
+      "text": "your",
+      "start": 133.7398125,
+      "end": 133.8599375,
+      "startFrame": 2139837,
+      "endFrame": 2141759,
+      "timing": "aligned"
+    },
+    {
+      "text": "agent.",
+      "start": 133.94,
+      "end": 134.1201875,
+      "startFrame": 2143040,
+      "endFrame": 2145923,
+      "timing": "aligned"
+    },
+    {
+      "text": "If",
+      "start": 134.78075,
+      "end": 134.8208125,
+      "startFrame": 2156492,
+      "endFrame": 2157133,
+      "timing": "aligned"
+    },
+    {
+      "text": "your",
+      "start": 134.8608125,
+      "end": 134.9409375,
+      "startFrame": 2157773,
+      "endFrame": 2159055,
+      "timing": "aligned"
+    },
+    {
+      "text": "client",
+      "start": 134.9809375,
+      "end": 135.181125,
+      "startFrame": 2159695,
+      "endFrame": 2162898,
+      "timing": "aligned"
+    },
+    {
+      "text": "has",
+      "start": 135.2411875,
+      "end": 135.30125,
+      "startFrame": 2163859,
+      "endFrame": 2164820,
+      "timing": "aligned"
+    },
+    {
+      "text": "information",
+      "start": 135.4013125,
+      "end": 135.86175,
+      "startFrame": 2166421,
+      "endFrame": 2173788,
+      "timing": "aligned"
+    },
+    {
+      "text": "that",
+      "start": 135.9218125,
+      "end": 136.021875,
+      "startFrame": 2174749,
+      "endFrame": 2176350,
+      "timing": "aligned"
+    },
+    {
+      "text": "changes",
+      "start": 136.0619375,
+      "end": 136.38225,
+      "startFrame": 2176991,
+      "endFrame": 2182116,
+      "timing": "aligned"
+    },
+    {
+      "text": "frequently",
+      "start": 136.42225,
+      "end": 136.802625,
+      "startFrame": 2182756,
+      "endFrame": 2188842,
+      "timing": "aligned"
+    },
+    {
+      "text": "on",
+      "start": 136.9226875,
+      "end": 136.96275,
+      "startFrame": 2190763,
+      "endFrame": 2191404,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 136.98275,
+      "end": 137.0628125,
+      "startFrame": 2191724,
+      "endFrame": 2193005,
+      "timing": "aligned"
+    },
+    {
+      "text": "website,",
+      "start": 137.102875,
+      "end": 137.4431875,
+      "startFrame": 2193646,
+      "endFrame": 2199091,
+      "timing": "aligned"
+    },
+    {
+      "text": "have",
+      "start": 138.1638125,
+      "end": 138.2839375,
+      "startFrame": 2210621,
+      "endFrame": 2212543,
+      "timing": "aligned"
+    },
+    {
+      "text": "your",
+      "start": 138.304,
+      "end": 138.4040625,
+      "startFrame": 2212864,
+      "endFrame": 2214465,
+      "timing": "aligned"
+    },
+    {
+      "text": "agent",
+      "start": 138.444125,
+      "end": 138.62425,
+      "startFrame": 2215106,
+      "endFrame": 2217988,
+      "timing": "aligned"
+    },
+    {
+      "text": "build",
+      "start": 138.64425,
+      "end": 138.7844375,
+      "startFrame": 2218308,
+      "endFrame": 2220551,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 138.8044375,
+      "end": 138.8645,
+      "startFrame": 2220871,
+      "endFrame": 2221832,
+      "timing": "aligned"
+    },
+    {
+      "text": "table.",
+      "start": 138.9245625,
+      "end": 139.2248125,
+      "startFrame": 2222793,
+      "endFrame": 2227597,
+      "timing": "aligned"
+    },
+    {
+      "text": "From",
+      "start": 139.845375,
+      "end": 139.9655,
+      "startFrame": 2237526,
+      "endFrame": 2239448,
+      "timing": "aligned"
+    },
+    {
+      "text": "here,",
+      "start": 140.0455625,
+      "end": 140.1856875,
+      "startFrame": 2240729,
+      "endFrame": 2242971,
+      "timing": "aligned"
+    },
+    {
+      "text": "your",
+      "start": 140.9864375,
+      "end": 141.0865,
+      "startFrame": 2255783,
+      "endFrame": 2257384,
+      "timing": "aligned"
+    },
+    {
+      "text": "client",
+      "start": 141.1465625,
+      "end": 141.34675,
+      "startFrame": 2258345,
+      "endFrame": 2261548,
+      "timing": "aligned"
+    },
+    {
+      "text": "can",
+      "start": 141.38675,
+      "end": 141.486875,
+      "startFrame": 2262188,
+      "endFrame": 2263790,
+      "timing": "aligned"
+    },
+    {
+      "text": "update",
+      "start": 141.607,
+      "end": 141.8671875,
+      "startFrame": 2265712,
+      "endFrame": 2269875,
+      "timing": "aligned"
+    },
+    {
+      "text": "information",
+      "start": 141.88725,
+      "end": 142.327625,
+      "startFrame": 2270196,
+      "endFrame": 2277242,
+      "timing": "aligned"
+    },
+    {
+      "text": "whenever",
+      "start": 142.6479375,
+      "end": 142.9081875,
+      "startFrame": 2282367,
+      "endFrame": 2286531,
+      "timing": "aligned"
+    },
+    {
+      "text": "they",
+      "start": 142.9481875,
+      "end": 143.0483125,
+      "startFrame": 2287171,
+      "endFrame": 2288773,
+      "timing": "aligned"
+    },
+    {
+      "text": "need",
+      "start": 143.0683125,
+      "end": 143.2484375,
+      "startFrame": 2289093,
+      "endFrame": 2291975,
+      "timing": "aligned"
+    },
+    {
+      "text": "and",
+      "start": 144.0091875,
+      "end": 144.0691875,
+      "startFrame": 2304147,
+      "endFrame": 2305107,
+      "timing": "aligned"
+    },
+    {
+      "text": "it",
+      "start": 144.08925,
+      "end": 144.12925,
+      "startFrame": 2305428,
+      "endFrame": 2306068,
+      "timing": "aligned"
+    },
+    {
+      "text": "will",
+      "start": 144.1493125,
+      "end": 144.3294375,
+      "startFrame": 2306389,
+      "endFrame": 2309271,
+      "timing": "aligned"
+    },
+    {
+      "text": "be",
+      "start": 144.3494375,
+      "end": 144.3895,
+      "startFrame": 2309591,
+      "endFrame": 2310232,
+      "timing": "aligned"
+    },
+    {
+      "text": "directly",
+      "start": 144.489625,
+      "end": 144.8899375,
+      "startFrame": 2311834,
+      "endFrame": 2318239,
+      "timing": "aligned"
+    },
+    {
+      "text": "updated",
+      "start": 144.93,
+      "end": 145.19025,
+      "startFrame": 2318880,
+      "endFrame": 2323044,
+      "timing": "aligned"
+    },
+    {
+      "text": "on",
+      "start": 145.3904375,
+      "end": 145.4304375,
+      "startFrame": 2326247,
+      "endFrame": 2326887,
+      "timing": "aligned"
+    },
+    {
+      "text": "their",
+      "start": 145.4905,
+      "end": 145.590625,
+      "startFrame": 2327848,
+      "endFrame": 2329450,
+      "timing": "aligned"
+    },
+    {
+      "text": "website.",
+      "start": 145.610625,
+      "end": 145.8508125,
+      "startFrame": 2329770,
+      "endFrame": 2333613,
+      "timing": "aligned"
+    },
+    {
+      "text": "When",
+      "start": 146.731625,
+      "end": 146.83175,
+      "startFrame": 2347706,
+      "endFrame": 2349308,
+      "timing": "aligned"
+    },
+    {
+      "text": "you're",
+      "start": 146.87175,
+      "end": 146.991875,
+      "startFrame": 2349948,
+      "endFrame": 2351870,
+      "timing": "aligned"
+    },
+    {
+      "text": "ready",
+      "start": 147.011875,
+      "end": 147.132,
+      "startFrame": 2352190,
+      "endFrame": 2354112,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 147.1920625,
+      "end": 147.252125,
+      "startFrame": 2355073,
+      "endFrame": 2356034,
+      "timing": "aligned"
+    },
+    {
+      "text": "take",
+      "start": 147.292125,
+      "end": 147.4523125,
+      "startFrame": 2356674,
+      "endFrame": 2359237,
+      "timing": "aligned"
+    },
+    {
+      "text": "a",
+      "start": 147.4723125,
+      "end": 147.4923125,
+      "startFrame": 2359557,
+      "endFrame": 2359877,
+      "timing": "aligned"
+    },
+    {
+      "text": "site",
+      "start": 147.5123125,
+      "end": 147.6725,
+      "startFrame": 2360197,
+      "endFrame": 2362760,
+      "timing": "aligned"
+    },
+    {
+      "text": "live,",
+      "start": 147.7325625,
+      "end": 147.9126875,
+      "startFrame": 2363721,
+      "endFrame": 2366603,
+      "timing": "aligned"
+    },
+    {
+      "text": "onboard",
+      "start": 148.7935,
+      "end": 149.05375,
+      "startFrame": 2380696,
+      "endFrame": 2384860,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 149.07375,
+      "end": 149.1538125,
+      "startFrame": 2385180,
+      "endFrame": 2386461,
+      "timing": "aligned"
+    },
+    {
+      "text": "business's",
+      "start": 149.193875,
+      "end": 149.5741875,
+      "startFrame": 2387102,
+      "endFrame": 2393187,
+      "timing": "aligned"
+    },
+    {
+      "text": "domain.",
+      "start": 149.63425,
+      "end": 149.8545,
+      "startFrame": 2394148,
+      "endFrame": 2397672,
+      "timing": "aligned"
+    },
+    {
+      "text": "In",
+      "start": 150.536,
+      "end": 150.5769375,
+      "startFrame": 2408576,
+      "endFrame": 2409231,
+      "timing": "aligned"
+    },
+    {
+      "text": "your",
+      "start": 150.637,
+      "end": 150.757125,
+      "startFrame": 2410192,
+      "endFrame": 2412114,
+      "timing": "aligned"
+    },
+    {
+      "text": "white",
+      "start": 150.777125,
+      "end": 150.93725,
+      "startFrame": 2412434,
+      "endFrame": 2414996,
+      "timing": "aligned"
+    },
+    {
+      "text": "-labeled",
+      "start": 150.9773125,
+      "end": 151.1575,
+      "startFrame": 2415637,
+      "endFrame": 2418520,
+      "timing": "aligned"
+    },
+    {
+      "text": "portal,",
+      "start": 151.2375625,
+      "end": 151.43775,
+      "startFrame": 2419801,
+      "endFrame": 2423004,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 151.738,
+      "end": 151.8380625,
+      "startFrame": 2427808,
+      "endFrame": 2429409,
+      "timing": "aligned"
+    },
+    {
+      "text": "business",
+      "start": 151.898125,
+      "end": 152.158375,
+      "startFrame": 2430370,
+      "endFrame": 2434534,
+      "timing": "aligned"
+    },
+    {
+      "text": "owner",
+      "start": 152.2184375,
+      "end": 152.398625,
+      "startFrame": 2435495,
+      "endFrame": 2438378,
+      "timing": "aligned"
+    },
+    {
+      "text": "will",
+      "start": 152.438625,
+      "end": 152.57875,
+      "startFrame": 2439018,
+      "endFrame": 2441260,
+      "timing": "aligned"
+    },
+    {
+      "text": "be",
+      "start": 152.6188125,
+      "end": 152.6588125,
+      "startFrame": 2441901,
+      "endFrame": 2442541,
+      "timing": "aligned"
+    },
+    {
+      "text": "able",
+      "start": 152.718875,
+      "end": 152.7989375,
+      "startFrame": 2443502,
+      "endFrame": 2444783,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 152.819,
+      "end": 152.8790625,
+      "startFrame": 2445104,
+      "endFrame": 2446065,
+      "timing": "aligned"
+    },
+    {
+      "text": "see",
+      "start": 152.959125,
+      "end": 153.0591875,
+      "startFrame": 2447346,
+      "endFrame": 2448947,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 153.3995,
+      "end": 153.4595625,
+      "startFrame": 2454392,
+      "endFrame": 2455353,
+      "timing": "aligned"
+    },
+    {
+      "text": "exact",
+      "start": 153.519625,
+      "end": 153.8399375,
+      "startFrame": 2456314,
+      "endFrame": 2461439,
+      "timing": "aligned"
+    },
+    {
+      "text": "DNS",
+      "start": 154.0200625,
+      "end": 154.340375,
+      "startFrame": 2464321,
+      "endFrame": 2469446,
+      "timing": "aligned"
+    },
+    {
+      "text": "records",
+      "start": 154.4204375,
+      "end": 154.76075,
+      "startFrame": 2470727,
+      "endFrame": 2476172,
+      "timing": "aligned"
+    },
+    {
+      "text": "that",
+      "start": 154.8608125,
+      "end": 154.9409375,
+      "startFrame": 2477773,
+      "endFrame": 2479055,
+      "timing": "aligned"
+    },
+    {
+      "text": "need",
+      "start": 155.0009375,
+      "end": 155.141125,
+      "startFrame": 2480015,
+      "endFrame": 2482258,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 155.161125,
+      "end": 155.2211875,
+      "startFrame": 2482578,
+      "endFrame": 2483539,
+      "timing": "aligned"
+    },
+    {
+      "text": "be",
+      "start": 155.2611875,
+      "end": 155.30125,
+      "startFrame": 2484179,
+      "endFrame": 2484820,
+      "timing": "aligned"
+    },
+    {
+      "text": "updated.",
+      "start": 155.32125,
+      "end": 155.6415625,
+      "startFrame": 2485140,
+      "endFrame": 2490265,
+      "timing": "aligned"
+    },
+    {
+      "text": "Within",
+      "start": 156.102,
+      "end": 156.3221875,
+      "startFrame": 2497632,
+      "endFrame": 2501155,
+      "timing": "aligned"
+    },
+    {
+      "text": "minutes,",
+      "start": 156.38225,
+      "end": 156.6625,
+      "startFrame": 2502116,
+      "endFrame": 2506600,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 157.1829375,
+      "end": 157.243,
+      "startFrame": 2514927,
+      "endFrame": 2515888,
+      "timing": "aligned"
+    },
+    {
+      "text": "website",
+      "start": 157.3030625,
+      "end": 157.6033125,
+      "startFrame": 2516849,
+      "endFrame": 2521653,
+      "timing": "aligned"
+    },
+    {
+      "text": "should",
+      "start": 157.623375,
+      "end": 157.7434375,
+      "startFrame": 2521974,
+      "endFrame": 2523895,
+      "timing": "aligned"
+    },
+    {
+      "text": "be",
+      "start": 157.7635,
+      "end": 157.8435625,
+      "startFrame": 2524216,
+      "endFrame": 2525497,
+      "timing": "aligned"
+    },
+    {
+      "text": "live,",
+      "start": 157.8835625,
+      "end": 158.0236875,
+      "startFrame": 2526137,
+      "endFrame": 2528379,
+      "timing": "aligned"
+    },
+    {
+      "text": "and",
+      "start": 158.7844375,
+      "end": 158.8444375,
+      "startFrame": 2540551,
+      "endFrame": 2541511,
+      "timing": "aligned"
+    },
+    {
+      "text": "if",
+      "start": 158.8845,
+      "end": 158.9245625,
+      "startFrame": 2542152,
+      "endFrame": 2542793,
+      "timing": "aligned"
+    },
+    {
+      "text": "there's",
+      "start": 158.9445625,
+      "end": 159.0846875,
+      "startFrame": 2543113,
+      "endFrame": 2545355,
+      "timing": "aligned"
+    },
+    {
+      "text": "any",
+      "start": 159.1046875,
+      "end": 159.2048125,
+      "startFrame": 2545675,
+      "endFrame": 2547277,
+      "timing": "aligned"
+    },
+    {
+      "text": "issues,",
+      "start": 159.284875,
+      "end": 159.545125,
+      "startFrame": 2548558,
+      "endFrame": 2552722,
+      "timing": "aligned"
+    },
+    {
+      "text": "just",
+      "start": 160.26575,
+      "end": 160.385875,
+      "startFrame": 2564252,
+      "endFrame": 2566174,
+      "timing": "aligned"
+    },
+    {
+      "text": "simply",
+      "start": 160.405875,
+      "end": 160.646125,
+      "startFrame": 2566494,
+      "endFrame": 2570338,
+      "timing": "aligned"
+    },
+    {
+      "text": "have",
+      "start": 160.706125,
+      "end": 160.80625,
+      "startFrame": 2571298,
+      "endFrame": 2572900,
+      "timing": "aligned"
+    },
+    {
+      "text": "your",
+      "start": 160.8463125,
+      "end": 160.966375,
+      "startFrame": 2573541,
+      "endFrame": 2575462,
+      "timing": "aligned"
+    },
+    {
+      "text": "agent",
+      "start": 161.1065,
+      "end": 161.32675,
+      "startFrame": 2577704,
+      "endFrame": 2581228,
+      "timing": "aligned"
+    },
+    {
+      "text": "go",
+      "start": 161.36675,
+      "end": 161.4068125,
+      "startFrame": 2581868,
+      "endFrame": 2582509,
+      "timing": "aligned"
+    },
+    {
+      "text": "investigate.",
+      "start": 161.4468125,
+      "end": 161.9673125,
+      "startFrame": 2583149,
+      "endFrame": 2591477,
+      "timing": "aligned"
+    },
+    {
+      "text": "Once",
+      "start": 162.607875,
+      "end": 162.6879375,
+      "startFrame": 2601726,
+      "endFrame": 2603007,
+      "timing": "aligned"
+    },
+    {
+      "text": "your",
+      "start": 162.728,
+      "end": 162.8280625,
+      "startFrame": 2603648,
+      "endFrame": 2605249,
+      "timing": "aligned"
+    },
+    {
+      "text": "site",
+      "start": 162.848125,
+      "end": 162.9681875,
+      "startFrame": 2605570,
+      "endFrame": 2607491,
+      "timing": "aligned"
+    },
+    {
+      "text": "is",
+      "start": 163.00825,
+      "end": 163.0483125,
+      "startFrame": 2608132,
+      "endFrame": 2608773,
+      "timing": "aligned"
+    },
+    {
+      "text": "live,",
+      "start": 163.1083125,
+      "end": 163.3085,
+      "startFrame": 2609733,
+      "endFrame": 2612936,
+      "timing": "aligned"
+    },
+    {
+      "text": "your",
+      "start": 163.8890625,
+      "end": 164.0291875,
+      "startFrame": 2622225,
+      "endFrame": 2624467,
+      "timing": "aligned"
+    },
+    {
+      "text": "client",
+      "start": 164.0691875,
+      "end": 164.269375,
+      "startFrame": 2625107,
+      "endFrame": 2628310,
+      "timing": "aligned"
+    },
+    {
+      "text": "will",
+      "start": 164.3094375,
+      "end": 164.4295625,
+      "startFrame": 2628951,
+      "endFrame": 2630873,
+      "timing": "aligned"
+    },
+    {
+      "text": "have",
+      "start": 164.4695625,
+      "end": 164.5896875,
+      "startFrame": 2631513,
+      "endFrame": 2633435,
+      "timing": "aligned"
+    },
+    {
+      "text": "access",
+      "start": 164.62975,
+      "end": 164.93,
+      "startFrame": 2634076,
+      "endFrame": 2638880,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 164.95,
+      "end": 165.0300625,
+      "startFrame": 2639200,
+      "endFrame": 2640481,
+      "timing": "aligned"
+    },
+    {
+      "text": "analytics",
+      "start": 165.1301875,
+      "end": 165.590625,
+      "startFrame": 2642083,
+      "endFrame": 2649450,
+      "timing": "aligned"
+    },
+    {
+      "text": "and",
+      "start": 166.011,
+      "end": 166.0910625,
+      "startFrame": 2656176,
+      "endFrame": 2657457,
+      "timing": "aligned"
+    },
+    {
+      "text": "a",
+      "start": 166.1310625,
+      "end": 166.151125,
+      "startFrame": 2658097,
+      "endFrame": 2658418,
+      "timing": "aligned"
+    },
+    {
+      "text": "UI",
+      "start": 166.2711875,
+      "end": 166.5114375,
+      "startFrame": 2660339,
+      "endFrame": 2664183,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 166.7916875,
+      "end": 166.87175,
+      "startFrame": 2668667,
+      "endFrame": 2669948,
+      "timing": "aligned"
+    },
+    {
+      "text": "submit",
+      "start": 166.9118125,
+      "end": 167.1720625,
+      "startFrame": 2670589,
+      "endFrame": 2674753,
+      "timing": "aligned"
+    },
+    {
+      "text": "change",
+      "start": 167.252125,
+      "end": 167.4523125,
+      "startFrame": 2676034,
+      "endFrame": 2679237,
+      "timing": "aligned"
+    },
+    {
+      "text": "requests.",
+      "start": 167.552375,
+      "end": 167.93275,
+      "startFrame": 2680838,
+      "endFrame": 2686924,
+      "timing": "aligned"
+    },
+    {
+      "text": "You",
+      "start": 169.1538125,
+      "end": 169.2339375,
+      "startFrame": 2706461,
+      "endFrame": 2707743,
+      "timing": "aligned"
+    },
+    {
+      "text": "can",
+      "start": 169.2539375,
+      "end": 169.334,
+      "startFrame": 2708063,
+      "endFrame": 2709344,
+      "timing": "aligned"
+    },
+    {
+      "text": "simply",
+      "start": 169.3740625,
+      "end": 169.61425,
+      "startFrame": 2709985,
+      "endFrame": 2713828,
+      "timing": "aligned"
+    },
+    {
+      "text": "instruct",
+      "start": 169.6543125,
+      "end": 169.8545,
+      "startFrame": 2714469,
+      "endFrame": 2717672,
+      "timing": "aligned"
+    },
+    {
+      "text": "your",
+      "start": 169.8745,
+      "end": 169.994625,
+      "startFrame": 2717992,
+      "endFrame": 2719914,
+      "timing": "aligned"
+    },
+    {
+      "text": "agent",
+      "start": 170.054625,
+      "end": 170.294875,
+      "startFrame": 2720874,
+      "endFrame": 2724718,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 170.536,
+      "end": 170.6170625,
+      "startFrame": 2728576,
+      "endFrame": 2729873,
+      "timing": "aligned"
+    },
+    {
+      "text": "go",
+      "start": 170.677125,
+      "end": 170.7371875,
+      "startFrame": 2730834,
+      "endFrame": 2731795,
+      "timing": "aligned"
+    },
+    {
+      "text": "read",
+      "start": 170.8773125,
+      "end": 170.9974375,
+      "startFrame": 2734037,
+      "endFrame": 2735959,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 171.0174375,
+      "end": 171.0975,
+      "startFrame": 2736279,
+      "endFrame": 2737560,
+      "timing": "aligned"
+    },
+    {
+      "text": "change",
+      "start": 171.1175,
+      "end": 171.2976875,
+      "startFrame": 2737880,
+      "endFrame": 2740763,
+      "timing": "aligned"
+    },
+    {
+      "text": "requests,",
+      "start": 171.35775,
+      "end": 171.83825,
+      "startFrame": 2741724,
+      "endFrame": 2749412,
+      "timing": "aligned"
+    },
+    {
+      "text": "make",
+      "start": 172.2986875,
+      "end": 172.41875,
+      "startFrame": 2756779,
+      "endFrame": 2758700,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 172.4388125,
+      "end": 172.5589375,
+      "startFrame": 2759021,
+      "endFrame": 2760943,
+      "timing": "aligned"
+    },
+    {
+      "text": "updates,",
+      "start": 172.5789375,
+      "end": 173.039375,
+      "startFrame": 2761263,
+      "endFrame": 2768630,
+      "timing": "aligned"
+    },
+    {
+      "text": "and",
+      "start": 173.6399375,
+      "end": 173.7200625,
+      "startFrame": 2778239,
+      "endFrame": 2779521,
+      "timing": "aligned"
+    },
+    {
+      "text": "then",
+      "start": 173.7600625,
+      "end": 173.8601875,
+      "startFrame": 2780161,
+      "endFrame": 2781763,
+      "timing": "aligned"
+    },
+    {
+      "text": "deploy",
+      "start": 173.9001875,
+      "end": 174.721,
+      "startFrame": 2782403,
+      "endFrame": 2795536,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 174.7810625,
+      "end": 174.841125,
+      "startFrame": 2796497,
+      "endFrame": 2797458,
+      "timing": "aligned"
+    },
+    {
+      "text": "new",
+      "start": 174.9011875,
+      "end": 174.96125,
+      "startFrame": 2798419,
+      "endFrame": 2799380,
+      "timing": "aligned"
+    },
+    {
+      "text": "version",
+      "start": 175.0613125,
+      "end": 175.2815625,
+      "startFrame": 2800981,
+      "endFrame": 2804505,
+      "timing": "aligned"
+    },
+    {
+      "text": "of",
+      "start": 175.341625,
+      "end": 175.4016875,
+      "startFrame": 2805466,
+      "endFrame": 2806427,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 175.52175,
+      "end": 175.6619375,
+      "startFrame": 2808348,
+      "endFrame": 2810591,
+      "timing": "aligned"
+    },
+    {
+      "text": "website.",
+      "start": 175.742,
+      "end": 175.9421875,
+      "startFrame": 2811872,
+      "endFrame": 2815075,
+      "timing": "aligned"
+    },
+    {
+      "text": "Everything",
+      "start": 176.662875,
+      "end": 176.9831875,
+      "startFrame": 2826606,
+      "endFrame": 2831731,
+      "timing": "aligned"
+    },
+    {
+      "text": "that",
+      "start": 177.02325,
+      "end": 177.1033125,
+      "startFrame": 2832372,
+      "endFrame": 2833653,
+      "timing": "aligned"
+    },
+    {
+      "text": "you",
+      "start": 177.163375,
+      "end": 177.2234375,
+      "startFrame": 2834614,
+      "endFrame": 2835575,
+      "timing": "aligned"
+    },
+    {
+      "text": "have",
+      "start": 177.3435,
+      "end": 177.463625,
+      "startFrame": 2837496,
+      "endFrame": 2839418,
+      "timing": "aligned"
+    },
+    {
+      "text": "access",
+      "start": 177.4836875,
+      "end": 177.703875,
+      "startFrame": 2839739,
+      "endFrame": 2843262,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 177.804,
+      "end": 177.9040625,
+      "startFrame": 2844864,
+      "endFrame": 2846465,
+      "timing": "aligned"
+    },
+    {
+      "text": "in",
+      "start": 178.5646875,
+      "end": 178.60475,
+      "startFrame": 2857035,
+      "endFrame": 2857676,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 178.6448125,
+      "end": 178.7048125,
+      "startFrame": 2858317,
+      "endFrame": 2859277,
+      "timing": "aligned"
+    },
+    {
+      "text": "agency",
+      "start": 178.744875,
+      "end": 178.9650625,
+      "startFrame": 2859918,
+      "endFrame": 2863441,
+      "timing": "aligned"
+    },
+    {
+      "text": "dashboard,",
+      "start": 178.985125,
+      "end": 179.3254375,
+      "startFrame": 2863762,
+      "endFrame": 2869207,
+      "timing": "aligned"
+    },
+    {
+      "text": "your",
+      "start": 180.046125,
+      "end": 180.14625,
+      "startFrame": 2880738,
+      "endFrame": 2882340,
+      "timing": "aligned"
+    },
+    {
+      "text": "agent",
+      "start": 180.266375,
+      "end": 180.4865625,
+      "startFrame": 2884262,
+      "endFrame": 2887785,
+      "timing": "aligned"
+    },
+    {
+      "text": "has",
+      "start": 180.5455,
+      "end": 180.6255625,
+      "startFrame": 2888728,
+      "endFrame": 2890009,
+      "timing": "aligned"
+    },
+    {
+      "text": "access",
+      "start": 180.685625,
+      "end": 180.9859375,
+      "startFrame": 2890970,
+      "endFrame": 2895775,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 181.0059375,
+      "end": 181.106,
+      "startFrame": 2896095,
+      "endFrame": 2897696,
+      "timing": "aligned"
+    },
+    {
+      "text": "with",
+      "start": 181.5664375,
+      "end": 181.6865625,
+      "startFrame": 2905063,
+      "endFrame": 2906985,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 181.84675,
+      "end": 181.9068125,
+      "startFrame": 2909548,
+      "endFrame": 2910509,
+      "timing": "aligned"
+    },
+    {
+      "text": "MCP",
+      "start": 181.9468125,
+      "end": 182.026875,
+      "startFrame": 2911149,
+      "endFrame": 2912430,
+      "timing": "aligned"
+    },
+    {
+      "text": "server.",
+      "start": 182.1670625,
+      "end": 182.4273125,
+      "startFrame": 2914673,
+      "endFrame": 2918837,
+      "timing": "aligned"
+    },
+    {
+      "text": "And",
+      "start": 183.2480625,
+      "end": 183.308125,
+      "startFrame": 2931969,
+      "endFrame": 2932930,
+      "timing": "aligned"
+    },
+    {
+      "text": "because",
+      "start": 183.328125,
+      "end": 183.6084375,
+      "startFrame": 2933250,
+      "endFrame": 2937735,
+      "timing": "aligned"
+    },
+    {
+      "text": "this",
+      "start": 183.6284375,
+      "end": 183.7685625,
+      "startFrame": 2938055,
+      "endFrame": 2940297,
+      "timing": "aligned"
+    },
+    {
+      "text": "is",
+      "start": 183.808625,
+      "end": 183.8686875,
+      "startFrame": 2940938,
+      "endFrame": 2941899,
+      "timing": "aligned"
+    },
+    {
+      "text": "a",
+      "start": 183.9286875,
+      "end": 183.94875,
+      "startFrame": 2942859,
+      "endFrame": 2943180,
+      "timing": "aligned"
+    },
+    {
+      "text": "bring",
+      "start": 184.0088125,
+      "end": 184.1489375,
+      "startFrame": 2944141,
+      "endFrame": 2946383,
+      "timing": "aligned"
+    },
+    {
+      "text": "your",
+      "start": 184.209,
+      "end": 184.329125,
+      "startFrame": 2947344,
+      "endFrame": 2949266,
+      "timing": "aligned"
+    },
+    {
+      "text": "own",
+      "start": 184.349125,
+      "end": 184.4091875,
+      "startFrame": 2949586,
+      "endFrame": 2950547,
+      "timing": "aligned"
+    },
+    {
+      "text": "agent",
+      "start": 184.4291875,
+      "end": 184.649375,
+      "startFrame": 2950867,
+      "endFrame": 2954390,
+      "timing": "aligned"
+    },
+    {
+      "text": "platform,",
+      "start": 184.6894375,
+      "end": 184.98975,
+      "startFrame": 2955031,
+      "endFrame": 2959836,
+      "timing": "aligned"
+    },
+    {
+      "text": "you",
+      "start": 185.5903125,
+      "end": 185.670375,
+      "startFrame": 2969445,
+      "endFrame": 2970726,
+      "timing": "aligned"
+    },
+    {
+      "text": "can",
+      "start": 185.7104375,
+      "end": 185.7905,
+      "startFrame": 2971367,
+      "endFrame": 2972648,
+      "timing": "aligned"
+    },
+    {
+      "text": "leverage",
+      "start": 185.8505625,
+      "end": 186.09075,
+      "startFrame": 2973609,
+      "endFrame": 2977452,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 186.1108125,
+      "end": 186.170875,
+      "startFrame": 2977773,
+      "endFrame": 2978734,
+      "timing": "aligned"
+    },
+    {
+      "text": "most",
+      "start": 186.2509375,
+      "end": 186.3710625,
+      "startFrame": 2980015,
+      "endFrame": 2981937,
+      "timing": "aligned"
+    },
+    {
+      "text": "advanced",
+      "start": 186.4911875,
+      "end": 186.8315,
+      "startFrame": 2983859,
+      "endFrame": 2989304,
+      "timing": "aligned"
+    },
+    {
+      "text": "capabilities",
+      "start": 186.8715,
+      "end": 187.4520625,
+      "startFrame": 2989944,
+      "endFrame": 2999233,
+      "timing": "aligned"
+    },
+    {
+      "text": "of",
+      "start": 187.492125,
+      "end": 187.532125,
+      "startFrame": 2999874,
+      "endFrame": 3000514,
+      "timing": "aligned"
+    },
+    {
+      "text": "your",
+      "start": 187.5921875,
+      "end": 187.6723125,
+      "startFrame": 3001475,
+      "endFrame": 3002757,
+      "timing": "aligned"
+    },
+    {
+      "text": "agent",
+      "start": 187.752375,
+      "end": 187.9725625,
+      "startFrame": 3004038,
+      "endFrame": 3007561,
+      "timing": "aligned"
+    },
+    {
+      "text": "while",
+      "start": 188.4730625,
+      "end": 188.6131875,
+      "startFrame": 3015569,
+      "endFrame": 3017811,
+      "timing": "aligned"
+    },
+    {
+      "text": "getting",
+      "start": 188.67325,
+      "end": 188.8734375,
+      "startFrame": 3018772,
+      "endFrame": 3021975,
+      "timing": "aligned"
+    },
+    {
+      "text": "all",
+      "start": 189.053625,
+      "end": 189.1536875,
+      "startFrame": 3024858,
+      "endFrame": 3026459,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 189.23375,
+      "end": 189.313875,
+      "startFrame": 3027740,
+      "endFrame": 3029022,
+      "timing": "aligned"
+    },
+    {
+      "text": "advantages",
+      "start": 189.353875,
+      "end": 189.9144375,
+      "startFrame": 3029662,
+      "endFrame": 3038631,
+      "timing": "aligned"
+    },
+    {
+      "text": "of",
+      "start": 190.27475,
+      "end": 190.3148125,
+      "startFrame": 3044396,
+      "endFrame": 3045037,
+      "timing": "aligned"
+    },
+    {
+      "text": "a",
+      "start": 190.3548125,
+      "end": 190.374875,
+      "startFrame": 3045677,
+      "endFrame": 3045998,
+      "timing": "aligned"
+    },
+    {
+      "text": "managed",
+      "start": 190.394875,
+      "end": 190.697,
+      "startFrame": 3046318,
+      "endFrame": 3051152,
+      "timing": "aligned"
+    },
+    {
+      "text": "website",
+      "start": 190.7370625,
+      "end": 191.097375,
+      "startFrame": 3051793,
+      "endFrame": 3057558,
+      "timing": "aligned"
+    },
+    {
+      "text": "platform.",
+      "start": 191.1374375,
+      "end": 191.4176875,
+      "startFrame": 3058199,
+      "endFrame": 3062683,
+      "timing": "aligned"
+    },
+    {
+      "text": "You",
+      "start": 191.9981875,
+      "end": 192.07825,
+      "startFrame": 3071971,
+      "endFrame": 3073252,
+      "timing": "aligned"
+    },
+    {
+      "text": "can",
+      "start": 192.0983125,
+      "end": 192.178375,
+      "startFrame": 3073573,
+      "endFrame": 3074854,
+      "timing": "aligned"
+    },
+    {
+      "text": "build",
+      "start": 192.198375,
+      "end": 192.3385,
+      "startFrame": 3075174,
+      "endFrame": 3077416,
+      "timing": "aligned"
+    },
+    {
+      "text": "skills",
+      "start": 192.438625,
+      "end": 192.879,
+      "startFrame": 3079018,
+      "endFrame": 3086064,
+      "timing": "aligned"
+    },
+    {
+      "text": "for",
+      "start": 193.2193125,
+      "end": 193.319375,
+      "startFrame": 3091509,
+      "endFrame": 3093110,
+      "timing": "aligned"
+    },
+    {
+      "text": "crafting",
+      "start": 193.3594375,
+      "end": 193.71975,
+      "startFrame": 3093751,
+      "endFrame": 3099516,
+      "timing": "aligned"
+    },
+    {
+      "text": "niche",
+      "start": 193.819875,
+      "end": 194.080125,
+      "startFrame": 3101118,
+      "endFrame": 3105282,
+      "timing": "aligned"
+    },
+    {
+      "text": "specific",
+      "start": 194.26025,
+      "end": 194.640625,
+      "startFrame": 3108164,
+      "endFrame": 3114250,
+      "timing": "aligned"
+    },
+    {
+      "text": "websites.",
+      "start": 194.7006875,
+      "end": 195.1610625,
+      "startFrame": 3115211,
+      "endFrame": 3122577,
+      "timing": "aligned"
+    },
+    {
+      "text": "Your",
+      "start": 195.8016875,
+      "end": 196.0018125,
+      "startFrame": 3132827,
+      "endFrame": 3136029,
+      "timing": "aligned"
+    },
+    {
+      "text": "agent",
+      "start": 196.041875,
+      "end": 196.2220625,
+      "startFrame": 3136670,
+      "endFrame": 3139553,
+      "timing": "aligned"
+    },
+    {
+      "text": "can",
+      "start": 196.2620625,
+      "end": 196.322125,
+      "startFrame": 3140193,
+      "endFrame": 3141154,
+      "timing": "aligned"
+    },
+    {
+      "text": "follow",
+      "start": 196.3621875,
+      "end": 196.602375,
+      "startFrame": 3141795,
+      "endFrame": 3145638,
+      "timing": "aligned"
+    },
+    {
+      "text": "these",
+      "start": 196.6424375,
+      "end": 196.7625625,
+      "startFrame": 3146279,
+      "endFrame": 3148201,
+      "timing": "aligned"
+    },
+    {
+      "text": "skills",
+      "start": 196.8025625,
+      "end": 197.122875,
+      "startFrame": 3148841,
+      "endFrame": 3153966,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 197.443125,
+      "end": 197.52325,
+      "startFrame": 3159090,
+      "endFrame": 3160372,
+      "timing": "aligned"
+    },
+    {
+      "text": "repeatedly",
+      "start": 197.6033125,
+      "end": 198.2038125,
+      "startFrame": 3161653,
+      "endFrame": 3171261,
+      "timing": "aligned"
+    },
+    {
+      "text": "build",
+      "start": 198.3239375,
+      "end": 198.524125,
+      "startFrame": 3173183,
+      "endFrame": 3176386,
+      "timing": "aligned"
+    },
+    {
+      "text": "out",
+      "start": 198.68425,
+      "end": 198.8244375,
+      "startFrame": 3178948,
+      "endFrame": 3181191,
+      "timing": "aligned"
+    },
+    {
+      "text": "websites",
+      "start": 199.364875,
+      "end": 199.8453125,
+      "startFrame": 3189838,
+      "endFrame": 3197525,
+      "timing": "aligned"
+    },
+    {
+      "text": "within",
+      "start": 200.0455,
+      "end": 200.28575,
+      "startFrame": 3200728,
+      "endFrame": 3204572,
+      "timing": "aligned"
+    },
+    {
+      "text": "a",
+      "start": 200.30575,
+      "end": 200.32575,
+      "startFrame": 3204892,
+      "endFrame": 3205212,
+      "timing": "aligned"
+    },
+    {
+      "text": "specific",
+      "start": 200.3658125,
+      "end": 200.7661875,
+      "startFrame": 3205853,
+      "endFrame": 3212259,
+      "timing": "aligned"
+    },
+    {
+      "text": "structure",
+      "start": 200.82625,
+      "end": 201.2065625,
+      "startFrame": 3213220,
+      "endFrame": 3219305,
+      "timing": "aligned"
+    },
+    {
+      "text": "for",
+      "start": 201.707,
+      "end": 201.7670625,
+      "startFrame": 3227312,
+      "endFrame": 3228273,
+      "timing": "aligned"
+    },
+    {
+      "text": "whatever",
+      "start": 201.787125,
+      "end": 202.0473125,
+      "startFrame": 3228594,
+      "endFrame": 3232757,
+      "timing": "aligned"
+    },
+    {
+      "text": "type",
+      "start": 202.107375,
+      "end": 202.2275,
+      "startFrame": 3233718,
+      "endFrame": 3235640,
+      "timing": "aligned"
+    },
+    {
+      "text": "of",
+      "start": 202.2875625,
+      "end": 202.3275625,
+      "startFrame": 3236601,
+      "endFrame": 3237241,
+      "timing": "aligned"
+    },
+    {
+      "text": "business",
+      "start": 202.367625,
+      "end": 202.6879375,
+      "startFrame": 3237882,
+      "endFrame": 3243007,
+      "timing": "aligned"
+    },
+    {
+      "text": "you're",
+      "start": 202.7279375,
+      "end": 202.8680625,
+      "startFrame": 3243647,
+      "endFrame": 3245889,
+      "timing": "aligned"
+    },
+    {
+      "text": "working",
+      "start": 202.888125,
+      "end": 203.168375,
+      "startFrame": 3246210,
+      "endFrame": 3250694,
+      "timing": "aligned"
+    },
+    {
+      "text": "with.",
+      "start": 203.188375,
+      "end": 203.3085,
+      "startFrame": 3251014,
+      "endFrame": 3252936,
+      "timing": "aligned"
+    },
+    {
+      "text": "You",
+      "start": 204.0691875,
+      "end": 204.14925,
+      "startFrame": 3265107,
+      "endFrame": 3266388,
+      "timing": "aligned"
+    },
+    {
+      "text": "can",
+      "start": 204.1893125,
+      "end": 204.269375,
+      "startFrame": 3267029,
+      "endFrame": 3268310,
+      "timing": "aligned"
+    },
+    {
+      "text": "create",
+      "start": 204.309375,
+      "end": 204.5095625,
+      "startFrame": 3268950,
+      "endFrame": 3272153,
+      "timing": "aligned"
+    },
+    {
+      "text": "schedules",
+      "start": 204.549625,
+      "end": 205.01,
+      "startFrame": 3272794,
+      "endFrame": 3280160,
+      "timing": "aligned"
+    },
+    {
+      "text": "that",
+      "start": 205.0700625,
+      "end": 205.1701875,
+      "startFrame": 3281121,
+      "endFrame": 3282723,
+      "timing": "aligned"
+    },
+    {
+      "text": "periodically",
+      "start": 205.23025,
+      "end": 205.83075,
+      "startFrame": 3283684,
+      "endFrame": 3293292,
+      "timing": "aligned"
+    },
+    {
+      "text": "run",
+      "start": 205.930875,
+      "end": 206.071,
+      "startFrame": 3294894,
+      "endFrame": 3297136,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 206.771625,
+      "end": 206.8516875,
+      "startFrame": 3308346,
+      "endFrame": 3309627,
+      "timing": "aligned"
+    },
+    {
+      "text": "find",
+      "start": 206.91175,
+      "end": 207.0919375,
+      "startFrame": 3310588,
+      "endFrame": 3313471,
+      "timing": "aligned"
+    },
+    {
+      "text": "problems,",
+      "start": 207.152,
+      "end": 207.572375,
+      "startFrame": 3314432,
+      "endFrame": 3321158,
+      "timing": "aligned"
+    },
+    {
+      "text": "address",
+      "start": 208.273,
+      "end": 208.5131875,
+      "startFrame": 3332368,
+      "endFrame": 3336211,
+      "timing": "aligned"
+    },
+    {
+      "text": "issues,",
+      "start": 208.5933125,
+      "end": 208.9135625,
+      "startFrame": 3337493,
+      "endFrame": 3342617,
+      "timing": "aligned"
+    },
+    {
+      "text": "and",
+      "start": 209.63425,
+      "end": 209.6943125,
+      "startFrame": 3354148,
+      "endFrame": 3355109,
+      "timing": "aligned"
+    },
+    {
+      "text": "fulfill",
+      "start": 209.7143125,
+      "end": 209.9945625,
+      "startFrame": 3355429,
+      "endFrame": 3359913,
+      "timing": "aligned"
+    },
+    {
+      "text": "change",
+      "start": 210.074625,
+      "end": 210.2748125,
+      "startFrame": 3361194,
+      "endFrame": 3364397,
+      "timing": "aligned"
+    },
+    {
+      "text": "requests.",
+      "start": 210.334875,
+      "end": 210.7170625,
+      "startFrame": 3365358,
+      "endFrame": 3371473,
+      "timing": "aligned"
+    },
+    {
+      "text": "You",
+      "start": 212.5386875,
+      "end": 212.6388125,
+      "startFrame": 3400619,
+      "endFrame": 3402221,
+      "timing": "aligned"
+    },
+    {
+      "text": "can",
+      "start": 212.6588125,
+      "end": 212.718875,
+      "startFrame": 3402541,
+      "endFrame": 3403502,
+      "timing": "aligned"
+    },
+    {
+      "text": "even",
+      "start": 212.7789375,
+      "end": 212.9390625,
+      "startFrame": 3404463,
+      "endFrame": 3407025,
+      "timing": "aligned"
+    },
+    {
+      "text": "create",
+      "start": 212.999125,
+      "end": 213.1993125,
+      "startFrame": 3407986,
+      "endFrame": 3411189,
+      "timing": "aligned"
+    },
+    {
+      "text": "schedules",
+      "start": 213.259375,
+      "end": 213.69975,
+      "startFrame": 3412150,
+      "endFrame": 3419196,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 214.3003125,
+      "end": 214.360375,
+      "startFrame": 3428805,
+      "endFrame": 3429766,
+      "timing": "aligned"
+    },
+    {
+      "text": "go",
+      "start": 214.420375,
+      "end": 214.4804375,
+      "startFrame": 3430726,
+      "endFrame": 3431687,
+      "timing": "aligned"
+    },
+    {
+      "text": "analyze",
+      "start": 214.5805625,
+      "end": 214.8808125,
+      "startFrame": 3433289,
+      "endFrame": 3438093,
+      "timing": "aligned"
+    },
+    {
+      "text": "analytics,",
+      "start": 214.960875,
+      "end": 215.4213125,
+      "startFrame": 3439374,
+      "endFrame": 3446741,
+      "timing": "aligned"
+    },
+    {
+      "text": "view",
+      "start": 215.92175,
+      "end": 216.041875,
+      "startFrame": 3454748,
+      "endFrame": 3456670,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 216.1019375,
+      "end": 216.162,
+      "startFrame": 3457631,
+      "endFrame": 3458592,
+      "timing": "aligned"
+    },
+    {
+      "text": "change",
+      "start": 216.202,
+      "end": 216.4021875,
+      "startFrame": 3459232,
+      "endFrame": 3462435,
+      "timing": "aligned"
+    },
+    {
+      "text": "requests",
+      "start": 216.44225,
+      "end": 216.7625625,
+      "startFrame": 3463076,
+      "endFrame": 3468201,
+      "timing": "aligned"
+    },
+    {
+      "text": "that",
+      "start": 216.8225625,
+      "end": 216.9026875,
+      "startFrame": 3469161,
+      "endFrame": 3470443,
+      "timing": "aligned"
+    },
+    {
+      "text": "have",
+      "start": 216.9426875,
+      "end": 217.0428125,
+      "startFrame": 3471083,
+      "endFrame": 3472685,
+      "timing": "aligned"
+    },
+    {
+      "text": "been",
+      "start": 217.0828125,
+      "end": 217.1829375,
+      "startFrame": 3473325,
+      "endFrame": 3474927,
+      "timing": "aligned"
+    },
+    {
+      "text": "fulfilled",
+      "start": 217.2229375,
+      "end": 217.54325,
+      "startFrame": 3475567,
+      "endFrame": 3480692,
+      "timing": "aligned"
+    },
+    {
+      "text": "in",
+      "start": 217.56325,
+      "end": 217.6033125,
+      "startFrame": 3481012,
+      "endFrame": 3481653,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 217.6233125,
+      "end": 217.683375,
+      "startFrame": 3481973,
+      "endFrame": 3482934,
+      "timing": "aligned"
+    },
+    {
+      "text": "last",
+      "start": 217.7634375,
+      "end": 217.9035625,
+      "startFrame": 3484215,
+      "endFrame": 3486457,
+      "timing": "aligned"
+    },
+    {
+      "text": "month,",
+      "start": 218.0236875,
+      "end": 218.2038125,
+      "startFrame": 3488379,
+      "endFrame": 3491261,
+      "timing": "aligned"
+    },
+    {
+      "text": "and",
+      "start": 218.8444375,
+      "end": 218.9045,
+      "startFrame": 3501511,
+      "endFrame": 3502472,
+      "timing": "aligned"
+    },
+    {
+      "text": "draft",
+      "start": 218.9245,
+      "end": 219.1446875,
+      "startFrame": 3502792,
+      "endFrame": 3506315,
+      "timing": "aligned"
+    },
+    {
+      "text": "emails",
+      "start": 219.324875,
+      "end": 219.6851875,
+      "startFrame": 3509198,
+      "endFrame": 3514963,
+      "timing": "aligned"
+    },
+    {
+      "text": "for",
+      "start": 220.2056875,
+      "end": 220.28575,
+      "startFrame": 3523291,
+      "endFrame": 3524572,
+      "timing": "aligned"
+    },
+    {
+      "text": "progress",
+      "start": 220.3658125,
+      "end": 220.706125,
+      "startFrame": 3525853,
+      "endFrame": 3531298,
+      "timing": "aligned"
+    },
+    {
+      "text": "updates",
+      "start": 220.746125,
+      "end": 221.1065,
+      "startFrame": 3531938,
+      "endFrame": 3537704,
+      "timing": "aligned"
+    },
+    {
+      "text": "that",
+      "start": 221.286625,
+      "end": 221.36675,
+      "startFrame": 3540586,
+      "endFrame": 3541868,
+      "timing": "aligned"
+    },
+    {
+      "text": "you",
+      "start": 221.40675,
+      "end": 221.4868125,
+      "startFrame": 3542508,
+      "endFrame": 3543789,
+      "timing": "aligned"
+    },
+    {
+      "text": "can",
+      "start": 221.526875,
+      "end": 221.6269375,
+      "startFrame": 3544430,
+      "endFrame": 3546031,
+      "timing": "aligned"
+    },
+    {
+      "text": "send",
+      "start": 221.687,
+      "end": 221.847125,
+      "startFrame": 3546992,
+      "endFrame": 3549554,
+      "timing": "aligned"
+    },
+    {
+      "text": "over",
+      "start": 221.92725,
+      "end": 222.067375,
+      "startFrame": 3550836,
+      "endFrame": 3553078,
+      "timing": "aligned"
+    },
+    {
+      "text": "to",
+      "start": 222.1474375,
+      "end": 222.2075,
+      "startFrame": 3554359,
+      "endFrame": 3555320,
+      "timing": "aligned"
+    },
+    {
+      "text": "your",
+      "start": 222.2675625,
+      "end": 222.387625,
+      "startFrame": 3556281,
+      "endFrame": 3558202,
+      "timing": "aligned"
+    },
+    {
+      "text": "clients.",
+      "start": 222.4476875,
+      "end": 222.788,
+      "startFrame": 3559163,
+      "endFrame": 3564608,
+      "timing": "aligned"
+    },
+    {
+      "text": "With",
+      "start": 223.3285,
+      "end": 223.448625,
+      "startFrame": 3573256,
+      "endFrame": 3575178,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 223.488625,
+      "end": 223.5486875,
+      "startFrame": 3575818,
+      "endFrame": 3576779,
+      "timing": "aligned"
+    },
+    {
+      "text": "combination",
+      "start": 223.58875,
+      "end": 224.12925,
+      "startFrame": 3577420,
+      "endFrame": 3586068,
+      "timing": "aligned"
+    },
+    {
+      "text": "of",
+      "start": 224.5095625,
+      "end": 224.549625,
+      "startFrame": 3592153,
+      "endFrame": 3592794,
+      "timing": "aligned"
+    },
+    {
+      "text": "agent",
+      "start": 224.6296875,
+      "end": 224.849875,
+      "startFrame": 3594075,
+      "endFrame": 3597598,
+      "timing": "aligned"
+    },
+    {
+      "text": "skills,",
+      "start": 224.9099375,
+      "end": 225.25025,
+      "startFrame": 3598559,
+      "endFrame": 3604004,
+      "timing": "aligned"
+    },
+    {
+      "text": "schedules,",
+      "start": 225.690625,
+      "end": 226.1710625,
+      "startFrame": 3611050,
+      "endFrame": 3618737,
+      "timing": "aligned"
+    },
+    {
+      "text": "and",
+      "start": 226.6515,
+      "end": 226.731625,
+      "startFrame": 3626424,
+      "endFrame": 3627706,
+      "timing": "aligned"
+    },
+    {
+      "text": "RMCP",
+      "start": 226.8516875,
+      "end": 227.172,
+      "startFrame": 3629627,
+      "endFrame": 3634752,
+      "timing": "aligned"
+    },
+    {
+      "text": "server,",
+      "start": 227.292125,
+      "end": 227.612375,
+      "startFrame": 3636674,
+      "endFrame": 3641798,
+      "timing": "aligned"
+    },
+    {
+      "text": "you",
+      "start": 228.0528125,
+      "end": 228.132875,
+      "startFrame": 3648845,
+      "endFrame": 3650126,
+      "timing": "aligned"
+    },
+    {
+      "text": "can",
+      "start": 228.1729375,
+      "end": 228.273,
+      "startFrame": 3650767,
+      "endFrame": 3652368,
+      "timing": "aligned"
+    },
+    {
+      "text": "truly",
+      "start": 228.3530625,
+      "end": 228.6333125,
+      "startFrame": 3653649,
+      "endFrame": 3658133,
+      "timing": "aligned"
+    },
+    {
+      "text": "build",
+      "start": 228.693375,
+      "end": 228.8735625,
+      "startFrame": 3659094,
+      "endFrame": 3661977,
+      "timing": "aligned"
+    },
+    {
+      "text": "out",
+      "start": 228.993625,
+      "end": 229.09375,
+      "startFrame": 3663898,
+      "endFrame": 3665500,
+      "timing": "aligned"
+    },
+    {
+      "text": "advanced",
+      "start": 229.3339375,
+      "end": 229.6943125,
+      "startFrame": 3669343,
+      "endFrame": 3675109,
+      "timing": "aligned"
+    },
+    {
+      "text": "service",
+      "start": 229.7343125,
+      "end": 229.9945625,
+      "startFrame": 3675749,
+      "endFrame": 3679913,
+      "timing": "aligned"
+    },
+    {
+      "text": "offerings",
+      "start": 230.074625,
+      "end": 230.5550625,
+      "startFrame": 3681194,
+      "endFrame": 3688881,
+      "timing": "aligned"
+    },
+    {
+      "text": "that",
+      "start": 231.176875,
+      "end": 231.2769375,
+      "startFrame": 3698830,
+      "endFrame": 3700431,
+      "timing": "aligned"
+    },
+    {
+      "text": "are",
+      "start": 231.3369375,
+      "end": 231.397,
+      "startFrame": 3701391,
+      "endFrame": 3702352,
+      "timing": "aligned"
+    },
+    {
+      "text": "essentially",
+      "start": 231.477,
+      "end": 231.85725,
+      "startFrame": 3703632,
+      "endFrame": 3709716,
+      "timing": "aligned"
+    },
+    {
+      "text": "run",
+      "start": 231.89725,
+      "end": 232.0173125,
+      "startFrame": 3710356,
+      "endFrame": 3712277,
+      "timing": "aligned"
+    },
+    {
+      "text": "on",
+      "start": 232.077375,
+      "end": 232.117375,
+      "startFrame": 3713238,
+      "endFrame": 3713878,
+      "timing": "aligned"
+    },
+    {
+      "text": "autopilot.",
+      "start": 232.2174375,
+      "end": 232.6976875,
+      "startFrame": 3715479,
+      "endFrame": 3723163,
+      "timing": "aligned"
+    },
+    {
+      "text": "At",
+      "start": 233.1779375,
+      "end": 233.238,
+      "startFrame": 3730847,
+      "endFrame": 3731808,
+      "timing": "aligned"
+    },
+    {
+      "text": "this",
+      "start": 233.258,
+      "end": 233.3780625,
+      "startFrame": 3732128,
+      "endFrame": 3734049,
+      "timing": "aligned"
+    },
+    {
+      "text": "point",
+      "start": 233.4180625,
+      "end": 233.558125,
+      "startFrame": 3734689,
+      "endFrame": 3736930,
+      "timing": "aligned"
+    },
+    {
+      "text": "in",
+      "start": 233.5781875,
+      "end": 233.6181875,
+      "startFrame": 3737251,
+      "endFrame": 3737891,
+      "timing": "aligned"
+    },
+    {
+      "text": "time,",
+      "start": 233.6581875,
+      "end": 233.8183125,
+      "startFrame": 3738531,
+      "endFrame": 3741093,
+      "timing": "aligned"
+    },
+    {
+      "text": "the",
+      "start": 234.1585,
+      "end": 234.2385,
+      "startFrame": 3746536,
+      "endFrame": 3747816,
+      "timing": "aligned"
+    },
+    {
+      "text": "limiting",
+      "start": 234.2985625,
+      "end": 234.5986875,
+      "startFrame": 3748777,
+      "endFrame": 3753579,
+      "timing": "aligned"
+    },
+    {
+      "text": "factor",
+      "start": 234.65875,
+      "end": 235.0189375,
+      "startFrame": 3754540,
+      "endFrame": 3760303,
+      "timing": "aligned"
+    },
+    {
+      "text": "for",
+      "start": 235.2990625,
+      "end": 235.379125,
+      "startFrame": 3764785,
+      "endFrame": 3766066,
+      "timing": "aligned"
+    },
+    {
+      "text": "your",
+      "start": 235.399125,
+      "end": 235.4991875,
+      "startFrame": 3766386,
+      "endFrame": 3767987,
+      "timing": "aligned"
+    },
+    {
+      "text": "agency",
+      "start": 235.53925,
+      "end": 235.859375,
+      "startFrame": 3768628,
+      "endFrame": 3773750,
+      "timing": "aligned"
+    },
+    {
+      "text": "is",
+      "start": 235.9594375,
+      "end": 236.0195,
+      "startFrame": 3775351,
+      "endFrame": 3776312,
+      "timing": "aligned"
+    },
+    {
+      "text": "no",
+      "start": 236.0795,
+      "end": 236.1795625,
+      "startFrame": 3777272,
+      "endFrame": 3778873,
+      "timing": "aligned"
+    },
+    {
+      "text": "longer",
+      "start": 236.239625,
+      "end": 236.4596875,
+      "startFrame": 3779834,
+      "endFrame": 3783355,
+      "timing": "aligned"
+    },
+    {
+      "text": "technology.",
+      "start": 236.51975,
+      "end": 237,
+      "startFrame": 3784316,
+      "endFrame": 3792000,
+      "timing": "aligned"
+    },
+    {
+      "text": "It",
+      "start": 237.660375,
+      "end": 237.700375,
+      "startFrame": 3802566,
+      "endFrame": 3803206,
+      "timing": "aligned"
+    },
+    {
+      "text": "is",
+      "start": 237.7804375,
+      "end": 237.8204375,
+      "startFrame": 3804487,
+      "endFrame": 3805127,
+      "timing": "aligned"
+    },
+    {
+      "text": "only",
+      "start": 237.8605,
+      "end": 238.0005625,
+      "startFrame": 3805768,
+      "endFrame": 3808009,
+      "timing": "aligned"
+    },
+    {
+      "text": "creativity.",
+      "start": 238.0805625,
+      "end": 238.560875,
+      "startFrame": 3809289,
+      "endFrame": 3816974,
+      "timing": "aligned"
+    },
+    {
+      "text": "So",
+      "start": 239.26125,
+      "end": 239.30125,
+      "startFrame": 3828180,
+      "endFrame": 3828820,
+      "timing": "aligned"
+    },
+    {
+      "text": "with",
+      "start": 239.34125,
+      "end": 239.4413125,
+      "startFrame": 3829460,
+      "endFrame": 3831061,
+      "timing": "aligned"
+    },
+    {
+      "text": "that",
+      "start": 239.481375,
+      "end": 239.581375,
+      "startFrame": 3831702,
+      "endFrame": 3833302,
+      "timing": "aligned"
+    },
+    {
+      "text": "said,",
+      "start": 239.64125,
+      "end": 239.8013125,
+      "startFrame": 3834260,
+      "endFrame": 3836821,
+      "timing": "aligned"
+    },
+    {
+      "text": "go",
+      "start": 240.3416875,
+      "end": 240.4016875,
+      "startFrame": 3845467,
+      "endFrame": 3846427,
+      "timing": "aligned"
+    },
+    {
+      "text": "give",
+      "start": 240.5218125,
+      "end": 240.621875,
+      "startFrame": 3848349,
+      "endFrame": 3849950,
+      "timing": "aligned"
+    },
+    {
+      "text": "hay",
+      "start": 240.661875,
+      "end": 240.7619375,
+      "startFrame": 3850590,
+      "endFrame": 3852191,
+      "timing": "aligned"
+    },
+    {
+      "text": "segment",
+      "start": 240.8019375,
+      "end": 241.082125,
+      "startFrame": 3852831,
+      "endFrame": 3857314,
+      "timing": "aligned"
+    },
+    {
+      "text": "sites",
+      "start": 241.1221875,
+      "end": 241.3423125,
+      "startFrame": 3857955,
+      "endFrame": 3861477,
+      "timing": "aligned"
+    },
+    {
+      "text": "a",
+      "start": 241.4023125,
+      "end": 241.422375,
+      "startFrame": 3862437,
+      "endFrame": 3862758,
+      "timing": "aligned"
+    },
+    {
+      "text": "try.",
+      "start": 241.462375,
+      "end": 241.6425,
+      "startFrame": 3863398,
+      "endFrame": 3866280,
+      "timing": "aligned"
+    }
+  ],
+  "warnings": [
+    "Some word timings, including numbers, are approximate. Listen before using them as edit boundaries."
+  ]
+}

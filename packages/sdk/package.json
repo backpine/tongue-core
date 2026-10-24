@@ -1,0 +1,26 @@
+{
+  "name": "@tongue/sdk",
+  "version": "0.1.0",
+  "description": "Everything you do with a Tongue film, as a library: import, plan, check, render frames and video. Built with Effect.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "exports": {
+    ".": "./src/index.ts",
+    "./worker": "./src/render/worker.ts",
+    "./soundtrack": "./src/render/soundtrack-process.ts"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "dependencies": {
+    "@effect/platform-bun": "4.0.6",
+    "@tongue/engine": "workspace:*",
+    "@tongue/film": "workspace:*",
+    "@tongue/player": "workspace:*",
+    "effect": "4.0.6"
+  },
+  "optionalDependencies": {
+    "@tongue/raster-linux-x64": "workspace:*"
+  }
+}

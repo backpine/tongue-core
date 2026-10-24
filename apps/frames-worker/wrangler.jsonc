@@ -1,0 +1,17 @@
+{
+  // The frames service: agents POST a film's source, a Dynamic Worker runs it with the Tongue
+  // engine, and the frames come back as PNGs. A showcase, run locally with `bun run dev`; see
+  // README.md.
+  "name": "tongue-frames-lab",
+  "main": "src/host.ts",
+  "compatibility_date": "2026-07-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "worker_loaders": [{ "binding": "LOADER" }],
+  // The asset library films draw from (imported fonts, photos, video posters). The Worker answers
+  // every request first, so the library is only reachable through it.
+  "assets": { "directory": "./library", "binding": "ASSETS", "run_worker_first": true },
+  // gen/*.js.txt and gen/*.bin load as text and bytes by Wrangler's default module rules.
+  "limits": { "cpu_ms": 60000 },
+  "observability": { "enabled": true }
+}

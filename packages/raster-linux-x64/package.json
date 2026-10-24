@@ -1,0 +1,14 @@
+{
+  "name": "@tongue/raster-linux-x64",
+  "version": "0.1.0",
+  "description": "Prebuilt native (x86-64-v3) and GPU (EGL + GLES 3.1) rasterizers for Tongue on Linux x64.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "os": ["linux"],
+  "cpu": ["x64"],
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": ["src", "lib", "README.md"]
+}
