@@ -2,10 +2,11 @@ import { basename, extname, join } from "node:path";
 import { ENCODER_NAMES, openFilm, RASTER_NAMES, renderVideo, type EncoderName, type RasterName } from "@tongue/sdk";
 import { Config, Effect, Option, Schema } from "effect";
 import { Command, Flag } from "effect/cli";
-import { filmArgument } from "../arguments.ts";
+import { filmArgument, propsFlag, sceneFlag } from "../arguments.ts";
 import { clipRange, parsePoint } from "../points.ts";
 import { note, report, wantsJson } from "../root.ts";
 import { invalidArgument } from "../invalid.ts";
+import { sceneOptions } from "../scene.ts";
 
 const rasters: ReadonlyArray<"auto" | RasterName> = ["auto", ...RASTER_NAMES];
 const encoders: ReadonlyArray<"auto" | EncoderName> = ["auto", ...ENCODER_NAMES];
@@ -15,6 +16,8 @@ export const render = Command.make("render", {
   out: Flag.String("out").pipe(Flag.withDescription("The MP4 to write (default: out/<film>.mp4)"), Flag.optional),
   scale: Flag.Finite("scale").pipe(Flag.withDescription("Of the film's size"), Flag.withDefault(1)),
   clip: Flag.String("clip").pipe(Flag.withDescription("Render one clip's frames, by id"), Flag.optional),
+  scene: sceneFlag,
+  props: propsFlag,
   from: Flag.String("from").pipe(Flag.withDescription("Start: a frame, 3s, 50% or a clip (site, site+30)"), Flag.optional),
   to: Flag.String("to").pipe(Flag.withDescription("End (exclusive): a frame, 3s, 50%, a clip or end"), Flag.optional),
   raster: Flag.Literals("raster", rasters).pipe(
@@ -28,7 +31,7 @@ export const render = Command.make("render", {
   preset: Flag.String("preset").pipe(Flag.withDescription("x264 preset (default veryfast)"), Flag.optional),
   qp: Flag.Int("qp").pipe(Flag.withDescription("Hardware encoders' constant QP (default 18 HEVC, 16 H.264)"), Flag.optional),
 }, Effect.fn("render")(function* (flags) {
-  const opened = yield* openFilm(flags.film);
+  const opened = yield* openFilm(flags.film, yield* sceneOptions(flags.scene, flags.props));
   const { plan, project } = opened;
   const point = (v: Option.Option<string>, fallback: number) =>
     Option.isSome(v) ? Effect.try({ try: () => parsePoint(v.value, plan), catch: invalidArgument }) : Effect.succeed(fallback);
@@ -38,10 +41,11 @@ export const render = Command.make("render", {
   });
   const from = yield* point(flags.from, clip.from);
   const to = yield* point(flags.to, clip.to);
-  const out = Option.getOrElse(flags.out, () => join(project.outDir, `${basename(project.film, extname(project.film))}.mp4`));
+  const name = project.kind === "project" ? basename(project.root) : basename(project.film, extname(project.film));
+  const out = Option.getOrElse(flags.out, () => join(project.outDir, `${Option.match(flags.scene, { onNone: () => name, onSome: (id) => `${name}-${id}` })}.mp4`));
   const json = yield* wantsJson;
   const tty = process.stderr.isTTY === true;
-  yield* note(`Rendering ${to - from} frames of ${basename(project.film)}…`);
+  yield* note(`Rendering ${to - from} frames of ${Option.match(flags.scene, { onNone: () => name, onSome: (id) => `${name} (scene ${id})` })}…`);
   const result = yield* renderVideo(opened, {
     out, scale: flags.scale, from, to, raster: flags.raster, encoder: flags.encoder,
     workers: Option.getOrUndefined(flags.workers),
@@ -62,5 +66,5 @@ export const render = Command.make("render", {
     `  ${result.seconds.toFixed(1)} s to render (${result.fps.toFixed(1)} fps) · ${result.raster} raster · ${result.encoder} · ${result.workers} worker${result.workers === 1 ? "" : "s"}`,
   ].join("\n"));
 })).pipe(
-  Command.withDescription("Render the film, or a range of it, to an MP4 with its sound."),
+  Command.withDescription("Render the film (or a range of it, or one scene of a project) to an MP4 with its sound."),
 );

@@ -1,7 +1,8 @@
 # frames-worker (showcase)
 
 **An agent writes a film, POSTs it, and gets frames back.** A Cloudflare Worker compiles the
-film's TSX, loads it into a [Dynamic Worker](https://developers.cloudflare.com/dynamic-workers/)
+film's TSX (or takes a built project: film.json and its scene bundles, as `tongue build` writes
+them), loads it into a [Dynamic Worker](https://developers.cloudflare.com/dynamic-workers/)
 together with `@tongue/film`, `@tongue/engine` and the WebAssembly raster, and returns PNGs. It is
 the same engine as the CLI and the browser player, so a frame from the Worker is byte-identical to
 the same frame drawn by `tongue stills`.
@@ -32,14 +33,21 @@ curl -H "authorization: Bearer $T" --data-binary @film.tsx "$U/render?at=45&scal
 curl -H "authorization: Bearer $T" --data-binary @film.tsx "$U/render?at=0,45,intro+30"   # JSON, base64 PNGs
 curl -H "authorization: Bearer $T" -H "content-type: application/json" \
      -d '{"files": {"src/film.tsx": "…", "src/scenes/a.tsx": "…"}, "entry": "src/film.tsx", "at": ["site+30"]}' "$U/render"
+curl -H "authorization: Bearer $T" -H "content-type: application/json" \
+     -d '{"build": {"build.json": "…", "film.json": "…", "scenes/title.3f9a12c4d5e6.js": "…"}, "at": [0, 30]}' "$U/render"   # a built project
 curl -H "authorization: Bearer $T" --data-binary @film.tsx "$U/info"                 # the plan: tracks, clips, assets
 curl -H "authorization: Bearer $T" "$U/library"                                     # fonts, images, videos, audio
 ```
 
 `at` is a frame, a time (`"12.5s"`), a clip id (`"site"`) or a clip plus frames (`"site+30"`);
 `scale` is 0.05–1 (default 0.5); up to 24 frames per request, spread over 4 isolates. Errors are
-JSON `{error: {phase, message, file?, detail?}}` with phase `compile`, `load`, `film`, `assets`,
-`request` or `render`, so an agent can fix its film from the reply.
+JSON `{error: {phase, message, file?, detail?}}` with phase `compile`, `build`, `load`, `film`,
+`assets`, `request` or `render`, so an agent can fix its film from the reply.
+
+A **built project** is every file of its `dist/` (build.json, film.json, `scenes/<id>.<hash>.js`).
+The host checks each bundle against the hash film.json gives it and hands film.json and the bundles
+to the Dynamic Worker as modules, with an entry that assembles them (`@tongue/project/load`'s
+`filmFromModules`, part of the engine module). Bundles import nothing, so nothing is compiled.
 
 Films import `@tongue/film` (and relative files: TSX, TS, JS, JSON) and nothing else. Assets come
 from the library by name: `font("inter")`, `image("food-pizza")`, `video("launch")`. **Video clips
@@ -68,10 +76,11 @@ PNG (or JSON of PNGs for several frames)
 ```
 
 The engine bundle leaves out the engine's embedded base64 raster (the Worker passes the
-precompiled module to `Raster.create`), which keeps it at 165 KB; the runner is 5 KB, the raster
-236 KB. No engine change was needed: `Raster.create(module)` already takes a precompiled module.
+precompiled module to `Raster.create`). With the assembly of built projects in it (@tongue/project
+and Effect) it is 714 KB; the runner is 5 KB, the raster 236 KB. No engine change was needed:
+`Raster.create(module)` already takes a precompiled module.
 
-## Validation (2026-10-24, local `wrangler dev`, wrangler 4.105.0)
+## Validation (2026-10-24, and built projects 2026-10-25; local `wrangler dev`, wrangler 4.105.0)
 
 `bun apps/frames-worker/scripts/try.ts` (all checks pass; run twice, cold and warm):
 
@@ -83,6 +92,10 @@ precompiled module to `Raster.create`), which keeps it at 165 KB; the runner is 
   (`300`, `560`, `site`, `640`, `700`, `message+20`, `800`, `1000` at half size, 0.85–1.5 s for
   all 8) are **byte-identical PNGs** to `tongue stills` of the same frames (same wasm raster).
   A 1080p frame takes ~0.5 s and is a 2.8 MB PNG.
+- **A built project** (`tongue init --template blank`, `tongue build`): 5 frames from its
+  build.json, film.json and 2 bundles in 0.54 s, byte-identical to `tongue stills` of the project;
+  a bundle edited after the build is refused (phase `build`). With the bigger engine module, a cold
+  film from scratch now takes about 0.63 s (it was 0.2–0.45 s); a warm frame is still ~70 ms.
 - **Broken films** come back as the right phase: syntax error and unknown import (compile), a
   throw at load (load), a default export that isn't `<Film>` and a transition with nothing after
   it (film), a missing font (assets, also on the retry in a warm isolate), a frame outside the

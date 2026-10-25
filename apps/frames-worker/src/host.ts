@@ -2,16 +2,18 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import engine from "../gen/engine.js.txt";
 import runner from "../gen/runner.js.txt";
 import raster from "../gen/raster.wasm.bin";
-import { CompileError, compileFilm, ENGINE_MODULE, type CompiledFilm } from "./compile.ts";
+import { BuildError, buildModules } from "./build-request.ts";
+import { CompileError, compileFilm, ENGINE_MODULE, type ModuleSource } from "./compile.ts";
 import { USAGE } from "./usage.ts";
 
-// The frames service. An agent POSTs a film's source; the host compiles it, loads it into a
-// Dynamic Worker together with the Tongue engine and the raster (cached per film by a hash of its
-// code, with no network of its own), and asks that Worker for frames. Assets come from the host's
-// library through the Library entrypoint below.
+// The frames service. An agent POSTs a film's source (or a built project: film.json and its scene
+// bundles); the host compiles it (or checks the bundles' hashes), loads it into a Dynamic Worker
+// together with the Tongue engine and the raster (cached per film by a hash of its code, with no
+// network of its own), and asks that Worker for frames. Assets come from the host's library
+// through the Library entrypoint below.
 
 /** Dynamic Worker isolates are cached by this plus the film's hash: bump it when the engine changes. */
-const ENGINE_VERSION = "tongue-0.1.0+1";
+const ENGINE_VERSION = "tongue-0.1.0+2";
 const MAX_FRAMES = 24;
 /** Isolates a multi-frame request spreads over (each is single-threaded). */
 const SHARDS = 4;
@@ -35,11 +37,26 @@ const fail = (status: number, phase: string, message: string, extra: Record<stri
 
 class RequestError extends Error {}
 
+/** What to draw: a film's source files and its entry, or a built project's files. */
+type FilmSource =
+  | { readonly kind: "files"; readonly files: ReadonlyMap<string, string>; readonly entry: string }
+  | { readonly kind: "build"; readonly build: ReadonlyMap<string, string> };
+
 interface RenderRequest {
-  readonly files: ReadonlyMap<string, string>;
-  readonly entry: string;
+  readonly film: FilmSource;
   readonly at: ReadonlyArray<string>;
   readonly scale: number;
+}
+
+/** A JSON object of file path → text. */
+function fileMap(value: unknown, field: string): ReadonlyMap<string, string> {
+  if (!isRecord(value)) throw new RequestError(`"${field}" must map file paths to their text, like {"film.tsx": "…"}.`);
+  const files = new Map<string, string>();
+  for (const [path, text] of Object.entries(value)) {
+    if (typeof text !== "string") throw new RequestError(`${field}["${path}"] must be the file's text as a string.`);
+    files.set(path, text);
+  }
+  return files;
 }
 
 /** A query parameter decoded without form rules, which read "+" as a space: `at=site+30` is clip
@@ -57,30 +74,38 @@ function rawParam(url: URL, name: string): string | null {
   return null;
 }
 
-/** A film is either one TSX file as the body, or JSON {files: {path: source}, entry, at, scale}. */
+/** A film is one TSX file as the body, JSON {files: {path: source}, entry, at, scale}, or a built
+ *  project as JSON {build: {path: text}, at, scale}. */
 async function parseRequest(request: Request, url: URL): Promise<RenderRequest> {
   const query = rawParam(url, "at");
   const atFromQuery = query ? query.split(",").map((s) => s.trim()).filter(Boolean) : [];
   const scaleFromQuery = url.searchParams.get("scale");
   if (!(request.headers.get("content-type") ?? "").includes("application/json")) {
     const text = await request.text();
-    return { files: new Map([["film.tsx", text]]), entry: "film.tsx", at: atFromQuery.length ? atFromQuery : ["0"], scale: Number(scaleFromQuery ?? "0.5") };
+    return { film: { kind: "files", files: new Map([["film.tsx", text]]), entry: "film.tsx" }, at: atFromQuery.length ? atFromQuery : ["0"], scale: Number(scaleFromQuery ?? "0.5") };
   }
   const body: unknown = await request.json().catch(() => null);
-  if (!isRecord(body)) throw new RequestError("The JSON body must be an object: {files, entry, at, scale}.");
-  const filesValue = body["files"];
-  if (!isRecord(filesValue)) throw new RequestError(`"files" must map file paths to their source, like {"film.tsx": "…"}.`);
-  const files = new Map<string, string>();
-  for (const [path, text] of Object.entries(filesValue)) {
-    if (typeof text !== "string") throw new RequestError(`files["${path}"] must be the file's source as a string.`);
-    files.set(path, text);
+  if (!isRecord(body)) throw new RequestError("The JSON body must be an object: {files, entry, at, scale} or {build, at, scale}.");
+  let film: FilmSource;
+  if (body["build"] !== undefined) {
+    film = { kind: "build", build: fileMap(body["build"], "build") };
+  } else {
+    const files = fileMap(body["files"], "files");
+    const entryValue = body["entry"];
+    film = { kind: "files", files, entry: typeof entryValue === "string" ? entryValue : files.has("film.tsx") ? "film.tsx" : (files.keys().next().value ?? "") };
   }
-  const entryValue = body["entry"];
-  const entry = typeof entryValue === "string" ? entryValue : files.has("film.tsx") ? "film.tsx" : (files.keys().next().value ?? "");
   const atValue = body["at"];
   const at = Array.isArray(atValue) ? atValue.map(String) : typeof atValue === "string" || typeof atValue === "number" ? [String(atValue)] : atFromQuery;
   const scaleValue = body["scale"];
-  return { files, entry, at: at.length ? at : ["0"], scale: typeof scaleValue === "number" ? scaleValue : Number(scaleFromQuery ?? "0.5") };
+  return { film, at: at.length ? at : ["0"], scale: typeof scaleValue === "number" ? scaleValue : Number(scaleFromQuery ?? "0.5") };
+}
+
+/** A film's Dynamic Worker modules (film-entry.js among them) and what identifies them. */
+async function filmModules(film: FilmSource): Promise<{ readonly modules: ReadonlyMap<string, ModuleSource>; readonly key: string }> {
+  if (film.kind === "build") return buildModules(film.build);
+  const compiled = compileFilm(film.files, film.entry);
+  const modules = new Map<string, ModuleSource>([...compiled.modules, ["film-entry.js", { js: `export { default } from "./${compiled.entry}";\n` }]]);
+  return { modules, key: await sha256(JSON.stringify([compiled.entry, ...compiled.modules])) };
 }
 
 async function sha256(text: string): Promise<string> {
@@ -88,15 +113,14 @@ async function sha256(text: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** The Worker code for a compiled film: the runner, the engine, the raster and the film's modules. */
-function workerCode(film: CompiledFilm, library: Service<Library>): WorkerLoaderWorkerCode {
+/** The Worker code for a film: the runner, the engine, the raster and the film's modules. */
+function workerCode(film: ReadonlyMap<string, ModuleSource>, library: Service<Library>): WorkerLoaderWorkerCode {
   const modules: Record<string, WorkerLoaderModule | string> = {
     "runner.js": { js: runner },
     [ENGINE_MODULE]: { js: engine },
     "raster.wasm": { wasm: raster },
-    "film-entry.js": { js: `export { default } from "./${film.entry}";\n` },
   };
-  for (const [name, source] of film.modules) modules[name] = "js" in source ? { js: source.js } : { json: source.json };
+  for (const [name, source] of film) modules[name] = "js" in source ? { js: source.js } : { json: source.json };
   return {
     compatibilityDate: "2026-07-01",
     mainModule: "runner.js",
@@ -126,18 +150,19 @@ export default {
 
     const started = Date.now();
     let req: RenderRequest;
-    let film: CompiledFilm;
+    let film: { readonly modules: ReadonlyMap<string, ModuleSource>; readonly key: string };
     try {
       req = await parseRequest(request, url);
-      film = compileFilm(req.files, req.entry);
+      film = await filmModules(req.film);
     } catch (e) {
       if (e instanceof CompileError) return fail(400, "compile", e.message, { file: e.file });
+      if (e instanceof BuildError) return fail(400, "build", e.message, { file: e.file });
       if (e instanceof RequestError) return fail(400, "request", e.message);
       throw e;
     }
     if (req.at.length > MAX_FRAMES) return fail(400, "request", `At most ${MAX_FRAMES} frames per request.`);
-    const id = `${ENGINE_VERSION}:${await sha256(JSON.stringify([film.entry, ...film.modules]))}`;
-    const code = workerCode(film, ctx.exports.Library({}));
+    const id = `${ENGINE_VERSION}:${req.film.kind}:${film.key}`;
+    const code = workerCode(film.modules, ctx.exports.Library({}));
     const worker = (shard: number) => env.LOADER.get(`${id}#${shard}`, async () => code).getEntrypoint();
     const call = async (shard: number, path: string): Promise<Response> => {
       try {

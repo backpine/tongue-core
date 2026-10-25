@@ -1,0 +1,24 @@
+{
+  "name": "@tongue/project",
+  "version": "0.1.0",
+  "description": "Film projects: their shape, building one into film.json and a bundle per scene, film.json's schema and checks, and turning it back into a film. No Bun, Node or ffmpeg: runs in Bun, browsers and Workers.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./doc": "./src/doc/index.ts",
+    "./build": "./src/build/index.ts",
+    "./load": "./src/load/index.ts",
+    "./template": "./src/template/index.ts"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "dependencies": {
+    "@tongue/film": "workspace:*",
+    "effect": "4.0.6",
+    "sucrase": "3.35.1"
+  }
+}

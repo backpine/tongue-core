@@ -280,9 +280,36 @@ export function flatten(children: Child): ReadonlyArray<Node | string> {
   return out;
 }
 
-/** Runs component nodes until none are left (for markup read outside of a frame: the timeline). */
+// ---------------------------------------------------------------- origins
+
+/** Where an element was written: the file and line its JSX is on. */
+export interface Origin {
+  readonly file: string;
+  readonly line: number;
+}
+
+// Development builds of JSX pass each element's place in the source (jsxDEV); it is kept beside
+// the node, so nodes stay plain data and production builds simply have none.
+const origins = new WeakMap<Node, Origin>();
+
+/** Where `node` was written, when the JSX was compiled for development. */
+export const originOf = (n: Node): Origin | null => origins.get(n) ?? null;
+
+/** Records where `node` was written (the JSX runtime's job). */
+export function setOrigin(n: Node, origin: Origin): void {
+  origins.set(n, origin);
+}
+
+/** Runs component nodes until none are left (for markup read outside of a frame: the timeline). A
+ *  node a component makes is written where the component was, so it takes the component's origin. */
 export function expand(children: Child): ReadonlyArray<Node | string> {
-  return flatten(children).flatMap((n): ReadonlyArray<Node | string> => (typeof n !== "string" && n.kind === "component" ? expand(n.render()) : [n]));
+  return flatten(children).flatMap((n): ReadonlyArray<Node | string> => {
+    if (typeof n === "string" || n.kind !== "component") return [n];
+    const made = expand(n.render());
+    const origin = origins.get(n);
+    if (origin) for (const m of made) if (typeof m !== "string" && !origins.has(m)) origins.set(m, origin);
+    return made;
+  });
 }
 
 export const listOf = (c: Child | undefined): ReadonlyArray<Child> => (c === undefined ? [] : [c]);

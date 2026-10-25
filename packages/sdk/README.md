@@ -12,6 +12,9 @@ TypeScript); a Promise facade is included for applications that don't use Effect
 import { createTongue } from "@tongue/sdk";
 
 const tongue = createTongue();
+await tongue.init("my-film", { template: "social-post" });            // a film project from a template
+const { build } = await tongue.build("my-film");                       // my-film/dist: film.json, build.json, bundles
+await tongue.stills("my-film", { frames: [0, 30], outDir: "out/hook", scene: { id: "hook" } });   // one scene alone
 const { text, summary } = await tongue.info("src/film.tsx");          // the timeline, as text and JSON
 const report = await tongue.check("src/film.tsx");                    // { ok, problems, warnings }: never rejects for a broken film
 await tongue.sheet("src/film.tsx", { frames: [0, 90, 300], outDir: "out/look" });
@@ -37,7 +40,10 @@ await Effect.runPromise(program.pipe(Effect.provide(BunServices.layer)));
 
 | Function | Does |
 |---|---|
-| `openFilm(path)` | loads the film module, imports its assets (cached by size, mtime and options), plans the timeline |
+| `initProject(dir, { template, name })` | a film project in a new or empty folder, from a built-in template or a template folder |
+| `listTemplates()` / `readTemplate(nameOrPath)` | the built-in templates, or one by name or path |
+| `buildFilm(project, { out })` | builds a film project into `out` (default `dist/`): build.json, film.json, a bundle per scene |
+| `openFilm(path, { scene })` | a film ready to render: a project is built (into `.tongue/builds/<id>`, named by its content) and planned from film.json, a film module is imported and planned; assets imported (cached by size, mtime and options) either way. `scene: { id, props }` opens one scene of a project on its own |
 | `describeFilm(film)` | the plan as text (for agents to read) and as a JSON summary |
 | `checkFilm(path)` | problems and warnings as data |
 | `renderStills(film, { frames, scale, outDir })` / `renderSheet(…)` | PNGs drawn by the wasm raster (the player's), or tiled into one labelled sheet |
@@ -45,12 +51,23 @@ await Effect.runPromise(program.pipe(Effect.provide(BunServices.layer)));
 | `listBackends()` | every raster and encoder, each tried for real |
 | `devServer(path, { port })` | the browser player on the film, rebuilt and reloaded on every edit |
 
-## A project
+## Films and projects
 
-A film lives in a project: the nearest folder above it with a `package.json`. Asset paths in the
-film are relative to it. Tongue writes `.tongue/` there (imported assets, render work) and renders
-to `out/`. The project's `tsconfig.json` must compile JSX for Tongue
-(`"jsx": "react-jsx", "jsxImportSource": "@tongue/film"`); `tongue init` writes one.
+A **film project** is a folder with a `tongue.json` ([docs/film-json.md](../../docs/film-json.md)):
+`film.tsx`, `scenes/`, `kit/`, `lib/`, `assets.ts`, `assets/`. It needs nothing installed: the SDK
+reads its files, compiles and bundles it with `@tongue/project`, loads the bundles with its own
+`@tongue/film`, imports the assets they declare (ffprobe gives media lengths), extracts film.json
+and writes the build. Everything renders from the build: in this process, in the render workers
+(they open build.json and the bundles), and in `tongue dev` (a small module assembles film.json and
+the bundles for the browser player). `.tongue/types/film` links to the SDK's `@tongue/film`, which
+the project's `tsconfig.json` points editors at.
+
+A **film module** (the way films were written before projects) is a `film.tsx` in a folder with a
+`package.json`, which installs `@tongue/film` and compiles JSX for it
+(`"jsx": "react-jsx", "jsxImportSource": "@tongue/film"`). It is imported and planned directly.
+
+Either way, asset paths are relative to the root, Tongue writes `.tongue/` there (imported assets,
+builds, render work) and renders to `out/`.
 
 A film's assets are what its modules declare (`font()`, `image()`, `audio()`, `video()`) while
 the SDK loads it, plus the media its clips play; `<Film assets={[…]}>` replaces the declared ones.
@@ -103,6 +120,7 @@ gives the CLI's exit code.
 | `ToolFailure` | ffmpeg or ffprobe is missing or failed | 3 |
 | `BackendUnavailable` | the raster or encoder asked for doesn't work here | 3 |
 | `RenderFailure` | a worker died or a frame failed | 3 |
+| `LayoutError`, `CompileError`, `LoadError`, `TimelineError`, `DocError`, `TemplateError` | a film project doesn't build (from `@tongue/project`: each names its file, line or path) | 2 |
 
 ## Environment
 
@@ -117,12 +135,15 @@ gives the CLI's exit code.
 ```
 src/
   index.ts, client.ts     the Effect API and the Promise facade
-  project.ts              projects and openFilm
+  project.ts              projects, openFilm and buildFilm
+  build/build.ts          building a film project on this machine: its files, a module host, the build folder, editor types
+  init.ts                 init from templates
   check.ts, backends.ts   checkFilm, listBackends
   import/                 asset import: fonts, images, audio, video (ffprobe, posters)
   render/                 stills, the video pipeline, its worker and soundtrack processes, video decoding
   encode/encoders.ts      the ffmpeg encoders and how each is tried
   raster/                 the native and GPU raster bindings (index.ts) and the registry (rasters.ts)
   dev/                    the dev server
-test/                     unit tests, and end-to-end ones on fixtures/tiny (a film with text, video and sound)
+test/                     unit tests, end-to-end ones on fixtures/tiny (a film with text, video and sound), and
+                          projects from every template (project.test.ts: film.json draws the same frames as film.tsx)
 ```

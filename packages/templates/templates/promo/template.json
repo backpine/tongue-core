@@ -1,0 +1,9 @@
+{
+  "name": "promo",
+  "title": "Promo",
+  "description": "A 16:9 promo built on footage: a title card, a video clip with a lower third over it, a still with a quote, and an end card. Shows media clips, transitions and overlay tracks.",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "tags": ["16:9", "video", "footage", "lower third", "brand kit"]
+}

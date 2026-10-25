@@ -3,8 +3,10 @@
 What agents and applications write, and what Tongue does with it. This is the design as built
 (v0.1); what is designed but not built yet is listed at the end. Package READMEs have the details:
 [film](../packages/film/README.md), [engine](../packages/engine/README.md),
+[project](../packages/project/README.md), [templates](../packages/templates/README.md),
 [sdk](../packages/sdk/README.md), [cli](../packages/cli/README.md),
-[player](../packages/player/README.md).
+[player](../packages/player/README.md). Film projects and film.json have their own document:
+[film-json.md](film-json.md).
 
 Agents write **scenes**; software (or an agent) arranges them as **clips** on the **tracks** of a
 **film**; everything renders anywhere (laptop, server, browser, Cloudflare) with byte-identical
@@ -21,6 +23,9 @@ built on top by apps.
 | **Transition** | Placed on a track between two clips; scenes don't know about each other. |
 | **Film** | The timeline: size, fps, background, kit, tracks. Pure structure. |
 | **Kit** | What every scene in a film shares (colours, fonts, photos). The app defines its shape; the film supplies it once. |
+| **Project** | A folder in a fixed shape: `tongue.json`, `film.tsx`, one scene per file in `scenes/`. Built into film.json and a bundle per scene. |
+| **film.json** | The timeline as type-safe data: what timeline UIs read. Assembled with the bundles, it is the film again, frame for frame. |
+| **Template** | A complete project to start from (`tongue init --template`). |
 
 ## Scene
 
@@ -120,8 +125,9 @@ service and a restaurant.
 - **Rules planning enforces:** clips on one track don't overlap; a track holds visual or audio
   clips, not both; a transition sits between two clips that meet. Errors name the clip and say
   what to change.
-- **TSX first.** The timeline is typed TSX. It is pure structure, so it can be serialized to JSON
-  when an editor needs it (not built yet).
+- **TSX first, data after.** The timeline is typed TSX. A project's build turns it into film.json
+  (ids, times, props by their scenes' schemas, assets by name, the line each clip is on), which
+  UIs read and which renders exactly as the TSX does ([film-json.md](film-json.md)).
 
 ## Transitions
 
@@ -149,6 +155,9 @@ service and a restaurant.
 
 | | CLI | SDK |
 |---|---|---|
+| Start a project from a template | `tongue init my-film --template social-post` (`tongue templates` lists them) | `initProject`, `listTemplates` |
+| Build a project: film.json, build.json, a bundle per scene | `tongue build my-film` | `buildFilm` |
+| One scene of a project on its own | `tongue stills my-film --scene hook --props '{…}'`, `tongue render --scene` | `openFilm(path, { scene })` |
 | Read the timeline: clips, times, transitions, shared keys, warnings | `tongue info` | `openFilm` + `describeFilm` |
 | Check a film without rendering | `tongue check` (exit 2 on problems) | `checkFilm` |
 | Look at frames | `tongue stills film.tsx 90 3s site+30 --sheet` | `renderStills`, `renderSheet` |
@@ -186,7 +195,9 @@ frames, loads, errors and the end. Frames render ahead in Web Workers with the s
 | Kit: fixed shape or free-form? | **Typed, app-defined** with `t.kit`; the packages define none; scenes declare the kit they need. |
 | Blend modes | Normal + opacity; others when a real use needs them. |
 | Where scenes and films are stored | **The client's concern.** |
-| Timeline as code or data | TSX first; JSON later, checked by the same `t` schemas. |
+| Timeline as code or data | TSX first; film.json is extracted from it at build time, written and read by the same `t` schemas, and proven to reproduce the film. |
+| A scene on its own, or the film? | The film is what renders; one scene alone is a one-clip film of it (`sceneFilmDoc`). |
+| Where projects keep their dependencies | Nowhere: the CLI compiles projects with its own `@tongue/film`; `.tongue/types` points editors at it. |
 | Transitions | On the timeline between clips; library primitives (morph, fade, wipe, push). |
 | A film's assets | What its modules declare, collected per film by the host; `<Film assets>` overrides. |
 | Video in previews | The poster in the browser player and on Cloudflare; real frames in renders. |
@@ -196,8 +207,11 @@ frames, loads, errors and the end. Frames render ahead in Web Workers with the s
 - **Real video frames in the browser player** (WebCodecs in its workers) and on Cloudflare.
 - **Live timeline edits without a rebuild:** today an edit rebuilds the film module and the player
   reloads it, keeping the playhead.
-- **JSON timelines**, checked by the `t` schemas.
-- **A scene on its own**, without a film around it (today: a film with one clip, or `--clip`).
+- **More of the film as data:** narration (voiceovers and cues), inline clips and markup props
+  build from film.tsx only; film.json refuses them, naming the clip.
+- **Editing film.json** in a UI (the timeline components) and building from it, instead of from
+  film.tsx.
+- **Remote templates** (a TemplateSource over a URL), and assets copied into the build for hosting.
 - **Content hashes for caching** frames and segments, and **incremental renders** that redo only
   the clips that changed.
 - **The element tree in `info`** (ids, boxes, timing, keys at a frame), beyond the timeline.

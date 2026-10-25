@@ -132,9 +132,10 @@ export const renderVideo = Effect.fn("renderVideo")(function* (film: OpenFilm, o
   const settings: EncoderSettings = { ...DEFAULT_SETTINGS, ...options.settings };
   const encoder = yield* resolveEncoder(options.encoder ?? "auto", settings, plan.fps, ffmpeg);
 
-  const work = join(film.project.workDir, "render");
-  yield* fs.remove(work, { recursive: true }).pipe(Effect.ignore);
-  yield* fs.makeDirectory(work, { recursive: true });
+  // Each render works in its own folder (removed when it ends), so renders can run side by side.
+  const renders = join(film.project.workDir, "render");
+  yield* fs.makeDirectory(renders, { recursive: true });
+  const work = yield* fs.makeTempDirectoryScoped({ directory: renders, prefix: "render-" });
   yield* fs.makeDirectory(dirname(options.out), { recursive: true });
 
   const wanted = Math.max(1, Math.min(options.workers ?? defaultWorkers(), raster.maxWorkers ?? Infinity));
@@ -142,14 +143,14 @@ export const renderVideo = Effect.fn("renderVideo")(function* (film: OpenFilm, o
   const segments: ReadonlyArray<Segment> = planSegments(from, to, wanted, size).map((s, id) => ({ id, ...s, out: join(work, `seg-${String(id).padStart(4, "0")}.mp4`) }));
   const workers = Math.min(wanted, segments.length);
   const job: WorkerJob = {
-    film: film.project.film, root: film.project.root, assetsDir: film.project.assetsDir, scale,
+    source: film.source, root: film.project.root, assetsDir: film.project.assetsDir, scale,
     raster: raster.name, encoder: encoder.name, settings, ffmpeg, ffprobe,
   };
 
   // The soundtrack, alongside the video.
   const audio = join(work, "audio.m4a");
   const soundtrack = yield* runTool(process.execPath, [entry("soundtrack-process"), JSON.stringify({
-    film: film.project.film, assetsDir: film.project.assetsDir, from, to, wav: join(work, "mix.wav"), out: audio, bitrate: options.audioBitrate ?? "320k", ffmpeg,
+    source: film.source, assetsDir: film.project.assetsDir, from, to, wav: join(work, "mix.wav"), out: audio, bitrate: options.audioBitrate ?? "320k", ffmpeg,
   })], { cwd: film.project.root }).pipe(
     Effect.mapError((e) => new RenderFailure({ message: `The soundtrack failed: ${e.message}` })),
     Effect.forkScoped,

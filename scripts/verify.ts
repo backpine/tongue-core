@@ -30,7 +30,7 @@ const crates = dirsIn("crates").filter((d) => existsSync(join(root, d, "Cargo.to
 /** Code that runs while frames are drawn must give the same bytes in every JavaScript engine, so it
  *  uses the film package's deterministic math, never Math.sin/exp/pow… (JSC and V8 differ in the
  *  last bit). The math module itself and import-time code are exempt. */
-const DETERMINISTIC = ["packages/film/src", "packages/engine/src", "packages/player/src", "apps/demo/src"];
+const DETERMINISTIC = ["packages/film/src", "packages/engine/src", "packages/player/src", "packages/templates/templates", "apps/demo/src"];
 const DETERMINISM_EXEMPT = [/\/math\.ts$/, /\/codecs\//, /\/import\//];
 
 function sourceFiles(dir: string): ReadonlyArray<string> {
@@ -56,7 +56,8 @@ function determinism(): void {
 }
 
 /** End-to-end checks: the demo through the CLI (check, kit swap, stills, a full render with sound,
- *  frame count probed), the rasters on the demo's frames, and the browser player in Chrome. */
+ *  frame count probed), the rasters on the demo's frames, the browser player in Chrome, and film
+ *  projects from every template through the CLI and in Chrome. */
 const tongue = ["bun", join(root, "packages/cli/src/bin.ts")];
 const FULL_STEPS: ReadonlyArray<{ readonly name: string; readonly cmd: ReadonlyArray<string>; readonly cwd?: string }> = [
   { name: "demo: check", cmd: [...tongue, "check", "src/film.tsx"], cwd: "apps/demo" },
@@ -65,6 +66,7 @@ const FULL_STEPS: ReadonlyArray<{ readonly name: string; readonly cmd: ReadonlyA
   { name: "demo: render the film", cmd: [...tongue, "render", "src/film.tsx", "--out", "out/verify/film.mp4"], cwd: "apps/demo" },
   { name: "demo: native and GPU rasters match wasm", cmd: ["bun", "tools/demo-parity.ts"] },
   { name: "player in Chrome", cmd: ["bun", "tools/player-check.ts"] },
+  { name: "film projects: every template through the CLI, and in Chrome", cmd: ["bun", "tools/project-check.ts"] },
 ];
 
 console.log("tongue verify");

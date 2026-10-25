@@ -117,6 +117,24 @@ describe("media clips", () => {
     expect((await rendered(markup, 5)).px(W / 2, H / 2).every((v) => v > 150)).toBe(true);
   });
 
+  test("two clips of one video show their own frames at once", async () => {
+    const markup = film(
+      <Track>
+        <Clip video={footage} in={0} out={1} />
+        <Transition.Wipe frames={20} direction="left" />
+        <Clip video={footage} in={5} out={6} />
+      </Track>,
+    );
+    // The file's first 100 frames are red, the rest blue: mid-wipe, the first clip (near frame 30)
+    // is red and the second (near frame 160) is blue.
+    const video = { frame: (_asset: unknown, index: number) => (index < 100 ? solid(255, 0, 0) : solid(0, 0, 255)) };
+    const renderer = await FilmRenderer.create(planFilm(markup), assets());
+    renderer.render(40, { video });
+    const rgba = renderer.rgba8();
+    const at = (x: number) => [...rgba.subarray((54 * W + x) * 4, (54 * W + x) * 4 + 3)].join(",");
+    expect(new Set([at(5), at(W - 5)])).toEqual(new Set(["255,0,0", "0,0,255"]));
+  });
+
   test("the renderer says which video frames a film frame needs", async () => {
     const { renderer } = await rendered(film(<Track><Clip video={footage} in={2} out={4} speed={2} /></Track>), 0);
     expect(renderer.videoFramesAt(15).map((r) => r.frame)).toEqual([90]); // 2 s + 15 frames × 2

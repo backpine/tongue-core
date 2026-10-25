@@ -1,7 +1,7 @@
 {
   "name": "@tongue/sdk",
   "version": "0.1.0",
-  "description": "Everything you do with a Tongue film, as a library: import, plan, check, render frames and video. Built with Effect.",
+  "description": "Everything you do with a Tongue film, as a library: start a project from a template, build it into film.json, import, plan, check, render frames and video. Built with Effect.",
   "type": "module",
   "license": "UNLICENSED",
   "exports": {
@@ -18,6 +18,8 @@
     "@tongue/engine": "workspace:*",
     "@tongue/film": "workspace:*",
     "@tongue/player": "workspace:*",
+    "@tongue/project": "workspace:*",
+    "@tongue/templates": "workspace:*",
     "effect": "4.0.6"
   },
   "optionalDependencies": {

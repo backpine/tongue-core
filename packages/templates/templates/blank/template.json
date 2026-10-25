@@ -1,0 +1,9 @@
+{
+  "name": "blank",
+  "title": "Blank",
+  "description": "The smallest film project: a title and an outro, joined by a fade. Start here to build something of your own.",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "tags": ["16:9", "starter"]
+}

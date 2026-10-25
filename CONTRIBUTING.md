@@ -26,10 +26,14 @@ work.
   is byte-identical in Bun, browsers and Workers. The verify script checks it.
 - **Pure frames.** A frame depends only on the film, the frame number and the scale. Nothing
   carries over between frames except caches.
-- **Dependencies point one way:** `film ← engine ← sdk ← cli`, and `engine ← player`. Logic lives in
+- **Dependencies point one way:** `film ← engine ← sdk ← cli`, `engine ← player`, and
+  `film ← project ← templates ← sdk`. Logic lives in
   the lowest layer that can own it; the CLI holds none of its own.
-- **Effect is for orchestration** (the SDK and CLI: services, errors, resources, concurrency). The
-  per-frame path (film, engine, player) is plain TypeScript. See `docs/effect-guide.md`.
+- **Effect is for orchestration** (the SDK, the CLI and the project package: services, errors,
+  schemas, resources, concurrency). The per-frame path (film, engine, player) is plain TypeScript.
+  See `docs/effect-guide.md`.
+- **`@tongue/project` runs anywhere:** no Bun, Node or ffmpeg in it (its tsconfig leaves out their
+  types). What is platform-specific (files, loading modules) comes from the host.
 - **No new third-party dependencies** without a reason written down. The engine and rasterizers
   have none.
 

@@ -1,6 +1,6 @@
 # Effect in tongue-core
 
-How the Effect layers (`packages/sdk`, `packages/cli`) are written. Every snippet below was
+How the Effect layers (`packages/sdk`, `packages/cli`, `packages/project`) are written. Every snippet below was
 typechecked (strict, `noUncheckedIndexedAccess`) and run against the pinned versions, and passed
 the no-casts AST check. The scratch project they came from:
 `/tmp/claude-1000/-home-backpine-remote-projects/b2cbeb1b-985b-4a37-92d1-6e5f4018db90/scratchpad/effect-guide`.
@@ -23,8 +23,9 @@ bun add -d typescript@5.9.3 @types/bun@1.3.1
 
 ## House rules
 
-1. **Effect is for orchestration only.** `sdk` and `cli` use Effect; `film`, `engine` and
-   `player` are plain TypeScript with no Effect dependency. Nothing per frame goes through Effect.
+1. **Effect is for orchestration only.** `sdk`, `cli` and `project` use Effect (`templates`
+   only to read template.json); `film`, `engine` and `player` are plain TypeScript with no Effect
+   dependency. Nothing per frame goes through Effect.
 2. **Services** are `class X extends Context.Service<X, XOperations>()("tongue/<package>/X")`, with
    the interface named `XOperations`, for what the coordinating process uses itself. Backends that
    run inside the render workers (rasters, encoders) are **not** services: the workers are separate

@@ -3,10 +3,13 @@
 //   2. the demo film, all of its files → info, then frames, each compared byte for byte with the
 //      same frame drawn by the CLI (`tongue stills`: same engine, same wasm raster)
 //   3. broken films → the error an agent would get back
+//   4. a built project (tongue init + tongue build: film.json and its scene bundles) → frames, each
+//      compared byte for byte with `tongue stills` of the same project; a tampered bundle is refused
 // From the repo root, with `bun run dev` running in apps/frames-worker:
 //   bun apps/frames-worker/scripts/try.ts [base url] [token]
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
 const [base = "http://127.0.0.1:8787", token = "dev-token"] = process.argv.slice(2);
@@ -173,6 +176,44 @@ for (const [what, source, phase] of cases) {
 {
   const res = await fetch(`${base}/render`, { method: "POST", body: agentFilm });
   check(res.status === 401, `no token → ${res.status}`);
+}
+
+// ---------------------------------------------------------------- 4. a built project
+
+console.log("4. a built project: film.json and its scene bundles (tongue init --template blank, tongue build)");
+{
+  const project = mkdtempSync(join(tmpdir(), "tongue-frames-build-"));
+  const cli = (...args: ReadonlyArray<string>) => Bun.spawnSync(["bun", "packages/cli/src/bin.ts", "--json", ...args], { cwd: repo, stdout: "pipe", stderr: "pipe" });
+  rmSync(project, { recursive: true, force: true });
+  const made = cli("init", project, "--template", "blank");
+  const built = cli("build", project);
+  check(made.exitCode === 0 && built.exitCode === 0, "tongue init and tongue build");
+  const build: Record<string, string> = {};
+  const walkBuild = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) walkBuild(path);
+      else build[relative(join(project, "dist"), path)] = readFileSync(path, "utf8");
+    }
+  };
+  walkBuild(join(project, "dist"));
+  const at: ReadonlyArray<string> = ["0", "30", "88", "title+60", "outro+40"];
+  const { res, ms } = await post("/render", JSON.stringify({ build, at, scale: 0.5 }), true);
+  const frames = framesOf(res.ok ? await res.json() : null);
+  check(frames.length === at.length, `${frames.length}/${at.length} frames of the build in ${ms.toFixed(0)} ms (${Object.keys(build).length} files: build.json, film.json, ${Object.keys(build).length - 2} bundles)`);
+  const stills = join(out, "build-stills");
+  const drawn = cli("stills", project, ...frames.map((f) => String(f.frame)), "--scale", "0.5", "--out", stills);
+  check(drawn.exitCode === 0, `tongue stills drew the same ${frames.length} frames from the project`);
+  for (const f of frames) {
+    const mine = new Uint8Array(readFileSync(join(stills, `f${String(f.frame).padStart(5, "0")}.png`)));
+    writeFileSync(join(out, `build-${String(f.frame).padStart(4, "0")}.png`), f.png);
+    check(sha(mine) === sha(f.png), `frame ${f.frame} (${f.at}): worker ${sha(f.png)} vs cli ${sha(mine)}`);
+  }
+  const bundle = Object.keys(build).find((path) => path.startsWith("scenes/"));
+  const tampered = bundle ? { ...build, [bundle]: `${build[bundle] ?? ""}\n// edited\n` } : build;
+  const refused = await post("/render", JSON.stringify({ build: tampered, at: ["0"] }), true);
+  check(refused.res.status === 400 && (await errorOf(refused.res)).startsWith("build:"), `a bundle that isn't the one film.json was built with is refused (${refused.res.status})`);
+  rmSync(project, { recursive: true, force: true });
 }
 
 console.log(failures === 0 ? "\nall good" : `\n${failures} failed`);

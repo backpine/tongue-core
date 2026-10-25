@@ -2,7 +2,7 @@
   "name": "@tongue/frames-worker",
   "private": true,
   "type": "module",
-  "description": "Showcase: an agent POSTs a film's TSX to a Cloudflare Worker and gets frames back, rendered in a Dynamic Worker by the same engine as the CLI and the player.",
+  "description": "Showcase: an agent POSTs a film's TSX, or a built project (film.json and its scene bundles), to a Cloudflare Worker and gets frames back, rendered in a Dynamic Worker by the same engine as the CLI and the player.",
   "scripts": {
     "build": "bun scripts/build.ts",
     "types": "wrangler types",
@@ -13,6 +13,8 @@
   "dependencies": {
     "@tongue/engine": "workspace:*",
     "@tongue/film": "workspace:*",
+    "@tongue/project": "workspace:*",
+    "effect": "4.0.6",
     "sucrase": "3.35.1"
   }
 }

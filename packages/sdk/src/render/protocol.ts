@@ -6,8 +6,14 @@ import { isRecord } from "../guards.ts";
 // worker's argv, segments as JSON lines on its stdin, reports as text lines on its stdout. Everything
 // that crosses the process boundary is parsed from `unknown`.
 
+/** How a render process loads the film: a film module it imports, or a build (build.json, or a
+ *  variant of it naming another film.json) it opens. */
+export type FilmSource =
+  | { readonly kind: "module"; readonly film: string }
+  | { readonly kind: "build"; readonly dir: string; readonly manifest: string };
+
 export interface WorkerJob {
-  readonly film: string;
+  readonly source: FilmSource;
   readonly root: string;
   readonly assetsDir: string;
   readonly scale: number;
@@ -65,13 +71,21 @@ function parseSettings(v: unknown): EncoderSettings {
   };
 }
 
+/** A film source from parsed JSON. */
+export function parseSource(v: unknown, what: string): FilmSource {
+  if (!isRecord(v)) throw new ProtocolError(`${what}: "source" must be an object`);
+  if (v["kind"] === "module") return { kind: "module", film: str(v, "film", what) };
+  if (v["kind"] === "build") return { kind: "build", dir: str(v, "dir", what), manifest: str(v, "manifest", what) };
+  throw new ProtocolError(`${what}: "source.kind" must be "module" or "build"`);
+}
+
 export function parseJob(text: string): WorkerJob {
   const r = record(text, "job");
   const raster = str(r, "raster", "job"), encoder = str(r, "encoder", "job");
   if (!isRasterName(raster)) throw new ProtocolError(`job: unknown raster "${raster}"`);
   if (!isEncoderName(encoder)) throw new ProtocolError(`job: unknown encoder "${encoder}"`);
   return {
-    film: str(r, "film", "job"), root: str(r, "root", "job"), assetsDir: str(r, "assetsDir", "job"), scale: num(r, "scale", "job"),
+    source: parseSource(r["source"], "job"), root: str(r, "root", "job"), assetsDir: str(r, "assetsDir", "job"), scale: num(r, "scale", "job"),
     raster, encoder, settings: parseSettings(r["settings"]), ffmpeg: str(r, "ffmpeg", "job"), ffprobe: str(r, "ffprobe", "job"),
   };
 }

@@ -5,6 +5,8 @@ Every request but this one needs  Authorization: Bearer <token>.
 
 POST /render?at=0,120,site+30&scale=0.5      body: one TSX file (the film)
 POST /render   content-type: application/json  {"files": {"film.tsx": "…", "scenes/a.tsx": "…"}, "entry": "film.tsx", "at": [0, "4s"], "scale": 0.5}
+POST /render   content-type: application/json  {"build": {"build.json": "…", "film.json": "…", "scenes/hook.3f9a12c4d5e6.js": "…"}, "at": [0], "scale": 0.5}
+  (a built project: what \`tongue build\` writes to dist/; every bundle is checked against film.json)
   -> one frame: image/png (headers x-tongue-frame, x-tongue-size)
   -> several (up to 24): JSON {frames: [{at, frame, size, png: <base64>}]}
 POST /info     same body -> the plan: {width, height, fps, length, seconds, tracks: [{id, clips, transitions}], assets, warnings, videos}
@@ -12,7 +14,7 @@ GET  /library  the fonts, images, videos and audio a film can use
 
 at:    a frame number, a time ("12.5s"), a clip id ("site") or a clip plus frames ("site+30")
 scale: 0.05 to 1 of the film's size (default 0.5)
-Errors are JSON {error: {phase, message, file?, detail?}}; phase is compile, load, film, assets, request or render.
+Errors are JSON {error: {phase, message, file?, detail?}}; phase is compile, build, load, film, assets, request or render.
 
 Video clips show their poster here (or a placeholder when the library has no such video): a
 Worker can't decode video. Audio plays no part in frames.

@@ -1,0 +1,7 @@
+{
+  // The package's own code, with no Bun or Node types: it must run in browsers and Workers too,
+  // so a Bun or Node API here is a type error. (tsconfig.test.json checks the tests.)
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "types": [] },
+  "include": ["src"]
+}

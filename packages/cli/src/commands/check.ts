@@ -11,7 +11,7 @@ export const check = Command.make("check", { film: filmArgument }, Effect.fn("ch
     yield* Console.log(JSON.stringify({ ok: result.ok, problems: result.problems, warnings: result.warnings, summary: result.summary }));
   } else {
     const lines = [
-      ...result.problems.map((p) => `✗ ${p.kind}: ${p.message}`),
+      ...result.problems.map((p) => `✗ ${p.kind}${p.file ? ` (${p.file})` : ""}: ${p.message}`),
       ...result.warnings.map((w) => `! ${w}`),
       result.ok ? `✓ ${result.summary ? `${result.summary.length} frames, ${result.summary.seconds.toFixed(2)} s` : "ok"}` : "",
     ];
@@ -19,5 +19,5 @@ export const check = Command.make("check", { film: filmArgument }, Effect.fn("ch
   }
   if (!result.ok) process.exitCode = 2;
 })).pipe(
-  Command.withDescription("Check that the film loads, imports and plans, without rendering. Problems exit 2."),
+  Command.withDescription("Check that the film builds (a project) or loads (a module), imports and plans, without rendering. Problems exit 2."),
 );

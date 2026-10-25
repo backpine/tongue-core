@@ -2,10 +2,11 @@ import { join } from "node:path";
 import { openFilm, renderSheet, renderStills } from "@tongue/sdk";
 import { Effect, Option, Schema } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
-import { filmArgument } from "../arguments.ts";
+import { filmArgument, propsFlag, sceneFlag } from "../arguments.ts";
 import { every, parsePoint, spread } from "../points.ts";
 import { report } from "../root.ts";
 import { invalidArgument } from "../invalid.ts";
+import { sceneOptions } from "../scene.ts";
 
 export const stills = Command.make("stills", {
   film: filmArgument,
@@ -15,8 +16,10 @@ export const stills = Command.make("stills", {
   out: Flag.String("out").pipe(Flag.withDescription("Folder for the PNGs (default: out/stills)"), Flag.optional),
   sheet: Flag.Boolean("sheet").pipe(Flag.withDescription("Also tile them into one labelled sheet.png"), Flag.withDefault(false)),
   columns: Flag.Int("columns").pipe(Flag.withDescription("Sheet columns"), Flag.withDefault(4)),
-}, Effect.fn("stills")(function* ({ film, at, every: step, scale, out, sheet, columns }) {
-  const opened = yield* openFilm(film);
+  scene: sceneFlag,
+  props: propsFlag,
+}, Effect.fn("stills")(function* ({ film, at, every: step, scale, out, sheet, columns, scene, props }) {
+  const opened = yield* openFilm(film, yield* sceneOptions(scene, props));
   const { plan } = opened;
   const asked = Option.isSome(step)
     ? every(plan.length, step.value)
@@ -24,7 +27,7 @@ export const stills = Command.make("stills", {
       ? yield* Effect.try({ try: () => at.map((a) => parsePoint(a, plan)), catch: invalidArgument })
       : spread(plan.length, 8);
   const frames = [...new Set(asked)];
-  const outDir = Option.getOrElse(out, () => join(opened.project.outDir, "stills"));
+  const outDir = Option.getOrElse(out, () => join(opened.project.outDir, Option.match(scene, { onNone: () => "stills", onSome: (id) => `stills-${id}` })));
   const options = { frames, scale, outDir };
   if (sheet || (at.length === 0 && Option.isNone(step))) {
     const result = yield* renderSheet(opened, { ...options, columns });
@@ -34,5 +37,5 @@ export const stills = Command.make("stills", {
     yield* report({ stills: result }, result.map((s) => `${s.frame} → ${s.path}`).join("\n"));
   }
 })).pipe(
-  Command.withDescription("Draw frames as PNGs: to look at a film without rendering it. With no frames, a sheet of 8."),
+  Command.withDescription("Draw frames as PNGs: to look at a film (or one scene of a project) without rendering it. With no frames, a sheet of 8."),
 );

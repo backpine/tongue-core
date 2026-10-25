@@ -5,9 +5,12 @@
 export { createTongue, type Tongue } from "./client.ts";
 
 // Effect API
-export { openFilm, openProject, describeFilm, type OpenFilm, type Project } from "./project.ts";
+export { openFilm, openProject, buildFilm, describeFilm, type OpenFilm, type OpenOptions, type Project } from "./project.ts";
+export { buildFilmProject, readProjectFiles, fileModuleHost, linkFilmTypes, type BuiltProject } from "./build/build.ts";
+export { initProject, listTemplates, readTemplate, type InitOptions, type InitReport } from "./init.ts";
+export type { FilmSource } from "./render/protocol.ts";
 export { importAssets, type ImportReport } from "./import/importer.ts";
-export { checkFilm, type CheckReport } from "./check.ts";
+export { checkFilm, type CheckReport, type CheckProblem } from "./check.ts";
 export { renderStills, renderSheet, type StillsOptions, type Still } from "./render/stills.ts";
 export { renderVideo, defaultWorkers, type VideoOptions, type VideoResult } from "./render/pipeline.ts";
 export { listBackends, type BackendsReport } from "./backends.ts";

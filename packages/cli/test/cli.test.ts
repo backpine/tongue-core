@@ -95,34 +95,54 @@ describe("failures", () => {
   });
 });
 
-describe("init", () => {
-  test("writes what is missing, and never overwrites", async () => {
-    const dir = join(scratch, "fresh");
-    const first = json((await tongue("--json", "init", dir)).out);
-    expect(field(first, "written")).toEqual(["package.json", "tsconfig.json", "film.tsx", ".gitignore"]);
-    expect(readFileSync(join(dir, "tsconfig.json"), "utf8")).toContain('"jsxImportSource": "@tongue/film"');
-    const second = json((await tongue("--json", "init", dir)).out);
-    expect(field(second, "written")).toEqual([]);
+describe("film projects", () => {
+  test("templates lists what init starts from", async () => {
+    const run = await tongue("--json", "templates");
+    const list = field(json(run.out), "templates");
+    expect(Array.isArray(list) ? list.map((t) => field(t, "name")) : null).toEqual(["blank", "promo", "social-post"]);
   });
 
-  test("the starter film checks and renders stills", async () => {
-    // Inside the repo, so the starter resolves @tongue/film.
-    const dir = join(import.meta.dir, ".starter");
-    try {
-      await tongue("init", dir);
-      const run = await tongue("--json", "check", join(dir, "film.tsx"));
-      expect(json(run.out)).toMatchObject({ ok: true, problems: [] });
-      expect((await tongue("--json", "stills", join(dir, "film.tsx"), "50%", "--scale", "0.1")).code).toBe(0);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+  test("init, build, check and a scene on its own, with nothing installed in the project", async () => {
+    const dir = join(scratch, "social");
+    const made = json((await tongue("--json", "init", dir, "--template", "social-post")).out);
+    expect(field(made, "files")).toContain("scenes/hook.tsx");
+    const built = json((await tongue("--json", "build", dir)).out);
+    expect(field(built, "dir")).toBe(join(dir, "dist"));
+    expect(field(field(built, "film"), "scenes")).toBe(3);
+    expect(JSON.parse(readFileSync(join(dir, "dist/build.json"), "utf8"))).toMatchObject({ format: "tongue.build", project: "social" });
+    expect(json((await tongue("--json", "check", dir)).out)).toMatchObject({ ok: true, problems: [] });
+    const stills = await tongue("--json", "stills", dir, "0", "60", "--scene", "cta", "--props", '{"action":"Try it","detail":"Today"}', "--scale", "0.1", "--out", join(scratch, "cta"));
+    expect(stills.code).toBe(0);
+    expect(field(json(stills.out), "stills")).toHaveLength(2);
   });
 
-  test("says what to change in a tsconfig that compiles JSX for React", async () => {
-    const dir = join(scratch, "react");
+  test("render a scene on its own: the workers open the build", async () => {
+    const dir = join(scratch, "blank");
     await tongue("init", dir);
-    writeFileSync(join(dir, "tsconfig.json"), '{ "compilerOptions": { "jsx": "react-jsx" } }');
-    const out = json((await tongue("--json", "init", dir)).out);
-    expect(JSON.stringify(field(out, "todo"))).toContain("jsxImportSource");
+    const out = join(scratch, "outro.mp4");
+    const run = await tongue("--json", "render", dir, "--scene", "outro", "--scale", "0.1", "--raster", "wasm", "--encoder", "x264", "--workers", "1", "--out", out);
+    expect(run.code).toBe(0);
+    expect(json(run.out)).toMatchObject({ ok: true, out, frames: 60 });
+  }, 60_000);
+
+  test("a project's problems come back as data with their files, and exit 2", async () => {
+    const dir = join(scratch, "broken-project");
+    await tongue("init", dir);
+    writeFileSync(join(dir, "scenes/title.tsx"), 'import x from "left-pad";\nexport default x;\n');
+    const run = await tongue("--json", "check", dir);
+    expect(process.exitCode).toBe(2);
+    expect(json(run.out)).toMatchObject({ ok: false, problems: [{ kind: "layout", file: "scenes/title.tsx" }] });
+  });
+
+  test("--props without --scene is a mistake", async () => {
+    const run = await tongue("--json", "stills", tiny, "--props", "{}");
+    expect(run.code).toBe(2);
+    expect(json(run.err)).toMatchObject({ error: { tag: "InvalidRequest" } });
+  });
+
+  test("init won't write into a folder that has something in it", async () => {
+    const run = await tongue("--json", "init", join(fixtures, "tiny"));
+    expect(run.code).toBe(2);
+    expect(JSON.stringify(json(run.err))).toContain("isn't empty");
   });
 });

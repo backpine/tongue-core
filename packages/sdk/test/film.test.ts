@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { rmSync } from "node:fs";
+import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { BunServices } from "@effect/platform-bun";
 import { Effect, Exit } from "effect";
@@ -89,6 +89,18 @@ describe("rendering", () => {
     expect(result).toMatchObject({ frames: 50, width: 320, height: 180, raster: "wasm", workers: 2 });
     const { stdout } = await run(runTool("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", out]).pipe(Effect.scoped));
     expect(stdout.trim().split("\n").sort()).toEqual(["audio", "video"]);
+  }, 60_000);
+
+  test("renders running side by side don't share their work, and clean up after themselves", async () => {
+    const film = await run(openFilm(join(tiny, "film.tsx")));
+    const options = { raster: "wasm", encoder: "x264", workers: 2, segment: { min: 6, max: 8 } } satisfies Partial<Parameters<typeof renderVideo>[1]>;
+    const [a, b] = await run(Effect.all([
+      renderVideo(film, { ...options, out: join(tiny, "out/side-a.mp4"), from: 0, to: 20, scale: 0.5 }),
+      renderVideo(film, { ...options, out: join(tiny, "out/side-b.mp4"), from: 20, to: 50, scale: 0.25 }),
+    ], { concurrency: "unbounded" }));
+    expect(a).toMatchObject({ frames: 20, width: 160 });
+    expect(b).toMatchObject({ frames: 30, width: 80 });
+    expect(readdirSync(join(tiny, ".tongue/render"))).toEqual([]);
   }, 60_000);
 
   test("renders part of the film at half size", async () => {

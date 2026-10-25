@@ -1,6 +1,10 @@
+import type { Asset } from "../assets.ts";
+
 // What a schema is. A schema checks an unknown value and reports what is wrong with it, with a
 // path to each problem; its `is` is the type guard that check implies. Schemas only validate,
 // never transform, which is what lets values be narrowed to their types without a single cast.
+// Each schema also has a JSON form (assets by name), so props and kits can live in film.json:
+// reading JSON back builds a value that is then checked like any other.
 
 export interface Issue {
   /** Where the problem is: `""` for the value itself, `colors.brand`, `photos[2]`. */
@@ -13,6 +17,18 @@ export type SchemaKind =
   | "font" | "image" | "video" | "audio"
   | "list" | "object" | "kit" | "optional" | "none";
 
+/** A JSON value. */
+export type Json = string | number | boolean | null | ReadonlyArray<Json> | { readonly [key: string]: Json };
+
+/** A JSON Schema (draft 2020-12), as plain JSON. */
+export type JsonSchema = { readonly [key: string]: Json };
+
+/** Finds an asset by kind and name, for reading JSON back; null when there is none. */
+export type AssetLookup = (kind: Asset["kind"], name: string) => Asset | null;
+
+/** Writing or reading JSON: the result, or every problem with its path. */
+export type JsonResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly issues: ReadonlyArray<Issue> };
+
 export interface Schema<T> {
   readonly kind: SchemaKind;
   /** What it accepts, in words: "a list of images". */
@@ -21,6 +37,14 @@ export interface Schema<T> {
   check(value: unknown, path?: string): ReadonlyArray<Issue>;
   /** Whether `check` finds nothing, as a type guard. */
   is(value: unknown): value is T;
+  /** JSON Schema for the JSON form: what a form or an agent writes into film.json. */
+  readonly jsonSchema: JsonSchema;
+  /** The value as JSON (assets by name). Values it doesn't accept, and kinds with no JSON form
+   *  (markup, narration, cues), are issues. `toJson` is the friendlier call. */
+  encodeJson(value: unknown, path: string): JsonResult<Json>;
+  /** JSON back to a value, assets looked up by name. The value isn't checked yet: `fromJson`
+   *  checks it, which is what types it. */
+  decodeJson(json: unknown, assets: AssetLookup, path: string): JsonResult<unknown>;
   /** Never set: carries T for type inference (`Infer`). */
   readonly type?: T;
 }
@@ -80,15 +104,43 @@ export function parse<T>(schema: Schema<T>, value: unknown, subject = "value"): 
   throw new SchemaError(subject, schema.check(value));
 }
 
-/** Builds a schema from its check; `is` follows from it. */
-export function schemaOf<T>(kind: SchemaKind, description: string, check: (value: unknown, path: string) => ReadonlyArray<Issue>): Schema<T> {
+/** `value` as JSON, written by `schema`. Throws a SchemaError naming every problem. */
+export function toJson(schema: Schema<unknown>, value: unknown, subject = "value"): Json {
+  const written = schema.encodeJson(value, "");
+  if (!written.ok) throw new SchemaError(subject, written.issues);
+  return written.value;
+}
+
+/** JSON that `toJson` wrote, read back by `schema` (assets found with `assets`) and checked. Throws
+ *  a SchemaError naming every problem. */
+export function fromJson<T>(schema: Schema<T>, json: unknown, assets: AssetLookup, subject = "value"): T {
+  const read = schema.decodeJson(json, assets, "");
+  if (!read.ok) throw new SchemaError(subject, read.issues);
+  return parse(schema, read.value, subject);
+}
+
+/** How a kind of schema is written as JSON. */
+export interface JsonForm {
+  readonly schema: JsonSchema;
+  encode(value: unknown, path: string): JsonResult<Json>;
+  decode(json: unknown, assets: AssetLookup, path: string): JsonResult<unknown>;
+}
+
+/** Builds a schema from its check and its JSON form; `is` follows from the check. */
+export function schemaOf<T>(kind: SchemaKind, description: string, check: (value: unknown, path: string) => ReadonlyArray<Issue>, json: JsonForm): Schema<T> {
   return {
     kind,
     description,
     check: (value, path = "") => check(value, path),
     is: (value): value is T => check(value, "").length === 0,
+    jsonSchema: json.schema,
+    encodeJson: (value, path) => json.encode(value, path),
+    decodeJson: (value, assets, path) => json.decode(value, assets, path),
   };
 }
+
+export const written = <T>(value: T): JsonResult<T> => ({ ok: true, value });
+export const problems = (issues: ReadonlyArray<Issue>): JsonResult<never> => ({ ok: false, issues });
 
 export const issue = (path: string, message: string): ReadonlyArray<Issue> => [{ path, message }];
 

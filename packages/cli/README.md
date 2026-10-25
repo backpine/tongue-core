@@ -5,7 +5,11 @@ The `tongue` command: plan, check, preview and render Tongue films. Every comman
 object, so agents can drive it.
 
 ```bash
-tongue init [dir]                          # package.json, tsconfig.json (JSX for Tongue), a starter film.tsx
+tongue templates                           # what init starts from: blank, social-post, promo
+tongue init my-film --template social-post # a film project: tongue.json, film.tsx, scenes/, assets/
+tongue build my-film                       # my-film/dist: film.json, build.json, a bundle per scene
+tongue stills my-film --scene hook         # one scene of a project on its own (--props '{…}' to try others)
+tongue render my-film --scene cta --props '{"action":"Try it","detail":"Today"}'
 tongue info src/film.tsx                   # import assets, print the timeline
 tongue check src/film.tsx                  # problems and warnings; exits 2 when there are problems
 tongue stills src/film.tsx                 # a contact sheet of 8 frames across the film
@@ -17,11 +21,15 @@ tongue backends                            # rasters and encoders that work on t
 tongue dev src/film.tsx                    # the browser player at :4410, reloading on every edit
 ```
 
+Every command that takes a film takes a project folder (with `tongue.json`) or a film module
+(`film.tsx`). A project is built first and everything renders from its build.
+
 Points in the film (frames for `stills`, `--from`/`--to`) are a frame (`90`), seconds (`3s`,
 `2.5s`), a share (`50%`), a clip by id (`site`: its first frame), a point inside a clip (`site+30`,
 `site+1.5s`, `site+50%`) or `end`.
 
-`render` flags: `--out`, `--scale`, `--clip`, `--from`, `--to`, `--raster auto|native|wasm|gpu` (or
+`render` flags: `--out`, `--scale`, `--clip`, `--scene` and `--props` (one scene of a project),
+`--from`, `--to`, `--raster auto|native|wasm|gpu` (or
 `TONGUE_RASTER`), `--encoder auto|x264|vaapi-hevc|…`, `--workers`, `--crf`, `--preset` (x264),
 `--qp` (hardware).
 

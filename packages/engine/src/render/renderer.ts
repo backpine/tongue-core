@@ -78,9 +78,9 @@ export class FilmRenderer {
   /** A video frame's slot: its own pixels when the source has them (decoded at the video's size),
    *  else the poster, else a placeholder, each with the size of its own pixels. Layout always
    *  uses the video's size, so a scene lays out the same whichever stands in. */
-  private videoSlot(asset: VideoAsset, index: number, source: VideoFrameSource): PictureSlot {
+  private videoSlot(asset: VideoAsset, index: number, source: VideoFrameSource, slot: number): PictureSlot {
     const { info, poster } = videoOf(this.assets, asset);
-    const id = this.idOf(`video:${asset.name}`);
+    const id = this.idOf(`video:${asset.name}#${slot}`);
     const frame = source.frame(asset, index);
     if (frame) return { id, key: `frame:${index}`, qoi: () => frame, width: info.width, height: info.height };
     if (poster) return { id, key: "poster", qoi: () => poster.qoi, width: poster.width, height: poster.height };
@@ -95,13 +95,24 @@ export class FilmRenderer {
     const glyphs = new Map<string, { readonly font: number; readonly glyph: number }>();
     const images = new Map<number, ImageUpload>();
     const videoFrames = new Map<string, VideoFrameRequest>();
+    // One raster image per distinct frame of a video in this frame: two clips of one file (either
+    // side of a transition, say) show different frames at once.
+    const videoSlots = new Map<string, number>();
+    const slotIndex = (asset: VideoAsset, frame: number): number => {
+      const key = `${asset.name}:${frame}`;
+      const known = videoSlots.get(key);
+      if (known !== undefined) return known;
+      const index = [...videoSlots.keys()].filter((k) => k.startsWith(`${asset.name}:`)).length;
+      videoSlots.set(key, index);
+      return index;
+    };
     const slotOf = (picture: Picture): PictureSlot => {
       if (picture.kind === "image") {
         const image = imageOf(this.assets, picture.asset);
         return { id: this.idOf(`image:${picture.asset.name}`), key: "image", qoi: () => image.qoi, width: image.width, height: image.height };
       }
       videoFrames.set(`${picture.asset.name}:${picture.frame}`, { asset: picture.asset, frame: picture.frame });
-      return this.videoSlot(picture.asset, picture.frame, source);
+      return this.videoSlot(picture.asset, picture.frame, source, slotIndex(picture.asset, picture.frame));
     };
     const res: Resources = {
       imageId: (picture) => {

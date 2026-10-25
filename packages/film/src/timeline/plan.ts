@@ -1,6 +1,6 @@
 import { declaredAssets, uniqueAssets, type Asset } from "../assets.ts";
 import { COLOR_FORMS, readColor } from "../color.ts";
-import { expand, isNode, type ClipNode, type ClipSource, type FilmNode, type Node, type TrackNode, type TransitionNode } from "../markup/node.ts";
+import { expand, isNode, originOf, type ClipNode, type ClipSource, type FilmNode, type Node, type TrackNode, type TransitionNode } from "../markup/node.ts";
 import { frameOf } from "../time/at.ts";
 import type { ClipPlan, FilmPlan, MediaInfo, PlannedSource, TrackKind, TrackPlan, TransitionPlan } from "./types.ts";
 
@@ -18,6 +18,11 @@ export interface PlanOptions {
   /** What the film's modules declared, from collectAssets (default: every asset in this process).
    *  A <Film assets> list replaces it. */
   readonly assets?: ReadonlyArray<Asset>;
+  /** Ids that don't depend on where things are (what film.json needs): every track has an `id`; a
+   *  clip without one takes its scene's or asset's name when no other clip would take the same;
+   *  ids are lowercase letters, digits and hyphens. Without it, missing ids come from positions
+   *  ("track-2", "main-3"). */
+  readonly stableIds?: boolean;
 }
 
 const EPSILON = 1e-6;
@@ -28,7 +33,9 @@ const nodesOf = (children: FilmNode["children"]): ReadonlyArray<Node> =>
     return [];
   });
 
-function root(value: unknown): FilmNode {
+/** The <Film> a film module exported, with its size, rate and tail checked: what planning starts
+ *  from. Throws FilmError when `value` is not a film. */
+export function filmRoot(value: unknown): FilmNode {
   const first = isNode(value) ? nodesOf([value])[0] : undefined;
   if (!first || first.kind !== "film") throw new FilmError("A film module's default export must be <Film>…</Film>.");
   if (!(Number.isInteger(first.width) && first.width > 0 && Number.isInteger(first.height) && first.height > 0)) throw new FilmError(`The film's size must be whole pixels above 0, not ${first.width}×${first.height}.`);
@@ -94,18 +101,69 @@ function withLength(source: PlannedSource, length: number, fps: number): Planned
   return source;
 }
 
+// ---------------------------------------------------------------- ids
+
+/** What a stable id looks like: lowercase letters, digits and hyphens, starting with a letter. */
+const STABLE_ID = /^[a-z][a-z0-9-]*$/;
+
+/** The name a clip is known by without an id: its scene's, or its file's. */
+function nameOfSource(clip: ClipNode): string | null {
+  const s = clip.source;
+  switch (s.kind) {
+    case "scene": return s.scene.name;
+    case "video": case "image": case "audio": return s.asset.name;
+    case "voice": return s.voice.audio.name;
+    case "inline": return null;
+  }
+}
+
+/** Every clip's id when ids must be stable: its own, or the one name only it would take. */
+function stableClipIds(tracks: ReadonlyArray<PlannedTrack>): ReadonlyMap<ClipNode, string> {
+  const clips = tracks.flatMap((t) => t.children.flatMap((n) => (n.kind === "clip" ? [{ clip: n, track: t.id }] : [])));
+  const explicit = new Set(clips.flatMap(({ clip }) => (clip.id === null ? [] : [clip.id])));
+  const taking = new Map<string, number>();
+  for (const { clip } of clips) {
+    const name = clip.id === null ? nameOfSource(clip) : null;
+    if (name !== null) taking.set(name, (taking.get(name) ?? 0) + 1);
+  }
+  const ids = new Map<ClipNode, string>();
+  for (const { clip, track } of clips) {
+    if (clip.id !== null) { ids.set(clip, clip.id); continue; }
+    const name = nameOfSource(clip);
+    if (name === null) throw new FilmError(`A clip of ${describeSource(clip)} on track "${track}" needs an id: it has no name to take.`);
+    const count = taking.get(name) ?? 0;
+    if (count > 1) throw new FilmError(`${count} clips play ${describeSource(clip)} without an id; give each one an id.`);
+    if (explicit.has(name)) throw new FilmError(`A clip of ${describeSource(clip)} on track "${track}" needs an id: "${name}" is another clip's.`);
+    ids.set(clip, name);
+  }
+  for (const id of ids.values()) {
+    if (!STABLE_ID.test(id)) throw new FilmError(`The clip id "${id}" must be lowercase letters, digits and hyphens, starting with a letter.`);
+  }
+  return ids;
+}
+
+// ---------------------------------------------------------------- tracks
+
+/** A track with its id settled and its children expanded (components run once). */
+interface PlannedTrack {
+  readonly id: string;
+  readonly index: number;
+  readonly children: ReadonlyArray<Node>;
+}
+
 interface Pending {
   readonly node: TransitionNode;
   readonly after: ClipPlan;
 }
 
-function planTrack(track: TrackNode, id: string, index: number, film: FilmNode, ids: Set<string>, options: PlanOptions, warnings: Array<string>): TrackPlan {
+function planTrack(track: PlannedTrack, clipIdOf: (clip: ClipNode, position: number) => string, film: FilmNode, ids: Set<string>, options: PlanOptions, warnings: Array<string>): TrackPlan {
+  const { id, index } = track;
   const clips: Array<ClipPlan> = [];
   const transitions: Array<TransitionPlan> = [];
   let kind: TrackKind | null = null;
   let pending: Pending | null = null;
   let cursor = 0;
-  for (const n of nodesOf(track.children)) {
+  for (const n of track.children) {
     if (n.kind === "transition") {
       const previous = clips[clips.length - 1];
       if (!previous) throw new FilmError(`A transition on track "${id}" comes before any clip; it must sit between two clips.`);
@@ -116,7 +174,7 @@ function planTrack(track: TrackNode, id: string, index: number, film: FilmNode, 
       continue;
     }
     if (n.kind !== "clip") throw new FilmError(`Track "${id}" can only hold <Clip> and transitions, not <${n.kind}>.`);
-    const clipId = n.id ?? `${id}-${clips.length + 1}`;
+    const clipId = clipIdOf(n, clips.length + 1);
     if (ids.has(clipId)) throw new FilmError(`Two clips are called "${clipId}"; clip ids must be unique.`);
     ids.add(clipId);
     const clipKind = kindOfSource(n);
@@ -144,7 +202,7 @@ function planTrack(track: TrackNode, id: string, index: number, film: FilmNode, 
     }
     if (!(length > 0 && Number.isFinite(length))) throw new FilmError(`Clip "${clipId}" is ${length} frames long; it must be more than 0.`);
     if (!(n.opacity >= 0 && n.opacity <= 1)) throw new FilmError(`Clip "${clipId}" has opacity ${n.opacity}; it must be from 0 to 1.`);
-    const clip: ClipPlan = { id: clipId, track: id, start, end: start + length, opacity: n.opacity, source: withLength(source, length, film.fps) };
+    const clip: ClipPlan = { id: clipId, track: id, start, duration: length, end: start + length, opacity: n.opacity, source: withLength(source, length, film.fps), origin: originOf(n) };
 
     if (pending) {
       const t = pending.node;
@@ -159,7 +217,7 @@ function planTrack(track: TrackNode, id: string, index: number, film: FilmNode, 
           warnings.push(`The morph from "${pending.after.id}" to "${clipId}" joins media without keyed elements; it will crossfade.`);
         }
       }
-      transitions.push({ style: t.style, frames: t.frames, ease: t.ease, others: t.others, direction: t.direction, from: pending.after.id, to: clipId, start, end: start + t.frames, sharedKeys });
+      transitions.push({ style: t.style, frames: t.frames, ease: t.ease, others: t.others, direction: t.direction, from: pending.after.id, to: clipId, start, end: start + t.frames, sharedKeys, origin: originOf(t) });
       pending = null;
     }
     clips.push(clip);
@@ -193,25 +251,35 @@ function assetsOf(film: FilmNode, declared: ReadonlyArray<Asset> | undefined): R
  *  needs the media's lengths. `declared` is what its modules declared (collectAssets). Throws
  *  FilmError when `value` is not a film. */
 export function filmAssets(value: unknown, declared?: ReadonlyArray<Asset>): ReadonlyArray<Asset> {
-  return assetsOf(root(value), declared);
+  return assetsOf(filmRoot(value), declared);
+}
+
+function trackIdOf(track: TrackNode, index: number, stable: boolean): string {
+  if (!stable) return track.id ?? `track-${index + 1}`;
+  if (track.id === null) throw new FilmError(`Track ${index + 1} needs an id.`);
+  if (!STABLE_ID.test(track.id)) throw new FilmError(`The track id "${track.id}" must be lowercase letters, digits and hyphens, starting with a letter.`);
+  return track.id;
 }
 
 /** Checks a film and works out its timeline. Throws FilmError with what to fix. */
 export function planFilm(value: unknown, options: PlanOptions = {}): FilmPlan {
-  const film = root(value);
+  const film = filmRoot(value);
   const background = readColor(film.background);
   if (!background) throw new FilmError(`The film's background "${film.background}" is not a color (${COLOR_FORMS}).`);
-  const ids = new Set<string>();
+  const stable = options.stableIds === true;
   const trackIds = new Set<string>();
-  const warnings: Array<string> = [];
-  const tracks = nodesOf(film.children).map((n, index) => {
+  const planned = nodesOf(film.children).map((n, index): PlannedTrack => {
     if (n.kind !== "track") throw new FilmError(`<Film> can only hold <Track>s, not <${n.kind}>.`);
-    const id = n.id ?? `track-${index + 1}`;
+    const id = trackIdOf(n, index, stable);
     if (trackIds.has(id)) throw new FilmError(`Two tracks are called "${id}"; track ids must be unique.`);
     trackIds.add(id);
-    return planTrack(n, id, index, film, ids, options, warnings);
+    return { id, index, children: nodesOf(n.children) };
   });
-  if (tracks.length === 0) throw new FilmError("A film needs at least one <Track>.");
+  if (planned.length === 0) throw new FilmError("A film needs at least one <Track>.");
+  const stableIds = stable ? stableClipIds(planned) : null;
+  const ids = new Set<string>();
+  const warnings: Array<string> = [];
+  const tracks = planned.map((track) => planTrack(track, (clip, position) => stableIds?.get(clip) ?? clip.id ?? `${track.id}-${position}`, film, ids, options, warnings));
   const last = Math.max(0, ...tracks.flatMap((t) => t.clips.map((c) => c.end)));
   if (last === 0) throw new FilmError("A film needs at least one clip.");
   return {
@@ -221,6 +289,7 @@ export function planFilm(value: unknown, options: PlanOptions = {}): FilmPlan {
     background,
     kit: film.kit,
     length: Math.ceil(last + film.tail - EPSILON),
+    tail: film.tail,
     tracks,
     assets: assetsOf(film, options.assets),
     warnings,

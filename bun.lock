@@ -5,9 +5,13 @@
     "": {
       "name": "tongue-core",
       "devDependencies": {
+        "@effect/platform-bun": "4.0.6",
         "@tongue/engine": "workspace:*",
         "@tongue/film": "workspace:*",
+        "@tongue/project": "workspace:*",
+        "@tongue/sdk": "workspace:*",
         "@types/bun": "1.3.1",
+        "effect": "4.0.6",
         "playwright-core": "1.56.1",
         "typescript": "5.9.3",
       },
@@ -26,6 +30,8 @@
       "dependencies": {
         "@tongue/engine": "workspace:*",
         "@tongue/film": "workspace:*",
+        "@tongue/project": "workspace:*",
+        "effect": "4.0.6",
         "sucrase": "3.35.1",
       },
     },
@@ -60,6 +66,15 @@
         "@tongue/film": "workspace:*",
       },
     },
+    "packages/project": {
+      "name": "@tongue/project",
+      "version": "0.1.0",
+      "dependencies": {
+        "@tongue/film": "workspace:*",
+        "effect": "4.0.6",
+        "sucrase": "3.35.1",
+      },
+    },
     "packages/raster-linux-x64": {
       "name": "@tongue/raster-linux-x64",
       "version": "0.1.0",
@@ -72,10 +87,23 @@
         "@tongue/engine": "workspace:*",
         "@tongue/film": "workspace:*",
         "@tongue/player": "workspace:*",
+        "@tongue/project": "workspace:*",
+        "@tongue/templates": "workspace:*",
         "effect": "4.0.6",
       },
       "optionalDependencies": {
         "@tongue/raster-linux-x64": "workspace:*",
+      },
+    },
+    "packages/templates": {
+      "name": "@tongue/templates",
+      "version": "0.1.0",
+      "dependencies": {
+        "@tongue/project": "workspace:*",
+        "effect": "4.0.6",
+      },
+      "devDependencies": {
+        "@tongue/film": "workspace:*",
       },
     },
   },
@@ -104,9 +132,13 @@
 
     "@tongue/player": ["@tongue/player@workspace:packages/player"],
 
+    "@tongue/project": ["@tongue/project@workspace:packages/project"],
+
     "@tongue/raster-linux-x64": ["@tongue/raster-linux-x64@workspace:packages/raster-linux-x64"],
 
     "@tongue/sdk": ["@tongue/sdk@workspace:packages/sdk"],
+
+    "@tongue/templates": ["@tongue/templates@workspace:packages/templates"],
 
     "@types/bun": ["@types/bun@1.3.1", "", { "dependencies": { "bun-types": "1.3.1" } }, "sha512-4jNMk2/K9YJtfqwoAa28c8wK+T7nvJFOjxI4h/7sORWcypRNxBpr+TPNaCfVWq70tLCJsqoFwcf0oI0JU/fvMQ=="],
 

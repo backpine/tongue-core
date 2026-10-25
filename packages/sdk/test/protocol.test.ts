@@ -48,13 +48,20 @@ describe("reports", () => {
 });
 
 describe("jobs and segments", () => {
-  const job = { film: "/f/film.tsx", root: "/f", assetsDir: "/f/.tongue/assets", scale: 1, raster: "wasm", encoder: "x264", settings: { crf: 18 }, ffmpeg: "ffmpeg", ffprobe: "ffprobe" };
+  const job = { source: { kind: "build", dir: "/f/.tongue/build", manifest: "build.json" }, root: "/f", assetsDir: "/f/.tongue/assets", scale: 1, raster: "wasm", encoder: "x264", settings: { crf: 18 }, ffmpeg: "ffmpeg", ffprobe: "ffprobe" };
 
   test("a job parses, filling in encoder settings", () => {
     const parsed = parseJob(JSON.stringify(job));
     expect(parsed.raster).toBe("wasm");
     expect(parsed.settings.crf).toBe(18);
     expect(parsed.settings.preset).toBe("veryfast");
+    expect(parsed.source).toEqual({ kind: "build", dir: "/f/.tongue/build", manifest: "build.json" });
+    expect(parseJob(JSON.stringify({ ...job, source: { kind: "module", film: "/f/film.tsx" } })).source).toEqual({ kind: "module", film: "/f/film.tsx" });
+  });
+
+  test("a job's film is a module or a build", () => {
+    expect(() => parseJob(JSON.stringify({ ...job, source: { kind: "url", href: "x" } }))).toThrow('job: "source.kind" must be "module" or "build"');
+    expect(() => parseJob(JSON.stringify({ ...job, source: { kind: "build", dir: "/f" } }))).toThrow('job: "manifest" must be a string');
   });
 
   test("unknown rasters, encoders and missing fields are refused", () => {

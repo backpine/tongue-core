@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { audio, Clip, describePlan, Film, FilmError, image, planFilm, scene, summarizePlan, t, Track, Transition, video, voiceover } from "@tongue/film";
+import { jsxDEV } from "@tongue/film/jsx-dev-runtime";
 import { sourceSeconds, trackAt } from "@tongue/film/model";
 
 const brand = t.kit({ ink: t.color() });
@@ -198,5 +199,75 @@ describe("frames", () => {
     const summary = summarizePlan(plan);
     expect(summary.tracks[0]?.transitions[0]).toEqual({ style: "fade", from: "a", to: "b", start: 60, end: 80, sharedKeys: null });
     expect(JSON.parse(JSON.stringify(summary))).toEqual(summary);
+  });
+});
+
+describe("planFilm: stable ids", () => {
+  const stable = { stableIds: true };
+
+  test("a clip without an id takes its scene's or asset's name when no other clip would", () => {
+    const plan = planFilm(film([
+      <Track id="main"><Clip scene={Title} props={{ text: "a" }} /><Clip scene={Plain} id="outro" /></Track>,
+      <Track id="broll"><Clip video={broll} out={2} /></Track>,
+    ]), stable);
+    expect(plan.tracks.flatMap((t) => t.clips.map((c) => c.id))).toEqual(["title", "outro", "broll"]);
+  });
+
+  test("never a position: two clips of one scene need ids, and so does an inline clip", () => {
+    expect(() => planFilm(film(<Track id="main"><Clip scene={Plain} /><Clip scene={Plain} /></Track>), stable)).toThrow('2 clips play scene "plain" without an id; give each one an id.');
+    expect(() => planFilm(film(<Track id="main"><Clip duration={10}><div /></Clip></Track>), stable)).toThrow('A clip of inline markup on track "main" needs an id');
+    expect(() => planFilm(film(<Track id="main"><Clip scene={Plain} /><Clip scene={Title} props={{ text: "a" }} id="plain" /></Track>), stable)).toThrow('"plain" is another clip\'s');
+  });
+
+  test("tracks need ids, and ids are lowercase words", () => {
+    expect(() => planFilm(film(<Track><Clip scene={Plain} /></Track>), stable)).toThrow("Track 1 needs an id.");
+    expect(() => planFilm(film(<Track id="Main"><Clip scene={Plain} /></Track>), stable)).toThrow('The track id "Main" must be lowercase letters');
+    expect(() => planFilm(film(<Track id="main"><Clip scene={Plain} id="Clip_1" /></Track>), stable)).toThrow('The clip id "Clip_1" must be lowercase letters');
+  });
+
+  test("without stable ids, positions fill in as before", () => {
+    const plan = planFilm(film(<Track><Clip scene={Plain} /><Clip scene={Plain} /></Track>));
+    expect(plan.tracks[0]?.clips.map((c) => c.id)).toEqual(["track-1-1", "track-1-2"]);
+  });
+});
+
+describe("planFilm: what film.json is made from", () => {
+  test("each clip keeps its length and its scene's checked props", () => {
+    const plan = planFilm(film(
+      <Track id="main">
+        <Clip scene={Title} props={{ text: "a" }} id="a" />
+        <Transition.Fade frames={12} />
+        <Clip scene={Card} props={{ frames: 45 }} id="b" />
+      </Track>,
+    ), { stableIds: true });
+    const [a, b] = plan.tracks[0]?.clips ?? [];
+    expect([a?.start, a?.duration, a?.end, b?.start, b?.duration, b?.end]).toEqual([0, 60, 60, 60, 45, 105]);
+    expect(a?.source.kind === "scene" ? a.source.instance.props : null).toEqual({ text: "a" });
+    expect(plan.tail).toBe(0);
+  });
+
+  test("a scene given no props was given {}", () => {
+    const plan = planFilm(film(<Track id="main"><Clip scene={Plain} /></Track>));
+    const clip = plan.tracks[0]?.clips[0];
+    expect(clip?.source.kind === "scene" ? clip.source.instance.props : null).toEqual({});
+  });
+
+  test("clips and transitions written with development JSX know their file and line", () => {
+    // What a development build of `film.tsx` calls (the project compiler emits jsxDEV).
+    const at = (lineNumber: number) => ({ fileName: "film.tsx", lineNumber });
+    const value = jsxDEV(Film, { width: 100, height: 100, fps: 30, children: jsxDEV(Track, {
+      id: "main",
+      children: [
+        jsxDEV(Clip, { scene: Plain, id: "a" }, undefined, false, at(4)),
+        jsxDEV(Transition.Fade, { frames: 5 }, undefined, false, at(5)),
+        jsxDEV(Clip, { scene: Plain, id: "b" }, undefined, false, at(6)),
+      ],
+    }, undefined, true, at(3)) }, undefined, false, at(2));
+    const plan = planFilm(value, { stableIds: true });
+    const track = plan.tracks[0];
+    expect(track?.clips.map((c) => c.origin)).toEqual([{ file: "film.tsx", line: 4 }, { file: "film.tsx", line: 6 }]);
+    expect(track?.transitions[0]?.origin).toEqual({ file: "film.tsx", line: 5 });
+    // Production JSX passes no source, so there is none.
+    expect(planFilm(film(<Track id="main"><Clip scene={Plain} /></Track>)).tracks[0]?.clips[0]?.origin).toBeNull();
   });
 });

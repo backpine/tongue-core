@@ -3,19 +3,21 @@ import { exitCodeOf, isSdkError } from "@tongue/sdk";
 import { Console, Effect, Layer } from "effect";
 import { CliError, CliOutput, Command } from "effect/cli";
 import { backends } from "./commands/backends.ts";
+import { build } from "./commands/build.ts";
 import { check } from "./commands/check.ts";
 import { dev } from "./commands/dev.ts";
 import { info } from "./commands/info.ts";
 import { init } from "./commands/init.ts";
 import { render } from "./commands/render.ts";
 import { stills } from "./commands/stills.ts";
+import { templates } from "./commands/templates.ts";
 import { tongue } from "./root.ts";
 
 // The tongue command. Exit codes: 0 ok, 2 the input is wrong (the film, an argument), 3 the
 // machine is (ffmpeg, a device, a crash), 64 the command line doesn't parse. With --json, results
 // are one JSON object on stdout and failures one on stderr: { ok: false, error: { tag, message } }.
 
-export const command = tongue.pipe(Command.withSubcommands([init, info, check, stills, render, backends, dev]));
+export const command = tongue.pipe(Command.withSubcommands([init, templates, build, info, check, stills, render, backends, dev]));
 
 /** Runs the command line `args` (without the program name); resolves to the exit code. */
 export const cli = (args: ReadonlyArray<string>, version: string): Effect.Effect<number> => {

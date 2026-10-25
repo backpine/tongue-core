@@ -2,7 +2,7 @@ import type { Asset, AudioAsset, ImageAsset, VideoAsset } from "../assets.ts";
 import type { Color } from "../color.ts";
 import type { Ease } from "../motion/ease.ts";
 import type { EnterPreset, ExitPreset } from "../motion/pose.ts";
-import type { Child, Direction, Fit, TransitionStyle } from "../markup/node.ts";
+import type { Child, Direction, Fit, Origin, TransitionStyle } from "../markup/node.ts";
 import type { SceneInstance } from "../scene/scene.ts";
 
 // A planned film: the timeline with everything worked out (where each clip starts and ends, what
@@ -17,6 +17,8 @@ export interface FilmPlan {
   readonly kit: unknown;
   /** Total frames. */
   readonly length: number;
+  /** Frames held after the last clip ends (part of `length`). */
+  readonly tail: number;
   /** Bottom to top. */
   readonly tracks: ReadonlyArray<TrackPlan>;
   readonly assets: ReadonlyArray<Asset>;
@@ -38,11 +40,14 @@ export interface TrackPlan {
 export interface ClipPlan {
   readonly id: string;
   readonly track: string;
-  /** Film frames: the clip plays over [start, end). */
+  /** Film frames: the clip plays over [start, end), and `end` is `start + duration`. */
   readonly start: number;
+  readonly duration: number;
   readonly end: number;
   readonly opacity: number;
   readonly source: PlannedSource;
+  /** Where the clip was written, when its JSX was compiled for development. */
+  readonly origin: Origin | null;
 }
 
 export type PlannedSource =
@@ -89,6 +94,8 @@ export interface TransitionPlan {
   readonly end: number;
   /** Morph keys both scenes declare (null when either declares none). */
   readonly sharedKeys: ReadonlyArray<string> | null;
+  /** Where the transition was written, when its JSX was compiled for development. */
+  readonly origin: Origin | null;
 }
 
 /** Media lengths, which planning can't read from the files itself. The SDK passes what import found. */

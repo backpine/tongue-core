@@ -22,6 +22,8 @@ export class SceneError extends Error {
 /** A scene with its props and kit bound: what a clip plays. */
 export interface SceneInstance {
   readonly scene: SceneDefinition;
+  /** The props it was given, checked (`{}` when the clip passed none). */
+  readonly props: unknown;
   /** Frames. */
   readonly duration: number;
   /** The markup for the current frame (call it while a frame is drawn: it may read `now()`). */
@@ -97,7 +99,7 @@ function build<P, K>(propsSchema: Schema<P>, kitSchema: Schema<K>, spec: Build<P
       if (!kitSchema.is(kitValue)) throw new SchemaError(`The kit scene "${name}" needs`, kitSchema.check(kitValue));
       const duration = typeof spec.duration === "number" ? spec.duration : spec.duration(props, kitValue);
       if (!Number.isFinite(duration) || duration <= 0) throw new SceneError(`Scene "${name}" has a duration of ${duration} frames; it must be more than 0.`);
-      return { scene: self, duration, render: () => spec.render(props, kitValue) };
+      return { scene: self, props, duration, render: () => spec.render(props, kitValue) };
     },
   };
   made.add(self);

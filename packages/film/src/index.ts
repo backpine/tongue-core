@@ -9,7 +9,11 @@ export type { FilmProps, TrackProps, ClipProps, SceneClipProps, InlineClipProps,
 // Scenes
 export { scene, isScene, SceneError, type Scene, type SceneDefinition, type SceneInstance, type SceneSpec, type KitSceneSpec } from "./scene/scene.ts";
 export { t } from "./schema/t.ts";
-export { parse, SchemaError, type Schema, type Infer, type Shape, type Fields, type Issue, type ObjectSchema, type KitSchema, type ListSchema, type EnumSchema, type OptionalSchema } from "./schema/schema.ts";
+export {
+  parse, toJson, fromJson, SchemaError,
+  type Schema, type Infer, type Shape, type Fields, type Issue, type ObjectSchema, type KitSchema, type ListSchema, type EnumSchema, type OptionalSchema,
+  type Json, type JsonSchema, type AssetLookup, type JsonResult,
+} from "./schema/schema.ts";
 
 // Inside a scene
 export { Stage, Show, Camera, Shot, Pointer, Typing, Say, Fill, Center } from "./scene/primitives.ts";
@@ -21,7 +25,7 @@ export { enter, exit, type EnterSpec, type ExitSpec, type EnterPreset, type Exit
 export { bezier, springAt, type Ease, type EaseName, type SpringConfig } from "./motion/ease.ts";
 export * as math from "./motion/math.ts";
 export type { Style, Length, Size, Percent } from "./style.ts";
-export type { Child, Node, Fit, Direction } from "./markup/node.ts";
+export type { Child, Node, Fit, Direction, Origin } from "./markup/node.ts";
 
 // Assets
 export { font, image, audio, video, declaredAssets, collectAssets, AssetError, type Asset, type FontAsset, type ImageAsset, type AudioAsset, type VideoAsset } from "./assets.ts";

@@ -45,6 +45,21 @@ declarations with `collectAssets(() => import(film))`, so several films can shar
 `planFilm(film)` checks it all and works out the timeline (where every clip is, which transitions
 join which clips, which morph keys they share); `describePlan(plan)` prints it for an agent.
 
+## As data
+
+What film.json ([docs/film-json.md](../../docs/film-json.md)) is made from lives here:
+
+- **Stable ids.** `planFilm(film, { stableIds: true })`: every track has an `id`; a clip without
+  one takes its scene's or asset's name when no other clip would; ids are lowercase words. Never a
+  position, so moving a clip keeps its id.
+- **Where things were written.** Development JSX (`jsxDEV`, which Bun, sucrase and esbuild call
+  with the element's file and line) records an origin on each node; the plan keeps it on every clip
+  and transition (`clip.origin`).
+- **Props kept.** `instance.props` is what a scene clip was given, checked.
+- **Schemas as JSON.** `toJson(schema, value)` and `fromJson(schema, json, assets)` write and read
+  props and kits (assets by name), and `schema.jsonSchema` describes the JSON form for forms and
+  agents. Markup and narration have no JSON form.
+
 ## Modules
 
 | Path | Holds |

@@ -1,0 +1,6 @@
+{
+  // The templates themselves, type-checked as the projects they become.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "types": [] },
+  "include": ["templates"]
+}

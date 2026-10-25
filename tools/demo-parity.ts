@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { FilmRenderer, loadAssets, Raster } from "@tongue/engine";
 import { GpuRaster, gpuRasterAvailable } from "../packages/sdk/src/raster/gpu.ts";
 import { NativeRaster, nativeRasterAvailable } from "../packages/sdk/src/raster/native.ts";
-import { loadPlannedFilm } from "../packages/sdk/src/render/film-loader.ts";
+import { loadPlan } from "../packages/sdk/src/render/film-loader.ts";
 import { frameWithVideo } from "../packages/sdk/src/render/frame.ts";
 import { FfmpegVideoFrames } from "../packages/sdk/src/render/video-frames.ts";
 
@@ -17,7 +17,7 @@ const asked = process.argv.slice(2).map(Number);
 const frames = asked.length ? asked : [30, 99, 300, 560, 640, 700, 800, 1000, 1064];
 const GPU_TOLERANCE = 12;
 
-const plan = await loadPlannedFilm(join(demo, "src/film.tsx"), assetsDir);
+const plan = await loadPlan({ kind: "module", film: join(demo, "src/film.tsx") }, assetsDir);
 const assets = await loadAssets(plan.assets, (path) => Bun.file(join(assetsDir, path)).bytes(), { audio: false });
 const video = new FfmpegVideoFrames(process.env["TONGUE_FFMPEG"] ?? "ffmpeg", (asset) => {
   const info = assets.videos.get(asset.name)?.info;

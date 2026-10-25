@@ -1,10 +1,15 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { collectAssets, planFilm, type Asset, type FilmPlan } from "@tongue/film";
+import { pathToFileURL } from "node:url";
+import { collectAssets, planFilm, type Asset, type FilmPlan, type MediaInfo } from "@tongue/film";
+import { openBuild, planFilmDoc, type ModuleHost } from "@tongue/project";
+import { Effect } from "effect";
 import { isRecord } from "../guards.ts";
+import type { FilmSource } from "./protocol.ts";
 
 // Loading a film inside a render process (a worker, the soundtrack). Plain TypeScript, and the same
-// steps as the SDK's openFilm: import the module, plan it with the media lengths import recorded.
+// steps as the SDK's openFilm: import the module (or open the build), plan it with the media
+// lengths import recorded.
 
 /** A film module's load error, with what to do when its JSX isn't set up for Tongue (Bun then
  *  compiles it for React). */
@@ -51,9 +56,23 @@ export async function importedDurations(assetsDir: string): Promise<ReadonlyMap<
   return out;
 }
 
+const mediaOf = (durations: ReadonlyMap<string, number>): MediaInfo => ({ duration: (asset) => durations.get(`${asset.kind}:${asset.name}`) ?? null });
+
+/** Loads the bundles of a build on disk: each is a file of the build already. */
+export const buildHost = (dir: string): ModuleHost => ({
+  load: async (bundle) => {
+    const module: unknown = await import(pathToFileURL(join(dir, bundle.path)).href);
+    return module;
+  },
+});
+
 /** The film's plan; its assets are `plan.assets`. */
-export async function loadPlannedFilm(film: string, assetsDir: string): Promise<FilmPlan> {
-  const { value, declared } = await importFilm(film);
-  const durations = await importedDurations(assetsDir);
-  return planFilm(value, { assets: declared, media: { duration: (asset) => durations.get(`${asset.kind}:${asset.name}`) ?? null } });
+export async function loadPlan(source: FilmSource, assetsDir: string): Promise<FilmPlan> {
+  const media = mediaOf(await importedDurations(assetsDir));
+  if (source.kind === "module") {
+    const { value, declared } = await importFilm(source.film);
+    return planFilm(value, { assets: declared, media });
+  }
+  const opened = await Effect.runPromise(openBuild((path) => readFile(join(source.dir, path), "utf8"), buildHost(source.dir), source.manifest));
+  return Effect.runPromise(planFilmDoc(opened.doc, opened.scenes, media));
 }
