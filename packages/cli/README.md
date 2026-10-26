@@ -31,7 +31,8 @@ from its build. `studio` listens on 127.0.0.1 (this machine only) unless `--host
 
 Points in the film (frames for `stills`, `--from`/`--to`) are a frame (`90`), seconds (`3s`,
 `2.5s`), a share (`50%`), a clip by id (`site`: its first frame), a point inside a clip (`site+30`,
-`site+1.5s`, `site+50%`) or `end`.
+`site+1.5s`, `site+50%`) or `end`. As a frame to draw, the film's end (`end`, `100%`) is its last
+frame; as the end of a range it is the film's length.
 
 `render` flags: `--out`, `--scale`, `--clip`, `--scene` and `--props` (one scene of a project),
 `--from`, `--to`, `--raster auto|native|wasm|gpu` (or

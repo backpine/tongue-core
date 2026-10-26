@@ -17,40 +17,57 @@ import { FfmpegVideoFrames } from "./video-frames.ts";
 
 const started = performance.now();
 const say = (r: WorkerReport) => console.log(formatReport(r));
-const job = parseJob(process.argv[2] ?? "");
-const plan = await loadPlan(job.source, job.assetsDir);
-const loaded = await loadAssets(plan.assets, (path) => Bun.file(join(job.assetsDir, path)).bytes(), { audio: false });
-const backend = await rasterPlugin(job.raster).create();
-const renderer = await FilmRenderer.create(plan, loaded, backend);
-const video = new FfmpegVideoFrames(job.ffmpeg, (asset: VideoAsset) => {
-  const info = loaded.videos.get(asset.name)?.info;
-  return info ? { path: join(job.root, asset.source), info } : null;
-});
-const spec = encoderSpec(job.encoder, job.settings, plan.fps);
-const { width, height } = renderer.sizeAt(job.scale);
-// Frames go to the encoder one in flight while the next is drawn, so three buffers cycle.
-const pool = [0, 1, 2].map(() => new Uint8Array(frameBytes(width, height, "yuv420p")));
-say({ kind: "ready", ms: performance.now() - started });
+const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+// A failure is reported before the worker exits, with the frame when one was being drawn, so the
+// render can say what broke.
+let drawing: number | null = null;
+const failed = (e: unknown): never => {
+  say({ kind: "failed", frame: drawing, message: messageOf(e) });
+  process.exit(1);
+};
+process.on("uncaughtException", failed);
+process.on("unhandledRejection", failed);
+try {
+  const job = parseJob(process.argv[2] ?? "");
+  const plan = await loadPlan(job.source, job.assetsDir);
+  const loaded = await loadAssets(plan.assets, (path) => Bun.file(join(job.assetsDir, path)).bytes(), { audio: false });
+  const backend = await rasterPlugin(job.raster).create();
+  const renderer = await FilmRenderer.create(plan, loaded, backend);
+  const video = new FfmpegVideoFrames(job.ffmpeg, (asset: VideoAsset) => {
+    const info = loaded.videos.get(asset.name)?.info;
+    return info ? { path: join(job.root, asset.source), info } : null;
+  });
+  const spec = encoderSpec(job.encoder, job.settings, plan.fps);
+  const { width, height } = renderer.sizeAt(job.scale);
+  // Frames go to the encoder one in flight while the next is drawn, so three buffers cycle.
+  const pool = [0, 1, 2].map(() => new Uint8Array(frameBytes(width, height, "yuv420p")));
+  say({ kind: "ready", ms: performance.now() - started });
 
-for await (const line of console) {
-  if (!line.trim()) continue;
-  const segment = parseSegment(line);
-  const t0 = performance.now();
-  const encoder = openEncoder({ ffmpeg: job.ffmpeg, ffprobe: job.ffprobe }, spec, { width, height, fps: plan.fps, out: segment.out });
-  for (let f = segment.from; f < segment.to; f++) {
-    const drawn = await frameWithVideo(renderer, f, job.scale, video);
-    const frame = pool[f % pool.length] ?? new Uint8Array(0);
-    if (rendersInto(backend)) backend.renderInto(renderer.upload(drawn), "yuv420p", frame);
-    else {
-      renderer.draw(drawn);
-      frame.set(renderer.yuv420());
+  for await (const line of console) {
+    if (!line.trim()) continue;
+    const segment = parseSegment(line);
+    const t0 = performance.now();
+    const encoder = openEncoder({ ffmpeg: job.ffmpeg, ffprobe: job.ffprobe }, spec, { width, height, fps: plan.fps, out: segment.out });
+    for (let f = segment.from; f < segment.to; f++) {
+      drawing = f;
+      const drawn = await frameWithVideo(renderer, f, job.scale, video);
+      const frame = pool[f % pool.length] ?? new Uint8Array(0);
+      if (rendersInto(backend)) backend.renderInto(renderer.upload(drawn), "yuv420p", frame);
+      else {
+        renderer.draw(drawn);
+        frame.set(renderer.yuv420());
+      }
+      drawing = null;
+      await encoder.write(frame);
+      const done = f - segment.from + 1;
+      if (done % 4 === 0 && f < segment.to - 1) say({ kind: "progress", id: segment.id, frames: done });
     }
-    await encoder.write(frame);
-    const done = f - segment.from + 1;
-    if (done % 4 === 0 && f < segment.to - 1) say({ kind: "progress", id: segment.id, frames: done });
+    await encoder.finish();
+    say({ kind: "done", id: segment.id, ms: performance.now() - t0 });
   }
-  await encoder.finish();
-  say({ kind: "done", id: segment.id, ms: performance.now() - t0 });
+  video.close();
+  backend.dispose();
+} catch (e) {
+  failed(e);
 }
-video.close();
-backend.dispose();
+

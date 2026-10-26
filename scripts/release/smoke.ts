@@ -134,6 +134,20 @@ export async function smoke(packed: ReadonlyArray<Packed>, version: string, opti
       writeFileSync(join(install, "node-check.mjs"), `for (const m of ${JSON.stringify(modules)}) {\n  const x = await import(m);\n  if (Object.keys(x).length === 0) throw new Error(m + " exports nothing");\n}\nconsole.log("imported");\n`);
       const imported = run(["node", "node-check.mjs"], { cwd: install });
       check(imported.code === 0, `Node ${node.out} imports ${modules.map((m) => m.slice(SCOPE.length + 1)).join(", ")}${imported.code === 0 ? "" : `\n${imported.out.slice(-1200)}`}`);
+      // What a Cloudflare Worker does (it may not compile WebAssembly from bytes): the raster as a
+      // module from the package's raster.wasm. That it draws what the embedded copy draws is the
+      // engine's own test.
+      writeFileSync(join(install, "wasm-check.mjs"), [
+        `import { readFileSync } from "node:fs";`,
+        `import { fileURLToPath } from "node:url";`,
+        `import { Raster } from "${SCOPE}/engine";`,
+        `const bytes = readFileSync(fileURLToPath(import.meta.resolve("${SCOPE}/engine/raster.wasm")));`,
+        `const raster = await Raster.create(new WebAssembly.Module(bytes));`,
+        `raster.init(16, 16);`,
+        `console.log(bytes.length);`,
+      ].join("\n"));
+      const wasm = run(["node", "wasm-check.mjs"], { cwd: install });
+      check(wasm.code === 0, `${SCOPE}/engine/raster.wasm resolves and instantiates as a module (what a Worker imports)${wasm.code === 0 ? `: ${wasm.out} bytes` : `\n${wasm.out.slice(-1200)}`}`);
     }
 
     // ---------------------------------------------------------------- a TypeScript app

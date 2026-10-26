@@ -12,7 +12,7 @@ export type { FilmSource } from "./render/protocol.ts";
 export { importAssets, type ImportReport } from "./import/importer.ts";
 export { checkFilm, type CheckReport, type CheckProblem } from "./check.ts";
 export { renderStills, renderSheet, type StillsOptions, type Still } from "./render/stills.ts";
-export { renderVideo, defaultWorkers, type VideoOptions, type VideoResult } from "./render/pipeline.ts";
+export { renderVideo, defaultWorkers, type RenderStart, type VideoOptions, type VideoResult } from "./render/pipeline.ts";
 export { listBackends, type BackendsReport } from "./backends.ts";
 export { studioServer, type StudioOptions } from "./studio/server.ts";
 export { ENCODER_NAMES, AUTO_ENCODERS, DEFAULT_SETTINGS, isEncoderName, type EncoderName, type EncoderSettings } from "./encode/encoders.ts";

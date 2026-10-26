@@ -32,7 +32,8 @@ export interface EncoderSpec {
   /** The filter from the raw input to what the encoder takes (uploads to the GPU). */
   readonly filter: string | null;
   readonly encode: ReadonlyArray<string>;
-  /** AMD's HEVC encoder writes no conformance window, so 1080 rows decode as 1088. */
+  /** AMD's HEVC encoder pads the picture and writes no conformance window, or a wrong one, so 1080
+   *  rows decode as 1088 and 540 columns as 572: the window is set again when muxing. */
   readonly fixCrop: boolean;
 }
 
@@ -66,9 +67,11 @@ async function run(cmd: ReadonlyArray<string>): Promise<{ readonly code: number;
 /** Muxes a raw HEVC stream into the MP4, setting the conformance window (no re-encode) when the
  *  driver padded the picture. Done on the raw stream: an MP4 already carries the unpadded size. */
 async function muxHevc(tools: Tools, raw: string, target: EncodeTarget): Promise<void> {
-  const probe = await run([tools.ffprobe, "-v", "error", "-select_streams", "v", "-show_frames", "-read_intervals", "%+#1", "-show_entries", "frame=width,height", "-of", "csv=p=0", raw]);
+  // From the coded size, not the decoded one: hevc_metadata replaces the stream's window, and the
+  // driver sometimes writes part of one (540 across is coded as 576 and windowed to 572).
+  const probe = await run([tools.ffprobe, "-v", "error", "-select_streams", "v", "-show_entries", "stream=coded_width,coded_height", "-of", "csv=p=0", raw]);
   const [width = 0, height = 0] = (probe.stdout.trim().split("\n")[0] ?? "").split(",").map(Number);
-  if (width < target.width || height < target.height) throw new EncoderError(`${raw} decodes at ${width}×${height}, smaller than ${target.width}×${target.height}.`);
+  if (width < target.width || height < target.height) throw new EncoderError(`${raw} is coded at ${width}×${height}, smaller than ${target.width}×${target.height}.`);
   const crop = width !== target.width || height !== target.height ? ["-bsf:v", `hevc_metadata=crop_right=${width - target.width}:crop_bottom=${height - target.height}`] : [];
   const mux = await run([tools.ffmpeg, "-hide_banner", "-v", "error", "-y", "-framerate", String(target.fps), "-i", raw, "-c", "copy", ...crop, "-tag:v", "hvc1", target.out]);
   if (mux.code !== 0) throw new EncoderError(`Could not mux ${raw}: ${mux.stderr.trim().slice(-600)}`);

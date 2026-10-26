@@ -34,9 +34,11 @@ export function studioHandle(registry: AtomRegistry.AtomRegistry, timeline: Time
       const f = player.film;
       return f ? { project: f.build.project, length: f.doc.film.length, fps: f.doc.film.fps, clips: registry.get(timeline.model)?.clips.size ?? 0 } : null;
     },
+    // Against the player's own playhead: it moves the moment a seek is asked for, while the timeline
+    // hears of it on the next tick, so a seek just made isn't mistaken for one already shown.
     settled: () => {
       const r = registry.get(timeline.readiness), shown = registry.get(timeline.shown);
-      return r !== null && r.ready + r.failed === r.files && shown !== null && shown.exact && shown.frame === registry.get(timeline.playhead);
+      return r !== null && r.ready + r.failed === r.files && shown !== null && shown.exact && shown.frame === player.frame && registry.get(timeline.playhead) === player.frame;
     },
     seek: (frame) => registry.set(timeline.commands, { type: "seek", frame }),
     play: () => registry.set(timeline.commands, { type: "play" }),

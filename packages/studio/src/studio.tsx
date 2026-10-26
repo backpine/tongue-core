@@ -63,7 +63,7 @@ export function Studio(props: { readonly config: StudioConfig }) {
       <div className="studio">
         <TopBar config={config} film={film} build={build} loadError={loadError} />
         <div className="studio-main">
-          <Stage canvas={canvas} film={film} loadError={loadError} />
+          <Stage canvas={canvas} film={film} loadError={loadError} buildError={build.kind === "failed" ? build.message : null} />
           <Inspector film={film} errors={errors} />
         </div>
         <TransportBar film={film} />
@@ -125,7 +125,7 @@ function Status(props: { readonly build: BuildState; readonly loadError: string 
 
 // ---------------------------------------------------------------- stage
 
-function Stage(props: { readonly canvas: RefObject<HTMLCanvasElement | null>; readonly film: LoadedFilm | null; readonly loadError: string | null }) {
+function Stage(props: { readonly canvas: RefObject<HTMLCanvasElement | null>; readonly film: LoadedFilm | null; readonly loadError: string | null; readonly buildError: string | null }) {
   const { timeline } = useTimelineContext();
   const stage = useRef<HTMLDivElement>(null);
   // Whether what is on screen is the playhead's frame, sharp: written to the element, not rendered.
@@ -137,6 +137,13 @@ function Stage(props: { readonly canvas: RefObject<HTMLCanvasElement | null>; re
         <canvas ref={props.canvas} className="stage-canvas" />
         {!props.film && !props.loadError ? <div className="stage-note">Opening the film…</div> : null}
         {props.loadError ? <div className="stage-note bad">{props.loadError}</div> : null}
+        {props.buildError ? (
+          <div className="stage-error" role="alert">
+            <strong>Build failed</strong>
+            <pre>{props.buildError}</pre>
+            <span>The last build that worked stays up; save a fix and it reloads.</span>
+          </div>
+        ) : null}
       </div>
       <div className="stage-drafting" aria-hidden="true">drawing…</div>
     </section>

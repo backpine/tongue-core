@@ -1,9 +1,9 @@
 {
   "name": "@tongue-core/project",
-  "version": "0.1.0-rc.1",
+  "version": "0.1.0-rc.2",
   "description": "Film projects: their shape, building one into film.json and a bundle per scene, film.json's schema and checks, and turning it back into a film. No Bun, Node or ffmpeg: runs in Bun, browsers and Workers.",
   "type": "module",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "author": "Backpine",
   "repository": {
     "type": "git",

@@ -1,9 +1,9 @@
 {
   "name": "@tongue-core/studio",
-  "version": "0.1.0-rc.1",
+  "version": "0.1.0-rc.2",
   "description": "Tongue's studio: a film's player, timeline and inspector in the browser, built only from @tongue-core/ui. Served by `tongue studio`, for a project on this machine or a build anywhere.",
   "type": "module",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "author": "Backpine",
   "repository": {
     "type": "git",

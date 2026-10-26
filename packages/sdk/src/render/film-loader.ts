@@ -1,5 +1,6 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { dirname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { collectAssets, planFilm, type Asset, type FilmPlan, type MediaInfo } from "@tongue-core/film";
 import { openBuild, planFilmDoc, type ModuleHost } from "@tongue-core/project";
@@ -27,12 +28,44 @@ export interface LoadedFilm {
 // A module runs once per process, so a film's declarations are kept for when it is opened again.
 const loaded = new Map<string, LoadedFilm>();
 
-/** Imports a film module (an absolute path), collecting the assets its modules declare. */
-export async function importFilm(film: string): Promise<LoadedFilm> {
+/** An import of @tongue-core/film or one of its entries, in a bundle Bun wrote. */
+const FILM_IMPORT = /(from\s*|import\s*\(\s*|import\s+)"(@tongue-core\/film(?:\/[\w.-]+)?)"/g;
+
+/** A film module bundled to run against this process's @tongue-core/film. The module may have its
+ *  own installed (its editor reads those types), but a film's elements and its scenes' now()
+ *  belong to the copy that made them, and the engine reads this one; a project's bundles are linked
+ *  to it the same way. JSX is compiled for Tongue whatever the folder's tsconfig says. The bundle is
+ *  written to `workDir` under its hash, so render processes reuse it. */
+async function bundleFilm(film: string, workDir: string): Promise<string> {
+  const result = await Bun.build({
+    entrypoints: [film], target: "bun", format: "esm", throw: false,
+    jsx: { runtime: "automatic", importSource: "@tongue-core/film" },
+    external: ["@tongue-core/film", "@tongue-core/film/*"],
+  });
+  const [output] = result.outputs;
+  if (!result.success || !output) {
+    throw new Error(result.logs.map((l) => (l.position ? `${relative(dirname(film), l.position.file)}:${l.position.line}:${l.position.column}: ${l.message}` : l.message)).join("\n") || "it doesn't bundle");
+  }
+  // Bun keeps an external's specifier as written; it becomes this copy's file.
+  const code = (await output.text()).replace(FILM_IMPORT, (_, lead: string, specifier: string) => `${lead}"${import.meta.resolve(specifier)}"`);
+  const file = join(workDir, "modules", `film.${new Bun.CryptoHasher("sha256").update(code).digest("hex").slice(0, 16)}.js`);
+  if (!existsSync(file)) {
+    await mkdir(dirname(file), { recursive: true });
+    const partial = `${file}.${process.pid}.tmp`;
+    await writeFile(partial, code);
+    await rename(partial, file);
+  }
+  return file;
+}
+
+/** Imports a film module (an absolute path), collecting the assets its modules declare. `workDir`
+ *  is where its bundle goes (the film's .tongue/). */
+export async function importFilm(film: string, workDir: string): Promise<LoadedFilm> {
   const known = loaded.get(film);
   if (known) return known;
   try {
-    const { value: mod, assets } = await collectAssets((): Promise<unknown> => import(film));
+    const bundle = await bundleFilm(film, workDir);
+    const { value: mod, assets } = await collectAssets((): Promise<unknown> => import(pathToFileURL(bundle).href));
     const result: LoadedFilm = { value: typeof mod === "object" && mod !== null && "default" in mod ? mod.default : undefined, declared: assets };
     loaded.set(film, result);
     return result;
@@ -70,7 +103,8 @@ export const buildHost = (dir: string): ModuleHost => ({
 export async function loadPlan(source: FilmSource, assetsDir: string): Promise<FilmPlan> {
   const media = mediaOf(await importedDurations(assetsDir));
   if (source.kind === "module") {
-    const { value, declared } = await importFilm(source.film);
+    // The film's work folder holds its imported assets.
+    const { value, declared } = await importFilm(source.film, dirname(assetsDir));
     return planFilm(value, { assets: declared, media });
   }
   const opened = await Effect.runPromise(openBuild((path) => readFile(join(source.dir, path), "utf8"), buildHost(source.dir), source.manifest));

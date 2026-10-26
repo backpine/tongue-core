@@ -39,7 +39,18 @@ export interface VideoOptions {
   /** Segment length bounds in frames (default one to two seconds). */
   readonly segment?: { readonly min: number; readonly max: number };
   readonly audioBitrate?: string;
+  /** Once the request is checked and the raster and encoder are chosen, before any frame is drawn. */
+  readonly onStart?: (start: RenderStart) => void;
   readonly onProgress?: (progress: { readonly frames: number; readonly total: number; readonly fps: number }) => void;
+}
+
+export interface RenderStart {
+  readonly frames: number;
+  readonly width: number;
+  readonly height: number;
+  readonly raster: RasterName;
+  readonly encoder: string;
+  readonly workers: number;
 }
 
 export interface VideoResult {
@@ -96,12 +107,14 @@ const runWorker = Effect.fn("runWorker")(function* (index: number, job: WorkerJo
     return yield* Queue.offer(mine, segment.value);
   });
   const ready = yield* Deferred.make<void>();
+  const reported: { last: { readonly frame: number | null; readonly message: string } | null } = { last: null };
   yield* handle.stdout.pipe(
     Stream.decodeText(),
     Stream.splitLines,
     Stream.runForEach((line) => {
       const report = parseReport(line);
       if (!report) return Effect.void;
+      if (report.kind === "failed") return Effect.sync(() => { reported.last = report; });
       if (report.kind === "ready") return Deferred.succeed(ready, undefined).pipe(Effect.andThen(next));
       const segment = segments[report.id];
       if (report.kind === "progress") return Effect.sync(() => onFrames(report.id, report.frames));
@@ -111,6 +124,9 @@ const runWorker = Effect.fn("runWorker")(function* (index: number, job: WorkerJo
   );
   const code = yield* handle.exitCode.pipe(Effect.mapError((e) => fail(e.message)));
   if (code !== 0) {
+    // What the film did wrong, as stills says it; otherwise the worker's own last words.
+    const last = reported.last;
+    if (last) return yield* new RenderFailure({ message: last.frame === null ? `A render worker failed: ${last.message}` : `Frame ${last.frame}: ${last.message}` });
     const errors = yield* Fiber.join(stderr).pipe(Effect.orElseSucceed(() => ""));
     return yield* fail(`exited with ${code}: ${errors.trim().split("\n").slice(-12).join("\n")}`);
   }
@@ -124,14 +140,18 @@ export const renderVideo = Effect.fn("renderVideo")(function* (film: OpenFilm, o
   const from = options.from ?? 0;
   const to = options.to ?? plan.length;
   if (!(scale > 0 && scale <= 4)) return yield* new InvalidRequest({ message: `scale must be above 0 and at most 4, not ${scale}.` });
-  if (!(Number.isInteger(from) && Number.isInteger(to) && from >= 0 && to <= plan.length && to > from)) {
-    return yield* new InvalidRequest({ message: `The range ${from}–${to} isn't inside the film (0–${plan.length}).` });
+  if (!(Number.isInteger(from) && Number.isInteger(to))) return yield* new InvalidRequest({ message: `The range ${from}–${to} has to be whole frames.` });
+  if (to <= from) return yield* new InvalidRequest({ message: `The range ${from}–${to} is empty: it has to end after it starts.` });
+  if (from < 0 || to > plan.length) return yield* new InvalidRequest({ message: `The range ${from}–${to} isn't inside the film (frames 0–${plan.length}).` });
+  if (options.workers !== undefined && !(Number.isInteger(options.workers) && options.workers >= 1)) {
+    return yield* new InvalidRequest({ message: `workers must be a whole number, at least 1, not ${options.workers}.` });
   }
   const ffmpeg = yield* ffmpegPath;
   const ffprobe = yield* ffprobePath;
   const raster = yield* resolveRaster(options.raster ?? "auto");
   const settings: EncoderSettings = { ...DEFAULT_SETTINGS, ...options.settings };
-  const encoder = yield* resolveEncoder(options.encoder ?? "auto", settings, plan.fps, sizeAtScale(plan, scale), ffmpeg);
+  const size = sizeAtScale(plan, scale);
+  const encoder = yield* resolveEncoder(options.encoder ?? "auto", settings, plan.fps, size, ffmpeg);
 
   // Each render works in its own folder (removed when it ends), so renders can run side by side.
   const renders = join(film.project.workDir, "render");
@@ -140,9 +160,10 @@ export const renderVideo = Effect.fn("renderVideo")(function* (film: OpenFilm, o
   yield* fs.makeDirectory(dirname(options.out), { recursive: true });
 
   const wanted = Math.max(1, Math.min(options.workers ?? defaultWorkers(), raster.maxWorkers ?? Infinity));
-  const size = options.segment ?? { min: Math.round(plan.fps), max: Math.round(plan.fps * 2) };
-  const segments: ReadonlyArray<Segment> = planSegments(from, to, wanted, size).map((s, id) => ({ id, ...s, out: join(work, `seg-${String(id).padStart(4, "0")}.mp4`) }));
+  const segmentSize = options.segment ?? { min: Math.round(plan.fps), max: Math.round(plan.fps * 2) };
+  const segments: ReadonlyArray<Segment> = planSegments(from, to, wanted, segmentSize).map((s, id) => ({ id, ...s, out: join(work, `seg-${String(id).padStart(4, "0")}.mp4`) }));
   const workers = Math.min(wanted, segments.length);
+  options.onStart?.({ frames: to - from, width: size.width, height: size.height, raster: raster.name, encoder: encoder.spec.name, workers });
   const job: WorkerJob = {
     source: film.source, root: film.project.root, assetsDir: film.project.assetsDir, scale,
     raster: raster.name, encoder: encoder.name, settings, ffmpeg, ffprobe,
@@ -182,6 +203,7 @@ export const renderVideo = Effect.fn("renderVideo")(function* (film: OpenFilm, o
   const { stdout } = yield* runTool(ffprobe, ["-v", "error", "-count_packets", "-select_streams", "v", "-show_entries", "stream=width,height,nb_read_packets", "-of", "csv=p=0", options.out]);
   const [width = 0, height = 0, frames = 0] = stdout.trim().split(",").map(Number);
   if (frames !== total) return yield* new RenderFailure({ message: `Expected ${total} frames in ${options.out}, found ${frames}.` });
+  if (width !== size.width || height !== size.height) return yield* new RenderFailure({ message: `${options.out} came out ${width}×${height}, not ${size.width}×${size.height} (the ${encoder.spec.name} encoder).` });
   const seconds = (performance.now() - started) / 1000;
   const result: VideoResult = { out: options.out, width, height, frames, duration: total / plan.fps, raster: raster.name, encoder: encoder.spec.name, workers, seconds, fps: total / seconds };
   return result;

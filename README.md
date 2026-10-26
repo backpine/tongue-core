@@ -127,3 +127,8 @@ film, engine, the native and GPU rasters, the SDK's render pipeline, the CLI, th
 studio, the render server's image and the Cloudflare frames service (local). The interface as
 built, and what isn't built yet, is in [docs/interface.md](docs/interface.md). The packages are
 published to npm under `@tongue-core` with `bun run release` ([RELEASING.md](RELEASING.md)).
+
+## Licence
+
+MIT ([LICENSE](LICENSE)). The fonts the templates and the studio ship are SIL Open Font License
+1.1, each with its licence text beside it.

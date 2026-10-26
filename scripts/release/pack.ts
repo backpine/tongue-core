@@ -47,6 +47,8 @@ function check(name: string, version: string, entries: ReadonlyArray<string>, ma
   if (text(manifest, "version") !== version) problems.push(`its version is ${text(manifest, "version") ?? "missing"}, not ${version}`);
   if (JSON.stringify(manifest).includes("workspace:")) problems.push("a dependency is still a workspace: range");
   need("README.md", "the readme");
+  need("LICENSE", "the licence");
+  if (text(manifest, "license") !== "MIT") problems.push(`its licence is ${text(manifest, "license") ?? "missing"}, not MIT`);
   const exports = manifest["exports"];
   if (isJsonObject(exports)) {
     for (const [key, target] of Object.entries(exports)) {

@@ -4,7 +4,7 @@ import { Config, Effect, Option, Schema } from "effect";
 import { Command, Flag } from "effect/cli";
 import { filmArgument, propsFlag, sceneFlag } from "../arguments.ts";
 import { clipRange, parsePoint } from "../points.ts";
-import { note, report, wantsJson } from "../root.ts";
+import { report, wantsJson } from "../root.ts";
 import { invalidArgument } from "../invalid.ts";
 import { sceneOptions } from "../scene.ts";
 
@@ -26,7 +26,7 @@ export const render = Command.make("render", {
     Flag.withDefault("auto"),
   ),
   encoder: Flag.Literals("encoder", encoders).pipe(Flag.withDescription("Who encodes (auto: the first that works on this machine)"), Flag.withDefault("auto")),
-  workers: Flag.Int("workers").pipe(Flag.withDescription("Render processes (default: one per physical core)"), Flag.optional),
+  workers: Flag.Int("workers").pipe(Flag.withSchema(Schema.Int.pipe(Schema.check(Schema.isGreaterThan(0)))), Flag.withDescription("Render processes (default: one per physical core)"), Flag.optional),
   crf: Flag.Int("crf").pipe(Flag.withDescription("x264 quality: lower is better and bigger (default 14)"), Flag.optional),
   preset: Flag.String("preset").pipe(Flag.withDescription("x264 preset (default veryfast)"), Flag.optional),
   qp: Flag.Int("qp").pipe(Flag.withDescription("Hardware encoders' constant QP (default 18 HEVC, 16 H.264)"), Flag.optional),
@@ -45,7 +45,7 @@ export const render = Command.make("render", {
   const out = Option.getOrElse(flags.out, () => join(project.outDir, `${Option.match(flags.scene, { onNone: () => name, onSome: (id) => `${name}-${id}` })}.mp4`));
   const json = yield* wantsJson;
   const tty = process.stderr.isTTY === true;
-  yield* note(`Rendering ${to - from} frames of ${Option.match(flags.scene, { onNone: () => name, onSome: (id) => `${name} (scene ${id})` })}…`);
+  const label = Option.match(flags.scene, { onNone: () => name, onSome: (id) => `${name} (scene ${id})` });
   const result = yield* renderVideo(opened, {
     out, scale: flags.scale, from, to, raster: flags.raster, encoder: flags.encoder,
     workers: Option.getOrUndefined(flags.workers),
@@ -54,6 +54,8 @@ export const render = Command.make("render", {
       ...Option.match(flags.preset, { onNone: () => ({}), onSome: (preset) => ({ preset }) }),
       ...Option.match(flags.qp, { onNone: () => ({}), onSome: (qp) => ({ qp }) }),
     },
+    // Printed once the request is checked and the raster and encoder are chosen.
+    onStart: json ? undefined : ({ frames }) => process.stderr.write(`Rendering ${frames} frames of ${label}…\n`),
     onProgress: json ? undefined : ({ frames, total, fps }) => {
       const line = `  ${frames}/${total} frames · ${fps.toFixed(1)} fps`;
       process.stderr.write(tty ? `\r${line}   ` : `${line}\n`);

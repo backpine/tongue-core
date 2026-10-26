@@ -87,8 +87,8 @@ interface.
   `npm deprecate @tongue-core/cli@0.1.0 "Broken: use 0.1.1"`.
 - **The wrong version is on `latest`:** `npm dist-tag add @tongue-core/<package>@<version> latest`.
 
-## Before 0.1.0
+## Licence
 
-The packages are `UNLICENSED`: published publicly, anyone can download and read them, but no one
-is granted the right to use them. Choose the licence before the first release that isn't a
-release candidate.
+Every package is MIT (`LICENSE` at the root, copied into each package when it is staged; `pack`
+checks it is there and that the manifest says MIT). The fonts the templates and the studio ship are
+SIL Open Font License 1.1, each with its licence text beside it.

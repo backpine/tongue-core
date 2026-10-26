@@ -41,7 +41,7 @@ export const renderStills = Effect.fn("renderStills")(function* (film: OpenFilm,
   const scale = options.scale ?? 0.5;
   if (!(scale > 0 && scale <= 4)) return yield* new InvalidRequest({ message: `scale must be above 0 and at most 4, not ${scale}.` });
   const outside = options.frames.filter((f) => !(Number.isInteger(f) && f >= 0 && f < film.plan.length));
-  if (outside.length) return yield* new InvalidRequest({ message: `Frames ${outside.join(", ")} are outside the film (0–${film.plan.length - 1}).` });
+  if (outside.length) return yield* new InvalidRequest({ message: `${outside.length === 1 ? `Frame ${outside.join("")} is` : `Frames ${outside.join(", ")} are`} outside the film (0–${film.plan.length - 1}).` });
   const ffmpeg = yield* ffmpegPath;
   yield* fs.makeDirectory(options.outDir, { recursive: true });
   const fail = (e: unknown) => new RenderFailure({ message: messageOf(e) });
@@ -75,7 +75,7 @@ export const renderSheet = Effect.fn("renderSheet")(function* (film: OpenFilm, o
     const c = i % columns, r = Math.floor(i / columns);
     return `${c === 0 ? "0" : Array.from({ length: c }, () => "w0").join("+")}_${r === 0 ? "0" : Array.from({ length: r }, () => "h0").join("+")}`;
   };
-  const label = stills.map((s, i) => `[${i}]drawtext=text='${s.frame}':x=10:y=10:fontsize=24:fontcolor=white:box=1:boxcolor=black@0.6[l${i}]`).join(";");
+  const label = stills.map((s, i) => `[${i}]drawtext=text='${s.frame}':x=14:y=14:fontsize=24:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=6[l${i}]`).join(";");
   const stack = `${stills.map((_, i) => `[l${i}]`).join("")}xstack=inputs=${stills.length}:layout=${stills.map((_, i) => at(i)).join("|")}:fill=black`;
   const ffmpeg = yield* ffmpegPath;
   yield* runTool(ffmpeg, ["-y", "-v", "error", ...stills.flatMap((s) => ["-i", s.path]), "-filter_complex", `${label};${stack}`, out]);

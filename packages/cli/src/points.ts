@@ -1,6 +1,6 @@
 // Where in a film, as people and agents write it: a frame ("90"), seconds ("3s", "2.5s"), a share
 // of the film ("50%"), a clip by id ("site": its first frame) or a point inside one ("site+30",
-// "site+1.5s"). "end" is the film's length (as the end of a range).
+// "site+1.5s"). "end" is the film's length (as the end of a range; as a frame to draw, its last).
 
 export class PointError extends Error {
   override readonly name = "PointError";
@@ -47,6 +47,17 @@ export function parsePoint(text: string, plan: Planned): number {
     return range.from + offset;
   }
   throw new PointError(`"${text}" isn't a point in the film: write a frame (90), seconds (3s), a share (50%) or a clip (site, site+30).`);
+}
+
+/** A frame to draw: a point, where the film's end ("end", "100%") is its last frame. */
+export function parseFrame(text: string, plan: Planned): number {
+  const point = parsePoint(text, plan);
+  if (point === plan.length) return Math.max(0, plan.length - 1);
+  if (point > plan.length) {
+    const what = text.trim() === String(point) ? `Frame ${point} is` : `"${text}" is frame ${point},`;
+    throw new PointError(`${what} past the film's last frame (${plan.length - 1}).`);
+  }
+  return point;
 }
 
 /** `count` frames spread evenly over the film, first frame to last. */

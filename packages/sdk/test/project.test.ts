@@ -130,9 +130,9 @@ describe("film.json draws the same frames as film.tsx", () => {
       const compiled = await run(compileProject(await run(readProjectFiles(dir))));
       const loaded = await run(loadProject(compiled, fileModuleHost(join(project.workDir, "modules"))));
       const bundled = planFilm(loaded.film, { stableIds: true, assets: loaded.declared, media });
-      // And through Bun's own compiler, with no bundles at all: film.tsx imported as it is (the
-      // project's tsconfig.json points @tongue-core/film at .tongue/types, the SDK's own copy).
-      const imported = await importFilm(project.film);
+      // And the way a film module loads: film.tsx bundled by Bun's own bundler against the SDK's
+      // @tongue-core/film, with none of Tongue's compiler.
+      const imported = await importFilm(project.film, project.workDir);
       const direct = planFilm(imported.value, { assets: imported.declared, media });
 
       const frames = FRAMES[template] ?? [];

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, extname, join, normalize, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { studioPage } from "@tongue-core/studio/page";
-import { Effect, FileSystem, Path } from "effect";
+import { Cause, Effect, FileSystem, Path } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { buildForWork } from "../build/build.ts";
 import { FilmFailure, messageOf } from "../errors.ts";
@@ -93,17 +93,20 @@ export const studioServer = Effect.fn("studioServer")(function* (filmPath: strin
       try { c.enqueue(`data: ${JSON.stringify(event)}\n\n`); } catch { listeners.delete(c); }
     }
   };
+  // What the last build said when it failed, for the studio and the terminal.
+  let failure: string | null = null;
   const rebuild = async (): Promise<void> => {
     if (!project) return;
     const started = performance.now();
     tell({ kind: "building" });
     const built = await run(buildForWork(project));
     if (built._tag === "Failure") {
-      const message = `the project doesn't build (tongue check ${relative(process.cwd(), project.root) || "."} says why)`;
-      log(`build failed: ${message}`);
-      tell({ kind: "failed", message });
+      failure = messageOf(Cause.squash(built.cause));
+      log(`build failed: ${failure}`);
+      tell({ kind: "failed", message: failure });
       return;
     }
+    failure = null;
     current = built.value.dir;
     const ms = Math.round(performance.now() - started);
     log(`built in ${ms} ms`);
@@ -111,7 +114,7 @@ export const studioServer = Effect.fn("studioServer")(function* (filmPath: strin
   };
   if (project) {
     yield* Effect.promise(rebuild);
-    if (!current) return yield* new FilmFailure({ film: project.root, phase: "load", message: "The project doesn't build; run tongue check to see why." });
+    if (!current) return yield* new FilmFailure({ film: project.root, phase: "load", message: `The project doesn't build: ${failure ?? `tongue check ${relative(process.cwd(), project.root) || "."} says why`}` });
   }
 
   const title = project ? basename(project.root) : options.remote ?? "remote build";

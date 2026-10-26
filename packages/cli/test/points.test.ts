@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { clipRange, every, parsePoint, PointError, spread, type Planned } from "../src/points.ts";
+import { clipRange, every, parseFrame, parsePoint, PointError, spread, type Planned } from "../src/points.ts";
 
 const plan: Planned = { fps: 30, length: 300, tracks: [{ clips: [{ id: "intro", start: 0, end: 100 }, { id: "site", start: 99.5, end: 300 }] }] };
 
@@ -20,6 +20,15 @@ describe("parsePoint", () => {
     expect(clipRange("intro", plan)).toEqual({ from: 0, to: 100 });
     expect(() => parsePoint("outro", plan)).toThrow('There is no clip "outro" in the film (clips: intro, site).');
     expect(() => parsePoint("site+soon", plan)).toThrow(/after "\+"/);
+  });
+
+  test("as a frame to draw, the film's end is its last frame, and past it says so", () => {
+    expect(parseFrame("end", plan)).toBe(299);
+    expect(parseFrame("100%", plan)).toBe(299);
+    expect(parseFrame("10s", plan)).toBe(299);
+    expect(parseFrame("site+30", plan)).toBe(130);
+    expect(() => parseFrame("site+500", plan)).toThrow(`"site+500" is frame 600, past the film's last frame (299).`);
+    expect(() => parseFrame("400", plan)).toThrow("Frame 400 is past the film's last frame (299).");
   });
 
   test("anything else says how to write it", () => {

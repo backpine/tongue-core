@@ -57,6 +57,8 @@ function stage(w: Workspace, version: string, built: ReadonlyArray<Staged>): Sta
     if (!existsSync(from)) throw new ReleaseError(`${w.name} lists "${entry}" in "files", and it doesn't exist.`);
     cpSync(from, join(dir, entry), { recursive: true });
   }
+  // Every package carries the repository's licence.
+  cpSync(join(ROOT, "LICENSE"), join(dir, "LICENSE"));
   const manifest = publishManifest(w, version);
   writeJson(join(dir, "package.json"), manifest);
   for (const bin of binTargets(manifest)) chmodSync(join(dir, bin), 0o755);

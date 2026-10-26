@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { AUTO_ENCODERS, DEFAULT_SETTINGS, ENCODER_NAMES, ENCODER_SUMMARIES, EncoderError, encoderSpec, encoderWorks, isEncoderName } from "../src/encode/encoders.ts";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { AUTO_ENCODERS, DEFAULT_SETTINGS, ENCODER_NAMES, ENCODER_SUMMARIES, EncoderError, encoderSpec, encoderWorks, isEncoderName, openEncoder, type EncoderName } from "../src/encode/encoders.ts";
 
 describe("encoder specs", () => {
   test("x264 carries its settings", () => {
@@ -43,3 +46,27 @@ test("x264 works here, and a broken ffmpeg path doesn't throw", async () => {
   expect(await encoderWorks(process.env["TONGUE_FFMPEG"] ?? "ffmpeg", encoderSpec("x264", DEFAULT_SETTINGS, 30))).toBe(true);
   expect(await encoderWorks("/nonexistent/ffmpeg", encoderSpec("x264", DEFAULT_SETTINGS, 30))).toBe(false);
 });
+
+// AMD pads HEVC pictures and windows some widths wrongly (540 across decoded as 572, then 544).
+test("every encoder that works here writes exactly the size it was given", async () => {
+  const ffmpeg = process.env["TONGUE_FFMPEG"] ?? "ffmpeg";
+  const tools = { ffmpeg, ffprobe: process.env["TONGUE_FFPROBE"] ?? "ffprobe" };
+  const dir = mkdtempSync(join(tmpdir(), "tongue-encoders-"));
+  try {
+    for (const name of ["x264", "vaapi-hevc", "vaapi-h264"] satisfies ReadonlyArray<EncoderName>) {
+      const spec = encoderSpec(name, DEFAULT_SETTINGS, 30);
+      for (const [width, height] of [[540, 960], [480, 270], [1920, 1080], [1080, 1920]] satisfies ReadonlyArray<readonly [number, number]>) {
+        if (!(await encoderWorks(ffmpeg, spec, { width, height }))) continue;
+        const out = join(dir, `${name}-${width}x${height}.mp4`);
+        const encoder = openEncoder(tools, spec, { width, height, fps: 30, out });
+        const frame = new Uint8Array(width * height * 1.5).fill(128);
+        for (let i = 0; i < 4; i++) await encoder.write(frame);
+        await encoder.finish();
+        const probe = Bun.spawnSync([tools.ffprobe, "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=p=0", out]);
+        expect(`${name} ${new TextDecoder().decode(probe.stdout).trim()}`).toBe(`${name} ${width},${height}`);
+      }
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 60_000);

@@ -51,7 +51,7 @@ await Effect.runPromise(program.pipe(Effect.provide(BunServices.layer)));
 | `describeFilm(film)` | the plan as text (for agents to read) and as a JSON summary |
 | `checkFilm(path)` | problems and warnings as data |
 | `renderStills(film, { frames, scale, outDir })` / `renderSheet(…)` | PNGs drawn by the wasm raster (the player's), or tiled into one labelled sheet |
-| `renderVideo(film, options)` | an MP4 with sound: the whole film or `[from, to)`, at any scale |
+| `renderVideo(film, options)` | an MP4 with sound: the whole film or `[from, to)`, at any scale; `onStart` once the request is checked and the raster and encoder are chosen, `onProgress` while it draws. A frame that throws fails the render with `Frame <n>: <message>` |
 | `listBackends()` | every raster and encoder, each tried for real |
 | `studioServer(path, { port, remote })` | the studio on a project (rebuilt and reloaded on every edit) or on a build served anywhere |
 
@@ -67,8 +67,11 @@ browser fetches it). `.tongue/types/film` links to the SDK's `@tongue-core/film`
 project's `tsconfig.json` points editors at.
 
 A **film module** (the way films were written before projects) is a `film.tsx` in a folder with a
-`package.json`, which installs `@tongue-core/film` and compiles JSX for it
-(`"jsx": "react-jsx", "jsxImportSource": "@tongue-core/film"`). It is imported and planned directly.
+`package.json`. The SDK bundles it with Bun (into `.tongue/modules/`, JSX compiled for Tongue) against
+its own `@tongue-core/film`, the copy the engine reads, as it links a project's bundles, then plans
+it. The folder may install `@tongue-core/film` too, for its editor's types
+(`"jsx": "react-jsx", "jsxImportSource": "@tongue-core/film"` in its tsconfig); that copy isn't the one
+that runs.
 
 Either way, asset paths are relative to the root, Tongue writes `.tongue/` there (imported assets,
 builds, render work) and renders to `out/`.

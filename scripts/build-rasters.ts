@@ -1,6 +1,7 @@
 // Builds the rasterizers from crates/:
-//   - the WebAssembly raster, embedded in @tongue-core/engine as base64 (packages/engine/src/raster/wasm-bytes.ts),
-//     so the engine loads it the same way in Bun, browsers and Workers;
+//   - the WebAssembly raster, embedded in @tongue-core/engine as base64 (packages/engine/src/raster/wasm-bytes.ts)
+//     so it loads the same way in Bun, Node and browsers, and as packages/engine/raster.wasm for
+//     runtimes that import WebAssembly instead of compiling it (Cloudflare Workers);
 //   - the native CPU raster (x86-64-v3 by default; TONGUE_NATIVE_CPU overrides, e.g. "native") and the
 //     GPU raster (headless EGL + GLES), shipped in @tongue-core/raster-linux-x64.
 // The native build is byte-identical to the wasm one: the crate never contracts into FMA, so the target
@@ -13,6 +14,8 @@ const root = join(import.meta.dir, "..");
 const rasterCrate = join(root, "crates/raster");
 const gpuCrate = join(root, "crates/gpu-raster");
 const wasmOut = join(root, "packages/engine/src/raster/wasm-bytes.ts");
+// The same bytes as a file, for runtimes that import WebAssembly instead of compiling it (Workers).
+const wasmFile = join(root, "packages/engine/raster.wasm");
 const libDir = join(root, "packages/raster-linux-x64/lib");
 const skip = (what: string) => process.argv.includes(`--no-${what}`);
 
@@ -42,7 +45,8 @@ else {
       `// ${wasm.length} bytes of WebAssembly, base64-encoded.\n` +
       `export const rasterWasmBase64: string =\n  "${wasm.toString("base64")}";\n`,
   );
-  console.log(`wasm raster: ${kb(wasm.length)} → ${wasmOut}`);
+  writeFileSync(wasmFile, wasm);
+  console.log(`wasm raster: ${kb(wasm.length)} → ${wasmOut} and ${wasmFile}`);
 }
 
 // Only the linux-x64 platform package exists; other platforms use the wasm raster.

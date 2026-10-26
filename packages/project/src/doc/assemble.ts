@@ -139,7 +139,7 @@ export const sceneFilmDoc = Effect.fn("sceneFilmDoc")(function* (doc: FilmDoc, s
   return yield* Effect.try({
     try: (): FilmDoc => {
       if (!doc.scenes.some((s) => s.id === sceneId)) {
-        throw docError("There is no such scene", [{ path: "scenes", message: `no scene "${sceneId}" (scenes: ${doc.scenes.map((s) => s.id).join(", ")})` }]);
+        throw docError(`There is no scene "${sceneId}"`, [{ path: "scenes", message: doc.scenes.map((s) => s.id).join(", ") }]);
       }
       const played = doc.tracks.flatMap((t) => t.clips).find((c) => c.kind === "scene" && c.scene === sceneId);
       const given: Json = props ?? (played?.kind === "scene" ? played.props : {});

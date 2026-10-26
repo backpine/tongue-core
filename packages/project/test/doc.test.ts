@@ -130,7 +130,7 @@ describe("back to a film", () => {
     const longer = await run(sceneFilmDoc(opened.doc, opened.scenes, "card", { line: "a longer line" }));
     expect(longer.film.length).toBe(43);
     expect((await run(planFilmDoc(longer, opened.scenes))).length).toBe(43);
-    expect((await failure(sceneFilmDoc(opened.doc, opened.scenes, "nope"))).message).toBe('There is no such scene: scenes: no scene "nope" (scenes: card, hook, unused)');
+    expect((await failure(sceneFilmDoc(opened.doc, opened.scenes, "nope"))).message).toBe('There is no scene "nope": scenes: card, hook, unused');
     expect((await failure(sceneFilmDoc(opened.doc, opened.scenes, "card", { line: 3 }))).message).toBe('Scene "card" doesn\'t take these props: props.line: expected text, got number 3');
   });
 });

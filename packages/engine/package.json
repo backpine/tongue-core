@@ -1,9 +1,9 @@
 {
   "name": "@tongue-core/engine",
-  "version": "0.1.0-rc.1",
+  "version": "0.1.0-rc.2",
   "description": "Frame to pixels for Tongue films: evaluate, layout, paint and rasterize, deterministic everywhere.",
   "type": "module",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "author": "Backpine",
   "repository": {
     "type": "git",
@@ -12,10 +12,12 @@
   },
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./raster.wasm": "./raster.wasm"
   },
   "files": [
     "src",
+    "raster.wasm",
     "README.md"
   ],
   "dependencies": {

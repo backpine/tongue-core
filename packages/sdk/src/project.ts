@@ -70,7 +70,7 @@ export interface OpenOptions {
 /** A film module: imported, its assets imported, planned. */
 const openModule = Effect.fn("openModule")(function* (project: Project) {
   const { value, declared } = yield* Effect.tryPromise({
-    try: () => importFilm(project.film),
+    try: () => importFilm(project.film, project.workDir),
     catch: (e) => new FilmFailure({ film: project.film, phase: "load", message: `The film module failed to load: ${messageOf(e)}` }),
   });
   const assets = yield* Effect.try({

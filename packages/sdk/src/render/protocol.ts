@@ -35,7 +35,9 @@ export interface Segment {
 export type WorkerReport =
   | { readonly kind: "ready"; readonly ms: number }
   | { readonly kind: "progress"; readonly id: number; readonly frames: number }
-  | { readonly kind: "done"; readonly id: number; readonly ms: number };
+  | { readonly kind: "done"; readonly id: number; readonly ms: number }
+  /** The worker is about to exit: a frame failed to draw, or (no frame) loading or encoding failed. */
+  | { readonly kind: "failed"; readonly frame: number | null; readonly message: string };
 
 export class ProtocolError extends Error {
   override readonly name = "ProtocolError";
@@ -100,11 +102,23 @@ export function formatReport(r: WorkerReport): string {
     case "ready": return `ready ${r.ms.toFixed(0)}`;
     case "progress": return `progress ${r.id} ${r.frames}`;
     case "done": return `done ${r.id} ${r.ms.toFixed(0)}`;
+    // The message as a JSON string, so it stays on one line.
+    case "failed": return `failed ${r.frame ?? "-"} ${JSON.stringify(r.message)}`;
   }
 }
 
 /** A report line; anything else a worker prints (logs) is not a report. */
 export function parseReport(line: string): WorkerReport | null {
+  const failed = /^failed (-|\d+) (".*")$/.exec(line.trim());
+  if (failed) {
+    let message: unknown = null;
+    try {
+      message = JSON.parse(failed[2] ?? "");
+    } catch {
+      return null;
+    }
+    return typeof message === "string" ? { kind: "failed", frame: failed[1] === "-" ? null : Number(failed[1]), message } : null;
+  }
   const [kind, ...rest] = line.trim().split(" ");
   const n = rest.map(Number);
   if (n.some((v) => !Number.isFinite(v))) return null;

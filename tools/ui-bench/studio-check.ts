@@ -132,6 +132,8 @@ try {
   const failed = await page.waitForFunction(() => document.querySelector(".status")?.textContent === "Build failed", undefined, { timeout: 30_000 }).then(() => true, () => false);
   const kept = await page.evaluate(() => window.tongueStudio?.film()?.length);
   check(failed && kept === 375, "a broken edit: the top bar says Build failed, and the last film stays loaded");
+  const shown = (await page.locator(".stage-error pre").textContent().catch(() => null)) ?? "";
+  check(shown.includes("film.tsx"), `the stage shows the compiler's message (${shown.slice(0, 80).replace(/\s+/g, " ")}…)`);
   writeFileSync(filmFile, good);
   const recovered = await page.waitForFunction(() => document.querySelector(".status")?.textContent === "Ready", undefined, { timeout: 30_000 }).then(() => true, () => false);
   check(recovered, "fixing it: rebuilt, Ready again");

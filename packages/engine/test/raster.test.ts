@@ -1,11 +1,12 @@
 // Exercises every display-list op through the real WebAssembly raster, writes the frames to
 // test/out/*.png for a visual check, and asserts the pixel facts that matter.
 import { describe, expect, test } from "bun:test";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { PathVerb } from "../src/text/font-types.ts";
 import { DisplayList, type Homography, type Paint, type Rect, type Rgba } from "../src/paint/list.ts";
 import { Raster, RasterError } from "../src/raster/raster.ts";
+import { rasterWasmBase64 } from "../src/raster/wasm-bytes.ts";
 
 const out = join(import.meta.dir, "out");
 mkdirSync(out, { recursive: true });
@@ -399,6 +400,23 @@ describe("raster", () => {
     expect(Bun.hash(first)).toBe(Bun.hash(other));
     const yuv = a.yuv420();
     expect(yuv.length).toBe((320 * 200 * 3) / 2);
+  });
+
+  // Workers can't compile WebAssembly from bytes; they import raster.wasm and pass the module.
+  test("raster.wasm is the embedded raster, and a module made from it draws the same bytes", async () => {
+    const file = readFileSync(join(import.meta.dir, "../raster.wasm"));
+    expect(Bun.hash(file)).toBe(Bun.hash(Buffer.from(rasterWasmBase64, "base64")));
+    const imported = await Raster.create(new WebAssembly.Module(file));
+    const embedded = await raster(64, 48);
+    imported.init(64, 48);
+    const list = () => {
+      const l = new DisplayList(64, 48, rgba(20, 22, 26));
+      l.fillRRect({ x: 6, y: 6, w: 40, h: 30 }, same(8), solid(rgba(244, 115, 155)));
+      return l.finish();
+    };
+    imported.render(list());
+    embedded.render(list());
+    expect(Bun.hash(imported.rgba8())).toBe(Bun.hash(embedded.rgba8()));
   });
 
   test("bad input is an error, not a crash", async () => {

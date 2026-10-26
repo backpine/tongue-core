@@ -17,6 +17,19 @@ renderer.render(120, { scale: 0.5 });
 const rgba = renderer.rgba8();                                  // or yuv420(), png()
 ```
 
+**In a Cloudflare Worker**, which may not compile WebAssembly from bytes, import the raster as a
+module (`@tongue-core/engine/raster.wasm`, the same bytes as the embedded copy) and pass it in:
+
+```ts
+import { FilmRenderer, Raster } from "@tongue-core/engine";
+import raster from "@tongue-core/engine/raster.wasm";              // a WebAssembly.Module in a Worker
+
+const renderer = await FilmRenderer.create(plan, assets, await Raster.create(raster));
+```
+
+TypeScript needs `declare module "*.wasm" { const module: WebAssembly.Module; export default module; }`
+somewhere in the Worker's sources.
+
 - **Frames are independent.** Nothing carries over between frames except caches, so frames
   render in any order, on any number of machines.
 - **Video frames come from the host** (`FrameOptions.video`, a `VideoFrameSource`): ffmpeg on a

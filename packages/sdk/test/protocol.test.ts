@@ -35,7 +35,7 @@ describe("planSegments", () => {
 
 describe("reports", () => {
   test("round-trip through text", () => {
-    for (const r of [{ kind: "ready", ms: 812 }, { kind: "progress", id: 3, frames: 16 }, { kind: "done", id: 3, ms: 1200 }] satisfies Parameters<typeof formatReport>[0][]) {
+    for (const r of [{ kind: "ready", ms: 812 }, { kind: "progress", id: 3, frames: 16 }, { kind: "done", id: 3, ms: 1200 }, { kind: "failed", frame: 31, message: "boom at 31\nsecond line \"quoted\"" }, { kind: "failed", frame: null, message: "no film" }] satisfies Parameters<typeof formatReport>[0][]) {
       expect(parseReport(formatReport(r))).toEqual(r);
     }
   });
