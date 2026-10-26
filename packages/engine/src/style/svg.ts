@@ -1,5 +1,5 @@
 import type { PathVerb } from "../text/font-types.ts";
-import { cos, PI, sin } from "@tongue/film/model";
+import { cos, PI, sin } from "@tongue-core/film/model";
 import { StyleError } from "./parse.ts";
 
 // SVG path data (`d`) to absolute path verbs. Arcs become cubic Béziers.

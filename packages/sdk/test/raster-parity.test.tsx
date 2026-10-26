@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { brotliDecompressSync } from "node:zlib";
-import { Clip, Film, font, image, planFilm, scene, Track, Transition, type Child, type FilmPlan, type Node } from "@tongue/film";
-import { encodeQoi, FilmRenderer, loadAssets, woff2ToSfnt, type LoadedAssets, type RasterBackend } from "@tongue/engine";
+import { Clip, Film, font, image, planFilm, scene, Track, Transition, type Child, type FilmPlan, type Node } from "@tongue-core/film";
+import { encodeQoi, FilmRenderer, loadAssets, woff2ToSfnt, type LoadedAssets, type RasterBackend } from "@tongue-core/engine";
 import { GpuRaster, gpuRasterAvailable } from "../src/raster/gpu.ts";
 import { NativeRaster, nativeRasterAvailable, type NativeRasterOptions } from "../src/raster/native.ts";
 

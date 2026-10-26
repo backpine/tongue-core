@@ -1,15 +1,19 @@
-# @tongue/sdk
+# @tongue-core/sdk
 
 Everything you do with a Tongue film, as a library: import its assets, plan and check it, draw
-frames, render video, preview it in the browser, and list what the machine can render with. The
+frames, render video, open it in the studio, and list what the machine can render with. The
 `tongue` CLI is a thin shell over this package, so anything the CLI does an application can do
 here, with the same results. Built with Effect v4 (orchestration only: the per-frame path is plain
 TypeScript); a Promise facade is included for applications that don't use Effect.
 
+```bash
+bun add @tongue-core/sdk@next      # Bun ≥ 1.3; ffmpeg and ffprobe on the PATH
+```
+
 ## Promise API
 
 ```ts
-import { createTongue } from "@tongue/sdk";
+import { createTongue } from "@tongue-core/sdk";
 
 const tongue = createTongue();
 await tongue.init("my-film", { template: "social-post" });            // a film project from a template
@@ -28,7 +32,7 @@ Failures reject with the SDK's tagged errors (below).
 
 ```ts
 import { BunServices } from "@effect/platform-bun";
-import { openFilm, renderVideo } from "@tongue/sdk";
+import { openFilm, renderVideo } from "@tongue-core/sdk";
 import { Effect } from "effect";
 
 const program = Effect.gen(function* () {
@@ -49,22 +53,22 @@ await Effect.runPromise(program.pipe(Effect.provide(BunServices.layer)));
 | `renderStills(film, { frames, scale, outDir })` / `renderSheet(…)` | PNGs drawn by the wasm raster (the player's), or tiled into one labelled sheet |
 | `renderVideo(film, options)` | an MP4 with sound: the whole film or `[from, to)`, at any scale |
 | `listBackends()` | every raster and encoder, each tried for real |
-| `devServer(path, { port })` | the browser player on the film, rebuilt and reloaded on every edit |
+| `studioServer(path, { port, remote })` | the studio on a project (rebuilt and reloaded on every edit) or on a build served anywhere |
 
 ## Films and projects
 
 A **film project** is a folder with a `tongue.json` ([docs/film-json.md](../../docs/film-json.md)):
 `film.tsx`, `scenes/`, `kit/`, `lib/`, `assets.ts`, `assets/`. It needs nothing installed: the SDK
-reads its files, compiles and bundles it with `@tongue/project`, loads the bundles with its own
-`@tongue/film`, imports the assets they declare (ffprobe gives media lengths), extracts film.json
+reads its files, compiles and bundles it with `@tongue-core/project`, loads the bundles with its own
+`@tongue-core/film`, imports the assets they declare (ffprobe gives media lengths), extracts film.json
 and writes the build. Everything renders from the build: in this process, in the render workers
-(they open build.json and the bundles), and in `tongue dev` (a small module assembles film.json and
-the bundles for the browser player). `.tongue/types/film` links to the SDK's `@tongue/film`, which
-the project's `tsconfig.json` points editors at.
+(they open build.json and the bundles), and in the studio (`tongue studio` serves the build; the
+browser fetches it). `.tongue/types/film` links to the SDK's `@tongue-core/film`, which the
+project's `tsconfig.json` points editors at.
 
 A **film module** (the way films were written before projects) is a `film.tsx` in a folder with a
-`package.json`, which installs `@tongue/film` and compiles JSX for it
-(`"jsx": "react-jsx", "jsxImportSource": "@tongue/film"`). It is imported and planned directly.
+`package.json`, which installs `@tongue-core/film` and compiles JSX for it
+(`"jsx": "react-jsx", "jsxImportSource": "@tongue-core/film"`). It is imported and planned directly.
 
 Either way, asset paths are relative to the root, Tongue writes `.tongue/` there (imported assets,
 builds, render work) and renders to `out/`.
@@ -96,7 +100,7 @@ but runs inside the workers:
 
 | Raster | |
 |---|---|
-| `native` | the Rust raster built for x86-64-v3 (`@tongue/raster-linux-x64`); byte-identical to wasm, 2–3× faster |
+| `native` | the Rust raster built for x86-64-v3 (`@tongue-core/raster-linux-x64`); byte-identical to wasm, 2–3× faster |
 | `wasm` | the engine's embedded WebAssembly raster, the browser player's; runs anywhere |
 | `gpu` | EGL + GLES 3.1; within a few levels of the CPU rasters, never chosen by `auto` |
 
@@ -120,14 +124,14 @@ gives the CLI's exit code.
 | `ToolFailure` | ffmpeg or ffprobe is missing or failed | 3 |
 | `BackendUnavailable` | the raster or encoder asked for doesn't work here | 3 |
 | `RenderFailure` | a worker died or a frame failed | 3 |
-| `LayoutError`, `CompileError`, `LoadError`, `TimelineError`, `DocError`, `TemplateError` | a film project doesn't build (from `@tongue/project`: each names its file, line or path) | 2 |
+| `LayoutError`, `CompileError`, `LoadError`, `TimelineError`, `DocError`, `TemplateError` | a film project doesn't build (from `@tongue-core/project`: each names its file, line or path) | 2 |
 
 ## Environment
 
 | Variable | |
 |---|---|
 | `TONGUE_FFMPEG`, `TONGUE_FFPROBE` | the tools' paths (default: `ffmpeg`, `ffprobe` on the PATH) |
-| `TONGUE_NATIVE_RASTER`, `TONGUE_GPU_RASTER` | a raster library to use instead of `@tongue/raster-linux-x64`'s |
+| `TONGUE_NATIVE_RASTER`, `TONGUE_GPU_RASTER` | a raster library to use instead of `@tongue-core/raster-linux-x64`'s |
 | `TONGUE_VAAPI_DEVICE` | the render node for VAAPI and Quick Sync (default `/dev/dri/renderD128`) |
 
 ## Layout
@@ -143,7 +147,7 @@ src/
   render/                 stills, the video pipeline, its worker and soundtrack processes, video decoding
   encode/encoders.ts      the ffmpeg encoders and how each is tried
   raster/                 the native and GPU raster bindings (index.ts) and the registry (rasters.ts)
-  dev/                    the dev server
+  studio/server.ts        the studio's server: the app bundled, a project's build served and rebuilt
 test/                     unit tests, end-to-end ones on fixtures/tiny (a film with text, video and sound), and
                           projects from every template (project.test.ts: film.json draws the same frames as film.tsx)
 ```

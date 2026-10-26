@@ -1,4 +1,4 @@
-// @tongue/project: film projects. Their shape, building one into film.json and a bundle per
+// @tongue-core/project: film projects. Their shape, building one into film.json and a bundle per
 // scene, film.json's schema and checks, running a build, and templates to start from. The entry
 // points split it by what a host needs: /doc (film.json, light enough for any UI), /build (the
 // compiler), /load (running a build), /template.

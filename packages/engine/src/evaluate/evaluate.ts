@@ -2,7 +2,7 @@ import {
   composePose, easeOf, enterPose, enterSpec, exitLength, exitPose, exitSpec, flatten, frameOf, isAt, isImageAsset, isVideoAsset, keysOf, rest, timeAt, withTime,
   type CameraNode, type Child, type ClickNode, type Cues, type FullPose, type MoveNode, type Node, type PointerNode, type PropRecord, type SayNode, type ShotNode,
   type ShowNode, type TypingNode,
-} from "@tongue/film/model";
+} from "@tongue-core/film/model";
 import { schedule, typedAt } from "./typing.ts";
 import { parseColor, StyleError } from "../style/parse.ts";
 import { computeStyle, defaults, overrideOf, recordOf, rootText, textStyleOf } from "../style/resolve.ts";

@@ -1,6 +1,6 @@
 import { join } from "node:path";
-import { describePlan, filmAssets, planFilm, summarizePlan, type Asset, type FilmPlan, type Json, type PlanSummary } from "@tongue/film";
-import { FILM_FILE, formatBuildDoc, formatFilmDoc, planFilmDoc, PROJECT_FILE, sceneFilmDoc, sha256 } from "@tongue/project";
+import { describePlan, filmAssets, planFilm, summarizePlan, type Asset, type FilmPlan, type Json, type PlanSummary } from "@tongue-core/film";
+import { FILM_FILE, formatBuildDoc, formatFilmDoc, planFilmDoc, PROJECT_FILE, sceneFilmDoc, sha256 } from "@tongue-core/project";
 import { Effect, FileSystem, Path } from "effect";
 import { buildFilmProject, buildForWork } from "./build/build.ts";
 import { FilmFailure, InvalidRequest, messageOf } from "./errors.ts";

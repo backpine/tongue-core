@@ -1,4 +1,4 @@
-import type { Child } from "@tongue/film";
+import type { Child } from "@tongue-core/film";
 import { inter } from "../assets.ts";
 import { Icon, icons } from "./icons.tsx";
 import type { SiteCardData } from "../clients.ts";

@@ -1,5 +1,5 @@
-import { sourceSeconds, trackAt, type ClipPlan, type FilmPlan, type VideoAsset } from "@tongue/film/model";
-import { imageOf, videoOf, type LoadedAssets } from "../assets/store.ts";
+import { sourceSeconds, trackAt, type ClipPlan, type FilmPlan, type VideoAsset } from "@tongue-core/film/model";
+import { imageOf, imageSize, videoOf, type LoadedAssets } from "../assets/store.ts";
 import type { SceneEnv } from "../evaluate/scene-frame.ts";
 import type { Picture } from "../evaluate/tree.ts";
 import { frameAtSeconds, PLACEHOLDER_SIZE, placeholderFrame, postersOnly, type VideoFrameRequest, type VideoFrameSource } from "../media/video.ts";
@@ -47,6 +47,17 @@ interface PictureSlot extends ImageUpload {
   readonly height: number;
 }
 
+export interface FrameSize {
+  readonly width: number;
+  readonly height: number;
+}
+
+/** A film's frame size at a render scale: rounded to even numbers (what video encoders take). */
+export function sizeAtScale(film: FrameSize, scale: number): FrameSize {
+  const even = (v: number) => Math.max(2, Math.round((v * scale) / 2) * 2);
+  return { width: even(film.width), height: even(film.height) };
+}
+
 export class FilmRenderer {
   private readonly imageIds = new Map<string, number>();
   /** What each raster image currently holds. */
@@ -61,9 +72,8 @@ export class FilmRenderer {
   }
 
   /** Surface size at a render scale (always even, for video). */
-  sizeAt(scale: number): { readonly width: number; readonly height: number } {
-    const even = (v: number) => Math.max(2, Math.round((v * scale) / 2) * 2);
-    return { width: even(this.plan.width), height: even(this.plan.height) };
+  sizeAt(scale: number): FrameSize {
+    return sizeAtScale(this.plan, scale);
   }
 
   private idOf(key: string): number {
@@ -75,14 +85,14 @@ export class FilmRenderer {
     return id;
   }
 
-  /** A video frame's slot: its own pixels when the source has them (decoded at the video's size),
-   *  else the poster, else a placeholder, each with the size of its own pixels. Layout always
-   *  uses the video's size, so a scene lays out the same whichever stands in. */
+  /** A video frame's slot: its own pixels when the source has them (at the video's size, or a
+   *  proxy's), else the poster, else a placeholder, each with the size of its own pixels. Layout
+   *  always uses the video's size, so a scene lays out the same whichever stands in. */
   private videoSlot(asset: VideoAsset, index: number, source: VideoFrameSource, slot: number): PictureSlot {
-    const { info, poster } = videoOf(this.assets, asset);
+    const { poster } = videoOf(this.assets, asset);
     const id = this.idOf(`video:${asset.name}#${slot}`);
     const frame = source.frame(asset, index);
-    if (frame) return { id, key: `frame:${index}`, qoi: () => frame, width: info.width, height: info.height };
+    if (frame) return { id, key: `frame:${index}`, qoi: () => frame, ...imageSize(frame) };
     if (poster) return { id, key: "poster", qoi: () => poster.qoi, width: poster.width, height: poster.height };
     return { id, key: "placeholder", qoi: placeholderFrame, ...PLACEHOLDER_SIZE };
   }
@@ -181,6 +191,17 @@ export class FilmRenderer {
       this.loaded.set(id, image.key);
     }
     return out.bytes;
+  }
+
+  /** Puts an image in the raster now (decoded, mip-mapped), so the first frame that shows it doesn't
+   *  wait for that: what a player does with an image as it arrives. */
+  preloadImage(name: string): void {
+    const image = this.assets.images.get(name);
+    if (!image) return;
+    const id = this.idOf(`image:${name}`);
+    if (this.loaded.get(id) === "image" && this.backend.hasImage(id)) return;
+    this.backend.loadImage(id, image.qoi);
+    this.loaded.set(id, "image");
   }
 
   /** Renders a frame into the raster; read it with rgba8(), yuv420() or png(). */

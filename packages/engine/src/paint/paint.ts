@@ -1,5 +1,5 @@
-import { composePose, full, rest, type FullPose } from "@tongue/film/model";
-import { cos, lerp, radians, sin } from "@tongue/film/model";
+import { composePose, full, rest, type FullPose } from "@tongue-core/film/model";
+import { cos, lerp, radians, sin } from "@tongue-core/film/model";
 import type { LBox } from "../layout/layout.ts";
 import type { BackgroundLayer, Color, Computed, Dim, Override, Shadow, Side } from "../style/computed.ts";
 import type { PathVerb } from "../text/font-types.ts";

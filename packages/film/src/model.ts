@@ -1,4 +1,4 @@
-// @tongue/film/model: what renderers need beyond the authoring API. The markup tree and how to
+// @tongue-core/film/model: what renderers need beyond the authoring API. The markup tree and how to
 // walk it, time as the renderer sets it, the motion and color math, asset guards, and where each
 // track is at a frame. The engine and the player read this; films never need to.
 
@@ -20,7 +20,7 @@ export * from "./motion/math.ts";
 export { readColor, isColor, transparent, COLOR_FORMS, type Color } from "./color.ts";
 export { isAsset, isFontAsset, isImageAsset, isAudioAsset, isVideoAsset, declaredAssets, uniqueAssets, nameOf, type Asset, type FontAsset, type ImageAsset, type AudioAsset, type VideoAsset } from "./assets.ts";
 export type { Style, Length, Size, Percent, Justify, Align } from "./style.ts";
-export { trackAt, tracksAt, sourceSeconds, allClips, type TrackState } from "./timeline/frame.ts";
+export { trackAt, tracksAt, sourceSeconds, allClips, type TrackState, type MediaTiming } from "./timeline/frame.ts";
 export { filmRoot } from "./timeline/plan.ts";
 export type { FilmPlan, TrackPlan, ClipPlan, TransitionPlan, PlannedSource, TrackKind, MediaInfo } from "./timeline/types.ts";
 export type { SceneInstance, SceneDefinition } from "./scene/scene.ts";

@@ -1,6 +1,6 @@
 import { join } from "node:path";
-import { FilmRenderer, loadAssets, type LoadedAssets } from "@tongue/engine";
-import type { VideoAsset } from "@tongue/film";
+import { FilmRenderer, loadAssets, type LoadedAssets } from "@tongue-core/engine";
+import type { VideoAsset } from "@tongue-core/film";
 import { Effect, FileSystem, Path } from "effect";
 import { InvalidRequest, messageOf, RenderFailure } from "../errors.ts";
 import type { OpenFilm } from "../project.ts";

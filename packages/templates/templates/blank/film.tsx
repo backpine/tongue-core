@@ -1,4 +1,4 @@
-import { Clip, Film, Track, Transition } from "@tongue/film";
+import { Clip, Film, Track, Transition } from "@tongue-core/film";
 import Outro from "./scenes/outro.tsx";
 import Title from "./scenes/title.tsx";
 

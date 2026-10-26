@@ -1,5 +1,5 @@
-import { planFilm, type Json, type MediaInfo } from "@tongue/film";
-import { filmRoot } from "@tongue/film/model";
+import { planFilm, type Json, type MediaInfo } from "@tongue-core/film";
+import { filmRoot } from "@tongue-core/film/model";
 import { Effect } from "effect";
 import { TimelineError } from "../errors.ts";
 import { assembleFilm } from "../doc/assemble.ts";

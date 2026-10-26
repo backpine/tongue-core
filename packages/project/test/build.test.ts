@@ -1,11 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { buildProject, compileProject, extractFilm, formatFilmDoc, loadProject } from "@tongue/project";
+import { buildProject, compileProject, extractFilm, formatFilmDoc, loadProject } from "@tongue-core/project";
 import { edited, failure, fileHost, fixture, readProject, run } from "./support.ts";
 
 // Building a project: its shape, its bundles, and film.json.
 
 const basic = readProject(fixture("basic"));
-const build = () => run(buildProject(basic, fileHost(), { tongue: "0.1.0" }));
+const ASSETS = [{ path: "fonts/inter.ttf", bytes: 3, hash: "a".repeat(64) }, { path: "images/hero.qoi", bytes: 5, hash: "b".repeat(64) }];
+const build = () => run(buildProject(basic, fileHost(), { tongue: "0.1.0", assets: ASSETS }));
 
 describe("compileProject", () => {
   test("a bundle per scene, named after its content, importing nothing", async () => {
@@ -45,13 +46,13 @@ describe("compileProject", () => {
     expect([...compiled.modules.keys()]).toEqual([...(await run(compileProject(basic))).modules.keys()]);
   });
 
-  test("imports: only @tongue/film and the project's own files; only film.tsx imports scenes", async () => {
+  test("imports: only @tongue-core/film and the project's own files; only film.tsx imports scenes", async () => {
     const e = await failure(compileProject(edited(basic, {
-      "kit/brand.ts": `import { t } from "@tongue/film";\nimport z from "zod";\nimport hook from "../scenes/hook.tsx";\nimport film from "../film.tsx";\nimport gone from "./gone.ts";\nexport const brand = t.kit({});\nexport const used = [z, hook, film, gone];\n`,
+      "kit/brand.ts": `import { t } from "@tongue-core/film";\nimport z from "zod";\nimport hook from "../scenes/hook.tsx";\nimport film from "../film.tsx";\nimport gone from "./gone.ts";\nexport const brand = t.kit({});\nexport const used = [z, hook, film, gone];\n`,
     })));
     const messages = e._tag === "LayoutError" ? e.problems.map((p) => p.message) : [];
     expect(messages).toEqual([
-      'A film project imports only "@tongue/film" and its own files, not "zod".',
+      'A film project imports only "@tongue-core/film" and its own files, not "zod".',
       "Only film.tsx imports scenes (kit/brand.ts imports scenes/hook.tsx); share code between scenes through kit/ or lib/.",
       "Nothing imports film.tsx (kit/brand.ts does): it is the timeline, the top of the project.",
       'Cannot find "./gone.ts" (imported by kit/brand.ts).',
@@ -59,7 +60,7 @@ describe("compileProject", () => {
   });
 
   test("a syntax error names the file and line", async () => {
-    const e = await failure(compileProject(edited(basic, { "scenes/unused.tsx": "import { scene } from \"@tongue/film\";\n\nexport default scene({ name: \"unused\", duration: 10, render: () => <div> });\n" })));
+    const e = await failure(compileProject(edited(basic, { "scenes/unused.tsx": "import { scene } from \"@tongue-core/film\";\n\nexport default scene({ name: \"unused\", duration: 10, render: () => <div> });\n" })));
     expect(e._tag).toBe("CompileError");
     expect(e._tag === "CompileError" ? [e.file, e.line] : []).toEqual(["scenes/unused.tsx", 3]);
   });
@@ -67,7 +68,7 @@ describe("compileProject", () => {
 
 describe("loading", () => {
   test("a scene's default export is the scene its file is named for", async () => {
-    const compiled = await run(compileProject(edited(basic, { "scenes/unused.tsx": "import { scene } from \"@tongue/film\";\nexport default scene({ name: \"other\", duration: 10, render: () => null });\n" })));
+    const compiled = await run(compileProject(edited(basic, { "scenes/unused.tsx": "import { scene } from \"@tongue-core/film\";\nexport default scene({ name: \"other\", duration: 10, render: () => null });\n" })));
     const e = await failure(loadProject(compiled, fileHost()));
     expect(e.message).toBe('scenes/unused.tsx exports scene "other"; a scene is named for its file, so name it "unused".');
   });
@@ -112,7 +113,7 @@ describe("film.json", () => {
     const [a, b] = await Promise.all([build(), build()]);
     expect(a.files.map((f) => f.path)).toEqual(["build.json", "film.json", ...[...(await run(compileProject(basic))).scenes.values()].map((s) => s.path)]);
     expect(a.files.map((f) => f.text)).toEqual(b.files.map((f) => f.text));
-    expect(a.manifest).toMatchObject({ format: "tongue.build", version: 1, tongue: "0.1.0", project: "basic", film: "film.json" });
+    expect(a.manifest).toMatchObject({ format: "tongue.build", version: 1, tongue: "0.1.0", project: "basic", film: "film.json", assets: { dir: "assets", files: ASSETS } });
     expect(a.files[1]?.text).toBe(formatFilmDoc(a.doc));
   });
 
@@ -127,7 +128,7 @@ describe("film.json", () => {
       .toBe('Clip "note" is inline markup, which film.json can\'t hold; make it a scene in scenes/.');
     expect(await refused(film.replace('ease="glide" />', "ease={(t: number) => t} />")))
       .toBe('The push transition into "hero" has an ease given as a function; film.json takes a named ease (linear, glide, settle, snap, in, out, swift).');
-    expect(await refused(film.replace('import { Clip, Film, Track, Transition } from "@tongue/film";', 'import { Clip, Film, scene, Track, Transition } from "@tongue/film";\nconst Local = scene({ name: "local", duration: 20, render: () => null });')
+    expect(await refused(film.replace('import { Clip, Film, Track, Transition } from "@tongue-core/film";', 'import { Clip, Film, scene, Track, Transition } from "@tongue-core/film";\nconst Local = scene({ name: "local", duration: 20, render: () => null });')
       .replace('<Clip image={hero} duration={30} fit="contain" />', "<Clip scene={Local} />")))
       .toBe('Clip "local" plays scene "local", which isn\'t one of the project\'s scenes; move it to scenes/local.tsx.');
     expect(await refused(film.replace('<Track id="sound">', "<Track>"))).toBe("Track 3 needs an id.");

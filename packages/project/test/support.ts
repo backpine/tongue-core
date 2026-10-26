@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileS
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { Effect } from "effect";
-import type { ModuleHost, ProjectFiles } from "@tongue/project";
+import type { ModuleHost, ProjectFiles } from "@tongue-core/project";
 
 // What the tests share: projects as file maps, and a module host the way the SDK's works (each
 // bundle written to a file, then imported).

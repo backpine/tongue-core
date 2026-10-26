@@ -1,9 +1,9 @@
 import { transform } from "sucrase";
 
 // Turns a film's source files (what an agent writes: TSX, TS, JS, JSON) into the modules of a
-// Dynamic Worker. TypeScript and JSX are compiled with JSX going to @tongue/film's runtime; every
+// Dynamic Worker. TypeScript and JSX are compiled with JSX going to @tongue-core/film's runtime; every
 // import is resolved here, against the uploaded files, and rewritten to the module's final name, so
-// the Worker only ever sees relative imports of modules that exist. `@tongue/film` and its JSX
+// the Worker only ever sees relative imports of modules that exist. `@tongue-core/film` and its JSX
 // runtimes point at the one engine module every film shares.
 
 export class CompileError extends Error {
@@ -25,7 +25,7 @@ export interface CompiledFilm {
 const FILM_DIR = "film";
 /** The engine's module name, at the Worker's root. */
 export const ENGINE_MODULE = "engine.js";
-const ENGINE_SPECIFIERS: ReadonlySet<string> = new Set(["@tongue/film", "@tongue/film/jsx-runtime", "@tongue/film/jsx-dev-runtime"]);
+const ENGINE_SPECIFIERS: ReadonlySet<string> = new Set(["@tongue-core/film", "@tongue-core/film/jsx-runtime", "@tongue-core/film/jsx-dev-runtime"]);
 
 const CODE = /\.(tsx|ts|jsx|js|mjs)$/;
 const EXTENSIONS: ReadonlyArray<string> = [".tsx", ".ts", ".jsx", ".js", ".mjs"];
@@ -77,7 +77,7 @@ const SPECIFIER = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])([^"'\n]+)\2/g;
 function compileCode(path: string, text: string): string {
   const transforms: Array<"typescript" | "jsx"> = path.endsWith(".ts") ? ["typescript"] : path.endsWith(".tsx") ? ["typescript", "jsx"] : ["jsx"];
   try {
-    return transform(text, { transforms, jsxRuntime: "automatic", jsxImportSource: "@tongue/film", production: true, disableESTransforms: true, filePath: path }).code;
+    return transform(text, { transforms, jsxRuntime: "automatic", jsxImportSource: "@tongue-core/film", production: true, disableESTransforms: true, filePath: path }).code;
   } catch (e) {
     throw new CompileError(e instanceof Error ? e.message : String(e), path);
   }
@@ -112,7 +112,7 @@ export function compileFilm(sources: ReadonlyMap<string, string>, entry: string)
     const self = moduleName(path);
     const code = compileCode(path, text).replace(SPECIFIER, (_match: string, lead: string, quote: string, specifier: string) => {
       if (ENGINE_SPECIFIERS.has(specifier)) return `${lead}${quote}${relativeSpecifier(self, ENGINE_MODULE)}${quote}`;
-      if (!specifier.startsWith(".")) throw new CompileError(`Only "@tongue/film" and relative imports are available, not "${specifier}".`, path);
+      if (!specifier.startsWith(".")) throw new CompileError(`Only "@tongue-core/film" and relative imports are available, not "${specifier}".`, path);
       const target = resolveImport(path, specifier, names);
       if (!target) throw new CompileError(`Cannot find "${specifier}".`, path);
       const to = target.endsWith(".json") ? `${FILM_DIR}/${target}` : moduleName(target);

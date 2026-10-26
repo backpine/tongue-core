@@ -1,6 +1,6 @@
 // Type tests for scenes and clips: a clip's props are checked against its scene, each kind of clip
 // takes only its own props, and kits are typed inside scenes.
-import { audio, Clip, font, image, scene, t, Transition, video, voiceover, type Node } from "@tongue/film";
+import { audio, Clip, font, image, scene, t, Transition, video, voiceover, type Node } from "@tongue-core/film";
 import { expectType } from "./expect.ts";
 
 const Pricing = scene({

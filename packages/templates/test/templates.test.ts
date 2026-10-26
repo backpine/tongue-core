@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { buildProject, projectFromTemplate, type ModuleHost } from "@tongue/project";
-import { builtInTemplates, readTemplateFolder, TEMPLATES_DIR } from "@tongue/templates";
+import { buildProject, projectFromTemplate, type ModuleHost } from "@tongue-core/project";
+import { builtInTemplates, readTemplateFolder, TEMPLATES_DIR } from "@tongue-core/templates";
 import { Effect } from "effect";
 
 // Every built-in template is a complete project: it lists, reads, and builds into film.json as it
@@ -39,7 +39,7 @@ describe("built-in templates", () => {
       const template = await readTemplateFolder(join(TEMPLATES_DIR, name));
       const files = projectFromTemplate(template, { name: `my-${name}`, tongue: "0.1.0" });
       const code = new Map(files.filter((f) => /\.(ts|tsx|json)$/.test(f.path)).map((f) => [f.path, decoder.decode(f.bytes)]));
-      const build = await Effect.runPromise(buildProject(code, fileHost(), { tongue: "0.1.0" }));
+      const build = await Effect.runPromise(buildProject(code, fileHost(), { tongue: "0.1.0", assets: [] }));
       expect(build.doc.film.width).toBe(template.manifest.width);
       expect(build.doc.film.height).toBe(template.manifest.height);
       expect(build.doc.warnings).toEqual([]);

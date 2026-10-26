@@ -1,15 +1,27 @@
 {
-  "name": "@tongue/engine",
-  "version": "0.1.0",
+  "name": "@tongue-core/engine",
+  "version": "0.1.0-rc.1",
   "description": "Frame to pixels for Tongue films: evaluate, layout, paint and rasterize, deterministic everywhere.",
   "type": "module",
   "license": "UNLICENSED",
+  "author": "Backpine",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/backpine/tongue-core.git",
+    "directory": "packages/engine"
+  },
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts"
   },
-  "files": ["src", "README.md"],
+  "files": [
+    "src",
+    "README.md"
+  ],
   "dependencies": {
-    "@tongue/film": "workspace:*"
+    "@tongue-core/film": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

@@ -1,7 +1,7 @@
-import type { Color, FontAsset } from "@tongue/film/model";
+import type { Color, FontAsset } from "@tongue-core/film/model";
 
 // Styles as the engine uses them: what `computeStyle` turns an author's Style (from
-// @tongue/film) into. Lengths are pixels in the film's coordinate space.
+// @tongue-core/film) into. Lengths are pixels in the film's coordinate space.
 
 export type { Color };
 

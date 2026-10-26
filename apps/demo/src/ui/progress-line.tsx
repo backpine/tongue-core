@@ -1,4 +1,4 @@
-import { now } from "@tongue/film";
+import { now } from "@tongue-core/film";
 
 /** A thin line along the bottom of the frame that fills as the clip plays. */
 export function ProgressLine({ frames, color }: { readonly frames: number; readonly color: string }) {

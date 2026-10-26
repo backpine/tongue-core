@@ -4,7 +4,7 @@
 // Usage (repo root): bun crates/raster/bench/dump-frames.ts <film.tsx> <imported assets dir> <out dir> <scale> [frame…]
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { planFilm } from "@tongue/film";
+import { planFilm } from "@tongue-core/film";
 import { encodeVerbs, FilmRenderer, loadAssets, type PathVerb, type RasterBackend } from "../../../packages/engine/src/index.ts";
 
 const [filmPath, assetsDir, outDir = "crates/raster/bench/frames", scaleArg = "1", ...frameArgs] = process.argv.slice(2);

@@ -5,8 +5,9 @@ What agents and applications write, and what Tongue does with it. This is the de
 [film](../packages/film/README.md), [engine](../packages/engine/README.md),
 [project](../packages/project/README.md), [templates](../packages/templates/README.md),
 [sdk](../packages/sdk/README.md), [cli](../packages/cli/README.md),
-[player](../packages/player/README.md). Film projects and film.json have their own document:
-[film-json.md](film-json.md).
+[ui](../packages/ui/README.md), [studio](../packages/studio/README.md). Film projects and film.json
+have their own document, [film-json.md](film-json.md), and so do the UI and the studio,
+[ui.md](ui.md).
 
 Agents write **scenes**; software (or an agent) arranges them as **clips** on the **tracks** of a
 **film**; everything renders anywhere (laptop, server, browser, Cloudflare) with byte-identical
@@ -30,7 +31,7 @@ built on top by apps.
 ## Scene
 
 ```tsx
-import { scene, Show, t } from "@tongue/film";
+import { scene, Show, t } from "@tongue-core/film";
 import { siteKit } from "../kit.ts";
 
 export default scene({
@@ -145,7 +146,8 @@ service and a restaurant.
 - **Clip timing** is one function for every clip: film frame → source time, covering `in`/`out`,
   `speed`, `reverse` and `freeze`.
 - **Video frames, by environment:** a render decodes each video with ffmpeg in order (restarting
-  on jumps); the browser player and the Cloudflare frames service show the poster made at import.
+  on jumps); the UI's player decodes the H.264 proxy segments import makes, with WebCodecs, to the
+  same pixels; the Cloudflare frames service shows the poster made at import.
 - **Audio:** clips are mixed with trims, gains, fades and pitch-keeping time-stretch, together with
   the typing and click sounds scenes make.
 - **Import** prepares everything once, cached by file size, time and options: fonts → TrueType,
@@ -162,19 +164,21 @@ service and a restaurant.
 | Check a film without rendering | `tongue check` (exit 2 on problems) | `checkFilm` |
 | Look at frames | `tongue stills film.tsx 90 3s site+30 --sheet` | `renderStills`, `renderSheet` |
 | Render the film, a range or one clip | `tongue render [--from] [--to] [--clip]` | `renderVideo` |
-| See it play, live | `tongue dev` | `devServer`, or `@tongue/player` |
-| Know the machine | `tongue backends` | `listBackends` |
+| Open a project in the studio (player, timeline, inspector; rebuilt on every edit) | `tongue studio my-film` | `studioServer`, or `@tongue-core/ui` |
+| Open a build served anywhere | `tongue studio --remote <url>` | `createPlayer` + `load({ build: url })` |
+| Know the machine: which rasters and encoders work | (render's `auto` picks; naming one that can't run says why) | `listBackends` |
 
 `--json` gives every result and error as one JSON object. Text first: the timeline as text is
 cheaper and more exact for an agent than an image; images confirm the look.
 
 ## Player
 
-`@tongue/player` is the viewport for editors that clients build. **The host owns the playhead**:
-`load`, `seek` (frames or seconds), `play`, `pause`, `setRange`, `setScale`, and events for
-frames, loads, errors and the end. Frames render ahead in Web Workers with the same engine
-(byte-identical to the CLI's); the soundtrack is mixed in a worker and Web Audio is the clock.
-`reload()` swaps in an edited film and keeps the playhead.
+`@tongue-core/ui/player` is the viewport for editors that clients build ([docs/ui.md](ui.md)).
+**The host owns the playhead**: `load` (a build's URL), `seek`, `play`, `pause`, `setRange`, and
+events for frames, loads, readiness, errors and the end. Frames render in Web Workers with the same
+engine (byte-identical to the CLI's), only once every file they need has loaded; the soundtrack is
+mixed a few seconds at a time and Web Audio is the clock. `reload()` swaps in a rebuilt film and
+keeps the playhead.
 
 ## Storing and rendering
 
@@ -197,22 +201,22 @@ frames, loads, errors and the end. Frames render ahead in Web Workers with the s
 | Where scenes and films are stored | **The client's concern.** |
 | Timeline as code or data | TSX first; film.json is extracted from it at build time, written and read by the same `t` schemas, and proven to reproduce the film. |
 | A scene on its own, or the film? | The film is what renders; one scene alone is a one-clip film of it (`sceneFilmDoc`). |
-| Where projects keep their dependencies | Nowhere: the CLI compiles projects with its own `@tongue/film`; `.tongue/types` points editors at it. |
+| Where projects keep their dependencies | Nowhere: the CLI compiles projects with its own `@tongue-core/film`; `.tongue/types` points editors at it. |
 | Transitions | On the timeline between clips; library primitives (morph, fade, wipe, push). |
 | A film's assets | What its modules declare, collected per film by the host; `<Film assets>` overrides. |
-| Video in previews | The poster in the browser player and on Cloudflare; real frames in renders. |
+| Video in previews | Proxy segments decoded with WebCodecs in the UI's player; the poster on Cloudflare; the source in renders. |
 
 ## Not built yet
 
-- **Real video frames in the browser player** (WebCodecs in its workers) and on Cloudflare.
-- **Live timeline edits without a rebuild:** today an edit rebuilds the film module and the player
+- **Real video frames on Cloudflare** (the frames service shows the poster).
+- **Live timeline edits without a rebuild:** today an edit rebuilds the project and the studio
   reloads it, keeping the playhead.
 - **More of the film as data:** narration (voiceovers and cues), inline clips and markup props
   build from film.tsx only; film.json refuses them, naming the clip.
 - **Editing film.json** in a UI (the timeline components) and building from it, instead of from
   film.tsx.
-- **Remote templates** (a TemplateSource over a URL), and assets copied into the build for hosting.
+- **Remote templates** (a TemplateSource over a URL).
 - **Content hashes for caching** frames and segments, and **incremental renders** that redo only
   the clips that changed.
 - **The element tree in `info`** (ids, boxes, timing, keys at a frame), beyond the timeline.
-- **`above` for track order**, blend modes, low-resolution video proxies.
+- **`above` for track order**, blend modes.

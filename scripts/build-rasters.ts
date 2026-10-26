@@ -1,8 +1,8 @@
 // Builds the rasterizers from crates/:
-//   - the WebAssembly raster, embedded in @tongue/engine as base64 (packages/engine/src/raster/wasm-bytes.ts),
+//   - the WebAssembly raster, embedded in @tongue-core/engine as base64 (packages/engine/src/raster/wasm-bytes.ts),
 //     so the engine loads it the same way in Bun, browsers and Workers;
 //   - the native CPU raster (x86-64-v3 by default; TONGUE_NATIVE_CPU overrides, e.g. "native") and the
-//     GPU raster (headless EGL + GLES), shipped in @tongue/raster-linux-x64.
+//     GPU raster (headless EGL + GLES), shipped in @tongue-core/raster-linux-x64.
 // The native build is byte-identical to the wasm one: the crate never contracts into FMA, so the target
 // CPU changes speed, not pixels.
 //   bun scripts/build-rasters.ts [--no-wasm] [--no-native] [--no-gpu]

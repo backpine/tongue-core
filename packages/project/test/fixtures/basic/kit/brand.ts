@@ -1,4 +1,4 @@
-import { t } from "@tongue/film";
+import { t } from "@tongue-core/film";
 import { inter } from "../assets.ts";
 
 export const brand = t.kit({

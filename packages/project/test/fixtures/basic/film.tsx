@@ -1,4 +1,4 @@
-import { Clip, Film, Track, Transition } from "@tongue/film";
+import { Clip, Film, Track, Transition } from "@tongue-core/film";
 import { hero, kitchen, tone } from "./assets.ts";
 import { look } from "./kit/brand.ts";
 import copy from "./lib/copy.json";

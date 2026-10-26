@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { audio, Clip, describePlan, Film, FilmError, image, planFilm, scene, summarizePlan, t, Track, Transition, video, voiceover } from "@tongue/film";
-import { jsxDEV } from "@tongue/film/jsx-dev-runtime";
-import { sourceSeconds, trackAt } from "@tongue/film/model";
+import { audio, Clip, describePlan, Film, FilmError, image, planFilm, scene, summarizePlan, t, Track, Transition, video, voiceover } from "@tongue-core/film";
+import { jsxDEV } from "@tongue-core/film/jsx-dev-runtime";
+import { sourceSeconds, trackAt } from "@tongue-core/film/model";
 
 const brand = t.kit({ ink: t.color() });
 const Title = scene({ name: "title", kit: brand, props: { text: t.string() }, duration: 60, keys: ["title", "logo"], render: ({ text }) => <h1 morph="title">{text}</h1> });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { parseTemplateManifest, projectFromTemplate, projectName, PROJECT_TSCONFIG, type Template } from "@tongue/project";
+import { parseTemplateManifest, projectFromTemplate, projectName, PROJECT_TSCONFIG, type Template } from "@tongue-core/project";
 import { failure, run } from "./support.ts";
 
 const bytes = (text: string) => new TextEncoder().encode(text);

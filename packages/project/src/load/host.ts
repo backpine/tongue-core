@@ -1,11 +1,11 @@
-import * as film from "@tongue/film";
-import { collectAssets } from "@tongue/film";
-import * as jsxDev from "@tongue/film/jsx-dev-runtime";
+import * as film from "@tongue-core/film";
+import { collectAssets } from "@tongue-core/film";
+import * as jsxDev from "@tongue-core/film/jsx-dev-runtime";
 import { Effect, Predicate } from "effect";
 import { LoadError } from "../errors.ts";
 
 // Running bundles. A host turns a bundle's code into a module, however its platform loads modules;
-// `link` then runs it against this package's own @tongue/film, the one copy everything shares
+// `link` then runs it against this package's own @tongue-core/film, the one copy everything shares
 // (the film package recognises its assets, scenes and nodes by identity).
 
 /** A bundle to load: where it sits in a build, its code and hash, and the module whose exports it gives. */
@@ -24,7 +24,7 @@ export interface ModuleHost {
 }
 
 /** What every bundle links: the film runtime. */
-export const RUNTIME: Readonly<Record<string, unknown>> = { "@tongue/film": film, "@tongue/film/jsx-dev-runtime": jsxDev };
+export const RUNTIME: Readonly<Record<string, unknown>> = { "@tongue-core/film": film, "@tongue-core/film/jsx-dev-runtime": jsxDev };
 
 /** Loads a bundle with `host`: the module, not yet linked. */
 export const loadBundle = Effect.fn("loadBundle")(function* (host: ModuleHost, bundle: BundleCode) {

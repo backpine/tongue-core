@@ -1,0 +1,72 @@
+import { describe, expect, test } from "bun:test";
+import { Transport, type TickInput } from "../src/player/transport.ts";
+
+// The playhead and its clock, with time passed in: paused, buffering, playing, waiting, ending.
+
+const input = (now: number, over: Partial<TickInput> = {}): TickInput => ({ now, first: 0, last: 299, showable: () => true, canStart: () => true, ...over });
+
+describe("Transport", () => {
+  test("paused, the playhead moves only by seeking (clamped to the bounds)", () => {
+    const t = new Transport(30);
+    expect(t.tick(input(5)).frame).toBe(0);
+    t.seek(120.6, 0, 299);
+    expect(t.playhead).toBe(121);
+    t.seek(9000, 0, 299);
+    expect(t.playhead).toBe(299);
+    expect(t.state).toBe("paused");
+  });
+
+  test("play waits until it can start, then the clock moves the playhead", () => {
+    const t = new Transport(30);
+    t.seek(30, 0, 299);
+    t.play(0, 299);
+    expect(t.state).toBe("buffering");
+    expect(t.tick(input(1, { canStart: () => false })).started).toBe(false);
+    const start = t.tick(input(2));
+    expect([start.started, start.frame, t.state]).toEqual([true, 30, "playing"]);
+    expect(t.tick(input(2.5)).frame).toBe(45);
+    expect(t.tick(input(3)).frame).toBe(60);
+  });
+
+  test("a frame that isn't there stops the clock at it, and playing resumes from there", () => {
+    const t = new Transport(30);
+    t.play(0, 299);
+    t.tick(input(0));
+    const stalled = t.tick(input(1, { showable: (f) => f < 20 }));
+    expect([stalled.stopped, stalled.frame, t.state]).toEqual([true, 30, "buffering"]);
+    // Ready again a second later: the clock restarts at 30, not at 60.
+    const resumed = t.tick(input(2));
+    expect([resumed.started, resumed.frame]).toEqual([true, 30]);
+    expect(t.tick(input(2.5)).frame).toBe(45);
+  });
+
+  test("a seek while playing restarts the clock from the new frame", () => {
+    const t = new Transport(30);
+    t.play(0, 299);
+    t.tick(input(0));
+    t.tick(input(1));
+    t.seek(200, 0, 299);
+    expect(t.state).toBe("buffering");
+    expect(t.tick(input(1.2)).started).toBe(true);
+    expect(t.tick(input(1.7)).frame).toBe(215);
+  });
+
+  test("playback ends on the last frame (of a range too); play again starts over", () => {
+    const t = new Transport(30);
+    t.seek(50, 50, 80);
+    t.play(50, 80);
+    t.tick(input(0, { first: 50, last: 80 }));
+    const end = t.tick(input(2, { first: 50, last: 80 }));
+    expect([end.ended, end.stopped, end.frame, t.state]).toEqual([true, true, 80, "paused"]);
+    t.play(50, 80);
+    expect(t.playhead).toBe(50);
+  });
+
+  test("the clock never runs backwards (a clock read before the start)", () => {
+    const t = new Transport(30);
+    t.seek(100, 0, 299);
+    t.play(0, 299);
+    t.tick(input(10));
+    expect(t.tick(input(9.5)).frame).toBe(100);
+  });
+});

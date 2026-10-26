@@ -1,4 +1,4 @@
-import { exp, PI, pow, sin } from "@tongue/film/model";
+import { exp, PI, pow, sin } from "@tongue-core/film/model";
 import type { PcmAudio } from "../assets/codecs/types.ts";
 import type { SoundEvent } from "../evaluate/evaluate.ts";
 
@@ -187,54 +187,98 @@ function stretch(channels: ReadonlyArray<Float32Array>, length: number): Readonl
   });
 }
 
-/** A clip's samples, stereo, with trim, speed, gain and fades applied. */
-function renderClip(clip: ClipAudio, fps: number): ReadonlyArray<Float32Array> {
+/** `count` of a clip's samples from `offset` (both in output samples, from the clip's start),
+ *  stereo, with trim, speed, gain and fades applied. */
+function renderClipPart(clip: ClipAudio, fps: number, offset: number, count: number): ReadonlyArray<Float32Array> {
   const length = Math.max(0, Math.round(((clip.end - clip.start) / fps) * SAMPLE_RATE));
-  const sourceLength = Math.round(length * clip.speed);
   const channels = clip.pcm.channels.length >= 2 ? [0, 1] : [0, 0];
-  const source = channels.map((c) => channelAt(clip.pcm, c, clip.in, sourceLength));
-  const played = clip.speed === 1 ? source : stretch(source, length);
+  let played: ReadonlyArray<Float32Array>;
+  if (clip.speed === 1) {
+    played = channels.map((c) => channelAt(clip.pcm, c, clip.in + offset / SAMPLE_RATE, count));
+  } else {
+    // Stretched from a little before the part to a little after it, then cut to the part.
+    const a = Math.max(0, offset - STRETCH_PAD), b = Math.min(length, offset + count + STRETCH_PAD);
+    const source = channels.map((c) => channelAt(clip.pcm, c, clip.in + (a * clip.speed) / SAMPLE_RATE, Math.round((b - a) * clip.speed)));
+    played = stretch(source, b - a).map((c) => c.slice(offset - a, offset - a + count));
+  }
   const gain = pow(10, clip.gain / 20);
   const fadeIn = (clip.fadeIn / fps) * SAMPLE_RATE, fadeOut = (clip.fadeOut / fps) * SAMPLE_RATE;
   return played.map((c) => {
-    const out = new Float32Array(length);
-    for (let i = 0; i < length; i++) {
+    const out = new Float32Array(count);
+    for (let k = 0; k < count; k++) {
+      const i = offset + k;
       const up = fadeIn > 0 ? Math.min(1, i / fadeIn) : 1;
       const down = fadeOut > 0 ? Math.min(1, (length - i) / fadeOut) : 1;
-      out[i] = (c[i] ?? 0) * gain * up * down;
+      out[k] = (c[k] ?? 0) * gain * up * down;
     }
     return out;
   });
 }
 
+/** The longest key or click, in seconds: a window of the mix needs the sounds that start this long
+ *  before it. */
+export const SOUND_SECONDS = 0.12;
+
+/** A sound's seed: from when it happens, so the same key click sounds the same in any window of
+ *  the film (and in the whole of it). */
+const seedOf = (s: SoundEvent): number => Math.round(s.at * 1000);
+
+/** A smooth limiter: unity below 0.85, approaching 0.98 above it. Per sample, so a window of the
+ *  mix is exactly that part of the whole. */
+function limit(bus: Float32Array): Float32Array {
+  const out = new Float32Array(bus.length);
+  for (let i = 0; i < bus.length; i++) {
+    const v = bus[i] ?? 0;
+    const a = Math.abs(v);
+    out[i] = a <= 0.85 ? v : Math.sign(v) * (0.85 + 0.13 * (1 - exp(-(a - 0.85) / 0.13)));
+  }
+  return out;
+}
+
 /** Mixes the soundtrack to stereo at 48 kHz: every audio clip, plus the keys and clicks the scenes
  *  ask for, through a gentle peak limiter. */
 export function mix({ frames, fps, clips, sounds }: MixInput): PcmAudio {
-  const length = Math.ceil((frames / fps) * SAMPLE_RATE);
+  return mixWindow({ fps, clips, sounds, from: 0, to: frames });
+}
+
+export interface WindowInput {
+  readonly fps: number;
+  readonly clips: ReadonlyArray<ClipAudio>;
+  /** Keys and clicks, in film frames (collectSounds over the window, and a little before it). */
+  readonly sounds: ReadonlyArray<SoundEvent>;
+  /** Film frames [from, to). */
+  readonly from: number;
+  readonly to: number;
+}
+
+/** Samples on either side of a window that a stretched clip is rendered with, so its grains settle
+ *  before the part that is kept. */
+const STRETCH_PAD = 4 * WINDOW;
+
+/** The part of the soundtrack between two frames: what a player mixes a few seconds at a time, so
+ *  an hour-long film never needs its whole soundtrack in memory. Exactly that part of `mix`, except
+ *  where a clip changes speed (time-stretching is padded, not continued from the window before). */
+export function mixWindow({ fps, clips, sounds, from, to }: WindowInput): PcmAudio {
+  const start = Math.round((from / fps) * SAMPLE_RATE);
+  const length = Math.max(0, Math.ceil((to / fps) * SAMPLE_RATE) - start);
   const left = new Float32Array(length), right = new Float32Array(length);
   for (const clip of clips) {
-    const [l, r] = renderClip(clip, fps);
-    const at = Math.round((clip.start / fps) * SAMPLE_RATE);
-    if (l) add(left, l, at, 1);
-    if (r) add(right, r, at, 1);
+    const clipStart = Math.round((clip.start / fps) * SAMPLE_RATE);
+    const clipLength = Math.max(0, Math.round(((clip.end - clip.start) / fps) * SAMPLE_RATE));
+    const a = Math.max(start, clipStart), b = Math.min(start + length, clipStart + clipLength);
+    if (b <= a) continue;
+    const [l, r] = renderClipPart(clip, fps, a - clipStart, b - a);
+    if (l) add(left, l, a - start, 1);
+    if (r) add(right, r, a - start, 1);
   }
-  sounds.forEach((s, i) => {
-    const at = Math.round((s.at / fps) * SAMPLE_RATE);
+  for (const s of sounds) {
+    const at = Math.round((s.at / fps) * SAMPLE_RATE) - start;
     // Keys sit about 18 dB under a voice, clicks about 11 dB: present, never in the way.
-    const sound = s.kind === "key" ? key(i) : click(i);
+    const sound = s.kind === "key" ? key(seedOf(s)) : click(seedOf(s));
+    if (at >= length || at + sound.length <= 0) continue;
     const gain = s.kind === "key" ? 0.135 : 0.28;
     add(left, sound, at, gain);
     add(right, sound, at, gain);
-  });
-  // A smooth limiter: unity below 0.85, approaching 0.98 above it.
-  const limit = (bus: Float32Array) => {
-    const out = new Float32Array(bus.length);
-    for (let i = 0; i < bus.length; i++) {
-      const v = bus[i] ?? 0;
-      const a = Math.abs(v);
-      out[i] = a <= 0.85 ? v : Math.sign(v) * (0.85 + 0.13 * (1 - exp(-(a - 0.85) / 0.13)));
-    }
-    return out;
-  };
+  }
   return { sampleRate: SAMPLE_RATE, channels: [limit(left), limit(right)] };
 }

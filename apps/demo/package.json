@@ -1,20 +1,19 @@
 {
-  "name": "@tongue/demo",
+  "name": "@tongue-core/demo",
   "private": true,
   "type": "module",
   "description": "The showcase film: every capability of Tongue in one 35-second video, and the end-to-end test bed.",
   "scripts": {
     "check": "tongue check src/film.tsx",
     "info": "tongue info src/film.tsx",
-    "dev": "tongue dev src/film.tsx",
     "stills": "tongue stills src/film.tsx --sheet",
     "render": "tongue render src/film.tsx",
     "render:trattoria": "tongue render src/trattoria.tsx"
   },
   "dependencies": {
-    "@tongue/film": "workspace:*"
+    "@tongue-core/film": "workspace:*"
   },
   "devDependencies": {
-    "@tongue/cli": "workspace:*"
+    "@tongue-core/cli": "workspace:*"
   }
 }

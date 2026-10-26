@@ -8,9 +8,9 @@ const root = join(import.meta.dir, "..");
 const full = process.argv.includes("--full");
 let failed = 0;
 
-function step(name: string, cmd: ReadonlyArray<string>, cwd = root): boolean {
+function step(name: string, cmd: ReadonlyArray<string>, cwd = root, env: Readonly<Record<string, string>> = {}): boolean {
   const started = performance.now();
-  const r = Bun.spawnSync([...cmd], { cwd, stdout: "pipe", stderr: "pipe" });
+  const r = Bun.spawnSync([...cmd], { cwd, stdout: "pipe", stderr: "pipe", env: { ...process.env, ...env } });
   const ms = (performance.now() - started).toFixed(0);
   if (r.exitCode === 0) {
     console.log(`  ok    ${name}  (${ms} ms)`);
@@ -30,7 +30,7 @@ const crates = dirsIn("crates").filter((d) => existsSync(join(root, d, "Cargo.to
 /** Code that runs while frames are drawn must give the same bytes in every JavaScript engine, so it
  *  uses the film package's deterministic math, never Math.sin/exp/pow… (JSC and V8 differ in the
  *  last bit). The math module itself and import-time code are exempt. */
-const DETERMINISTIC = ["packages/film/src", "packages/engine/src", "packages/player/src", "packages/templates/templates", "apps/demo/src"];
+const DETERMINISTIC = ["packages/film/src", "packages/engine/src", "packages/templates/templates", "apps/demo/src"];
 const DETERMINISM_EXEMPT = [/\/math\.ts$/, /\/codecs\//, /\/import\//];
 
 function sourceFiles(dir: string): ReadonlyArray<string> {
@@ -55,9 +55,20 @@ function determinism(): void {
   }
 }
 
+/** The wasm raster must draw the same bytes in every tier a JavaScript engine runs it in. JSC (Bun,
+ *  Safari) starts functions in an interpreter, then its baseline JIT (BBQ), then its optimizing one
+ *  (OMG); which tier draws a frame depends on how warm the raster is, so a tier that compiles
+ *  something differently shows up as a rare, unrepeatable frame. The parity films run with each
+ *  tier alone. (BBQ has twice drawn wrong pixels: shadows passed a vector argument, and luma
+ *  dither gathered lane by lane.) */
+const WASM_TIERS: ReadonlyArray<{ readonly name: string; readonly env: Readonly<Record<string, string>> }> = [
+  { name: "the baseline JIT alone", env: { BUN_JSC_useWasmIPInt: "false", BUN_JSC_useOMGJIT: "false" } },
+  { name: "the interpreter alone", env: { BUN_JSC_useBBQJIT: "false", BUN_JSC_useOMGJIT: "false" } },
+];
+
 /** End-to-end checks: the demo through the CLI (check, kit swap, stills, a full render with sound,
- *  frame count probed), the rasters on the demo's frames, the browser player in Chrome, and film
- *  projects from every template through the CLI and in Chrome. */
+ *  frame count probed), the rasters on the demo's frames, film projects from every template
+ *  through the CLI, and the UI's player, timeline and studio in Chrome. */
 const tongue = ["bun", join(root, "packages/cli/src/bin.ts")];
 const FULL_STEPS: ReadonlyArray<{ readonly name: string; readonly cmd: ReadonlyArray<string>; readonly cwd?: string }> = [
   { name: "demo: check", cmd: [...tongue, "check", "src/film.tsx"], cwd: "apps/demo" },
@@ -65,8 +76,11 @@ const FULL_STEPS: ReadonlyArray<{ readonly name: string; readonly cmd: ReadonlyA
   { name: "demo: contact sheet", cmd: [...tongue, "stills", "src/film.tsx", "--scale", "0.25", "--out", "out/verify/stills"], cwd: "apps/demo" },
   { name: "demo: render the film", cmd: [...tongue, "render", "src/film.tsx", "--out", "out/verify/film.mp4"], cwd: "apps/demo" },
   { name: "demo: native and GPU rasters match wasm", cmd: ["bun", "tools/demo-parity.ts"] },
-  { name: "player in Chrome", cmd: ["bun", "tools/player-check.ts"] },
-  { name: "film projects: every template through the CLI, and in Chrome", cmd: ["bun", "tools/project-check.ts"] },
+  { name: "film projects: every template through the CLI", cmd: ["bun", "tools/project-check.ts"] },
+  { name: "the UI's player in Chrome: builds served locally and from another origin, against BUDGETS", cmd: ["bun", "tools/ui-bench/player-check.ts"] },
+  { name: "the UI's React timeline in Chrome: an hour of clips, zoom, pan, play, pointer and keys, against BUDGETS", cmd: ["bun", "tools/ui-bench/react-check.ts"] },
+  { name: "tongue studio: a project (live edits) and a remote build, in Chrome", cmd: ["bun", "tools/ui-bench/studio-check.ts"] },
+  { name: "the packages as published: compiled, packed, installed in a clean folder and used", cmd: ["bun", "scripts/release.ts", "smoke"] },
 ];
 
 console.log("tongue verify");
@@ -81,6 +95,7 @@ step("no casts", ["bun", "scripts/no-casts.ts", "packages", "apps", "scripts", "
 determinism();
 for (const ws of workspaces) if (existsSync(join(root, ws, "test"))) step(`tests ${ws}`, ["bun", "test"], join(root, ws));
 for (const crate of crates) step(`cargo test ${crate}`, ["cargo", "test", "--quiet"], join(root, crate));
+for (const tier of WASM_TIERS) step(`wasm raster in ${tier.name} matches native`, ["bun", "test", "test/raster-parity.test.tsx", "-t", "native raster"], join(root, "packages/sdk"), tier.env);
 if (full) for (const s of FULL_STEPS) step(s.name, s.cmd, s.cwd ? join(root, s.cwd) : root);
 
 console.log(failed === 0 ? "\nall checks passed" : `\n${failed} check(s) failed`);

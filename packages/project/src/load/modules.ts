@@ -1,5 +1,5 @@
-import type { Node, SceneDefinition } from "@tongue/film";
-import { isScene } from "@tongue/film";
+import type { Node, SceneDefinition } from "@tongue-core/film";
+import { isScene } from "@tongue-core/film";
 import { Effect } from "effect";
 import { LoadError } from "../errors.ts";
 import { assembleFilm } from "../doc/assemble.ts";

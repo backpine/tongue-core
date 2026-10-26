@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { audio, Center, Clip, Say, Show, Typing, video, voiceover } from "@tongue/film";
-import { enterPose, enterSpec } from "@tongue/film/model";
+import { audio, Center, Clip, Say, Show, Typing, video, voiceover } from "@tongue-core/film";
+import { enterPose, enterSpec } from "@tongue-core/film/model";
 import { evaluate } from "../src/evaluate/evaluate.ts";
 import { schedule, typedAt } from "../src/evaluate/typing.ts";
 import { byId, evalEnv, lay } from "./helpers.ts";

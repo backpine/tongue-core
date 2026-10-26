@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { Camera, Pointer, Shot, Show, Typing, now } from "@tongue/film";
-import { expand, flatten, isNode, timeAt, withTime, type Child } from "@tongue/film/model";
+import { Camera, Pointer, Shot, Show, Typing, now } from "@tongue-core/film";
+import { expand, flatten, isNode, timeAt, withTime, type Child } from "@tongue-core/film/model";
 
 describe("JSX", () => {
   test("elements, fragments and text become nodes; components wait to be run", () => {

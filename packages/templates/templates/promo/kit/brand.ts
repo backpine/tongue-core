@@ -1,4 +1,4 @@
-import { t } from "@tongue/film";
+import { t } from "@tongue-core/film";
 import { fraunces, inter } from "../assets.ts";
 
 // The brand every scene reads: change it here and the whole promo follows.

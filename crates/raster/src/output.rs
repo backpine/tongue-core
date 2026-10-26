@@ -181,13 +181,16 @@ fn yuv_block(p0: &[f32], p1: &[f32], t0: &[f32; 8], t1: &[f32; 8], x: usize, o0:
 }
 
 /// Two 2×2 blocks (4 columns of a row pair) of opaque pixels at once, transposed so each vector
-/// holds one channel of four pixels. Same operations in the same order as `yuv_block`.
+/// holds one channel of four pixels. Same operations in the same order as `yuv_block`. `x` is a
+/// multiple of 4, so its four dither thresholds sit side by side in the row's table and load as
+/// one vector. (Gathering them lane by lane is also what JavaScriptCore's baseline wasm JIT gets
+/// wrong: Bun and Safari drew different luma for the same frame.)
 #[cfg(target_arch = "wasm32")]
 #[inline(always)]
 #[allow(clippy::too_many_arguments)]
 fn yuv_x4(p0: &[f32], p1: &[f32], t0: &[f32; 8], t1: &[f32; 8], x: usize, o0: &mut [u8], o1: &mut [u8], u: &mut [u8], v: &mut [u8]) -> bool {
     use core::arch::wasm32::*;
-    if p0.len() < 16 || p1.len() < 16 || o0.len() < 4 || o1.len() < 4 || u.len() < 2 || v.len() < 2 {
+    if x % 4 != 0 || p0.len() < 16 || p1.len() < 16 || o0.len() < 4 || o1.len() < 4 || u.len() < 2 || v.len() < 2 {
         return false;
     }
     if !(p0[3] >= 1.0 && p0[7] >= 1.0 && p0[11] >= 1.0 && p0[15] >= 1.0 && p1[3] >= 1.0 && p1[7] >= 1.0 && p1[11] >= 1.0 && p1[15] >= 1.0) {
@@ -206,7 +209,8 @@ fn yuv_x4(p0: &[f32], p1: &[f32], t0: &[f32; 8], t1: &[f32; 8], x: usize, o0: &m
     };
     let luma4 = |r: v128, g: v128, b: v128| f32x4_add(f32x4_add(f32x4_mul(r, f32x4_splat(0.2126)), f32x4_mul(g, f32x4_splat(0.7152))), f32x4_mul(b, f32x4_splat(0.0722)));
     let ys = |l: v128, t: &[f32; 8]| {
-        let th = f32x4(t[x & 7], t[(x + 1) & 7], t[(x + 2) & 7], t[(x + 3) & 7]);
+        // SAFETY: `x & 4` is 0 or 4, so four floats follow it in the eight; unaligned loads are allowed.
+        let th = unsafe { v128_load(t[x & 4..].as_ptr().cast::<v128>()) };
         let f = f32x4_add(f32x4_add(f32x4_splat(16.0), f32x4_mul(f32x4_splat(219.0), l)), th);
         let q = i32x4_min(i32x4_max(i32x4_trunc_sat_f32x4(f), i32x4_splat(16)), i32x4_splat(235));
         u32x4_extract_lane::<0>(u8x16_narrow_i16x8(i16x8_narrow_i32x4(q, q), i16x8_narrow_i32x4(q, q))).to_le_bytes()
@@ -236,13 +240,14 @@ fn yuv_x4(p0: &[f32], p1: &[f32], t0: &[f32; 8], t1: &[f32; 8], x: usize, o0: &m
     true
 }
 
-/// `yuv_x4` with SSE4.1: the same operations, in the same order, as the simd128 version.
+/// `yuv_x4` with SSE4.1: the same operations, in the same order, as the simd128 version (`x` a
+/// multiple of 4 here too).
 #[cfg(all(target_arch = "x86_64", target_feature = "sse4.1"))]
 #[inline(always)]
 #[allow(clippy::too_many_arguments)]
 fn yuv_x4(p0: &[f32], p1: &[f32], t0: &[f32; 8], t1: &[f32; 8], x: usize, o0: &mut [u8], o1: &mut [u8], u: &mut [u8], v: &mut [u8]) -> bool {
     use core::arch::x86_64::*;
-    if p0.len() < 16 || p1.len() < 16 || o0.len() < 4 || o1.len() < 4 || u.len() < 2 || v.len() < 2 {
+    if x % 4 != 0 || p0.len() < 16 || p1.len() < 16 || o0.len() < 4 || o1.len() < 4 || u.len() < 2 || v.len() < 2 {
         return false;
     }
     if !(p0[3] >= 1.0 && p0[7] >= 1.0 && p0[11] >= 1.0 && p0[15] >= 1.0 && p1[3] >= 1.0 && p1[7] >= 1.0 && p1[11] >= 1.0 && p1[15] >= 1.0) {
@@ -263,7 +268,7 @@ fn yuv_x4(p0: &[f32], p1: &[f32], t0: &[f32; 8], t1: &[f32; 8], x: usize, o0: &m
         };
         let luma4 = |r: __m128, g: __m128, b: __m128| _mm_add_ps(_mm_add_ps(_mm_mul_ps(r, _mm_set1_ps(0.2126)), _mm_mul_ps(g, _mm_set1_ps(0.7152))), _mm_mul_ps(b, _mm_set1_ps(0.0722)));
         let ys = |l: __m128, t: &[f32; 8]| {
-            let th = _mm_setr_ps(t[x & 7], t[(x + 1) & 7], t[(x + 2) & 7], t[(x + 3) & 7]);
+            let th = _mm_loadu_ps(t[x & 4..].as_ptr());
             let f = _mm_add_ps(_mm_add_ps(_mm_set1_ps(16.0), _mm_mul_ps(_mm_set1_ps(219.0), l)), th);
             let q = _mm_min_epi32(_mm_max_epi32(_mm_cvttps_epi32(f), _mm_set1_epi32(16)), _mm_set1_epi32(235));
             let packed = _mm_packus_epi16(_mm_packs_epi32(q, q), _mm_packs_epi32(q, q));

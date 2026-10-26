@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { Clip, Film, image, planFilm, scene, Track, Transition, Typing, video, type Child, type Node } from "@tongue/film";
+import { Clip, Film, image, planFilm, scene, Track, Transition, Typing, video, type Child, type Node } from "@tongue-core/film";
 import { encodeQoi } from "../src/assets/codecs/qoi.ts";
 import type { LoadedAssets } from "../src/assets/store.ts";
-import { mix, SAMPLE_RATE } from "../src/audio/mix.ts";
+import { mix, mixWindow, SAMPLE_RATE } from "../src/audio/mix.ts";
 import { FilmRenderer } from "../src/render/renderer.ts";
 import { collectSounds } from "../src/render/sounds.ts";
 import { fontLibrary } from "./helpers.ts";
@@ -171,5 +171,30 @@ describe("determinism and sound", () => {
     const q = quiet.channels[0] ?? new Float32Array(0);
     expect(Math.max(...q.subarray(SAMPLE_RATE / 2))).toBeCloseTo(0.05, 2);
     expect(Math.abs(q[10] ?? 1)).toBeLessThan(0.001);
+  });
+
+  test("a window of the mix is exactly that part of the whole mix, keys and clips alike", () => {
+    const Typer = scene({ name: "typer", duration: 120, render: () => <Typing at={0} cps={12} keys>windows of sound</Typing> });
+    const plan = planFilm(film(<Track><Clip scene={Typer} /></Track>));
+    const tone = Float32Array.from({ length: SAMPLE_RATE * 5 }, (_, i) => 0.4 * Math.sin((2 * Math.PI * 330 * i) / SAMPLE_RATE));
+    const clips = [{ pcm: { sampleRate: SAMPLE_RATE, channels: [tone] }, start: 10, end: 100, in: 0.5, speed: 1, gain: -3, fadeIn: 12, fadeOut: 20 }];
+    const whole = mix({ frames: plan.length, fps: plan.fps, clips, sounds: collectSounds(plan) });
+    const windows: ReadonlyArray<readonly [number, number]> = [[0, 40], [37, 81], [80, 120]];
+    for (const [from, to] of windows) {
+      // Sounds from a few frames before the window still ring into it.
+      const part = mixWindow({ fps: plan.fps, clips, sounds: collectSounds(plan, { from: from - 4, to }), from, to });
+      const at = Math.round((from / plan.fps) * SAMPLE_RATE);
+      const left = part.channels[0] ?? new Float32Array(0);
+      expect(left.length).toBe(Math.ceil((to / plan.fps) * SAMPLE_RATE) - at);
+      expect(Buffer.from(left.buffer).equals(Buffer.from((whole.channels[0] ?? new Float32Array(0)).slice(at, at + left.length).buffer))).toBe(true);
+    }
+  });
+
+  test("sounds can be collected for a stretch of frames", () => {
+    const Typer = scene({ name: "typer", duration: 60, render: () => <Typing at={0} cps={10} keys>abcdef</Typing> });
+    const plan = planFilm(film(<Track><Clip scene={Typer} /></Track>));
+    const all = collectSounds(plan);
+    expect(collectSounds(plan, { from: 0, to: 60 })).toEqual(all);
+    expect(collectSounds(plan, { from: 20, to: 40 })).toEqual(all.filter((s) => s.at >= 20 && s.at < 40));
   });
 });

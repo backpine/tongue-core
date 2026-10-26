@@ -1,4 +1,4 @@
-import { t, type Infer } from "@tongue/film";
+import { t, type Infer } from "@tongue-core/film";
 import { photos } from "./assets.ts";
 import type { SiteKit } from "./kit.ts";
 

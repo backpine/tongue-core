@@ -1,5 +1,5 @@
 # A render server for Tongue films. The SDK brings its own rasters (the wasm one, plus native and
-# GPU libraries for linux-x64 in @tongue/raster-linux-x64), so the image is only the runtime around
+# GPU libraries for linux-x64 in @tongue-core/raster-linux-x64), so the image is only the runtime around
 # them: Bun, Ubuntu's ffmpeg (libx264 plus every hardware encoder: VAAPI, NVENC, Quick Sync) and
 # the Mesa drivers that give AMD and Intel GPUs VAAPI and headless EGL. No display server.
 #
@@ -10,8 +10,8 @@
 #   docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" \
 #     --gpus all -e NVIDIA_DRIVER_CAPABILITIES=video,compute,utility tongue-render render src/film.tsx       # NVIDIA (NVENC)
 #
-# /work is a project with @tongue/cli installed (`bun install`). `tongue backends` (the default
-# command) shows what the container can use.
+# /work is a project with @tongue-core/cli installed (`bun install`). With no command it prints the
+# CLI's help; `render` picks the fastest raster and encoder the container can use.
 FROM oven/bun:1.3.14 AS bun
 
 FROM ubuntu:24.04
@@ -26,4 +26,4 @@ RUN ln -s /usr/local/bin/bun /usr/local/bin/bunx
 ENV HOME=/tmp
 WORKDIR /work
 ENTRYPOINT ["bunx", "tongue"]
-CMD ["backends"]
+CMD ["--help"]

@@ -1,4 +1,4 @@
-import type { FontAsset } from "@tongue/film/model";
+import type { FontAsset } from "@tongue-core/film/model";
 import type { FontFile, FontInstance, PathVerb } from "./font-types.ts";
 
 export class FontMissing extends Error {

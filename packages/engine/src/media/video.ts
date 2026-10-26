@@ -1,4 +1,4 @@
-import { clamp, type VideoAsset } from "@tongue/film/model";
+import { clamp, type VideoAsset } from "@tongue-core/film/model";
 import { encodeQoi } from "../assets/codecs/qoi.ts";
 import type { VideoInfo } from "../assets/store.ts";
 
@@ -14,7 +14,8 @@ export interface VideoFrameRequest {
 }
 
 export interface VideoFrameSource {
-  /** The frame as a QOI image, or null when it can't be had here. */
+  /** The frame as an image the raster takes (QOI, or a YUV frame from encodeYuvImage), or null
+   *  when it can't be had here. */
   frame(asset: VideoAsset, index: number): Uint8Array | null;
 }
 

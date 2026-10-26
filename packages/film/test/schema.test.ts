@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { font, image, parse, SchemaError, t, voiceover, audio } from "@tongue/film";
+import { font, image, parse, SchemaError, t, voiceover, audio } from "@tongue-core/film";
 
 const messages = (issues: ReadonlyArray<{ readonly path: string; readonly message: string }>) => issues.map((i) => `${i.path}: ${i.message}`);
 

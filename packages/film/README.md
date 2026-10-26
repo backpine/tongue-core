@@ -1,13 +1,17 @@
-# @tongue/film
+# @tongue-core/film
 
 What films are written with. Pure TypeScript, no dependencies: it describes a film and plans its
-timeline; it never draws (that's `@tongue/engine`).
+timeline; it never draws (that's `@tongue-core/engine`).
+
+```bash
+bun add @tongue-core/film@next     # a film project needs nothing installed: the CLI brings its own
+```
 
 ## The shape
 
 ```tsx
 // scenes/pricing.tsx: one scene per file
-import { scene, t, Show } from "@tongue/film";
+import { scene, t, Show } from "@tongue-core/film";
 import { brand } from "../kit.ts";
 
 export default scene({
@@ -72,7 +76,7 @@ What film.json ([docs/film-json.md](../../docs/film-json.md)) is made from lives
 | `markup/` | the JSX node tree |
 | `assets.ts`, `color.ts`, `style.ts` | asset references, the one color reader, the typed style subset |
 
-`@tongue/film` is the authoring API; `@tongue/film/model` adds what renderers need (node types, time
+`@tongue-core/film` is the authoring API; `@tongue-core/film/model` adds what renderers need (node types, time
 as the renderer sets it, pose math, frame state).
 
 ## Rules for scene code

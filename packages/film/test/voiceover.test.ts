@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { audio, CueError, voiceover } from "@tongue/film";
+import { audio, CueError, voiceover } from "@tongue-core/film";
 
 // "To get started, install our MCP server. Out of the box, hay segment builds high-converting
 //  forms. Out of the box again." (seconds in the audio file)

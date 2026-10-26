@@ -1,8 +1,12 @@
-# @tongue/cli
+# @tongue-core/cli
 
 The `tongue` command: plan, check, preview and render Tongue films. Every command is one call into
-`@tongue/sdk`; the CLI only parses arguments and prints. `--json` makes every command print one JSON
+`@tongue-core/sdk`; the CLI only parses arguments and prints. `--json` makes every command print one JSON
 object, so agents can drive it.
+
+```bash
+bun add -g @tongue-core/cli@next           # needs Bun ≥ 1.3, and ffmpeg + ffprobe on the PATH
+```
 
 ```bash
 tongue templates                           # what init starts from: blank, social-post, promo
@@ -17,12 +21,13 @@ tongue stills src/film.tsx 90 3s 50% site+30 --sheet --scale 0.5
 tongue render src/film.tsx                 # out/film.mp4, with sound
 tongue render src/film.tsx --clip site     # one clip's frames
 tongue render src/film.tsx --from 3s --to 10s --scale 0.5 --encoder x264
-tongue backends                            # rasters and encoders that work on this machine
-tongue dev src/film.tsx                    # the browser player at :4410, reloading on every edit
+tongue studio my-film                      # the studio at 127.0.0.1:4420: player, timeline, inspector; rebuilt on every edit
+tongue studio --remote https://cdn.example/films/promo/   # a build served anywhere
 ```
 
-Every command that takes a film takes a project folder (with `tongue.json`) or a film module
-(`film.tsx`). A project is built first and everything renders from its build.
+`info`, `check`, `stills` and `render` take a project folder (with `tongue.json`) or a film module
+(`film.tsx`); `build` and `studio` take a project. A project is built first and everything renders
+from its build. `studio` listens on 127.0.0.1 (this machine only) unless `--host` says otherwise.
 
 Points in the film (frames for `stills`, `--from`/`--to`) are a frame (`90`), seconds (`3s`,
 `2.5s`), a share (`50%`), a clip by id (`site`: its first frame), a point inside a clip (`site+30`,
@@ -31,7 +36,8 @@ Points in the film (frames for `stills`, `--from`/`--to`) are a frame (`90`), se
 `render` flags: `--out`, `--scale`, `--clip`, `--scene` and `--props` (one scene of a project),
 `--from`, `--to`, `--raster auto|native|wasm|gpu` (or
 `TONGUE_RASTER`), `--encoder auto|x264|vaapi-hevc|…`, `--workers`, `--crf`, `--preset` (x264),
-`--qp` (hardware).
+`--qp` (hardware). `auto` takes the fastest exact raster here and the first encoder that works at
+the render's size; naming one that can't run says what it needs.
 
 ## For agents
 

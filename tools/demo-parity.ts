@@ -4,7 +4,7 @@
 // Usage (after the demo's assets are imported, e.g. by `tongue check`):
 //   bun tools/demo-parity.ts [frames…]
 import { join } from "node:path";
-import { FilmRenderer, loadAssets, Raster } from "@tongue/engine";
+import { FilmRenderer, loadAssets, Raster } from "@tongue-core/engine";
 import { GpuRaster, gpuRasterAvailable } from "../packages/sdk/src/raster/gpu.ts";
 import { NativeRaster, nativeRasterAvailable } from "../packages/sdk/src/raster/native.ts";
 import { loadPlan } from "../packages/sdk/src/render/film-loader.ts";

@@ -1,6 +1,6 @@
-import { smooth } from "@tongue/film/model";
-import { lerp, PI, sin } from "@tongue/film/model";
-import { enterPose, enterSpec, exitPose, exitSpec, isRest, type EnterPreset, type ExitPreset } from "@tongue/film/model";
+import { smooth } from "@tongue-core/film/model";
+import { lerp, PI, sin } from "@tongue-core/film/model";
+import { enterPose, enterSpec, exitPose, exitSpec, isRest, type EnterPreset, type ExitPreset } from "@tongue-core/film/model";
 import type { Side } from "../style/computed.ts";
 import { about, bounds, fitRect, inflate, lerpRect, mul, perspective, scaleOf, translate } from "./geometry.ts";
 import type { Rect } from "./list.ts";

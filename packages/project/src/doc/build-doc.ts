@@ -1,11 +1,24 @@
 import { Effect, Schema } from "effect";
 import { docError, schemaProblems } from "./issues.ts";
 
-// build.json: the entry point of a build. What made it, from which sources, and where its
-// film.json is (the scene bundles are listed in film.json).
+// build.json: the entry point of a build. What made it, from which sources, where its film.json is
+// (the scene bundles are listed in film.json), and the imported asset files it needs, with their
+// sizes and hashes: what a player loads, shows progress for, and caches by.
 
 export const BUILD_FORMAT = "tongue.build";
 export const BUILD_VERSION = 1;
+
+const HASH = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/, { message: "a SHA-256 hash (64 hex digits)" }));
+
+/** One imported asset file: fonts/inter.ttf, images/dusk.qoi, video/aurora/info.json… */
+export const AssetFile = Schema.Struct({
+  /** Relative to the build's assets folder. */
+  path: Schema.String,
+  bytes: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  /** SHA-256 of the file, hex. */
+  hash: HASH,
+});
+export type AssetFile = typeof AssetFile.Type;
 
 export const BuildDoc = Schema.Struct({
   format: Schema.Literal(BUILD_FORMAT),
@@ -15,9 +28,11 @@ export const BuildDoc = Schema.Struct({
   /** The project's name, from tongue.json. */
   project: Schema.String,
   /** SHA-256 of the project's code: every .ts, .tsx and .json file, path and text. */
-  source: Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/, { message: "a SHA-256 hash (64 hex digits)" })),
+  source: HASH,
   /** film.json, relative to the build. */
   film: Schema.String,
+  /** The imported asset files the film loads: where they are (relative to the build), and each one. */
+  assets: Schema.Struct({ dir: Schema.String, files: Schema.Array(AssetFile) }),
 });
 export type BuildDoc = typeof BuildDoc.Type;
 

@@ -1,0 +1,83 @@
+// What to render next, most urgent first. Pure functions of where the playhead is and what is
+// already there, so every case is tested on its own.
+//
+//   paused     the frame on screen: a quick draft first when nothing of it is there yet (a jump),
+//              then the sharp frame, then its neighbours (for stepping a frame at a time)
+//   scrubbing  the playhead is being dragged: drafts only, so workers keep up with the hand; the
+//              sharp frame follows once it settles
+//   playing    the frames ahead of the clock, at the playback scale
+
+export interface Want {
+  readonly frame: number;
+  readonly scale: number;
+}
+
+export interface Scales {
+  /** Frames on screen while paused. */
+  readonly still: number;
+  /** Frames while playing. */
+  readonly play: number;
+  /** The first answer to a jump: small enough to arrive at once. */
+  readonly draft: number;
+}
+
+export interface Situation {
+  readonly playhead: number;
+  readonly playing: boolean;
+  /** The playhead moved a moment ago (it is being dragged). */
+  readonly moving: boolean;
+  /** The first and last frames playback may reach (the film, or the range). */
+  readonly first: number;
+  readonly last: number;
+  readonly fps: number;
+  readonly scales: Scales;
+  /** Seconds of frames to keep ready ahead of the clock while playing. */
+  readonly ahead: number;
+  /** The best scale a frame is cached at, or null. */
+  readonly cachedScale: (frame: number) => number | null;
+  /** Whether a frame is being rendered at a scale (or better). */
+  readonly rendering: (frame: number, scale: number) => boolean;
+  /** Whether everything a frame needs is loaded. */
+  readonly ready: (frame: number) => boolean;
+}
+
+/** The frames to render, most urgent first; frames already there, on their way, or not ready to
+ *  draw are left out. */
+export function wantedFrames(s: Situation): ReadonlyArray<Want> {
+  const out: Array<Want> = [];
+  const want = (frame: number, scale: number) => {
+    if (frame < s.first || frame > s.last || !s.ready(frame)) return;
+    const cached = s.cachedScale(frame);
+    if ((cached !== null && cached >= scale) || s.rendering(frame, scale)) return;
+    out.push({ frame, scale });
+  };
+  if (s.playing) {
+    const end = Math.min(s.last, s.playhead + Math.round(s.fps * s.ahead));
+    for (let f = s.playhead; f <= end; f++) want(f, s.scales.play);
+    return out;
+  }
+  if (s.cachedScale(s.playhead) === null && !s.rendering(s.playhead, s.scales.draft)) want(s.playhead, s.scales.draft);
+  if (s.moving) return out;
+  want(s.playhead, s.scales.still);
+  for (const step of [1, -1, 2]) want(s.playhead + step, s.scales.still);
+  return out;
+}
+
+/** How many frames from the playhead on are cached at `scale` or better, without a gap. */
+export function bufferedAhead(cachedScale: (frame: number) => number | null, playhead: number, last: number, scale: number): number {
+  let n = 0;
+  for (let f = playhead; f <= last; f++) {
+    const c = cachedScale(f);
+    if (c === null || c < scale) break;
+    n++;
+  }
+  return n;
+}
+
+/** Frames needed before playback starts: about a second, or what is left. */
+export const startBuffer = (playhead: number, last: number, fps: number): number => Math.max(1, Math.min(Math.round(fps), last - playhead + 1));
+
+/** The playhead after `elapsed` seconds of playback that started at `from`. */
+export const clockFrame = (from: number, elapsed: number, fps: number): number => from + Math.floor(elapsed * fps + 1e-6);
+
+export const clampFrame = (frame: number, first: number, last: number): number => Math.max(first, Math.min(last, Math.round(frame)));

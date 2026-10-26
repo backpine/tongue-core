@@ -1,4 +1,4 @@
-import { planFilm, type FilmPlan, type MediaInfo } from "@tongue/film";
+import { planFilm, type FilmPlan, type MediaInfo } from "@tongue-core/film";
 import { Effect } from "effect";
 import { TimelineError } from "../errors.ts";
 import { assembleFilm, type SceneModules } from "./assemble.ts";

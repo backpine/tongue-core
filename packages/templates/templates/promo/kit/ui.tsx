@@ -1,4 +1,4 @@
-import { type FontAsset, type Style } from "@tongue/film";
+import { type FontAsset, type Style } from "@tongue-core/film";
 
 // Pieces the scenes share.
 

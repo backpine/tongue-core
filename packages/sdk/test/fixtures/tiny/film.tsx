@@ -1,4 +1,4 @@
-import { audio, Center, Clip, Fill, Film, font, scene, Stage, t, Track, Transition, video } from "@tongue/film";
+import { audio, Center, Clip, Fill, Film, font, scene, Stage, t, Track, Transition, video } from "@tongue-core/film";
 
 // The SDK's test film: a titled scene, a fade into a video clip, a tone underneath. Small enough
 // to import, plan and render in a test.

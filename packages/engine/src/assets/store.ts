@@ -1,7 +1,8 @@
-import { declaredAssets, type Asset, type AudioAsset, type ImageAsset, type VideoAsset } from "@tongue/film/model";
+import { declaredAssets, type Asset, type AudioAsset, type ImageAsset, type VideoAsset } from "@tongue-core/film/model";
 import { readWav } from "./codecs/wav.ts";
+import { isYuvImage, yuvImageSize } from "../media/yuv.ts";
 import type { PcmAudio } from "./codecs/types.ts";
-import { importedPath, videoPosterPath } from "./paths.ts";
+import { importedPath, videoInfoPath, videoPosterPath } from "./paths.ts";
 import { parseFont } from "../text/ttf.ts";
 import { FontLibrary } from "../text/fonts.ts";
 
@@ -44,6 +45,11 @@ export class AssetError extends Error {
   override readonly name = "AssetError";
 }
 
+/** An image's size, QOI or a YUV frame (what video frames are). */
+export function imageSize(bytes: Uint8Array): { readonly width: number; readonly height: number } {
+  return isYuvImage(bytes) ? yuvImageSize(bytes) : qoiSize(bytes);
+}
+
 export function qoiSize(bytes: Uint8Array): { readonly width: number; readonly height: number } {
   if (bytes.length < 14 || String.fromCharCode(bytes[0] ?? 0, bytes[1] ?? 0, bytes[2] ?? 0, bytes[3] ?? 0) !== "qoif") throw new AssetError("Not a QOI image.");
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -60,6 +66,31 @@ export function parseVideoInfo(bytes: Uint8Array, name: string): VideoInfo {
     return v;
   };
   return { width: field("width"), height: field("height"), fps: field("fps"), frames: field("frames"), duration: field("duration") };
+}
+
+/** A video's proxy, from its info.json: how to decode it, and which frames each segment holds. */
+export interface ProxyInfo {
+  /** The RFC 6381 codec string (avc1.64001f). */
+  readonly codec: string;
+  readonly width: number;
+  readonly height: number;
+  /** Segment k holds the video's frames [first, first + frames), in order. */
+  readonly segments: ReadonlyArray<{ readonly first: number; readonly frames: number }>;
+}
+
+/** The proxy facts in a video's info.json, or null when it has no proxy. */
+export function parseProxyInfo(bytes: Uint8Array): ProxyInfo | null {
+  const value: unknown = JSON.parse(new TextDecoder().decode(bytes));
+  const proxy = isRecord(value) ? value["proxy"] : undefined;
+  if (!isRecord(proxy)) return null;
+  const codec = proxy["codec"], width = proxy["width"], height = proxy["height"], list = proxy["segments"];
+  if (typeof codec !== "string" || typeof width !== "number" || typeof height !== "number" || !Array.isArray(list)) throw new AssetError("info.json: a proxy needs a codec, a size and its segments.");
+  const segments = list.map((entry: unknown) => {
+    const first = isRecord(entry) ? entry["first"] : undefined, frames = isRecord(entry) ? entry["frames"] : undefined;
+    if (typeof first !== "number" || typeof frames !== "number") throw new AssetError("info.json: each proxy segment needs its first frame and a frame count.");
+    return { first, frames };
+  });
+  return { codec, width, height, segments };
 }
 
 export interface LoadOptions {
@@ -92,6 +123,40 @@ export async function loadAssets(assets: ReadonlyArray<Asset> = declaredAssets()
     }
   }));
   return { fonts, images, audio, videos };
+}
+
+/** Assets that arrive a file at a time (a player fetching what the frames near the playhead
+ *  need): the maps a renderer reads at draw time, filled as files come. Drawing a frame whose
+ *  files aren't here yet throws, as with any missing asset; nothing is drawn half loaded. */
+export class AssetShelf implements LoadedAssets {
+  readonly fonts = new FontLibrary();
+  readonly images = new Map<string, LoadedImage>();
+  readonly audio = new Map<string, PcmAudio>();
+  readonly videos = new Map<string, LoadedVideo>();
+  private readonly held = new Set<string>();
+
+  /** Puts one imported file of `asset` on the shelf: `path` says which (a video is its info and
+   *  its poster). Audio is decoded only when `audio` is true (only a soundtrack needs it). */
+  add(asset: Asset, path: string, bytes: Uint8Array, audio = true): void {
+    switch (asset.kind) {
+      case "font": this.fonts.add(asset, parseFont(bytes)); break;
+      case "image": this.images.set(asset.name, { qoi: bytes, ...qoiSize(bytes) }); break;
+      case "audio": if (audio) this.audio.set(asset.name, readWav(bytes)); break;
+      case "video": {
+        const known = this.videos.get(asset.name);
+        if (path === videoInfoPath(asset)) this.videos.set(asset.name, { info: parseVideoInfo(bytes, asset.name), poster: known?.poster ?? null });
+        else if (path === videoPosterPath(asset) && known) this.videos.set(asset.name, { info: known.info, poster: { qoi: bytes, ...qoiSize(bytes) } });
+        else if (path === videoPosterPath(asset)) throw new AssetError(`video "${asset.name}": its poster came before its info.json.`);
+        break;
+      }
+    }
+    this.held.add(path);
+  }
+
+  /** Whether the file at `path` is on the shelf. */
+  has(path: string): boolean {
+    return this.held.has(path);
+  }
 }
 
 export function imageOf(assets: LoadedAssets, asset: ImageAsset): LoadedImage {

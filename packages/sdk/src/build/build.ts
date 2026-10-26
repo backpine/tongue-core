@@ -1,10 +1,12 @@
+import { createHash } from "node:crypto";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import type { MediaInfo, SceneDefinition } from "@tongue/film";
+import { importedFiles as filesOf, videoProxyDir } from "@tongue-core/engine";
+import type { Asset, MediaInfo, SceneDefinition } from "@tongue-core/film";
 import {
   compileProject, extractFilm, IGNORED_DIRS, loadProject, sha256, TYPES_LINK, writeBuild,
-  type Build, type ModuleHost, type ProjectFiles,
-} from "@tongue/project";
+  type AssetFile, type Build, type ModuleHost, type ProjectFiles,
+} from "@tongue-core/project";
 import { Effect, FileSystem, type PlatformError } from "effect";
 import { importAssets, type ImportReport } from "../import/importer.ts";
 import type { Project } from "../project.ts";
@@ -12,7 +14,9 @@ import { sdkVersion } from "../version.ts";
 
 // Building a film project on this machine: read its code, compile and bundle it, run the bundles,
 // import the assets they declare (media lengths go into film.json), extract film.json and write
-// the build. Everything but the files and the module loading is @tongue/project's.
+// the build, with the imported asset files listed in build.json (and copied beside it, or linked,
+// so a build folder is everything a player needs). Everything but the files and the module
+// loading is @tongue-core/project's.
 
 /** A project's code and data: every .ts, .tsx and .json file outside hidden folders and the ones
  *  tools write. */
@@ -46,10 +50,10 @@ export const fileModuleHost = (dir: string): ModuleHost => ({
   },
 });
 
-/** The folder of the @tongue/film this SDK uses: what a project's editor types come from. */
-const filmPackage = dirname(dirname(fileURLToPath(import.meta.resolve("@tongue/film"))));
+/** The folder of the @tongue-core/film this SDK uses: what a project's editor types come from. */
+const filmPackage = dirname(dirname(fileURLToPath(import.meta.resolve("@tongue-core/film"))));
 
-/** Points the project's `.tongue/types/film` at this SDK's @tongue/film (tsconfig.json reads it). */
+/** Points the project's `.tongue/types/film` at this SDK's @tongue-core/film (tsconfig.json reads it). */
 export const linkFilmTypes = Effect.fn("linkFilmTypes")(function* (root: string) {
   const fs = yield* FileSystem.FileSystem;
   const link = join(root, TYPES_LINK);
@@ -70,17 +74,50 @@ export interface BuiltProject {
   readonly media: MediaInfo;
 }
 
-/** Writes a build to `dir`, replacing the build that was there (old bundles included). */
-export const writeBuildFiles = Effect.fn("writeBuildFiles")(function* (dir: string, build: Build) {
+/** The imported files a film's assets are (a video is its facts, its poster and its proxy's
+ *  segments), with their sizes and hashes: what build.json lists. */
+export const importedFiles = Effect.fn("importedFiles")(function* (project: Project, assets: ReadonlyArray<Asset>) {
+  const fs = yield* FileSystem.FileSystem;
+  const proxies = yield* Effect.forEach(assets.filter((a) => a.kind === "video"), (a) => {
+    const dir = videoProxyDir(a);
+    return fs.readDirectory(join(project.assetsDir, dir)).pipe(
+      Effect.map((names) => names.filter((n) => n.endsWith(".mp4")).sort().map((n) => `${dir}${n}`)),
+      Effect.orElseSucceed((): ReadonlyArray<string> => []),
+    );
+  });
+  const paths = [...new Set([...assets.flatMap(filesOf), ...proxies.flat()])];
+  return yield* Effect.forEach(paths, (path) => Effect.map(fs.readFile(join(project.assetsDir, path)), (bytes): AssetFile => ({
+    path,
+    bytes: bytes.length,
+    hash: createHash("sha256").update(bytes).digest("hex"),
+  })), { concurrency: 8 });
+});
+
+/** How a written build reaches its assets: copies of the files (a build to publish), or a link to
+ *  the project's imported assets (a build for Tongue's own use). */
+export type AssetPlacement = { readonly kind: "copy"; readonly from: string } | { readonly kind: "link"; readonly to: string };
+
+/** Writes a build to `dir`, replacing the build that was there (old bundles and assets included). */
+export const writeBuildFiles = Effect.fn("writeBuildFiles")(function* (dir: string, build: Build, assets: AssetPlacement) {
   const fs = yield* FileSystem.FileSystem;
   yield* fs.makeDirectory(dir, { recursive: true });
   for (const name of yield* fs.readDirectory(dir)) {
-    if (name === "scenes" || name.endsWith(".json")) yield* fs.remove(join(dir, name), { recursive: true });
+    if (name === "scenes" || name === build.manifest.assets.dir || name.endsWith(".json")) yield* fs.remove(join(dir, name), { recursive: true });
   }
   for (const file of build.files) {
     const path = join(dir, file.path);
     yield* fs.makeDirectory(dirname(path), { recursive: true });
     yield* fs.writeFileString(path, file.text);
+  }
+  const assetsDir = join(dir, build.manifest.assets.dir);
+  if (assets.kind === "link") {
+    yield* fs.symlink(assets.to, assetsDir);
+    return;
+  }
+  for (const file of build.manifest.assets.files) {
+    const path = join(assetsDir, file.path);
+    yield* fs.makeDirectory(dirname(path), { recursive: true });
+    yield* fs.copyFile(join(assets.from, file.path), path);
   }
 });
 
@@ -98,7 +135,7 @@ export const keepBuild = Effect.fn("keepBuild")(function* (project: Project, bui
   if (yield* fs.exists(join(dir, "build.json"))) return dir;
   yield* fs.makeDirectory(builds, { recursive: true });
   const temp = yield* fs.makeTempDirectory({ directory: builds, prefix: ".writing-" });
-  yield* writeBuildFiles(temp, build);
+  yield* writeBuildFiles(temp, build, { kind: "link", to: project.assetsDir });
   // Another process may have kept the same build meanwhile: its copy is the same bytes.
   yield* fs.rename(temp, dir).pipe(Effect.catch(() => fs.remove(temp, { recursive: true })));
   yield* pruneBuilds(builds, dir);
@@ -126,16 +163,16 @@ const buildInMemory = Effect.fn("buildInMemory")(function* (project: Project) {
   const imported = yield* importAssets(project, loaded.assets);
   const media: MediaInfo = { duration: (asset) => imported.durations.get(`${asset.kind}:${asset.name}`) ?? null };
   const doc = yield* extractFilm(loaded, { media });
-  const build = writeBuild(compiled, doc, yield* sdkVersion);
+  const build = writeBuild(compiled, doc, { tongue: yield* sdkVersion, assets: yield* importedFiles(project, loaded.assets) });
   yield* linkFilmTypes(project.root);
   return { build, imported, scenes: new Map(loaded.scenes.map((s) => [s.id, s.scene])), media };
 });
 
 /** Builds a film project into `dir` (what `tongue build` does: dist/ by default), replacing what
- *  was there. */
+ *  was there, with copies of its imported assets: a folder any static host can serve. */
 export const buildFilmProject = Effect.fn("buildFilmProject")(function* (project: Project, dir: string) {
   const built = yield* buildInMemory(project);
-  yield* writeBuildFiles(dir, built.build);
+  yield* writeBuildFiles(dir, built.build, { kind: "copy", from: project.assetsDir });
   const out: BuiltProject = { ...built, dir };
   return out;
 });

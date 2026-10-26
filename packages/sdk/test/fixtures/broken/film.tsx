@@ -1,4 +1,4 @@
-import { Clip, Film, Track, Transition } from "@tongue/film";
+import { Clip, Film, Track, Transition } from "@tongue-core/film";
 
 // A film that can't be planned: a transition with nothing after it.
 

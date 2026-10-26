@@ -1,4 +1,4 @@
-import { Center, Fill, now, scene, Show, Stage, t } from "@tongue/film";
+import { Center, Fill, now, scene, Show, Stage, t } from "@tongue-core/film";
 import { inter } from "../assets.ts";
 
 // A headline that rises in over a line drawn underneath it, with an optional line of detail. Each

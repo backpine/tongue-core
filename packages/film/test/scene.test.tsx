@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { image, isScene, scene, SceneError, SchemaError, t } from "@tongue/film";
-import { isNode } from "@tongue/film/model";
+import { image, isScene, scene, SceneError, SchemaError, t } from "@tongue-core/film";
+import { isNode } from "@tongue-core/film/model";
 
 const brand = t.kit({ ink: t.color(), hero: t.image() });
 

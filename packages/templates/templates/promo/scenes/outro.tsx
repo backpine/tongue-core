@@ -1,4 +1,4 @@
-import { Center, Fill, now, scene, Show, Stage, t } from "@tongue/film";
+import { Center, Fill, now, scene, Show, Stage, t } from "@tongue-core/film";
 import { brand } from "../kit/brand.ts";
 
 // The end card: the line people should remember, and where to go.

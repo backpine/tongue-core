@@ -1,4 +1,4 @@
-import { Clip, Film, Track, Transition } from "@tongue/film";
+import { Clip, Film, Track, Transition } from "@tongue-core/film";
 import { launch, whoosh } from "./assets.ts";
 import { dana, otherSites } from "./clients.ts";
 import { oakline, type SiteKit } from "./kit.ts";

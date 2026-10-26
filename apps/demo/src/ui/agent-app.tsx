@@ -1,4 +1,4 @@
-import { now, Show, type At, type Child } from "@tongue/film";
+import { now, Show, type At, type Child } from "@tongue-core/film";
 import { inter } from "../assets.ts";
 import { pop } from "../motion.ts";
 import { Icon, icons } from "./icons.tsx";

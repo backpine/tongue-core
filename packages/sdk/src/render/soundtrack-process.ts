@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { audioClips, collectSounds, loadAssets, mix, writeWav } from "@tongue/engine";
+import { audioClips, collectSounds, loadAssets, mix, writeWav } from "@tongue-core/engine";
 import { loadPlan } from "./film-loader.ts";
 import { parseSource } from "./protocol.ts";
 import { isRecord } from "../guards.ts";

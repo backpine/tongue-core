@@ -1,4 +1,4 @@
-import type { PlanSummary } from "@tongue/film";
+import type { PlanSummary } from "@tongue-core/film";
 import { Effect } from "effect";
 import { describeFilm, openFilm } from "./project.ts";
 

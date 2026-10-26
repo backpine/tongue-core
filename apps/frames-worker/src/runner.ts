@@ -5,7 +5,7 @@ import {
 import rasterModule from "./raster.wasm";
 
 // The main module of every film's Dynamic Worker. The film's modules sit next to it (under
-// film/), the engine is ./engine.js (what `@tongue/film` resolves to) and the raster is a
+// film/), the engine is ./engine.js (what `@tongue-core/film` resolves to) and the raster is a
 // precompiled WebAssembly module, since a Worker may not compile one from bytes. The film runs once
 // per isolate; frames are pure functions of time, so every request after that only draws.
 //

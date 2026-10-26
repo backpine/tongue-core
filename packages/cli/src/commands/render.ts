@@ -1,5 +1,5 @@
 import { basename, extname, join } from "node:path";
-import { ENCODER_NAMES, openFilm, RASTER_NAMES, renderVideo, type EncoderName, type RasterName } from "@tongue/sdk";
+import { ENCODER_NAMES, openFilm, RASTER_NAMES, renderVideo, type EncoderName, type RasterName } from "@tongue-core/sdk";
 import { Config, Effect, Option, Schema } from "effect";
 import { Command, Flag } from "effect/cli";
 import { filmArgument, propsFlag, sceneFlag } from "../arguments.ts";
@@ -25,7 +25,7 @@ export const render = Command.make("render", {
     Flag.withFallbackConfig(Config.schema(Schema.Literals(rasters), "TONGUE_RASTER")),
     Flag.withDefault("auto"),
   ),
-  encoder: Flag.Literals("encoder", encoders).pipe(Flag.withDescription("Who encodes (`tongue backends` lists what works here)"), Flag.withDefault("auto")),
+  encoder: Flag.Literals("encoder", encoders).pipe(Flag.withDescription("Who encodes (auto: the first that works on this machine)"), Flag.withDefault("auto")),
   workers: Flag.Int("workers").pipe(Flag.withDescription("Render processes (default: one per physical core)"), Flag.optional),
   crf: Flag.Int("crf").pipe(Flag.withDescription("x264 quality: lower is better and bigger (default 14)"), Flag.optional),
   preset: Flag.String("preset").pipe(Flag.withDescription("x264 preset (default veryfast)"), Flag.optional),

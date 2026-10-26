@@ -1,13 +1,13 @@
-import type { Asset } from "@tongue/film";
-import { importedPath, videoPosterPath } from "@tongue/engine";
+import type { Asset } from "@tongue-core/film";
+import { importedPath, videoPosterPath, videoProxyDir } from "@tongue-core/engine";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { AssetFailure, messageOf } from "../errors.ts";
 import type { Project } from "../project.ts";
 import { decodeImage, fontToTtf, imageToQoi } from "./convert.ts";
-import { audioToWav, imageViaFfmpeg, importVideo, probeMedia } from "./media.ts";
+import { audioToWav, imageViaFfmpeg, importVideo, makeProxy, probeMedia, proxyInfo } from "./media.ts";
 
 // Importing: every asset a film declares, turned into what the engine reads (TrueType fonts, QOI
-// images, WAV audio, video facts and posters) under .tongue/assets. A manifest remembers each
+// images, WAV audio, video facts, posters and proxies) under .tongue/assets. A manifest remembers each
 // source's size, modified time and options, so unchanged assets are skipped.
 
 const Entry = Schema.Struct({
@@ -27,7 +27,9 @@ export interface ImportReport {
 }
 
 const keyOf = (asset: Asset) => `${asset.kind}:${asset.name}`;
-const optionsOf = (asset: Asset) => (asset.kind === "image" || asset.kind === "video" ? `max${asset.maxSize}` : "");
+/** What else an import depends on: a different size, or proxies made a new way, imports again. */
+const PROXY_VERSION = 2;
+const optionsOf = (asset: Asset) => (asset.kind === "image" ? `max${asset.maxSize}` : asset.kind === "video" ? `max${asset.maxSize};proxy${PROXY_VERSION}` : "");
 
 export const importAssets = Effect.fn("importAssets")(function* (project: Project, assets: ReadonlyArray<Asset>) {
   const fs = yield* FileSystem.FileSystem;
@@ -76,7 +78,15 @@ export const importAssets = Effect.fn("importAssets")(function* (project: Projec
       case "video": {
         const video = yield* importVideo(key, source, asset.maxSize);
         duration = video.duration;
-        yield* write(importedPath(asset), new TextEncoder().encode(JSON.stringify({ ...video.info, source })));
+        // The proxy, made fresh into its folder; its segments' facts go into info.json.
+        const proxyDir = path.join(project.assetsDir, videoProxyDir(asset));
+        yield* fs.remove(proxyDir, { recursive: true, force: true });
+        yield* fs.makeDirectory(proxyDir, { recursive: true });
+        yield* makeProxy(source, video.info, proxyDir).pipe(Effect.mapError((e) => new AssetFailure({ asset: key, message: `video "${asset.name}": its proxy couldn't be made: ${e.message}` })));
+        const names = (yield* fs.readDirectory(proxyDir)).filter((n) => n.endsWith(".mp4")).sort();
+        const segments = yield* Effect.forEach(names, (n) => fs.readFile(path.join(proxyDir, n)));
+        const proxy = yield* proxyInfo(asset.name, segments);
+        yield* write(importedPath(asset), new TextEncoder().encode(JSON.stringify({ ...video.info, source, proxy })));
         yield* write(videoPosterPath(asset), video.poster);
         break;
       }

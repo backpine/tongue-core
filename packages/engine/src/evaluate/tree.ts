@@ -1,4 +1,4 @@
-import type { FullPose, ImageAsset, VideoAsset } from "@tongue/film/model";
+import type { FullPose, ImageAsset, VideoAsset } from "@tongue-core/film/model";
 import type { PathVerb } from "../text/font-types.ts";
 import type { Color, Computed, Override, TextStyle } from "../style/computed.ts";
 

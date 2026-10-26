@@ -116,10 +116,11 @@ export function openEncoder(tools: Tools, spec: EncoderSpec, target: EncodeTarge
   };
 }
 
-/** Whether this machine can run an encoder: a 0.2 s encode of a test pattern through its arguments. */
-export async function encoderWorks(ffmpeg: string, spec: EncoderSpec): Promise<boolean> {
+/** Whether this machine can run an encoder: a 0.2 s encode of a test pattern through its arguments,
+ *  at the size it will encode (hardware encoders have a smallest size; VAAPI's is about 130×128). */
+export async function encoderWorks(ffmpeg: string, spec: EncoderSpec, size: { readonly width: number; readonly height: number } = { width: 320, height: 240 }): Promise<boolean> {
   try {
-    const source = ["-f", "lavfi", "-i", "testsrc2=s=320x240:r=30:d=0.2,format=yuv420p"];
+    const source = ["-f", "lavfi", "-i", `testsrc2=s=${size.width}x${size.height}:r=30:d=0.2,format=yuv420p`];
     return (await run(command(ffmpeg, spec, source, ["-f", "null", "-"]))).code === 0;
   } catch {
     return false;

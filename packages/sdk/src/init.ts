@@ -1,6 +1,6 @@
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
-import { projectFromTemplate, projectName, TemplateError, type Template, type TemplateManifest } from "@tongue/project";
-import { builtInTemplates, readTemplateFolder } from "@tongue/templates";
+import { projectFromTemplate, projectName, TemplateError, type Template, type TemplateManifest } from "@tongue-core/project";
+import { builtInTemplates, readTemplateFolder } from "@tongue-core/templates";
 import { Effect, FileSystem } from "effect";
 import { linkFilmTypes } from "./build/build.ts";
 import { InvalidRequest } from "./errors.ts";

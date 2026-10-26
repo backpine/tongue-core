@@ -1,4 +1,4 @@
-# @tongue/templates
+# @tongue-core/templates
 
 The film projects `tongue init` starts from. Each is a complete project (it builds and renders as
 it is) plus a `template.json` that says what it makes.
@@ -16,7 +16,7 @@ tongue init my-film --template ./my-template # or from any template folder
 ```
 
 ```ts
-import { builtInTemplates, readTemplateFolder, templateFolders } from "@tongue/templates";
+import { builtInTemplates, readTemplateFolder, templateFolders } from "@tongue-core/templates";
 
 await builtInTemplates.list();                // TemplateManifest[]
 await builtInTemplates.read("promo");         // { manifest, files }
@@ -24,7 +24,7 @@ templateFolders("/srv/templates");            // a TemplateSource over a folder 
 ```
 
 Reading templates uses the file system (Bun or Node). The format itself (`template.json`,
-`TemplateSource`, `projectFromTemplate`) is `@tongue/project/template`'s, so other sources (an app's
+`TemplateSource`, `projectFromTemplate`) is `@tongue-core/project/template`'s, so other sources (an app's
 own catalog, a URL) implement the same interface.
 
 ## A template
@@ -45,6 +45,6 @@ version, the template), and the `tsconfig.json` and `.gitignore` every project h
   `tools/project-check.ts` takes each through the CLI (init, check, build, stills, render) and the
   social post through the browser player.
 - **Type-checked and cast-free,** like the rest of the repo (`tsconfig.templates.json`).
-- **Deterministic:** scene code uses `math` from `@tongue/film`, never `Math.sin` and friends.
+- **Deterministic:** scene code uses `math` from `@tongue-core/film`, never `Math.sin` and friends.
 - **Assets it can ship:** fonts are OFL (licences beside them); the image and the footage are
   generated with ffmpeg and free to use.

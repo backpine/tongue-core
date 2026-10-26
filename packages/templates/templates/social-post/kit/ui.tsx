@@ -1,4 +1,4 @@
-import { enter, Show, type FontAsset, type Style } from "@tongue/film";
+import { enter, Show, type FontAsset, type Style } from "@tongue-core/film";
 
 // Pieces the scenes share: the safe area, headlines that land a word at a time, and the pill.
 

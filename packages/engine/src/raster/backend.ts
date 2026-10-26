@@ -12,8 +12,8 @@ export interface RasterBackend {
   /** One glyph outline in em units, y up. */
   defineGlyph(font: number, glyph: number, verbs: ReadonlyArray<PathVerb>): void;
   hasImage(id: number): boolean;
-  /** An image as a QOI file (loading an id again replaces it). */
-  loadImage(id: number, qoi: Uint8Array): void;
+  /** An image as a QOI file or a YUV frame (encodeYuvImage); loading an id again replaces it. */
+  loadImage(id: number, image: Uint8Array): void;
   /** Executes a display list into the frame. */
   render(list: Uint8Array): void;
   /** Straight-alpha RGBA8. CPU backends match the wasm raster byte for byte. */

@@ -6,10 +6,11 @@
       "name": "tongue-core",
       "devDependencies": {
         "@effect/platform-bun": "4.0.6",
-        "@tongue/engine": "workspace:*",
-        "@tongue/film": "workspace:*",
-        "@tongue/project": "workspace:*",
-        "@tongue/sdk": "workspace:*",
+        "@tongue-core/engine": "workspace:*",
+        "@tongue-core/film": "workspace:*",
+        "@tongue-core/project": "workspace:*",
+        "@tongue-core/sdk": "workspace:*",
+        "@tongue-core/ui": "workspace:*",
         "@types/bun": "1.3.1",
         "effect": "4.0.6",
         "playwright-core": "1.56.1",
@@ -17,97 +18,136 @@
       },
     },
     "apps/demo": {
-      "name": "@tongue/demo",
+      "name": "@tongue-core/demo",
       "dependencies": {
-        "@tongue/film": "workspace:*",
+        "@tongue-core/film": "workspace:*",
       },
       "devDependencies": {
-        "@tongue/cli": "workspace:*",
+        "@tongue-core/cli": "workspace:*",
       },
     },
     "apps/frames-worker": {
-      "name": "@tongue/frames-worker",
+      "name": "@tongue-core/frames-worker",
       "dependencies": {
-        "@tongue/engine": "workspace:*",
-        "@tongue/film": "workspace:*",
-        "@tongue/project": "workspace:*",
+        "@tongue-core/engine": "workspace:*",
+        "@tongue-core/film": "workspace:*",
+        "@tongue-core/project": "workspace:*",
         "effect": "4.0.6",
         "sucrase": "3.35.1",
       },
     },
     "packages/cli": {
-      "name": "@tongue/cli",
-      "version": "0.1.0",
+      "name": "@tongue-core/cli",
+      "version": "0.1.0-rc.1",
       "bin": {
         "tongue": "./src/bin.ts",
       },
       "dependencies": {
         "@effect/platform-bun": "4.0.6",
-        "@tongue/sdk": "workspace:*",
+        "@tongue-core/sdk": "workspace:*",
         "effect": "4.0.6",
       },
     },
     "packages/engine": {
-      "name": "@tongue/engine",
-      "version": "0.1.0",
+      "name": "@tongue-core/engine",
+      "version": "0.1.0-rc.1",
       "dependencies": {
-        "@tongue/film": "workspace:*",
+        "@tongue-core/film": "workspace:*",
       },
     },
     "packages/film": {
-      "name": "@tongue/film",
-      "version": "0.1.0",
-    },
-    "packages/player": {
-      "name": "@tongue/player",
-      "version": "0.1.0",
-      "dependencies": {
-        "@tongue/engine": "workspace:*",
-        "@tongue/film": "workspace:*",
-      },
+      "name": "@tongue-core/film",
+      "version": "0.1.0-rc.1",
     },
     "packages/project": {
-      "name": "@tongue/project",
-      "version": "0.1.0",
+      "name": "@tongue-core/project",
+      "version": "0.1.0-rc.1",
       "dependencies": {
-        "@tongue/film": "workspace:*",
-        "effect": "4.0.6",
+        "@tongue-core/film": "workspace:*",
         "sucrase": "3.35.1",
+      },
+      "devDependencies": {
+        "effect": "4.0.6",
+      },
+      "peerDependencies": {
+        "effect": "^4.0.6",
       },
     },
     "packages/raster-linux-x64": {
-      "name": "@tongue/raster-linux-x64",
-      "version": "0.1.0",
+      "name": "@tongue-core/raster-linux-x64",
+      "version": "0.1.0-rc.1",
     },
     "packages/sdk": {
-      "name": "@tongue/sdk",
-      "version": "0.1.0",
+      "name": "@tongue-core/sdk",
+      "version": "0.1.0-rc.1",
       "dependencies": {
         "@effect/platform-bun": "4.0.6",
-        "@tongue/engine": "workspace:*",
-        "@tongue/film": "workspace:*",
-        "@tongue/player": "workspace:*",
-        "@tongue/project": "workspace:*",
-        "@tongue/templates": "workspace:*",
+        "@tongue-core/engine": "workspace:*",
+        "@tongue-core/film": "workspace:*",
+        "@tongue-core/project": "workspace:*",
+        "@tongue-core/studio": "workspace:*",
+        "@tongue-core/templates": "workspace:*",
+        "@tongue-core/ui": "workspace:*",
         "effect": "4.0.6",
       },
       "optionalDependencies": {
-        "@tongue/raster-linux-x64": "workspace:*",
+        "@tongue-core/raster-linux-x64": "workspace:*",
+      },
+    },
+    "packages/studio": {
+      "name": "@tongue-core/studio",
+      "version": "0.1.0-rc.1",
+      "dependencies": {
+        "@effect/atom-react": "4.0.6",
+        "@tongue-core/project": "workspace:*",
+        "@tongue-core/ui": "workspace:*",
+        "effect": "4.0.6",
+        "react": "19.3.0",
+        "react-dom": "19.3.0",
+      },
+      "devDependencies": {
+        "@types/react": "19.3.0",
+        "@types/react-dom": "19.3.0",
       },
     },
     "packages/templates": {
-      "name": "@tongue/templates",
-      "version": "0.1.0",
+      "name": "@tongue-core/templates",
+      "version": "0.1.0-rc.1",
       "dependencies": {
-        "@tongue/project": "workspace:*",
+        "@tongue-core/project": "workspace:*",
         "effect": "4.0.6",
       },
       "devDependencies": {
-        "@tongue/film": "workspace:*",
+        "@tongue-core/film": "workspace:*",
+      },
+    },
+    "packages/ui": {
+      "name": "@tongue-core/ui",
+      "version": "0.1.0-rc.1",
+      "dependencies": {
+        "@tongue-core/engine": "workspace:*",
+        "@tongue-core/film": "workspace:*",
+        "@tongue-core/project": "workspace:*",
+      },
+      "devDependencies": {
+        "@effect/atom-react": "4.0.6",
+        "@types/react": "19.3.0",
+        "@types/react-dom": "19.3.0",
+        "effect": "4.0.6",
+        "react": "19.3.0",
+        "react-dom": "19.3.0",
+      },
+      "peerDependencies": {
+        "@effect/atom-react": "^4.0.6",
+        "effect": "^4.0.6",
+        "react": "^19.3.0",
+        "react-dom": "^19.3.0",
       },
     },
   },
   "packages": {
+    "@effect/atom-react": ["@effect/atom-react@4.0.6", "", { "peerDependencies": { "effect": "^4.0.6", "react": ">=19.0.0 <20.0.0", "scheduler": ">=0.25.0 <0.29.0" } }, "sha512-DpbuEdaJl+2/GW4KkrKtRD8YVPT+I29bh/TFE7JCGkB4YNiHWNE5q69EagDeK/QXi4RlSb+iR+rNGkORJ9qB/A=="],
+
     "@effect/platform-bun": ["@effect/platform-bun@4.0.6", "", { "dependencies": { "@effect/platform-node-shared": "^4.0.6" }, "peerDependencies": { "effect": "^4.0.6" } }, "sha512-RAsGcIVcqhV4aBiM07VnMeNWDyewp8WDwTdIUtiklUDBRtddDllYzPsTlsn+0gLdpdz2lGnMEOFzoNaNrcMfSA=="],
 
     "@effect/platform-node-shared": ["@effect/platform-node-shared@4.0.6", "", { "dependencies": { "@types/ws": "^8.18.2", "ws": "^8.22.0" }, "peerDependencies": { "effect": "^4.0.6" } }, "sha512-0PhyC4uG30xGtsajnxjkcBWfTjNRzUh4ZKl1Kvo/MNyCTb+W2O+fBzf7wCRCoqt+nLudiq4V7vX40Q8XIBuMaQ=="],
@@ -120,31 +160,35 @@
 
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
-    "@tongue/cli": ["@tongue/cli@workspace:packages/cli"],
+    "@tongue-core/cli": ["@tongue-core/cli@workspace:packages/cli"],
 
-    "@tongue/demo": ["@tongue/demo@workspace:apps/demo"],
+    "@tongue-core/demo": ["@tongue-core/demo@workspace:apps/demo"],
 
-    "@tongue/engine": ["@tongue/engine@workspace:packages/engine"],
+    "@tongue-core/engine": ["@tongue-core/engine@workspace:packages/engine"],
 
-    "@tongue/film": ["@tongue/film@workspace:packages/film"],
+    "@tongue-core/film": ["@tongue-core/film@workspace:packages/film"],
 
-    "@tongue/frames-worker": ["@tongue/frames-worker@workspace:apps/frames-worker"],
+    "@tongue-core/frames-worker": ["@tongue-core/frames-worker@workspace:apps/frames-worker"],
 
-    "@tongue/player": ["@tongue/player@workspace:packages/player"],
+    "@tongue-core/project": ["@tongue-core/project@workspace:packages/project"],
 
-    "@tongue/project": ["@tongue/project@workspace:packages/project"],
+    "@tongue-core/raster-linux-x64": ["@tongue-core/raster-linux-x64@workspace:packages/raster-linux-x64"],
 
-    "@tongue/raster-linux-x64": ["@tongue/raster-linux-x64@workspace:packages/raster-linux-x64"],
+    "@tongue-core/sdk": ["@tongue-core/sdk@workspace:packages/sdk"],
 
-    "@tongue/sdk": ["@tongue/sdk@workspace:packages/sdk"],
+    "@tongue-core/studio": ["@tongue-core/studio@workspace:packages/studio"],
 
-    "@tongue/templates": ["@tongue/templates@workspace:packages/templates"],
+    "@tongue-core/templates": ["@tongue-core/templates@workspace:packages/templates"],
+
+    "@tongue-core/ui": ["@tongue-core/ui@workspace:packages/ui"],
 
     "@types/bun": ["@types/bun@1.3.1", "", { "dependencies": { "bun-types": "1.3.1" } }, "sha512-4jNMk2/K9YJtfqwoAa28c8wK+T7nvJFOjxI4h/7sORWcypRNxBpr+TPNaCfVWq70tLCJsqoFwcf0oI0JU/fvMQ=="],
 
     "@types/node": ["@types/node@26.6.5", "", { "dependencies": { "undici-types": "~8.9.0" } }, "sha512-uMzsv9stDdofIZBx4UGh4Z9ZgXnGC9seRDscilBcTHAeOFk67MZg/k9bWVfO+bk4qZmG+l52hRnLwUiH2LnJTg=="],
 
     "@types/react": ["@types/react@19.3.0", "", { "dependencies": { "csstype": "^3.2.2" } }, "sha512-N0rFCuH9YoxG9/m61l9MfpJKfmLOVU0em7ipIz6TRgSSkvReLB9vL85GB+yr8Bs5leqpvg96JSwF4ZS1s4viQg=="],
+
+    "@types/react-dom": ["@types/react-dom@19.3.0", "", { "peerDependencies": { "@types/react": "^19.3.0" } }, "sha512-ZI7bU42mZXXKHn/qNLEw2IrbiINU7X5+vfgdixBHkCNpYWXjKgfQ/P+uyGb5CjOLB9UcnTeg3rylQtV2hym44Q=="],
 
     "@types/ws": ["@types/ws@8.18.2", "", { "dependencies": { "@types/node": "*" } }, "sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w=="],
 
@@ -171,6 +215,12 @@
     "pirates": ["pirates@4.0.7", "", {}, "sha512-TfySrs/5nm8fQJDcBDuUng3VOUKsd7S+zqvbOTiGXHfxX4wK31ard+hoNuvkicM/2YFzlpDgABOevKSsB4G/FA=="],
 
     "playwright-core": ["playwright-core@1.56.1", "", { "bin": { "playwright-core": "cli.js" } }, "sha512-hutraynyn31F+Bifme+Ps9Vq59hKuUCz7H1kDOcBs+2oGguKkWTU50bBWrtz34OUWmIwpBTWDxaRPXrIXkgvmQ=="],
+
+    "react": ["react@19.3.0", "", {}, "sha512-E8LUcbtBWt20bbl2YoHfx4ZDBdxVTfOKtCZn9cDSJ4l6/nuoApcpIBcj47t2wZoVX8g2ZHuMHbiShgCR1T5Sog=="],
+
+    "react-dom": ["react-dom@19.3.0", "", { "dependencies": { "scheduler": "^0.28.0" }, "peerDependencies": { "react": "^19.3.0" } }, "sha512-JDk8dgif51OjFoDE70+OT9ICyYr+69HlmihNwp1+Nsfbna3t5sIiCa9ZJktDmQ4/1b/rn26hIAR2uYXDMr5r0Q=="],
+
+    "scheduler": ["scheduler@0.28.0", "", {}, "sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw=="],
 
     "sucrase": ["sucrase@3.35.1", "", { "dependencies": { "@jridgewell/gen-mapping": "^0.3.2", "commander": "^4.0.0", "lines-and-columns": "^1.1.6", "mz": "^2.7.0", "pirates": "^4.0.1", "tinyglobby": "^0.2.11", "ts-interface-checker": "^0.1.9" }, "bin": { "sucrase": "bin/sucrase", "sucrase-node": "bin/sucrase-node" } }, "sha512-DhuTmvZWux4H1UOnWMB3sk0sbaCVOoQZjv8u1rDoTV0HTdGem9hkAZtl4JZy8P2z4Bg0nT+YMeOFyVr4zcG5Tw=="],
 

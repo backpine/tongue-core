@@ -1,13 +1,16 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { lstatSync, mkdtempSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BunServices } from "@effect/platform-bun";
-import { planFilm } from "@tongue/film";
-import { compileProject, loadProject } from "@tongue/project";
+import { demuxMp4, parseProxyInfo } from "@tongue-core/engine";
+import { planFilm } from "@tongue-core/film";
+import { compileProject, loadProject } from "@tongue-core/project";
 import { Effect } from "effect";
 import { fileModuleHost, readProjectFiles } from "../src/build/build.ts";
 import { checkFilm } from "../src/check.ts";
+import { sdkVersion } from "../src/version.ts";
 import { initProject } from "../src/init.ts";
 import { buildFilm, openFilm, openProject } from "../src/project.ts";
 import { importFilm } from "../src/render/film-loader.ts";
@@ -37,9 +40,9 @@ const FRAMES: Readonly<Record<string, ReadonlyArray<number>>> = {
 };
 
 describe("init", () => {
-  test("a project from a template: its files, tongue.json, and editor types that point at this @tongue/film", async () => {
+  test("a project from a template: its files, tongue.json, and editor types that point at this @tongue-core/film", async () => {
     const dir = await made("social-post");
-    expect(JSON.parse(readFileSync(join(dir, "tongue.json"), "utf8"))).toEqual({ name: dir.split("/").pop(), tongue: "0.1.0", template: "social-post" });
+    expect(JSON.parse(readFileSync(join(dir, "tongue.json"), "utf8"))).toEqual({ name: dir.split("/").pop(), tongue: await Effect.runPromise(sdkVersion), template: "social-post" });
     expect(readlinkSync(join(dir, ".tongue/types/film"))).toEndWith("packages/film");
     expect((await run(openProject(dir))).kind).toBe("project");
   });
@@ -64,6 +67,35 @@ describe("build", () => {
     expect(texts).toEqual(first.build.files.map((f) => f.text));
     const second = await run(buildFilm(dir));
     expect(second.build.files).toEqual(first.build.files);
+  });
+
+  test("a build is everything a player needs: build.json lists the imported assets, and they are beside it", async () => {
+    const dir = await made("promo");
+    const built = await run(buildFilm(dir));
+    const files = built.build.manifest.assets.files;
+    expect(built.build.manifest.assets.dir).toBe("assets");
+    const paths = files.map((f) => f.path);
+    expect(paths.filter((p) => !p.includes("/proxy/"))).toEqual(["fonts/fraunces.ttf", "fonts/inter.ttf", "images/dusk.qoi", "video/aurora/info.json", "video/aurora/poster.qoi"]);
+    // The video's proxy: four-second segments of H.264, each from a keyframe, as info.json says.
+    const segments = paths.filter((p) => p.startsWith("video/aurora/proxy/"));
+    const proxy = parseProxyInfo(readFileSync(join(dir, "dist/assets/video/aurora/info.json")));
+    expect(proxy?.segments.length).toBe(segments.length);
+    expect(segments.length).toBeGreaterThan(0);
+    segments.forEach((path, k) => {
+      const video = demuxMp4(new Uint8Array(readFileSync(join(dir, "dist/assets", path))));
+      expect([video.codec.startsWith("avc1."), video.samples[0]?.key, video.samples.length]).toEqual([true, true, proxy?.segments[k]?.frames]);
+      expect(video.samples.every((s) => s.cts === s.dts)).toBe(true); // no B-frames: decode order is display order
+    });
+    for (const file of files) {
+      const bytes = readFileSync(join(dir, "dist/assets", file.path));
+      expect(bytes.length).toBe(file.bytes);
+      expect(createHash("sha256").update(bytes).digest("hex")).toBe(file.hash);
+    }
+    // A build for Tongue's own use links the project's imported assets instead of copying them.
+    const work = await run(openFilm(dir));
+    if (work.source.kind !== "build") throw new Error("a project renders from its build");
+    expect(lstatSync(join(work.source.dir, "assets")).isSymbolicLink()).toBe(true);
+    expect(readFileSync(join(work.source.dir, "assets/fonts/inter.ttf")).length).toBe(files[1]?.bytes ?? -1);
   });
 
   test("the media's lengths come from importing it", async () => {
@@ -99,7 +131,7 @@ describe("film.json draws the same frames as film.tsx", () => {
       const loaded = await run(loadProject(compiled, fileModuleHost(join(project.workDir, "modules"))));
       const bundled = planFilm(loaded.film, { stableIds: true, assets: loaded.declared, media });
       // And through Bun's own compiler, with no bundles at all: film.tsx imported as it is (the
-      // project's tsconfig.json points @tongue/film at .tongue/types, the SDK's own copy).
+      // project's tsconfig.json points @tongue-core/film at .tongue/types, the SDK's own copy).
       const imported = await importFilm(project.film);
       const direct = planFilm(imported.value, { assets: imported.declared, media });
 

@@ -1,4 +1,4 @@
-import { Fill, scene, Stage } from "@tongue/film";
+import { Fill, scene, Stage } from "@tongue-core/film";
 
 /** In the project but not on the timeline: still built, still listed. */
 export default scene({

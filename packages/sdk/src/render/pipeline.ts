@@ -1,6 +1,7 @@
 import { availableParallelism } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { sizeAtScale, type FrameSize } from "@tongue-core/engine";
 import { Cause, Deferred, Effect, Fiber, FileSystem, Queue, Ref, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import {
@@ -65,15 +66,15 @@ const entry = (name: string) => join(dirname(here), here.endsWith(".ts") ? `${na
 const resolveRaster = (choice: "auto" | RasterName): Effect.Effect<RasterPlugin, BackendUnavailable> => {
   if (choice === "auto") return Effect.succeed(autoRaster());
   const plugin = rasterPlugin(choice);
-  return plugin.available() ? Effect.succeed(plugin) : Effect.fail(new BackendUnavailable({ backend: choice, message: `The ${choice} raster isn't available on this machine (\`tongue backends\` says why).` }));
+  return plugin.available() ? Effect.succeed(plugin) : Effect.fail(new BackendUnavailable({ backend: choice, message: `The ${choice} raster isn't available on this machine: it needs ${plugin.needs}. Leave out --raster to use the fastest exact one here.` }));
 };
 
-const resolveEncoder = Effect.fn("resolveEncoder")(function* (choice: "auto" | EncoderName, settings: EncoderSettings, fps: number, ffmpeg: string) {
+const resolveEncoder = Effect.fn("resolveEncoder")(function* (choice: "auto" | EncoderName, settings: EncoderSettings, fps: number, size: FrameSize, ffmpeg: string) {
   const names = choice === "auto" ? AUTO_ENCODERS : [choice];
   for (const name of names) {
     const spec = yield* Effect.try({ try: () => encoderSpec(name, settings, fps), catch: (e) => new InvalidRequest({ message: messageOf(e) }) });
-    if (yield* Effect.promise(() => encoderWorks(ffmpeg, spec))) return { name, spec };
-    if (choice !== "auto") return yield* new BackendUnavailable({ backend: name, message: `The ${name} encoder doesn't work on this machine (\`tongue backends\` lists what does).` });
+    if (yield* Effect.promise(() => encoderWorks(ffmpeg, spec, size))) return { name, spec };
+    if (choice !== "auto") return yield* new BackendUnavailable({ backend: name, message: `The ${name} encoder doesn't work on this machine at ${size.width}×${size.height} (a short test encode through ffmpeg failed). Leave out --encoder to use the first one that works here.` });
   }
   return yield* new BackendUnavailable({ backend: "encoder", message: "No video encoder works on this machine: is ffmpeg installed with libx264?" });
 });
@@ -130,7 +131,7 @@ export const renderVideo = Effect.fn("renderVideo")(function* (film: OpenFilm, o
   const ffprobe = yield* ffprobePath;
   const raster = yield* resolveRaster(options.raster ?? "auto");
   const settings: EncoderSettings = { ...DEFAULT_SETTINGS, ...options.settings };
-  const encoder = yield* resolveEncoder(options.encoder ?? "auto", settings, plan.fps, ffmpeg);
+  const encoder = yield* resolveEncoder(options.encoder ?? "auto", settings, plan.fps, sizeAtScale(plan, scale), ffmpeg);
 
   // Each render works in its own folder (removed when it ends), so renders can run side by side.
   const renders = join(film.project.workDir, "render");

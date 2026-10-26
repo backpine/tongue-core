@@ -1,9 +1,15 @@
 {
-  "name": "@tongue/film",
-  "version": "0.1.0",
+  "name": "@tongue-core/film",
+  "version": "0.1.0-rc.1",
   "description": "Write films for Tongue: scenes, clips, tracks and transitions as typed TSX. No dependencies.",
   "type": "module",
   "license": "UNLICENSED",
+  "author": "Backpine",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/backpine/tongue-core.git",
+    "directory": "packages/film"
+  },
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
@@ -11,5 +17,11 @@
     "./jsx-runtime": "./src/jsx-runtime.ts",
     "./jsx-dev-runtime": "./src/jsx-dev-runtime.ts"
   },
-  "files": ["src", "README.md"]
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
 }

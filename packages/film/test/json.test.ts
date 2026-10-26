@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { audio, font, fromJson, image, SchemaError, t, toJson, video, voiceover, type Asset, type AssetLookup, type Json } from "@tongue/film";
+import { audio, font, fromJson, image, SchemaError, t, toJson, video, voiceover, type Asset, type AssetLookup, type Json } from "@tongue-core/film";
 
 // The JSON form of `t` schemas: what props and kits look like in film.json, read back to the same
 // values, with every problem named by its path.

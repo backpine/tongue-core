@@ -1,4 +1,4 @@
-import { frameOf, keysOf, type At, type Span } from "@tongue/film/model";
+import { frameOf, keysOf, type At, type Span } from "@tongue-core/film/model";
 
 // When each character of a Typing appears. Following the voice, every typed word is matched to
 // a spoken word and its letters are spread over the time that word is said; punctuation and the

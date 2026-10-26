@@ -52,7 +52,7 @@ const errorOf = async (res: Response): Promise<string> => {
 // ---------------------------------------------------------------- 1. a film written from scratch
 
 const agentFilm = `
-import { Center, Clip, Fill, Film, font, image, scene, Show, Stage, t, Track, Transition, Typing } from "@tongue/film";
+import { Center, Clip, Fill, Film, font, image, scene, Show, Stage, t, Track, Transition, Typing } from "@tongue-core/film";
 
 const inter = font("inter");
 const fraunces = font("fraunces");
@@ -151,14 +151,14 @@ const scale = 0.5;
 // ---------------------------------------------------------------- 3. mistakes an agent will make
 
 console.log("3. broken films");
-const tiny = (body: string) => `import { Clip, Film, Track } from "@tongue/film";\n${body}`;
+const tiny = (body: string) => `import { Clip, Film, Track } from "@tongue-core/film";\n${body}`;
 const cases: ReadonlyArray<readonly [string, string, string]> = [
   ["syntax error", `export default (<Film width={10}`, "compile"],
   ["unknown import", `import x from "lodash"; export default x;`, "compile"],
   ["throws while loading", `throw new Error("boom"); export default 1;`, "load"],
   ["not a film", `export default <div />;`, "film"],
-  ["a transition with nothing after it", tiny(`import { Transition } from "@tongue/film"; export default <Film width={100} height={100} fps={30}><Track><Clip duration={10}><div /></Clip><Transition.Fade frames={4} /></Track></Film>;`), "film"],
-  ["missing asset", tiny(`import { font } from "@tongue/film"; const f = font("comic-sans"); export default <Film width={100} height={100} fps={30}><Track><Clip duration={10}><div style={{ fontFamily: f }}>x</div></Clip></Track></Film>;`), "assets"],
+  ["a transition with nothing after it", tiny(`import { Transition } from "@tongue-core/film"; export default <Film width={100} height={100} fps={30}><Track><Clip duration={10}><div /></Clip><Transition.Fade frames={4} /></Track></Film>;`), "film"],
+  ["missing asset", tiny(`import { font } from "@tongue-core/film"; const f = font("comic-sans"); export default <Film width={100} height={100} fps={30}><Track><Clip duration={10}><div style={{ fontFamily: f }}>x</div></Clip></Track></Film>;`), "assets"],
   ["frame outside the film", tiny(`export default <Film width={100} height={100} fps={30}><Track><Clip duration={10}><div /></Clip></Track></Film>;`), "request"],
 ];
 for (const [what, source, phase] of cases) {
@@ -168,7 +168,7 @@ for (const [what, source, phase] of cases) {
   check(!res.ok && message.startsWith(`${phase}:`), `${what} → ${message.slice(0, 150)}`);
 }
 {
-  const film = tiny(`import { video } from "@tongue/film"; const v = video("not-in-the-library"); export default <Film width={320} height={180} fps={30}><Track><Clip video={v} in={0} out={2} id="v" /></Track></Film>;`);
+  const film = tiny(`import { video } from "@tongue-core/film"; const v = video("not-in-the-library"); export default <Film width={320} height={180} fps={30}><Track><Clip video={v} in={0} out={2} id="v" /></Track></Film>;`);
   const { res } = await post("/render?at=30&scale=1", film, false);
   check(res.headers.get("content-type") === "image/png" && res.headers.get("x-tongue-video-placeholders") === "not-in-the-library", `a video the library lacks draws a placeholder (${res.status}, ${res.headers.get("x-tongue-video-placeholders") ?? "no header"})`);
   if (res.ok) writeFileSync(join(out, "placeholder.png"), new Uint8Array(await res.arrayBuffer()));

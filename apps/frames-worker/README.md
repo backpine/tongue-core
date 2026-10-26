@@ -3,7 +3,7 @@
 **An agent writes a film, POSTs it, and gets frames back.** A Cloudflare Worker compiles the
 film's TSX (or takes a built project: film.json and its scene bundles, as `tongue build` writes
 them), loads it into a [Dynamic Worker](https://developers.cloudflare.com/dynamic-workers/)
-together with `@tongue/film`, `@tongue/engine` and the WebAssembly raster, and returns PNGs. It is
+together with `@tongue-core/film`, `@tongue-core/engine` and the WebAssembly raster, and returns PNGs. It is
 the same engine as the CLI and the browser player, so a frame from the Worker is byte-identical to
 the same frame drawn by `tongue stills`.
 
@@ -46,10 +46,10 @@ JSON `{error: {phase, message, file?, detail?}}` with phase `compile`, `build`, 
 
 A **built project** is every file of its `dist/` (build.json, film.json, `scenes/<id>.<hash>.js`).
 The host checks each bundle against the hash film.json gives it and hands film.json and the bundles
-to the Dynamic Worker as modules, with an entry that assembles them (`@tongue/project/load`'s
+to the Dynamic Worker as modules, with an entry that assembles them (`@tongue-core/project/load`'s
 `filmFromModules`, part of the engine module). Bundles import nothing, so nothing is compiled.
 
-Films import `@tongue/film` (and relative files: TSX, TS, JS, JSON) and nothing else. Assets come
+Films import `@tongue-core/film` (and relative files: TSX, TS, JS, JSON) and nothing else. Assets come
 from the library by name: `font("inter")`, `image("food-pizza")`, `video("launch")`. **Video clips
 show their poster** (a Worker can't decode video); a video the library doesn't have draws the
 engine's play-mark placeholder and the PNG carries `x-tongue-video-placeholders: <names>`. Audio
@@ -60,12 +60,12 @@ is never loaded (frames have no sound), but the library lists its lengths so tim
 ```
 POST /render (TSX or {files})
    │  host Worker (src/host.ts)
-   │    compile (src/compile.ts, sucrase): TSX/TS → JS with JSX going to @tongue/film; every import
-   │    resolved against the uploaded files and rewritten; only @tongue/film and relative imports
+   │    compile (src/compile.ts, sucrase): TSX/TS → JS with JSX going to @tongue-core/film; every import
+   │    resolved against the uploaded files and rewritten; only @tongue-core/film and relative imports
    ▼
 env.LOADER.get(<engine version + hash of the compiled film>#shard, …)    one isolate per film (per shard),
    │  Dynamic Worker:  runner.js   (src/runner.ts)                         reused while warm
-   │                   engine.js   (src/engine.ts: @tongue/film + JSX runtime + the renderer, one bundle)
+   │                   engine.js   (src/engine.ts: @tongue-core/film + JSX runtime + the renderer, one bundle)
    │                   raster.wasm (precompiled; Workers can't compile wasm from bytes)
    │                   film/…      (the agent's modules)
    │    import (collectAssets) → planFilm → loadAssets from the library → FilmRenderer
@@ -76,7 +76,7 @@ PNG (or JSON of PNGs for several frames)
 ```
 
 The engine bundle leaves out the engine's embedded base64 raster (the Worker passes the
-precompiled module to `Raster.create`). With the assembly of built projects in it (@tongue/project
+precompiled module to `Raster.create`). With the assembly of built projects in it (@tongue-core/project
 and Effect) it is 714 KB; the runner is 5 KB, the raster 236 KB. No engine change was needed:
 `Raster.create(module)` already takes a precompiled module.
 

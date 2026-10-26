@@ -1,5 +1,5 @@
-import { isFontAsset } from "@tongue/film/model";
-import type { PropRecord } from "@tongue/film/model";
+import { isFontAsset } from "@tongue-core/film/model";
+import type { PropRecord } from "@tongue-core/film/model";
 import { dimOf, noSide, parseBackground, parseBorder, parseBoxValues, parseColor, parseShadows, parseTracks, StyleError } from "./parse.ts";
 import type { Color, Computed, Dim, Display, FlexAlign, FlexJustify, LineHeight, Override, Side, TextStyle } from "./computed.ts";
 

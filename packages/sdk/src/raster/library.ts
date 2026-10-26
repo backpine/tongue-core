@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 // Finding the native rasterizers: an explicit path from the environment, else the prebuilt
-// library in @tongue/raster-linux-x64 (an optional dependency, absent on other platforms), plus
+// library in @tongue-core/raster-linux-x64 (an optional dependency, absent on other platforms), plus
 // the checks that say whether this machine can run them.
 
 export type RasterLibraryKind = "native" | "gpu";
@@ -16,7 +16,7 @@ const isRecord = (v: unknown): v is object => (typeof v === "object" && v !== nu
 function platformLibrary(kind: RasterLibraryKind): string | null {
   let mod: unknown;
   try {
-    mod = createRequire(import.meta.url)("@tongue/raster-linux-x64");
+    mod = createRequire(import.meta.url)("@tongue-core/raster-linux-x64");
   } catch {
     return null;
   }
@@ -32,7 +32,7 @@ function platformLibrary(kind: RasterLibraryKind): string | null {
 export const rasterLibraryPath = (kind: RasterLibraryKind): string | null => process.env[ENV[kind]] || platformLibrary(kind);
 
 export const rasterLibraryHint = (kind: RasterLibraryKind): string =>
-  `build it with \`bun scripts/build-rasters.ts\` (repo root), install @tongue/raster-linux-x64, or set ${ENV[kind]}`;
+  `build it with \`bun scripts/build-rasters.ts\` (repo root), install @tongue-core/raster-linux-x64, or set ${ENV[kind]}`;
 
 /** The native library is built for x86-64-v3; loading it on an older CPU would be an illegal
  *  instruction, not an error, so the CPU is checked first (Linux reports its flags). */

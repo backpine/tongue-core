@@ -1,6 +1,6 @@
 import { easeOf } from "../motion/ease.ts";
 import { clamp } from "../motion/math.ts";
-import type { ClipPlan, FilmPlan, PlannedSource, TrackPlan, TransitionPlan } from "./types.ts";
+import type { ClipPlan, FilmPlan, TrackPlan, TransitionPlan } from "./types.ts";
 
 // Where things are at a given film frame: which clip each track shows (or which two, during a
 // transition), how far into each clip that is, and which moment of a media file plays.
@@ -44,11 +44,21 @@ export function trackAt(track: TrackPlan, frame: number): TrackState {
 export const tracksAt = (plan: FilmPlan, frame: number): ReadonlyArray<{ readonly track: TrackPlan; readonly state: TrackState }> =>
   plan.tracks.map((track) => ({ track, state: trackAt(track, frame) }));
 
+/** What `sourceSeconds` reads of a media clip: a planned source, or film.json's clip. */
+export interface MediaTiming {
+  readonly kind: "video" | "audio";
+  readonly in: number;
+  readonly out: number;
+  readonly speed: number;
+  readonly reverse?: boolean;
+  readonly freeze?: boolean;
+}
+
 /** Seconds into a media file at `local` frames into its clip: trim, speed, reverse and freeze applied. */
-export function sourceSeconds(source: Extract<PlannedSource, { readonly kind: "video" | "audio" }>, local: number, fps: number): number {
-  if (source.kind === "video" && source.freeze) return source.in;
+export function sourceSeconds(source: MediaTiming, local: number, fps: number): number {
+  if (source.kind === "video" && source.freeze === true) return source.in;
   const played = (local / fps) * source.speed;
-  const reverse = source.kind === "video" && source.reverse;
+  const reverse = source.kind === "video" && source.reverse === true;
   return clamp(reverse ? source.out - played : source.in + played, source.in, source.out);
 }
 

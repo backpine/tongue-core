@@ -1,14 +1,14 @@
-# @tongue/engine
+# @tongue-core/engine
 
-Frame → pixels. Given a planned film (`planFilm` from `@tongue/film`) and its loaded assets, it
+Frame → pixels. Given a planned film (`planFilm` from `@tongue-core/film`) and its loaded assets, it
 composes the tracks at a frame, evaluates each clip's scene at its local time, lays it out, paints
 a display list and rasterizes it with the embedded WebAssembly raster. Plain TypeScript with no
-dependencies besides `@tongue/film`, and deterministic: the same frame is byte-identical in Bun,
+dependencies besides `@tongue-core/film`, and deterministic: the same frame is byte-identical in Bun,
 browsers and Cloudflare Workers.
 
 ```ts
-import { planFilm } from "@tongue/film";
-import { FilmRenderer, loadAssets } from "@tongue/engine";
+import { planFilm } from "@tongue-core/film";
+import { FilmRenderer, loadAssets } from "@tongue-core/engine";
 
 const plan = planFilm(film, { media });
 const assets = await loadAssets(plan.assets, (path) => fetchBytes(`/assets/${path}`), { audio: false });

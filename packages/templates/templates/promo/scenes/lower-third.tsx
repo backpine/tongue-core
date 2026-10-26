@@ -1,4 +1,4 @@
-import { enter, exit, now, scene, Show, Stage, t } from "@tongue/film";
+import { enter, exit, now, scene, Show, Stage, t } from "@tongue-core/film";
 import { brand } from "../kit/brand.ts";
 import { Kicker } from "../kit/ui.tsx";
 

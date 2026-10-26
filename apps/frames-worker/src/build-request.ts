@@ -3,7 +3,7 @@ import type { ModuleSource } from "./compile.ts";
 // A built project sent for frames: build.json, film.json and the scene bundles `tongue build`
 // wrote. Each bundle is checked against the hash film.json gives it, then everything becomes a
 // module of the film's Dynamic Worker: film.json as JSON, the bundles as they are (they import
-// nothing), and an entry that assembles them with the engine's own @tongue/film.
+// nothing), and an entry that assembles them with the engine's own @tongue-core/film.
 
 export class BuildError extends Error {
   constructor(message: string, readonly file: string | null = null) {

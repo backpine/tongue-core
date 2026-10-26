@@ -1,4 +1,4 @@
-import { audio, font, image, video } from "@tongue/film";
+import { audio, font, image, video } from "@tongue-core/film";
 
 // The test project's assets. Nothing here is imported or drawn in the project package's tests,
 // which only build and plan, so the files don't need to exist.

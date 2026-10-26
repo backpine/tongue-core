@@ -1,4 +1,4 @@
-import { node, sourceSeconds, trackAt, type Child, type ClipPlan, type FilmPlan, type TransitionPlan } from "@tongue/film/model";
+import { node, sourceSeconds, trackAt, type Child, type ClipPlan, type FilmPlan, type TransitionPlan } from "@tongue-core/film/model";
 import { buildScene, type SceneEnv, type SceneFrame } from "../evaluate/scene-frame.ts";
 import type { Picture } from "../evaluate/tree.ts";
 import { identity, mul, translate } from "../paint/geometry.ts";

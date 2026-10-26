@@ -1,4 +1,4 @@
-import { clamp, cosh, easeOf, exp, frameOf, log, sinh, tanh, type Child, type Color, type ShotNode } from "@tongue/film/model";
+import { clamp, cosh, easeOf, exp, frameOf, log, sinh, tanh, type Child, type Color, type ShotNode } from "@tongue-core/film/model";
 import { layout, type LBox } from "../layout/layout.ts";
 import { bounds, contains } from "../paint/geometry.ts";
 import type { Affine, Rect } from "../paint/list.ts";

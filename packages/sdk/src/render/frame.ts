@@ -1,4 +1,4 @@
-import type { DrawnFrame, FilmRenderer } from "@tongue/engine";
+import type { DrawnFrame, FilmRenderer } from "@tongue-core/engine";
 import type { FfmpegVideoFrames } from "./video-frames.ts";
 
 /** Builds `frame`, decoding the video frames it shows first: the clips' from the plan, then any a

@@ -1,6 +1,6 @@
 import { join } from "node:path";
-import { FilmRenderer, loadAssets } from "@tongue/engine";
-import type { VideoAsset } from "@tongue/film";
+import { FilmRenderer, loadAssets } from "@tongue-core/engine";
+import type { VideoAsset } from "@tongue-core/film";
 import { encoderSpec, openEncoder } from "../encode/encoders.ts";
 import { frameBytes, rendersInto } from "../raster/direct.ts";
 import { rasterPlugin } from "../raster/rasters.ts";

@@ -8,7 +8,7 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["bun"],
     "jsx": "react-jsx",
-    "jsxImportSource": "@tongue/film",
+    "jsxImportSource": "@tongue-core/film",
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,

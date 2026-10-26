@@ -1,5 +1,5 @@
 import { brotliDecompressSync, inflateSync } from "node:zlib";
-import { decodeJpeg, decodePng, encodeQoi, parseFont, resizeImage, woff2ToSfnt, type RgbaImage } from "@tongue/engine";
+import { decodeJpeg, decodePng, encodeQoi, parseFont, resizeImage, woff2ToSfnt, type RgbaImage } from "@tongue-core/engine";
 
 // Pure conversions from source files to what the engine reads: fonts to TrueType, photos to QOI at
 // the size the film needs. (Media that needs ffmpeg is in media.ts.)

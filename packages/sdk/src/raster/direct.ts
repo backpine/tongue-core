@@ -1,4 +1,4 @@
-import type { RasterBackend } from "@tongue/engine";
+import type { RasterBackend } from "@tongue-core/engine";
 
 // The zero-copy path the render pipeline uses: a backend that draws a display list straight into
 // a frame buffer the caller owns (I420 for an encoder, RGBA for stills), instead of returning a

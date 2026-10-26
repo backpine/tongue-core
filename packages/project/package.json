@@ -1,9 +1,15 @@
 {
-  "name": "@tongue/project",
-  "version": "0.1.0",
+  "name": "@tongue-core/project",
+  "version": "0.1.0-rc.1",
   "description": "Film projects: their shape, building one into film.json and a bundle per scene, film.json's schema and checks, and turning it back into a film. No Bun, Node or ffmpeg: runs in Bun, browsers and Workers.",
   "type": "module",
   "license": "UNLICENSED",
+  "author": "Backpine",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/backpine/tongue-core.git",
+    "directory": "packages/project"
+  },
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
@@ -17,8 +23,16 @@
     "README.md"
   ],
   "dependencies": {
-    "@tongue/film": "workspace:*",
-    "effect": "4.0.6",
+    "@tongue-core/film": "workspace:*",
     "sucrase": "3.35.1"
+  },
+  "peerDependencies": {
+    "effect": "^4.0.6"
+  },
+  "devDependencies": {
+    "effect": "4.0.6"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

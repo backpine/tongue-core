@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { bezier, enter, math, springAt } from "@tongue/film";
-import { easeOf, enterLength, enterPose, enterSpec, exitPose, exitSpec, mixPose, rest } from "@tongue/film/model";
+import { bezier, enter, math, springAt } from "@tongue-core/film";
+import { easeOf, enterLength, enterPose, enterSpec, exitPose, exitSpec, mixPose, rest } from "@tongue-core/film/model";
 
 describe("deterministic math", () => {
   test("agrees with the platform's Math to about 15 digits (it is deterministic, not identical)", () => {

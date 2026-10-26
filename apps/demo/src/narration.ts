@@ -1,4 +1,4 @@
-import { voiceover } from "@tongue/film";
+import { voiceover } from "@tongue-core/film";
 import transcript from "../assets/source/audio/narration.transcript.json";
 import { narration } from "./assets.ts";
 

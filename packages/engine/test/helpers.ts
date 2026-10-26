@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { brotliDecompressSync } from "node:zlib";
-import { font, type Child } from "@tongue/film";
+import { font, type Child } from "@tongue-core/film";
 import { evaluate } from "../src/evaluate/evaluate.ts";
 import { layout, type LBox } from "../src/layout/layout.ts";
 import { FontLibrary } from "../src/text/fonts.ts";

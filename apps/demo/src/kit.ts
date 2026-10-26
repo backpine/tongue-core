@@ -1,4 +1,4 @@
-import { t, type Infer } from "@tongue/film";
+import { t, type Infer } from "@tongue-core/film";
 import { fraunces, inter, photos } from "./assets.ts";
 
 // The kit: the client business the agent builds a homepage for. Every scene reads it, so the same

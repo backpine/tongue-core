@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { FilmError, planFilm } from "@tongue/film";
+import { FilmError, planFilm } from "@tongue-core/film";
 import film, { launchFilm } from "../src/film.tsx";
 import { oakline, trattoria } from "../src/kit.ts";
 import { segments, vo } from "../src/narration.ts";

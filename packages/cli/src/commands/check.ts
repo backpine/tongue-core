@@ -1,4 +1,4 @@
-import { checkFilm } from "@tongue/sdk";
+import { checkFilm } from "@tongue-core/sdk";
 import { Console, Effect } from "effect";
 import { Command } from "effect/cli";
 import { filmArgument } from "../arguments.ts";

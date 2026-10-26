@@ -1,4 +1,4 @@
-import { trackAt, type ClipPlan, type FilmPlan } from "@tongue/film/model";
+import { trackAt, type ClipPlan, type FilmPlan } from "@tongue-core/film/model";
 import type { LoadedAssets } from "../assets/store.ts";
 import type { ClipAudio } from "../audio/mix.ts";
 import { evaluate, type SoundEvent } from "../evaluate/evaluate.ts";
@@ -7,8 +7,9 @@ import { contentOf } from "./compose.ts";
 // What a film sounds like, apart from the mixing itself: the sounds its scenes ask for (key clicks
 // as text is typed, mouse clicks), and its audio clips as the mixer plays them.
 
-/** Every key and click the film's scenes make, in film frames, in order. */
-export function collectSounds(plan: FilmPlan): ReadonlyArray<SoundEvent> {
+/** Every key and click the film's scenes make, in film frames, in order: in the whole film, or in
+ *  frames [from, to) (a player mixing a few seconds at a time). */
+export function collectSounds(plan: FilmPlan, range?: { readonly from: number; readonly to: number }): ReadonlyArray<SoundEvent> {
   const seen = new Map<string, SoundEvent>();
   const visit = (clip: ClipPlan, local: number) => {
     const content = contentOf(clip);
@@ -19,9 +20,10 @@ export function collectSounds(plan: FilmPlan): ReadonlyArray<SoundEvent> {
       seen.set(`${sound.kind}@${at.toFixed(4)}`, { kind: sound.kind, at });
     }
   };
+  const first = Math.max(0, Math.floor(range?.from ?? 0)), end = Math.min(plan.length, Math.ceil(range?.to ?? plan.length));
   for (const track of plan.tracks) {
     if (track.kind !== "visual") continue;
-    for (let f = 0; f < plan.length; f++) {
+    for (let f = first; f < end; f++) {
       const state = trackAt(track, f);
       if (state.kind === "clip") visit(state.clip, state.local);
       else if (state.kind === "transition") {

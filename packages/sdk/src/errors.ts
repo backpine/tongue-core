@@ -1,10 +1,10 @@
-import { CompileError, DocError, LayoutError, LoadError, TemplateError, TimelineError } from "@tongue/project";
+import { CompileError, DocError, LayoutError, LoadError, TemplateError, TimelineError } from "@tongue-core/project";
 import { Schema } from "effect";
 
 // Every way the SDK can fail, as tagged errors with a message an agent (or a person) can act on.
 // `exitCodeOf` maps each to the CLI's exit code: 2 when the input is wrong (fix the film or the
 // arguments), 3 when the machine is (a missing tool, a device, a crash). Building a film project
-// fails with @tongue/project's own errors (LayoutError, CompileError…), which are part of SdkError.
+// fails with @tongue-core/project's own errors (LayoutError, CompileError…), which are part of SdkError.
 
 /** The film module can't be found, doesn't load, or its timeline doesn't plan. */
 export class FilmFailure extends Schema.TaggedError<FilmFailure>()("FilmFailure", {

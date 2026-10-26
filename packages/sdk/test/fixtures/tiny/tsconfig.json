@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
     "jsx": "react-jsx",
-    "jsxImportSource": "@tongue/film"
+    "jsxImportSource": "@tongue-core/film"
   }
 }

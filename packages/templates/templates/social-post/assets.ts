@@ -1,4 +1,4 @@
-import { font, image } from "@tongue/film";
+import { font, image } from "@tongue-core/film";
 
 // Every file the film uses, declared once. Paths are relative to the project.
 

@@ -1,5 +1,5 @@
-import { filmAssets, type Asset } from "@tongue/film";
-import { uniqueAssets } from "@tongue/film/model";
+import { filmAssets, type Asset } from "@tongue-core/film";
+import { uniqueAssets } from "@tongue-core/film/model";
 import { Effect } from "effect";
 import { LoadError } from "../errors.ts";
 import { linkBundle, type ModuleHost } from "../load/host.ts";

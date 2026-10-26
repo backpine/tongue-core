@@ -1,5 +1,5 @@
 import { relative } from "node:path";
-import { buildFilm } from "@tongue/sdk";
+import { buildFilm } from "@tongue-core/sdk";
 import { Effect, Option } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 import { report } from "../root.ts";

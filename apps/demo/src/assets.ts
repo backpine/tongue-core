@@ -1,4 +1,4 @@
-import { audio, font, image, video } from "@tongue/film";
+import { audio, font, image, video } from "@tongue-core/film";
 
 // Every file the film uses. The SDK's import step turns these into what the renderer reads.
 

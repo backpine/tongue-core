@@ -1,8 +1,8 @@
 import {
   audio, Clip, Film, font, fromJson, image, SchemaError, Track, Transition, video,
   type Asset, type AssetLookup, type Json, type Node, type SceneDefinition, type Schema,
-} from "@tongue/film";
-import { setOrigin } from "@tongue/film/model";
+} from "@tongue-core/film";
+import { setOrigin } from "@tongue-core/film/model";
 import { Effect } from "effect";
 import { DocError } from "../errors.ts";
 import type { ClipDoc, FilmDoc, Origin, TrackDoc, TransitionDoc } from "./film-doc.ts";

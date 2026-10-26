@@ -1,4 +1,4 @@
-import { COLOR_FORMS, isColor, readColor, transparent } from "@tongue/film/model";
+import { COLOR_FORMS, isColor, readColor, transparent } from "@tongue-core/film/model";
 import type { BackgroundLayer, Color, Dim, GradientStop, Shadow, Side, GridTrack } from "./computed.ts";
 
 // Parsers for the string-valued parts of the style subset. Results are cached by input string:

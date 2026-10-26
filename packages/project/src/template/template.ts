@@ -6,7 +6,7 @@ import { byText } from "../order.ts";
 
 // Templates: complete film projects to start from. A template is a folder (or anything that can
 // list and read files) holding a project plus template.json, which says what it is. Where
-// templates come from is a TemplateSource: the built-in ones (@tongue/templates), a folder, a URL.
+// templates come from is a TemplateSource: the built-in ones (@tongue-core/templates), a folder, a URL.
 
 export const TEMPLATE_FILE = "template.json";
 
@@ -48,13 +48,13 @@ export const parseTemplateManifest = Effect.fn("parseTemplateManifest")(function
   return yield* decodeManifest(json).pipe(Effect.mapError((e) => new TemplateError({ template, message: `${TEMPLATE_FILE}: ${e.message}` })));
 });
 
-/** Where `tongue init` points editors for @tongue/film's types: a link to the CLI's own copy. */
+/** Where `tongue init` points editors for @tongue-core/film's types: a link to the CLI's own copy. */
 export const TYPES_LINK = ".tongue/types/film";
 
-/** The tsconfig.json a project gets, so editors type-check it with the CLI's @tongue/film. Tongue
+/** The tsconfig.json a project gets, so editors type-check it with the CLI's @tongue-core/film. Tongue
  *  itself compiles with its own settings and never reads it. */
 export const PROJECT_TSCONFIG = `{
-  // Written by \`tongue init\` so editors type-check this film against the CLI's @tongue/film
+  // Written by \`tongue init\` so editors type-check this film against the CLI's @tongue-core/film
   // (${TYPES_LINK} links to it). Tongue compiles the project with its own settings.
   "compilerOptions": {
     "target": "ES2022",
@@ -69,10 +69,10 @@ export const PROJECT_TSCONFIG = `{
     "resolveJsonModule": true,
     "isolatedModules": true,
     "jsx": "react-jsx",
-    "jsxImportSource": "@tongue/film",
+    "jsxImportSource": "@tongue-core/film",
     "paths": {
-      "@tongue/film": ["./${TYPES_LINK}/src/index.ts"],
-      "@tongue/film/*": ["./${TYPES_LINK}/src/*"]
+      "@tongue-core/film": ["./${TYPES_LINK}/dist/index.d.ts", "./${TYPES_LINK}/src/index.ts"],
+      "@tongue-core/film/*": ["./${TYPES_LINK}/dist/*", "./${TYPES_LINK}/src/*"]
     }
   },
   "include": ["film.tsx", "assets.ts", "scenes", "kit", "lib"]

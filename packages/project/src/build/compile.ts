@@ -2,13 +2,13 @@ import { transform } from "sucrase";
 import { CompileError, type Problem } from "../errors.ts";
 import { FILM_FILE, type FileRole } from "./layout.ts";
 
-// Compiling one module: TypeScript and JSX to plain JavaScript, with JSX going to @tongue/film's
+// Compiling one module: TypeScript and JSX to plain JavaScript, with JSX going to @tongue-core/film's
 // development runtime (so every element knows its file and line) and imports turned into
 // `require` calls the bundle's own loader answers. Each import is resolved here, against the
 // project's files, to what the bundle links: another module, the film runtime, or a scene.
 
 /** What the film runtime is linked as: the two modules compiled code imports. */
-export const RUNTIME_MODULES: ReadonlyArray<string> = ["@tongue/film", "@tongue/film/jsx-dev-runtime"];
+export const RUNTIME_MODULES: ReadonlyArray<string> = ["@tongue-core/film", "@tongue-core/film/jsx-dev-runtime"];
 
 /** What an import of a module links to. */
 export type Link =
@@ -69,7 +69,7 @@ export function compileModule(path: string, text: string, roles: ReadonlyMap<str
     code = transform(text, {
       transforms: path.endsWith(".tsx") ? ["typescript", "jsx", "imports"] : ["typescript", "imports"],
       jsxRuntime: "automatic",
-      jsxImportSource: "@tongue/film",
+      jsxImportSource: "@tongue-core/film",
       production: false,
       filePath: path,
     }).code;
@@ -90,7 +90,7 @@ export function compileModule(path: string, text: string, roles: ReadonlyMap<str
       continue;
     }
     if (!specifier.startsWith(".")) {
-      problems.push({ file: path, message: `A film project imports only "@tongue/film" and its own files, not "${specifier}".` });
+      problems.push({ file: path, message: `A film project imports only "@tongue-core/film" and its own files, not "${specifier}".` });
       continue;
     }
     const target = resolveRelative(path, specifier, files);

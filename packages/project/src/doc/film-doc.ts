@@ -1,4 +1,4 @@
-import { isColor } from "@tongue/film/model";
+import { isColor } from "@tongue-core/film/model";
 import { Schema } from "effect";
 
 // film.json, version 1: a film's timeline as data. Frames are the unit of every time on the
@@ -200,6 +200,8 @@ export const FilmDoc = Schema.Struct({
   film: FilmFacts,
   /** Written by the kit schema the film's scenes declare; null when none declares one. */
   kit: Schema.Json,
+  /** That kit schema, as JSON Schema (null with no kit): how to read and edit the kit. */
+  kitSchema: Schema.Json,
   scenes: Schema.Array(SceneDoc),
   assets: Schema.Array(AssetDoc),
   /** Bottom to top: later tracks draw over earlier ones. */

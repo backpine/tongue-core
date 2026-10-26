@@ -1,4 +1,4 @@
-import { after, Camera, Center, Fill, Say, scene, Shot, Show, Stage, t } from "@tongue/film";
+import { after, Camera, Center, Fill, Say, scene, Shot, Show, Stage, t } from "@tongue-core/film";
 import { figtree } from "../assets.ts";
 import { siteKit } from "../kit.ts";
 import { drop, land, lift, pop } from "../motion.ts";

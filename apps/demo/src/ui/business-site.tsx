@@ -1,4 +1,4 @@
-import { after, now, Show, Typing, type At } from "@tongue/film";
+import { after, now, Show, Typing, type At } from "@tongue-core/film";
 import type { SiteKit } from "../kit.ts";
 import { pop, rise } from "../motion.ts";
 import { Icon, icons } from "./icons.tsx";

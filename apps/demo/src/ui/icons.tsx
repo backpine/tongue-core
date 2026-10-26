@@ -1,4 +1,4 @@
-import type { Style } from "@tongue/film";
+import type { Style } from "@tongue-core/film";
 
 // Small filled icons on a 24×24 grid.
 export const icons = {

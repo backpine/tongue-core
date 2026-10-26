@@ -1,5 +1,5 @@
-import { encodeQoi, type VideoFrameRequest, type VideoFrameSource, type VideoInfo } from "@tongue/engine";
-import type { VideoAsset } from "@tongue/film";
+import { encodeQoi, type VideoFrameRequest, type VideoFrameSource, type VideoInfo } from "@tongue-core/engine";
+import type { VideoAsset } from "@tongue-core/film";
 
 // Video frames on a server: ffmpeg decodes each video in order, frame after frame, the way a render
 // walks through a film; jumping (a new segment, a reversed clip) restarts its decoder at the new

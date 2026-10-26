@@ -13,9 +13,9 @@ tongue stills my-film --scene hook              # one scene on its own
 tongue render my-film                           # the film, from film.json and the bundles
 ```
 
-The code lives in `@tongue/project` (no Bun, Node or ffmpeg: it runs in Bun, browsers and
-Workers alike). `@tongue/project/doc` is film.json (its schema, checks and assembly);
-`@tongue/project/build` compiles, bundles and extracts. The SDK and CLI wire them to files and
+The code lives in `@tongue-core/project` (no Bun, Node or ffmpeg: it runs in Bun, browsers and
+Workers alike). `@tongue-core/project/doc` is film.json (its schema, checks and assembly);
+`@tongue-core/project/build` compiles, bundles and extracts. The SDK and CLI wire them to files and
 processes.
 
 ## The project
@@ -36,7 +36,7 @@ my-film/
 
 Tongue writes `.tongue/` (imported assets, build and render work), `dist/` (`tongue build`) and
 `out/` (renders); none of them belong in version control. A project needs no `package.json` and no
-`node_modules`: the CLI compiles it with its own copy of `@tongue/film`, and `.tongue/types`
+`node_modules`: the CLI compiles it with its own copy of `@tongue-core/film`, and `.tongue/types`
 points the editor at the same copy.
 
 Rules (`tongue check` reports a broken one with its file, and what to change):
@@ -46,7 +46,7 @@ Rules (`tongue check` reports a broken one with its file, and what to change):
 | `tongue.json` and `film.tsx` exist; `scenes/` has at least one scene | the shape tools rely on |
 | A scene is `scenes/<id>.tsx`, `<id>` lowercase letters, digits and hyphens, and its `name` is `<id>` | a scene's id is its file |
 | Code lives in `film.tsx`, `assets.ts`, `scenes/`, `kit/` and `lib/` (`.ts`, `.tsx`, `.json`) | everything else is assets or notes |
-| Imports are `@tongue/film` or relative | a project runs anywhere, with nothing installed |
+| Imports are `@tongue-core/film` or relative | a project runs anywhere, with nothing installed |
 | Only `film.tsx` imports scenes; scenes import `kit/`, `lib/` and `assets.ts`, not each other | each scene bundles on its own |
 | Every clip comes from `scenes/`, or is a video, image or audio clip | film.json names scenes by id |
 
@@ -80,10 +80,10 @@ export const entry = "scenes/hook.tsx";
 export function link(imports) { … return the exports of scenes/hook.tsx }
 ```
 
-The host calls `link({ "@tongue/film": film, "@tongue/film/jsx-dev-runtime": jsx })` with its own
+The host calls `link({ "@tongue-core/film": film, "@tongue-core/film/jsx-dev-runtime": jsx })` with its own
 copy of the film package. So a bundle loads the same way everywhere (an import of the file in Bun,
 of its URL in a browser, a module of a Dynamic Worker), and there is always exactly one copy of
-`@tongue/film`, which matters because the film package recognises the assets, scenes and nodes it
+`@tongue-core/film`, which matters because the film package recognises the assets, scenes and nodes it
 made by identity. A bundle is named after its content: `scenes/hook.<first 12 of sha-256>.js`.
 Modules a scene shares with others (a kit) are in each scene's bundle, so modules must not keep
 state at their top level.
@@ -96,6 +96,7 @@ state at their top level.
   "version": 1,
   "film": { "width": 1080, "height": 1920, "fps": 30, "background": "#0e1116", "tail": 0, "length": 450 },
   "kit": { "colors": { "accent": "#ff6b3d" }, "fonts": { "display": "inter" } },
+  "kitSchema": { "type": "object", "properties": { "colors": { … }, "fonts": { … } }, "additionalProperties": false },
   "scenes": [
     { "id": "hook", "file": "scenes/hook.tsx", "bundle": "scenes/hook.3f9a12c4d5e6.js", "hash": "3f9a12c4d5e6…",
       "keys": ["headline"], "kit": true, "assets": [{ "kind": "font", "name": "inter" }],
@@ -136,13 +137,16 @@ state at their top level.
 - **Assets** are every file the film loads, each once per kind and name. Clips and props refer to
   assets by name; `source` is relative to the project.
 - **The kit** is written with the kit schema the film's scenes declare (they must all declare the
-  same one), or `null` when none does.
+  same one), or `null` when none does; `kitSchema` is that schema as JSON Schema, so the kit can be
+  read (the assets it names) and edited without the bundles.
+- **What a clip needs** (`clipAssets(doc)`): its scene's declared assets, the assets its props and
+  the kit name, or its media file. Players load in this order.
 - `background` is the color as the film wrote it (`#0e1116`, `rgb(…)`, `white`).
 
 ### Props and kits as JSON
 
 Props and kits are written by their scenes' `t` schemas: `toJson(schema, value)` and
-`fromJson(schema, json, assets)` in `@tongue/film`, with JSON Schema from `schema.jsonSchema`.
+`fromJson(schema, json, assets)` in `@tongue-core/film`, with JSON Schema from `schema.jsonSchema`.
 
 | `t` | JSON |
 |---|---|
@@ -166,24 +170,34 @@ build: the build names the clip and what to change.
 ## build.json
 
 ```json
-{ "format": "tongue.build", "version": 1, "tongue": "0.1.0", "project": "my-film", "source": "<sha-256 of the project's code>", "film": "film.json" }
+{
+  "format": "tongue.build", "version": 1, "tongue": "0.1.0", "project": "my-film",
+  "source": "<sha-256 of the project's code>",
+  "film": "film.json",
+  "assets": { "dir": "assets", "files": [{ "path": "fonts/inter.ttf", "bytes": 233140, "hash": "<sha-256>" }, …] }
+}
 ```
 
-The entry point of a build: what made it, from which sources, and where film.json is. A variant of
+The entry point of a build: what made it, from which sources, where film.json is, and the imported
+asset files the film loads (a video is its facts, its poster and its proxy: H.264 in four-second MP4
+segments, `video/<name>/proxy/00000.mp4`…, what players decode), each with its size and hash. A
+build folder holds them in `assets/`, so it is everything a player needs: `tongue build` copies them
+into `dist/assets`, and the builds Tongue keeps for itself link to the project's imported assets.
+A player shows loading progress from the sizes and can cache by the hashes. A variant of
 a build names another film.json next to the same bundles: `--scene hook` writes
 `scene-hook.<hash>.build.json` and `scene-hook.<hash>.film.json`, a one-clip film of that scene
 (named by its content, so variants with other props sit side by side).
 
 ## Where builds run
 
-The same `@tongue/project` code assembles a build everywhere (bundles that arrive from elsewhere
+The same `@tongue-core/project` code assembles a build everywhere (bundles that arrive from elsewhere
 are checked against their hashes first), and the frames are byte-identical in all of them.
 
 | Where | How the bundles load |
 |---|---|
 | The CLI and SDK (`tongue stills`, `info`, `check`) | the project is built into `.tongue/builds/<id>` (named by its content, never rewritten); bundles are imported as files |
 | Render workers (`tongue render`) | each worker opens the build's build.json (or a variant) and imports the bundles |
-| The browser player (`tongue dev`) | a small module imports film.json and the bundles; the dev build bundles them with the player |
+| `@tongue-core/ui/player` and the studio (`tongue studio`) | fetches build.json, film.json and the bundles from the build's URL (local or remote); workers open them from text with `openBuild` |
 | A Cloudflare Worker (`apps/frames-worker`) | a POST carries the build's files; the host checks each bundle's hash, and film.json and the bundles become modules of a Dynamic Worker |
 
 ## Guarantees

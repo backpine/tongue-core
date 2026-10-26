@@ -19,9 +19,9 @@ Errors are JSON {error: {phase, message, file?, detail?}}; phase is compile, bui
 Video clips show their poster here (or a placeholder when the library has no such video): a
 Worker can't decode video. Audio plays no part in frames.
 
-A film is a module whose default export is <Film>. Imports: "@tongue/film" and relative files only.
+A film is a module whose default export is <Film>. Imports: "@tongue-core/film" and relative files only.
 
-  import { Center, Clip, Fill, Film, font, scene, Show, Stage, t, Track } from "@tongue/film";
+  import { Center, Clip, Fill, Film, font, scene, Show, Stage, t, Track } from "@tongue-core/film";
 
   const inter = font("inter");
   const Title = scene({

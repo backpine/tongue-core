@@ -1,4 +1,4 @@
-import type { SceneDefinition } from "@tongue/film";
+import type { SceneDefinition } from "@tongue-core/film";
 import { Effect } from "effect";
 import { DocError, LoadError } from "../errors.ts";
 import { parseBuildDoc, type BuildDoc } from "../doc/build-doc.ts";

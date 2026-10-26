@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { collectAssets, planFilm, type Asset, type FilmPlan, type MediaInfo } from "@tongue/film";
-import { openBuild, planFilmDoc, type ModuleHost } from "@tongue/project";
+import { collectAssets, planFilm, type Asset, type FilmPlan, type MediaInfo } from "@tongue-core/film";
+import { openBuild, planFilmDoc, type ModuleHost } from "@tongue-core/project";
 import { Effect } from "effect";
 import { isRecord } from "../guards.ts";
 import type { FilmSource } from "./protocol.ts";
@@ -15,7 +15,7 @@ import type { FilmSource } from "./protocol.ts";
  *  compiles it for React). */
 export function explainLoadError(message: string): string {
   if (!/react\/jsx-(dev-)?runtime/.test(message)) return message;
-  return `${message}\nThe film's JSX is compiled for React: add "jsx": "react-jsx" and "jsxImportSource": "@tongue/film" to the compilerOptions of the project's tsconfig.json (\`tongue init\` writes one).`;
+  return `${message}\nThe film's JSX is compiled for React: add "jsx": "react-jsx" and "jsxImportSource": "@tongue-core/film" to the compilerOptions of the project's tsconfig.json (\`tongue init\` writes one).`;
 }
 
 /** A loaded film module: its default export and the assets its modules declared. */

@@ -1,10 +1,10 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { IGNORED_DIRS, parseTemplateManifest, TEMPLATE_FILE, TemplateError, type Template, type TemplateFile, type TemplateSource } from "@tongue/project";
+import { IGNORED_DIRS, parseTemplateManifest, TEMPLATE_FILE, TemplateError, type Template, type TemplateFile, type TemplateSource } from "@tongue-core/project";
 import { Effect } from "effect";
 
-// @tongue/templates: the film projects `tongue init` starts from, and reading templates from
+// @tongue-core/templates: the film projects `tongue init` starts from, and reading templates from
 // folders (these, or anyone's). Each template is a complete project plus template.json; the
 // test suite builds every one, so a template can't ship broken.
 

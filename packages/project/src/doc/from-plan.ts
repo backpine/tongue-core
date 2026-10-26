@@ -1,5 +1,5 @@
-import { SchemaError, toJson, type Json, type SceneDefinition } from "@tongue/film";
-import type { ClipPlan, EnterPreset, ExitPreset, FilmPlan, Origin, TransitionPlan } from "@tongue/film/model";
+import { SchemaError, toJson, type Json, type SceneDefinition } from "@tongue-core/film";
+import type { ClipPlan, EnterPreset, ExitPreset, FilmPlan, Origin, TransitionPlan } from "@tongue-core/film/model";
 import { Effect, Schema } from "effect";
 import { TimelineError } from "../errors.ts";
 import { EaseName, type AssetDoc, type ClipDoc, type FilmDoc, type SceneDoc, type TrackDoc, type TransitionDoc } from "./film-doc.ts";
@@ -84,15 +84,16 @@ function transitionDoc(t: TransitionPlan): TransitionDoc {
   }
 }
 
-/** The film's kit, written by the kit schema its scenes declare (all of them the same one). */
-function kitDoc(kit: unknown, scenes: ReadonlyArray<ProjectScene>): Json {
+/** The film's kit, written by the kit schema its scenes declare (all of them the same one), and
+ *  that schema as JSON Schema. */
+function kitDoc(kit: unknown, scenes: ReadonlyArray<ProjectScene>): { readonly kit: Json; readonly kitSchema: Json } {
   const declaring = scenes.filter((s) => s.scene.kitSchema.kind !== "none");
   const first = declaring[0];
-  if (!first) return null;
+  if (!first) return { kit: null, kitSchema: null };
   const shape = JSON.stringify(first.scene.kitSchema.jsonSchema);
   const other = declaring.find((s) => JSON.stringify(s.scene.kitSchema.jsonSchema) !== shape);
   if (other) throw new Refusal(null, `Scenes "${first.doc.id}" and "${other.doc.id}" declare different kits; film.json writes one kit, so every scene that reads it must declare the same kit.`);
-  return jsonOf(first.scene.kitSchema, kit, null, "The film's kit");
+  return { kit: jsonOf(first.scene.kitSchema, kit, null, "The film's kit"), kitSchema: first.scene.kitSchema.jsonSchema };
 }
 
 const assetDoc = (a: FilmPlan["assets"][number]): AssetDoc => {
@@ -114,7 +115,7 @@ export const filmDocOf = Effect.fn("filmDocOf")(function* (plan: FilmPlan, backg
         format: "tongue.film",
         version: 1,
         film: { width: plan.width, height: plan.height, fps: plan.fps, background, tail: plan.tail, length: plan.length },
-        kit: kitDoc(plan.kit, scenes),
+        ...kitDoc(plan.kit, scenes),
         scenes: scenes.map((s) => s.doc),
         assets: plan.assets.map(assetDoc),
         tracks,

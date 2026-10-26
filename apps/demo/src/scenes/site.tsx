@@ -1,4 +1,4 @@
-import { after, before, Camera, Pointer, scene, Shot, Show, Stage, t } from "@tongue/film";
+import { after, before, Camera, Pointer, scene, Shot, Show, Stage, t } from "@tongue-core/film";
 import { inter } from "../assets.ts";
 import { featured, lead, siteCard } from "../clients.ts";
 import { siteKit } from "../kit.ts";

@@ -1,4 +1,4 @@
-import { cos, radians, sin } from "@tongue/film/model";
+import { cos, radians, sin } from "@tongue-core/film/model";
 import type { Affine, Homography, Rect } from "./list.ts";
 
 // 2D affine transforms (x' = a·x + c·y + e, y' = b·x + d·y + f), rectangles, and the projective

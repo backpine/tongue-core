@@ -1,4 +1,4 @@
-import { enter, exit } from "@tongue/film";
+import { enter, exit } from "@tongue-core/film";
 
 // The film's motion vocabulary, in one place.
 

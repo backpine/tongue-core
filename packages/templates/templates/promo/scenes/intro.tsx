@@ -1,4 +1,4 @@
-import { Center, Fill, now, scene, Show, Stage, t } from "@tongue/film";
+import { Center, Fill, now, scene, Show, Stage, t } from "@tongue-core/film";
 import { brand } from "../kit/brand.ts";
 import { full, Kicker } from "../kit/ui.tsx";
 

@@ -1,4 +1,4 @@
-import { listTemplates } from "@tongue/sdk";
+import { listTemplates } from "@tongue-core/sdk";
 import { Effect } from "effect";
 import { Command } from "effect/cli";
 import { report } from "../root.ts";

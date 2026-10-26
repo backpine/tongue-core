@@ -432,9 +432,9 @@ impl GpuRaster {
         self.images.contains_key(&id)
     }
 
-    /// Uploads an image with the CPU raster's own mip chain, as integer texels.
-    pub fn load_image(&mut self, id: u32, qoi: &[u8]) -> Result<(), String> {
-        let image = Image::from_qoi(qoi)?;
+    /// Uploads an image (QOI or a raw YUV frame) with the CPU raster's own mip chain, as integer texels.
+    pub fn load_image(&mut self, id: u32, bytes: &[u8]) -> Result<(), String> {
+        let image = Image::from_bytes(bytes)?;
         const RGBA8UI: GLenum = 0x8D7C;
         const RGBA_INTEGER: GLenum = 0x8D99;
         let mut tex = 0;

@@ -3,7 +3,7 @@ import { isChild, node, type Child, type Node, type PropRecord } from "./markup/
 import type { Style } from "./style.ts";
 import type { At } from "./time/at.ts";
 
-// The automatic JSX runtime (`jsxImportSource: "@tongue/film"`). It builds plain nodes and never
+// The automatic JSX runtime (`jsxImportSource: "@tongue-core/film"`). It builds plain nodes and never
 // runs a component: components run later, while a frame is drawn, so they can read the time.
 
 export const Fragment = Symbol.for("tongue.fragment");

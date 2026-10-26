@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 // Where this package's prebuilt rasterizers are. The libraries are built by
-// scripts/build-rasters.ts (repo root) and loaded by @tongue/sdk through bun:ffi.
+// scripts/build-rasters.ts (repo root) and loaded by @tongue-core/sdk through bun:ffi.
 
 const lib = join(import.meta.dir, "../lib");
 

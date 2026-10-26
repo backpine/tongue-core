@@ -1,8 +1,8 @@
-# @tongue/raster-linux-x64
+# @tongue-core/raster-linux-x64
 
-Prebuilt rasterizers for Linux x64, installed as an optional dependency of `@tongue/sdk` (the way
+Prebuilt rasterizers for Linux x64, installed as an optional dependency of `@tongue-core/sdk` (the way
 esbuild ships its binaries). Other platforms fall back to the WebAssembly raster embedded in
-`@tongue/engine`.
+`@tongue-core/engine`.
 
 | Library | What it is |
 |---|---|
@@ -10,7 +10,7 @@ esbuild ships its binaries). Other platforms fall back to the WebAssembly raster
 | `lib/libtongue_gpu_raster.so` | `crates/gpu-raster`: headless EGL + OpenGL ES 3.1 on a DRM render node. Within a few levels of the CPU raster; opt-in. Needs libEGL, libGLESv2 and a GPU. |
 
 ```ts
-import { nativeRaster, gpuRaster } from "@tongue/raster-linux-x64";
+import { nativeRaster, gpuRaster } from "@tongue-core/raster-linux-x64";
 nativeRaster(); // { path: "/…/lib/libtongue_raster.so", exists: true }
 ```
 

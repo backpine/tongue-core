@@ -6,7 +6,7 @@ import { byText } from "../order.ts";
 // nothing. Its `link(imports)` runs the modules once, CommonJS style, and returns the entry's
 // exports; `imports` supplies what lives outside the bundle (the film runtime, and for a film's
 // timeline its scenes). So a host loads a bundle however it loads modules (a file in Bun, a URL in
-// a browser, a module of a Dynamic Worker) and always links its own one copy of @tongue/film.
+// a browser, a module of a Dynamic Worker) and always links its own one copy of @tongue-core/film.
 
 export const BUNDLE_FORMAT = 1;
 

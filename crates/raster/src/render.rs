@@ -741,7 +741,7 @@ impl Renderer {
     }
 
     pub fn load_image(&mut self, id: u32, bytes: &[u8]) -> Result<(), Fail> {
-        let image = Image::from_qoi(bytes).map_err(|m| Fail::new(E_VALUE, m))?;
+        let image = Image::from_bytes(bytes).map_err(|m| Fail::new(E_VALUE, m))?;
         Arc::make_mut(&mut self.images).insert(id, Arc::new(image));
         Ok(())
     }
@@ -1231,11 +1231,11 @@ impl Renderer {
             match cache.as_ref().and_then(|c| c.shadows.get(op)) {
                 None => {
                     let pre = shadow_pre(full, &t, &inv, &rr, corner, sigma);
-                    shadow_axis_aligned(layer, full, bbox, &pre, &inv, &rr, corner, sigma, color, hole);
+                    shadow_axis_aligned(layer, bbox, &AxisShadow { bbox: full, pre: &pre, inv: &inv, rr: &rr, corner, sigma, color }, hole);
                 }
                 Some(slot) => {
                     let pre = slot.get_or_init(|| shadow_pre(full, &t, &inv, &rr, corner, sigma));
-                    shadow_axis_aligned(layer, full, bbox, pre, &inv, &rr, corner, sigma, color, hole);
+                    shadow_axis_aligned(layer, bbox, &AxisShadow { bbox: full, pre, inv: &inv, rr: &rr, corner, sigma, color }, hole);
                 }
             }
             return Ok(());
@@ -1640,10 +1640,21 @@ fn shadow_pre(bbox: IRect, t: &Affine, inv: &Affine, rr: &RRect, corner: f32, si
     ShadowPre { grids, cols }
 }
 
-/// Draws an axis-aligned shadow whose whole-frame rect is `bbox` on the rows of `rows` (the part
-/// this surface holds).
-#[allow(clippy::too_many_arguments)]
-fn shadow_axis_aligned(layer: &mut Layer, bbox: IRect, rows: IRect, pre: &ShadowPre, inv: &Affine, rr: &RRect, corner: f32, sigma: f32, color: F4, hole: &IRect) {
+/// An axis-aligned shadow: its whole-frame rect, what `shadow_pre` worked out for it, and how it
+/// is drawn.
+struct AxisShadow<'a> {
+    bbox: IRect,
+    pre: &'a ShadowPre,
+    inv: &'a Affine,
+    rr: &'a RRect,
+    corner: f32,
+    sigma: f32,
+    color: F4,
+}
+
+/// Draws an axis-aligned shadow on the rows of `rows` (the part this surface holds).
+fn shadow_axis_aligned(layer: &mut Layer, rows: IRect, shadow: &AxisShadow, hole: &IRect) {
+    let AxisShadow { bbox, pre, inv, rr, corner, sigma, color } = *shadow;
     let (zx, zy) = corner_zones(rr, corner, sigma);
     let full = |fx: f32, fy: f32| {
         let (lx, ly) = inv.apply(fx, fy);

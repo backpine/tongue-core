@@ -1,0 +1,99 @@
+# @tongue-core/ui
+
+What a film's interface is built from: a **player**, a **timeline's state and geometry**, and
+**unstyled React primitives** over the two. [@tongue-core/studio](../studio) is our app built from these
+alone; a client builds theirs from the same pieces and gets the same speed, because the speed lives
+below the UI. [docs/ui.md](../../docs/ui.md) is the design, with the budgets and what was measured.
+
+```bash
+bun add @tongue-core/ui@next react react-dom effect @effect/atom-react   # the last four are peers
+```
+
+The player's worker (`@tongue-core/ui/player/worker`) is a script of its own: bundle it next to your
+app and pass its URL to `createPlayer`.
+
+## Entry points
+
+| Import | Holds | Depends on |
+|---|---|---|
+| `@tongue-core/ui/player` | `createPlayer`: a build played on a canvas, with workers, readiness, the frame cache, video and sound; and its parts (`FilmNeeds`, `AssetLoader`, `FrameCache`, `Transport`, `wantedFrames`) | the engine (in the workers only), `@tongue-core/project` |
+| `@tongue-core/ui/player/worker` | the worker script: bundle it and pass its URL | the engine |
+| `@tongue-core/ui/timeline` | `makeTimeline`: a timeline as Effect Atoms; `connectPlayer`; pure models of the film, the view, the ruler, selection, rows and previews | Effect, `@tongue-core/project/doc` |
+| `@tongue-core/ui/react` | `TimelineProvider`, the `Timeline.*` primitives, `usePlayer`, `useTransport`, `useTimelineKeys`, `useAtomEffect` | React 19 (peer), `@effect/atom-react` |
+
+The entries are boundaries, checked by bundling each alone: `/timeline` carries no engine and no
+React; `/player`'s page code carries no React and no engine (the raster stays in the worker).
+
+## A player
+
+```ts
+import { createPlayer } from "@tongue-core/ui/player";
+
+const player = createPlayer({ canvas, workerUrl: new URL("./worker.js", import.meta.url) });
+await player.load({ build: "https://cdn.example/films/promo/" });   // or "/build/": any folder with build.json
+player.on("frame", ({ frame }) => …);
+player.on("readiness", ({ ranges, progress }) => …);               // what can be drawn, what is loaded
+player.seek(240); player.play(); player.pause();
+player.fit(canvas.clientWidth);                                      // render at the size it is shown
+const bitmap = await player.preview(900, 160);                       // a thumbnail, when the workers are free
+```
+
+A build is static files: `build.json`, `film.json`, `scenes/*.js`, `assets/…` (`tongue build`
+writes one). The player fetches the manifests and bundles, then the asset files frames need, nearest
+the playhead first, each checked against its hash. **A frame is drawn only once every file it needs
+is there**; until then the last frame stays up. Video plays from the proxy segments import makes
+(H.264, decoded with WebCodecs in a worker), sound from the soundtrack mixed a few seconds at a time.
+Frames, video frames and sound are byte-for-byte what Bun makes from the same build.
+
+## A timeline
+
+```ts
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { connectPlayer, makeTimeline } from "@tongue-core/ui/timeline";
+
+const registry = AtomRegistry.make();
+const timeline = makeTimeline();
+const part = connectPlayer(registry, timeline, player);   // reports in, commands out
+
+registry.get(timeline.model);                                     // rows, clips, edges: film.json laid out
+registry.set(timeline.commands, { type: "nextEdge" });            // intents; the player carries them out
+registry.set(timeline.view, { type: "zoom", factor: 2, anchor: 300 });
+registry.subscribe(timeline.items("base"), (items) => …);         // what a row draws at this zoom
+```
+
+What depends on what decides what it costs: the model is rebuilt only for a new film.json; what a
+row draws changes only when the view crosses a power-of-two step of frames or of zoom; the playhead
+is a report that nothing heavy reads. Commands are numbered, so a reported playhead never becomes a
+seek. Everything under the atoms is pure and tested on its own (`view.ts`, `ticks.ts`, `items.ts`…).
+
+## React
+
+```tsx
+import { Timeline, TimelineProvider, usePlayer, useTimelineKeys } from "@tongue-core/ui/react";
+
+<TimelineProvider timeline={timeline} registry={registry} previews={player}>
+  <Timeline.Root>
+    <Timeline.Scroller>
+      <Timeline.Ruler />
+      <Timeline.Ready />
+      <Timeline.Rows>{(row) => <Timeline.Row key={row.id} row={row} />}</Timeline.Rows>
+      <Timeline.Playhead />
+    </Timeline.Scroller>
+  </Timeline.Root>
+  <Timeline.Timecode />
+</TimelineProvider>
+```
+
+Unstyled: every element has `data-tl-*` attributes to style by (`[data-tl-clip][data-selected]`,
+`[data-tl-clip][data-kind="video"]`, `[data-tl-run]`…). Positions are frames in CSS variables times
+the zoom (`--tl-ppf`), so zooming and scrolling are the browser's work, not React's; the playhead and
+the timecode write to their own elements, so playing commits nothing. Clips narrower than a few
+pixels join runs, one element each, so an hour of a thousand clips is a few hundred elements zoomed
+out. `useAtomEffect(atom, f)` is the same trick for your own readouts.
+
+## Checks
+
+`bun test` runs the pure parts and the atom graph (in a bare registry). In headless Chrome:
+`tools/ui-bench/player-check.ts` (the player on built projects, local and cross-origin, against the
+budgets), `tools/ui-bench/react-check.ts` (the primitives on an hour of clips) and
+`tools/ui-bench/studio-check.ts` (the studio). The lab pages they drive are in `lab/`.

@@ -1,0 +1,38 @@
+{
+  "name": "@tongue-core/studio",
+  "version": "0.1.0-rc.1",
+  "description": "Tongue's studio: a film's player, timeline and inspector in the browser, built only from @tongue-core/ui. Served by `tongue studio`, for a project on this machine or a build anywhere.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "author": "Backpine",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/backpine/tongue-core.git",
+    "directory": "packages/studio"
+  },
+  "exports": {
+    "./app": "./src/main.tsx",
+    "./page": "./src/page.ts",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "assets",
+    "README.md"
+  ],
+  "dependencies": {
+    "@effect/atom-react": "4.0.6",
+    "@tongue-core/project": "workspace:*",
+    "@tongue-core/ui": "workspace:*",
+    "effect": "4.0.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

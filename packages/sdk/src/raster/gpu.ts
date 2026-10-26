@@ -1,5 +1,5 @@
 import { dlopen, FFIType, toArrayBuffer, type Pointer } from "bun:ffi";
-import { encodeVerbs, RasterError, type PathVerb, type RasterBackend } from "@tongue/engine";
+import { encodeVerbs, RasterError, type PathVerb, type RasterBackend } from "@tongue-core/engine";
 import type { DirectRasterBackend, PixelFormat } from "./direct.ts";
 import { hasRenderNode, rasterLibraryHint, rasterLibraryPath } from "./library.ts";
 

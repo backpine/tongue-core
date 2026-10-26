@@ -1,4 +1,4 @@
-import { isScene, type Asset, type SceneDefinition } from "@tongue/film";
+import { isScene, type Asset, type SceneDefinition } from "@tongue-core/film";
 import { Effect, Predicate } from "effect";
 import { LoadError } from "../errors.ts";
 import { linkBundle, type BundleCode, type ModuleHost } from "./host.ts";

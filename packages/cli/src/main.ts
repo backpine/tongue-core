@@ -1,11 +1,10 @@
 import { BunServices } from "@effect/platform-bun";
-import { exitCodeOf, isSdkError } from "@tongue/sdk";
+import { exitCodeOf, isSdkError } from "@tongue-core/sdk";
 import { Console, Effect, Layer } from "effect";
 import { CliError, CliOutput, Command } from "effect/cli";
-import { backends } from "./commands/backends.ts";
 import { build } from "./commands/build.ts";
 import { check } from "./commands/check.ts";
-import { dev } from "./commands/dev.ts";
+import { studio } from "./commands/studio.ts";
 import { info } from "./commands/info.ts";
 import { init } from "./commands/init.ts";
 import { render } from "./commands/render.ts";
@@ -17,7 +16,7 @@ import { tongue } from "./root.ts";
 // machine is (ffmpeg, a device, a crash), 64 the command line doesn't parse. With --json, results
 // are one JSON object on stdout and failures one on stderr: { ok: false, error: { tag, message } }.
 
-export const command = tongue.pipe(Command.withSubcommands([init, templates, build, info, check, stills, render, backends, dev]));
+export const command = tongue.pipe(Command.withSubcommands([init, templates, build, info, check, stills, render, studio]));
 
 /** Runs the command line `args` (without the program name); resolves to the exit code. */
 export const cli = (args: ReadonlyArray<string>, version: string): Effect.Effect<number> => {

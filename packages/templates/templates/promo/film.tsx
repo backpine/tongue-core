@@ -1,4 +1,4 @@
-import { Clip, Film, Track, Transition } from "@tongue/film";
+import { Clip, Film, Track, Transition } from "@tongue-core/film";
 import { aurora, dusk } from "./assets.ts";
 import { look } from "./kit/brand.ts";
 import Caption from "./scenes/caption.tsx";

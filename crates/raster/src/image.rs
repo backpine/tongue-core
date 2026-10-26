@@ -1,4 +1,4 @@
-//! Images: QOI decoding, premultiplied mip chains, and bilinear sampling.
+//! Images: QOI and raw YUV frames decoded, premultiplied mip chains, and bilinear sampling.
 
 use crate::simd::F4;
 
@@ -89,8 +89,66 @@ pub fn decode_qoi(bytes: &[u8]) -> Result<(usize, usize, Vec<u8>), String> {
     Ok((w, h, out))
 }
 
+/// Whether `bytes` is a raw YUV frame (see `decode_yuv`).
+pub fn is_yuv(bytes: &[u8]) -> bool {
+    bytes.len() >= 4 && (&bytes[0..4] == b"i420" || &bytes[0..4] == b"nv12")
+}
+
+#[inline(always)]
+fn clamp8(v: i32) -> u8 {
+    v.clamp(0, 255) as u8
+}
+
+/// Decodes a raw 4:2:0 frame, what a video decoder gives: "i420" or "nv12", its width and height
+/// (u32, big-endian), then its planes tightly packed (Y, then U and V, or interleaved UV). BT.709
+/// limited range to opaque RGBA8 in 8.8 fixed point, chroma shared by each 2×2 block: the same
+/// arithmetic as the engine's yuvToRgba, so a frame gives the same pixels on every host.
+pub fn decode_yuv(bytes: &[u8]) -> Result<(usize, usize, Vec<u8>), String> {
+    if !is_yuv(bytes) || bytes.len() < 12 {
+        return Err("image is not a YUV frame".into());
+    }
+    let nv12 = &bytes[0..4] == b"nv12";
+    let be = |i: usize| u32::from_be_bytes([bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]]) as usize;
+    let (w, h) = (be(4), be(8));
+    if w == 0 || h == 0 || w.saturating_mul(h) > MAX_PIXELS {
+        return Err(format!("YUV frame size {w}×{h} is out of range"));
+    }
+    let (cw, ch) = (w.div_ceil(2), h.div_ceil(2));
+    let luma = &bytes[12..];
+    if luma.len() < w * h + 2 * cw * ch {
+        return Err("YUV frame data is truncated".into());
+    }
+    let (ys, chroma) = luma.split_at(w * h);
+    let mut out = vec![0u8; w * h * 4];
+    for y in 0..h {
+        let row = (y / 2) * cw;
+        for x in 0..w {
+            let c = row + x / 2;
+            let (u, v) = if nv12 { (chroma[2 * c], chroma[2 * c + 1]) } else { (chroma[c], chroma[cw * ch + c]) };
+            let (d, e) = (u as i32 - 128, v as i32 - 128);
+            let l = 298 * (ys[y * w + x] as i32 - 16) + 128;
+            let i = (y * w + x) * 4;
+            out[i] = clamp8((l + 459 * e) >> 8);
+            out[i + 1] = clamp8((l - 55 * d - 136 * e) >> 8);
+            out[i + 2] = clamp8((l + 541 * d) >> 8);
+            out[i + 3] = 255;
+        }
+    }
+    Ok((w, h, out))
+}
+
 impl Image {
-    /// Premultiplies and builds the mip chain (2×2 box filter down to 1×1).
+    /// An image from a QOI file or a raw YUV frame (see `decode_yuv`).
+    pub fn from_bytes(bytes: &[u8]) -> Result<Image, String> {
+        if is_yuv(bytes) {
+            // Opaque: nothing to premultiply.
+            let (w, h, data) = decode_yuv(bytes)?;
+            return Ok(Image::with_levels(w, h, data));
+        }
+        Image::from_qoi(bytes)
+    }
+
+    /// Premultiplies and builds the mip chain.
     pub fn from_qoi(bytes: &[u8]) -> Result<Image, String> {
         let (w, h, mut data) = decode_qoi(bytes)?;
         for p in data.chunks_exact_mut(4) {
@@ -99,6 +157,11 @@ impl Image {
                 *c = ((*c as u32 * a + 127) / 255) as u8;
             }
         }
+        Ok(Image::with_levels(w, h, data))
+    }
+
+    /// The mip chain of premultiplied RGBA8 pixels (2×2 box filter down to 1×1).
+    fn with_levels(w: usize, h: usize, data: Vec<u8>) -> Image {
         let mut levels = vec![Level { w, h, data }];
         loop {
             let prev = match levels.last() {
@@ -119,7 +182,7 @@ impl Image {
             }
             levels.push(Level { w: nw, h: nh, data: next });
         }
-        Ok(Image { levels })
+        Image { levels }
     }
 
     pub fn width(&self) -> usize {
@@ -213,6 +276,30 @@ mod tests {
         assert_eq!(img.levels.len(), 3);
         assert_eq!(img.levels[2].w, 1);
         assert_eq!(img.levels[0].data[4], 10);
+    }
+
+    fn yuv(tag: &[u8; 4], w: u32, h: u32, planes: &[u8]) -> Vec<u8> {
+        let mut out = tag.to_vec();
+        out.extend_from_slice(&w.to_be_bytes());
+        out.extend_from_slice(&h.to_be_bytes());
+        out.extend_from_slice(planes);
+        out
+    }
+
+    #[test]
+    fn decodes_yuv_frames_in_both_layouts() {
+        // 2×2: black, white, and BT.709 red in the chroma; one chroma sample for the block.
+        let i420 = yuv(b"i420", 2, 2, &[16, 235, 16, 235, 102, 240]);
+        let nv12 = yuv(b"nv12", 2, 2, &[16, 235, 16, 235, 102, 240]);
+        let (_, _, a) = decode_yuv(&i420).unwrap();
+        let (_, _, b) = decode_yuv(&nv12).unwrap();
+        assert_eq!(a, b);
+        assert_eq!(&a[0..4], &[201, 0, 0, 255]); // Y 16 with red chroma: dark red, clipped
+        let gray = yuv(b"i420", 2, 2, &[16, 235, 126, 126, 128, 128]);
+        let (_, _, g) = decode_yuv(&gray).unwrap();
+        assert_eq!(&g[0..8], &[0, 0, 0, 255, 255, 255, 255, 255]);
+        assert_eq!(Image::from_bytes(&gray).unwrap().levels[0].data[4], 255);
+        assert!(decode_yuv(&yuv(b"i420", 4, 4, &[0; 10])).is_err());
     }
 
     #[test]

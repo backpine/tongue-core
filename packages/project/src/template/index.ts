@@ -1,4 +1,4 @@
-// @tongue/project/template: what a template is, where templates come from, and the files of a
+// @tongue-core/project/template: what a template is, where templates come from, and the files of a
 // project made from one.
 
 export {

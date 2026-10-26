@@ -1,4 +1,4 @@
-import { Center, Fill, scene, Show, Stage, t } from "@tongue/film";
+import { Center, Fill, scene, Show, Stage, t } from "@tongue-core/film";
 import { inter } from "../assets.ts";
 
 // The last word: one line that pops in and holds.

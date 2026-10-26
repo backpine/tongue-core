@@ -1,11 +1,11 @@
-import { encodeQoi, type RgbaImage } from "@tongue/engine";
+import { demuxMp4, encodeQoi, PROXY_KEYFRAME_SECONDS, PROXY_SEGMENT_SECONDS, type ProxyInfo, type RgbaImage } from "@tongue-core/engine";
 import { Effect, Schema } from "effect";
-import { AssetFailure } from "../errors.ts";
-import { ffmpegPath, probeJson, runToolBytes } from "../tools.ts";
+import { AssetFailure, messageOf } from "../errors.ts";
+import { ffmpegPath, probeJson, runTool, runToolBytes } from "../tools.ts";
 import { fitEven } from "./convert.ts";
 
-// Media that needs ffmpeg: audio decoded to WAV, video probed and given a poster frame, and image
-// formats the engine doesn't read itself (WebP, AVIF, HEIC…).
+// Media that needs ffmpeg: audio decoded to WAV, video probed and given a poster frame and a proxy,
+// and image formats the engine doesn't read itself (WebP, AVIF, HEIC…).
 
 const Stream = Schema.Struct({
   codec_type: Schema.optional(Schema.String),
@@ -80,6 +80,54 @@ export const importVideo = Effect.fn("importVideo")(function* (asset: string, fi
   if (poster.data.length !== size.width * size.height * 4) return yield* new AssetFailure({ asset, message: `ffmpeg returned no poster frame for ${file}.` });
   const info = { width: size.width, height: size.height, fps: facts.video.fps, frames: facts.video.frames, duration: facts.duration };
   return { info, poster: encodeQoi(poster), duration: facts.duration };
+});
+
+/** The longest side of a proxy, in pixels. */
+const PROXY_SIZE = 1280;
+
+/** ffmpeg's arguments for a video's proxy: what a player decodes while you scrub and play. H.264
+ *  (BT.709, limited range, the colours the player converts back from), no bigger than 1280 on its
+ *  longer side, a keyframe every half second and no B-frames (so a frame decodes from at most half
+ *  a second before it, in order), cut into MP4 segments of four seconds, each starting on a keyframe.
+ *  Segments are written into `dir` as 00000.mp4, 00001.mp4… */
+export function proxyArgs(file: string, video: { readonly width: number; readonly height: number; readonly fps: number }, dir: string): ReadonlyArray<string> {
+  const size = fitEven(video.width, video.height, PROXY_SIZE);
+  const gop = Math.max(1, Math.round(video.fps * PROXY_KEYFRAME_SECONDS));
+  return [
+    "-v", "error", "-y", "-i", file, "-map", "0:v:0", "-an", "-sn", "-dn",
+    "-vf", `fps=${video.fps},scale=${size.width}:${size.height}:flags=bicubic:out_color_matrix=bt709:out_range=tv,format=yuv420p`,
+    "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-profile:v", "high", "-bf", "0",
+    "-g", String(gop), "-keyint_min", String(gop), "-sc_threshold", "0", "-force_key_frames", `expr:gte(t,n_forced*${PROXY_KEYFRAME_SECONDS})`,
+    "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
+    "-f", "segment", "-segment_time", String(PROXY_SEGMENT_SECONDS), "-segment_format", "mp4", "-reset_timestamps", "1",
+    `${dir}/%05d.mp4`,
+  ];
+}
+
+/** Makes a video's proxy into `dir` (which must be empty). */
+export const makeProxy = Effect.fn("makeProxy")(function* (file: string, video: { readonly width: number; readonly height: number; readonly fps: number }, dir: string) {
+  const ffmpeg = yield* ffmpegPath;
+  yield* runTool(ffmpeg, proxyArgs(file, video, dir));
+});
+
+/** What info.json records about a proxy, from its segments (in order): the codec, the size, and
+ *  which frames each segment holds. Every segment must start on a keyframe. */
+export const proxyInfo = (asset: string, segments: ReadonlyArray<Uint8Array>): Effect.Effect<ProxyInfo, AssetFailure> => Effect.try({
+  try: () => {
+    let first = 0, codec = "", width = 0, height = 0;
+    const out: Array<{ readonly first: number; readonly frames: number }> = [];
+    segments.forEach((bytes, k) => {
+      const video = demuxMp4(bytes);
+      if (!video.samples[0]?.key) throw new Error(`proxy segment ${k} doesn't start on a keyframe`);
+      if (k === 0) ({ codec, width, height } = video);
+      out.push({ first, frames: video.samples.length });
+      first += video.samples.length;
+    });
+    if (out.length === 0) throw new Error("ffmpeg wrote no proxy segments");
+    const info: ProxyInfo = { codec, width, height, segments: out };
+    return info;
+  },
+  catch: (e) => new AssetFailure({ asset, message: `video "${asset}": its proxy is unreadable: ${messageOf(e)}` }),
 });
 
 /** An image format the engine can't decode, decoded by ffmpeg. */

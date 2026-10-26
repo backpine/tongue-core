@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { buildProject, decodeFilmDoc, filmDocProblems, openBuild, planFilmDoc, sceneFilmDoc, type FilmDoc, type TrackDoc } from "@tongue/project";
+import { buildProject, clipAssets, decodeFilmDoc, filmDocProblems, openBuild, planFilmDoc, sceneFilmDoc, type FilmDoc, type TrackDoc } from "@tongue-core/project";
 import { failure, fileHost, fixture, readProject, run } from "./support.ts";
 
 // film.json on its own: decoding it, the checks that it holds together, and turning it back into
 // a film (whole, or one scene of it).
 
-const built = await run(buildProject(readProject(fixture("basic")), fileHost(), { tongue: "0.1.0" }));
+const built = await run(buildProject(readProject(fixture("basic")), fileHost(), { tongue: "0.1.0", assets: [] }));
 const doc = built.doc;
 const main: TrackDoc = doc.tracks[0] ?? { id: "x", kind: "visual", clips: [], transitions: [] };
 const withMain = (track: TrackDoc): FilmDoc => ({ ...doc, tracks: [track, ...doc.tracks.slice(1)] });
@@ -69,6 +69,23 @@ describe("filmDocProblems", () => {
 
   test("the film's length is the last clip's end plus the tail", () => {
     expect(messages({ ...doc, film: { ...doc.film, length: 10 } })).toEqual(["film.length: must be the last clip's end plus the tail, rounded up (159), not 10"]);
+  });
+});
+
+describe("clipAssets", () => {
+  test("a media clip needs its file; a scene clip what its scene declares, its props name and its kit names", () => {
+    const needs = clipAssets(doc);
+    expect(needs.get("kitchen")).toEqual([{ kind: "video", name: "kitchen" }]);
+    expect(needs.get("hero")).toEqual([{ kind: "image", name: "hero" }]);
+    expect(needs.get("hook")).toEqual([{ kind: "font", name: "inter" }, { kind: "image", name: "hero" }, { kind: "video", name: "kitchen" }, { kind: "audio", name: "tone" }]);
+    // With nothing declared, what the props and the kit name is still found, through their schemas.
+    const bare: FilmDoc = { ...doc, scenes: doc.scenes.map((s) => ({ ...s, assets: [] })) };
+    expect(clipAssets(bare).get("hook")).toEqual([{ kind: "image", name: "hero" }, { kind: "font", name: "inter" }]);
+    expect(clipAssets(bare).get("card-one")).toEqual([{ kind: "font", name: "inter" }]);
+  });
+
+  test("the kit comes with its JSON Schema", () => {
+    expect(doc.kitSchema).toMatchObject({ type: "object", properties: { fonts: { type: "object", properties: { display: { "x-tongue-asset": "font" } } } } });
   });
 });
 

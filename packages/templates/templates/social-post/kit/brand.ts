@@ -1,4 +1,4 @@
-import { t } from "@tongue/film";
+import { t } from "@tongue-core/film";
 import { figtree, fraunces } from "../assets.ts";
 
 // The brand every scene reads: change it here and the whole post follows.

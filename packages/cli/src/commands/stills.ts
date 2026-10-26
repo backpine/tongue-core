@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { openFilm, renderSheet, renderStills } from "@tongue/sdk";
+import { openFilm, renderSheet, renderStills } from "@tongue-core/sdk";
 import { Effect, Option, Schema } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 import { filmArgument, propsFlag, sceneFlag } from "../arguments.ts";

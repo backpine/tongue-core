@@ -1,5 +1,5 @@
 // Type tests for `t`: what each schema infers, and that kit values are checked where written.
-import { image, t, type ImageAsset, type Infer, type Cues, type At } from "@tongue/film";
+import { image, t, type ImageAsset, type Infer, type Cues, type At } from "@tongue-core/film";
 import { assert, expectType, type Equals } from "./expect.ts";
 
 const brandKit = t.kit({

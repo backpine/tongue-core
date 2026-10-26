@@ -1,6 +1,6 @@
-// @tongue/film: what films are written with. Scenes, clips, tracks and transitions, the primitives
+// @tongue-core/film: what films are written with. Scenes, clips, tracks and transitions, the primitives
 // scenes are made of, schemas for props and kits, narration, and planning a timeline. Pure
-// TypeScript, no dependencies. (Renderers read `@tongue/film/model` as well.)
+// TypeScript, no dependencies. (Renderers read `@tongue-core/film/model` as well.)
 
 // The timeline
 export { Film, Track, Clip, Transition } from "./timeline/components.ts";

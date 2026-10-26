@@ -1,5 +1,5 @@
-import type { Json } from "@tongue/film";
-import { InvalidRequest, type OpenOptions } from "@tongue/sdk";
+import type { Json } from "@tongue-core/film";
+import { InvalidRequest, type OpenOptions } from "@tongue-core/sdk";
 import { Effect, Option } from "effect";
 
 /** `--scene` and `--props` as openFilm's options; props without a scene are a mistake. */

@@ -1,5 +1,5 @@
 // Builds what the host Worker hands to every film's Dynamic Worker, from the workspace packages:
-//   gen/engine.js.txt    @tongue/film (+ JSX runtime) and the renderer, as one ES module (text)
+//   gen/engine.js.txt    @tongue-core/film (+ JSX runtime) and the renderer, as one ES module (text)
 //   gen/runner.js.txt    the Dynamic Worker's main module, importing ./engine.js (text)
 //   gen/raster.wasm.bin  the raster's WebAssembly, byte for byte the engine's embedded copy
 //   library/             the asset library: the demo's imported fonts, photos and video facts and

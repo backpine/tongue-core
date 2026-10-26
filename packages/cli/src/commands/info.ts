@@ -1,4 +1,4 @@
-import { describeFilm, openFilm } from "@tongue/sdk";
+import { describeFilm, openFilm } from "@tongue-core/sdk";
 import { Effect } from "effect";
 import { Command } from "effect/cli";
 import { filmArgument } from "../arguments.ts";

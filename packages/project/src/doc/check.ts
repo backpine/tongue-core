@@ -70,6 +70,7 @@ export function filmDocProblems(doc: FilmDoc): ReadonlyArray<DocProblem> {
   doc.tracks.forEach((track, i) => checkTrack(track, `tracks[${i}]`, scenes, assets, out));
 
   if (doc.kit !== null && !doc.scenes.some((s) => s.kit)) out.push({ path: "kit", message: "no scene declares a kit, so the film's kit must be null" });
+  if ((doc.kit === null) !== (doc.kitSchema === null)) out.push({ path: "kitSchema", message: "the kit and its schema come together: both null, or neither" });
   const last = Math.max(0, ...doc.tracks.flatMap((t) => t.clips.map((c) => c.end)));
   if (last === 0) out.push({ path: "tracks", message: "a film needs at least one clip" });
   const length = Math.ceil(last + doc.film.tail - EPSILON);

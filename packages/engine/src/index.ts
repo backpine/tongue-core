@@ -1,12 +1,14 @@
-// @tongue/engine: turns a planned film (from @tongue/film) into pixels and sound. Evaluate →
+// @tongue-core/engine: turns a planned film (from @tongue-core/film) into pixels and sound. Evaluate →
 // layout → paint → rasterize, deterministic and plain TypeScript (plus an embedded WebAssembly
 // raster), so the same frame is byte-identical in Bun, browsers and Workers.
 
-export { FilmRenderer, type FrameOptions, type DrawnFrame, type ImageUpload } from "./render/renderer.ts";
+export { FilmRenderer, sizeAtScale, type FrameOptions, type FrameSize, type DrawnFrame, type ImageUpload } from "./render/renderer.ts";
 export { collectSounds, audioClips } from "./render/sounds.ts";
-export { mix, SAMPLE_RATE, type MixInput, type ClipAudio } from "./audio/mix.ts";
-export { loadAssets, imageOf, videoOf, audioOf, parseVideoInfo, qoiSize, AssetError, type LoadedAssets, type LoadedImage, type LoadedVideo, type VideoInfo, type Fetcher, type LoadOptions } from "./assets/store.ts";
-export { importedPath, videoInfoPath, videoPosterPath } from "./assets/paths.ts";
+export { mix, mixWindow, SAMPLE_RATE, SOUND_SECONDS, type MixInput, type WindowInput, type ClipAudio } from "./audio/mix.ts";
+export { loadAssets, AssetShelf, imageOf, videoOf, audioOf, parseVideoInfo, parseProxyInfo, qoiSize, imageSize, AssetError, type LoadedAssets, type LoadedImage, type LoadedVideo, type VideoInfo, type ProxyInfo, type Fetcher, type LoadOptions } from "./assets/store.ts";
+export { importedPath, importedFiles, videoInfoPath, videoPosterPath, videoProxyDir, videoProxyPath, PROXY_SEGMENT_SECONDS, PROXY_KEYFRAME_SECONDS, type AssetKey } from "./assets/paths.ts";
+export { demuxMp4, sampleData, Mp4Error, type Mp4Video, type Mp4Sample } from "./media/mp4.ts";
+export { yuvToRgba, yuvSize, packedPlanes, encodeYuvImage, isYuvImage, yuvImageSize, yuvImageLayout, writeYuvHeader, YUV_HEADER, type YuvFrame, type YuvFormat, type YuvPlane } from "./media/yuv.ts";
 export { postersOnly, frameAtSeconds, placeholderFrame, PLACEHOLDER_SIZE, type VideoFrameSource, type VideoFrameRequest } from "./media/video.ts";
 export { Raster, RasterError } from "./raster/raster.ts";
 export type { RasterBackend, RasterFactory } from "./raster/backend.ts";
