@@ -20,7 +20,7 @@ What it shows: the film on a stage (a quiet "drawing…" while the frame on scre
 playhead's, sharp); play, step, jump to edits, zoom; the timeline with a ruler you scrub, filmstrips
 of each clip, what is loaded (the green line under the ruler) and the playhead; an inspector for the
 selected clip (its timing, source, props and where it is written) or the film. Keys: Space plays,
-←/→ step (Shift: a second), ↑/↓ jump between edits, Home/End, = and − zoom, 0 fits.
+←/→ step (Shift: a second), ↑/↓ jump between edits, Home/End, = and − zoom, 0 fits. The inspector and timeline also show what film.json says about the drawing: a clip's blend and opacity, and each transition's kind, noise and edge. What a scene draws inside itself (masks, strokes, perspective) is in its code, and shows in the picture.
 
 `window.tongueStudio` drives it from outside (an agent, a check): the frame, the state, seek, play,
 select, whether it has settled, and a hash of any frame's pixels.

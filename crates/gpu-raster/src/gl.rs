@@ -35,6 +35,10 @@ pub const FRAMEBUFFER_COMPLETE: GLenum = 0x8CD5;
 pub const TEXTURE_MIN_FILTER: GLenum = 0x2801;
 pub const TEXTURE_MAG_FILTER: GLenum = 0x2800;
 pub const NEAREST: GLint = 0x2600;
+pub const READ_FRAMEBUFFER: GLenum = 0x8CA8;
+pub const DRAW_FRAMEBUFFER: GLenum = 0x8CA9;
+pub const ZERO: GLenum = 0;
+pub const SRC_ALPHA: GLenum = 0x0302;
 pub const TEXTURE_WRAP_S: GLenum = 0x2802;
 pub const TEXTURE_WRAP_T: GLenum = 0x2803;
 pub const CLAMP_TO_EDGE: GLint = 0x812F;
@@ -119,6 +123,7 @@ extern "C" {
     pub fn glEnable(cap: GLenum);
     pub fn glDisable(cap: GLenum);
     pub fn glBlendFunc(s: GLenum, d: GLenum);
+    pub fn glBlitFramebuffer(sx0: GLint, sy0: GLint, sx1: GLint, sy1: GLint, dx0: GLint, dy0: GLint, dx1: GLint, dy1: GLint, mask: GLbitfield, filter: GLenum);
     pub fn glGenBuffers(n: GLsizei, out: *mut GLuint);
     pub fn glBindBuffer(target: GLenum, b: GLuint);
     pub fn glBindBufferBase(target: GLenum, index: GLuint, b: GLuint);

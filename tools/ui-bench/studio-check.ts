@@ -94,6 +94,20 @@ try {
   const same = got.filter((h, i) => h === expected[i]).length;
   check(same === FRAMES.length, `${same}/${FRAMES.length} frames byte-identical to Bun's (scenes, video, image)`);
 
+  // The picture keeps the film's shape and stays inside the stage, whatever the window's shape.
+  const shapes: Array<string> = [];
+  for (const [width, height] of [[900, 900], [700, 1000], [1600, 560], [1440, 900]]) {
+    await page.setViewportSize({ width: width ?? 0, height: height ?? 0 });
+    await page.waitForTimeout(150);
+    shapes.push(await page.evaluate(() => {
+      const canvas = document.querySelector(".stage-canvas")?.getBoundingClientRect(), stage = document.querySelector(".stage")?.getBoundingClientRect();
+      if (!canvas || !stage) return "no stage";
+      const inside = canvas.left >= stage.left - 0.5 && canvas.right <= stage.right + 0.5 && canvas.top >= stage.top - 0.5 && canvas.bottom <= stage.bottom + 0.5;
+      return `${(canvas.width / canvas.height).toFixed(2)}${inside ? "" : " (overflows)"}`;
+    }));
+  }
+  check(shapes.every((s) => s === "1.78"), `the picture stays 16:9 inside the stage at every window size (${shapes.join(", ")})`);
+
   // A clip, clicked: the inspector shows it.
   const clip = page.locator("[data-tl-clip]").nth(2);
   const clipId = await clip.getAttribute("data-id");
@@ -138,6 +152,79 @@ try {
   const recovered = await page.waitForFunction(() => document.querySelector(".status")?.textContent === "Ready", undefined, { timeout: 30_000 }).then(() => true, () => false);
   check(recovered, "fixing it: rebuilt, Ready again");
   await page.close();
+
+  console.log("the drawing features in the studio:");
+  {
+    const featured = join(work, "features");
+    run("init", featured, "--template", "promo");
+    rmSync(join(featured, "scenes"), { recursive: true, force: true }); // the template's, and the kit they ask for
+    mkdirSync(join(featured, "scenes"), { recursive: true });
+    writeFileSync(join(featured, "scenes/look.tsx"), `import { Fill, Mask, MotionBlur, now, scene, Stage } from "@tongue-core/film";
+import { dusk, fraunces } from "../assets.ts";
+export default scene({
+  name: "look",
+  duration: 60,
+  render: () => (
+    <Stage>
+      <Fill color="#14261f" />
+      <div style={{ position: "absolute", inset: 0, perspective: 1500 }}>
+        <img src={dusk} style={{ position: "absolute", left: 200, top: 200, width: 800, height: 600, objectFit: "cover", transformOrigin: [0, 0.5], turn: -now().frame, contrast: 1.2, hueRotate: 20 }} />
+      </div>
+      <img src={dusk} corners={[[1200, 200], [1800, 120], [1760, 880], [1240, 760]]} style={{ objectFit: "cover", blend: "screen" }} />
+      <div style={{ position: "absolute", left: 100, top: 60, width: 1600, height: 300 }}>
+        <Mask by={<div style={{ fontFamily: fraunces, fontSize: 200, fontWeight: 700, textShadow: "0 8px 30px #000000" }}>Inside</div>}><img src={dusk} style={{ objectFit: "cover" }} /></Mask>
+      </div>
+      <svg viewBox="0 0 1920 1080" style={{ position: "absolute", left: 0, top: 0, width: 1920, height: 1080 }}>
+        <path d="M100 1000C600 700 1300 700 1800 1000" fill="none" stroke="#efe6d4" strokeWidth={10} trim={now().progress(0, 60)} />
+      </svg>
+      <MotionBlur samples={4} style={{ position: "absolute", inset: 0 }} render={() => <div style={{ position: "absolute", left: now().frame * 20, top: 900, width: 200, height: 100, background: "#d9b25f" }} />} />
+    </Stage>
+  ),
+});
+`);
+    writeFileSync(join(featured, "film.tsx"), `import { Clip, Film, Track, Transition } from "@tongue-core/film";
+import Look from "./scenes/look.tsx";
+export default (
+  <Film width={1920} height={1080} fps={30} background="#000000">
+    <Track id="main">
+      <Clip scene={Look} id="a" />
+      <Transition.Dissolve frames={20} noise="ridged" size={260} edge="#ffb765" />
+      <Clip scene={Look} id="b" />
+    </Track>
+    <Track id="wash"><Clip scene={Look} duration={100} blend="overlay" opacity={0.25} id="wash" /></Track>
+  </Film>
+);
+`);
+    run("build", featured);
+    const frames = [5, 30, 50, 70, 95];
+    const want = await bunFrameHashes(join(featured, "dist"), frames, SCALE);
+    const studio = await startStudio([featured]);
+    try {
+      const view = await newPage();
+      await view.goto(studio.url);
+      check(await settle(view), "a film using masks, blends, perspective, corners, strokes, motion blur and a dissolve opens and settles");
+      const shown = await view.evaluate(async ({ frames, scale }) => {
+        const out: Array<string> = [];
+        for (const f of frames) out.push((await window.tongueStudio?.hash(f, scale)) ?? "");
+        return out;
+      }, { frames, scale: SCALE });
+      const alike = shown.filter((h, i) => h === want[i]).length;
+      check(alike === frames.length, `${alike}/${frames.length} frames byte-identical to Bun's`);
+      const washClip = view.locator('[data-tl-clip][data-id="wash"]');
+      check((await washClip.textContent() ?? "").includes("overlay"), "the timeline names a clip's blend mode");
+      await washClip.click();
+      const washed = await view.locator(".inspector").textContent() ?? "";
+      check(washed.includes("Blendoverlay") && washed.includes("Opacity0.25"), "the inspector shows a clip's blend and opacity");
+      await view.locator('[data-tl-clip][data-id="a"]').click();
+      const left = await view.locator(".inspector").textContent() ?? "";
+      check(left.includes("Dissolve, ridged noise at 260 px, #ffb765 edge, 20 frames"), "the inspector shows the dissolve a clip goes out on");
+      const title = await view.locator('[data-tl-transition][data-style="dissolve"]').getAttribute("title");
+      check(title === "Dissolve, ridged noise at 260 px, #ffb765 edge, 20 frames", `the timeline's dissolve says what it is: ${title ?? "no title"}`);
+      await view.close();
+    } finally {
+      studio.stop();
+    }
+  }
 
   console.log("tongue studio --remote <url> (another origin, 60 ms a request):");
   remote = await startStudio(["--remote", `${remoteHost.url}/films/promo/`]);

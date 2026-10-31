@@ -1,4 +1,5 @@
 import type { Asset, AudioAsset, ImageAsset, VideoAsset } from "../assets.ts";
+import type { BlendMode } from "../style.ts";
 import type { Ease } from "../motion/ease.ts";
 import type { EnterPreset, ExitPreset } from "../motion/pose.ts";
 import type { SceneDefinition } from "../scene/scene.ts";
@@ -139,6 +140,22 @@ export interface FillNode {
   readonly enter: EnterPreset;
 }
 
+export interface MaskNode {
+  readonly kind: "mask";
+  readonly by: Child;
+  readonly invert: boolean;
+  readonly style: PropRecord | null;
+  readonly children: ReadonlyArray<Child>;
+}
+
+export interface MotionBlurNode {
+  readonly kind: "motion-blur";
+  readonly shutter: number;
+  readonly samples: number;
+  readonly style: PropRecord | null;
+  readonly render: () => Child;
+}
+
 export interface CenterNode {
   readonly kind: "center";
   readonly style: PropRecord | null;
@@ -188,10 +205,13 @@ export interface ClipNode {
   readonly duration: number | null;
   readonly until: At | null;
   readonly opacity: number;
+  readonly blend: BlendMode;
   readonly source: ClipSource;
 }
 
-export type TransitionStyle = "morph" | "fade" | "wipe" | "push";
+export type TransitionStyle = "morph" | "fade" | "wipe" | "push" | "dissolve";
+/** The pattern a dissolve eats through: "cloud" soft and billowing, "ridged" veined, like a burn. */
+export type DissolveNoise = "cloud" | "ridged";
 export type Direction = "left" | "right" | "up" | "down";
 
 export interface TransitionNode {
@@ -203,6 +223,8 @@ export interface TransitionNode {
   readonly others: { readonly enter: EnterPreset; readonly exit: ExitPreset; readonly stagger: number };
   /** Wipe and push: which way the incoming clip moves. */
   readonly direction: Direction;
+  /** Dissolve: the pattern, its size in pixels, and the color of its moving edge. */
+  readonly dissolve: { readonly noise: DissolveNoise; readonly size: number; readonly edge: string | null };
 }
 
 export interface TrackNode {
@@ -240,6 +262,8 @@ export type Node =
   | SayNode
   | FillNode
   | CenterNode
+  | MaskNode
+  | MotionBlurNode
   | ClipNode
   | TransitionNode
   | TrackNode

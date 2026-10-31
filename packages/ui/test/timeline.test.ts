@@ -1,3 +1,4 @@
+import type { TransitionDoc } from "@tongue-core/project/doc";
 import { describe, expect, test } from "bun:test";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import type { FilmDoc } from "@tongue-core/project/doc";
@@ -33,6 +34,13 @@ describe("the model", () => {
     expect(model.clips.get("intro")).toMatchObject({ row: "base", label: "title", detail: "Hello", start: 0, end: 90 });
     expect(model.clips.get("lower")?.detail).toBe("Tonight");
     expect(model.clips.get("still")).toMatchObject({ kind: "image", label: "dusk", detail: null });
+  });
+
+  test("a transition carries what film.json says about it", () => {
+    const dissolve: TransitionDoc = { style: "dissolve", from: "a", to: "b", frames: 20, ease: "linear", start: 80, end: 100, noise: "ridged", size: 260, edge: "#ffb765", origin: null };
+    const joined = timelineModel(film([{ id: "base", kind: "visual", clips: [sceneClip("a", "title", 0, 100), sceneClip("b", "title", 80, 60)], transitions: [dissolve] }], 140));
+    const [t] = joined.rows[0]?.transitions ?? [];
+    expect(t?.doc).toEqual(dissolve);
   });
 
   test("the clip at a frame, the clips in a stretch, the edges between them", () => {

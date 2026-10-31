@@ -1,4 +1,5 @@
 import { sourceSeconds, trackAt, type ClipPlan, type FilmPlan, type VideoAsset } from "@tongue-core/film/model";
+import { encodeQoi } from "../assets/codecs/qoi.ts";
 import { imageOf, imageSize, videoOf, type LoadedAssets } from "../assets/store.ts";
 import type { SceneEnv } from "../evaluate/scene-frame.ts";
 import type { Picture } from "../evaluate/tree.ts";
@@ -57,6 +58,10 @@ export function sizeAtScale(film: FrameSize, scale: number): FrameSize {
   const even = (v: number) => Math.max(2, Math.round((v * scale) / 2) * 2);
   return { width: even(film.width), height: even(film.height) };
 }
+
+const IMAGE_KEY = "image:";
+/** What an image slot holds once its image is let go. */
+const NOTHING = encodeQoi({ width: 1, height: 1, data: new Uint8Array(4) });
 
 export class FilmRenderer {
   private readonly imageIds = new Map<string, number>();
@@ -119,7 +124,7 @@ export class FilmRenderer {
     const slotOf = (picture: Picture): PictureSlot => {
       if (picture.kind === "image") {
         const image = imageOf(this.assets, picture.asset);
-        return { id: this.idOf(`image:${picture.asset.name}`), key: "image", qoi: () => image.qoi, width: image.width, height: image.height };
+        return { id: this.idOf(`${IMAGE_KEY}${picture.asset.name}`), key: "image", qoi: () => image.qoi, width: image.width, height: image.height };
       }
       videoFrames.set(`${picture.asset.name}:${picture.frame}`, { asset: picture.asset, frame: picture.frame });
       return this.videoSlot(picture.asset, picture.frame, source, slotIndex(picture.asset, picture.frame));
@@ -198,10 +203,23 @@ export class FilmRenderer {
   preloadImage(name: string): void {
     const image = this.assets.images.get(name);
     if (!image) return;
-    const id = this.idOf(`image:${name}`);
+    const id = this.idOf(`${IMAGE_KEY}${name}`);
     if (this.loaded.get(id) === "image" && this.backend.hasImage(id)) return;
     this.backend.loadImage(id, image.qoi);
     this.loaded.set(id, "image");
+  }
+
+  /** Keeps only the images `out` draws in the raster and returns their names. Decoded images are
+   *  the raster's biggest cost, so a host with little memory (a Worker) calls this before drawing,
+   *  and drops the files of everything else. A later frame that shows one loads it again. */
+  keepOnly(out: DrawnFrame): ReadonlyArray<string> {
+    const kept: Array<string> = [];
+    for (const [key, id] of this.imageIds) {
+      if (!key.startsWith(IMAGE_KEY)) continue;
+      if (out.images.has(id)) kept.push(key.slice(IMAGE_KEY.length));
+      else if (this.loaded.delete(id)) this.backend.loadImage(id, NOTHING); // replacing an image frees it
+    }
+    return kept;
   }
 
   /** Renders a frame into the raster; read it with rgba8(), yuv420() or png(). */

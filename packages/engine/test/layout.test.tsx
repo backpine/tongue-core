@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseBackground, parseBoxValues, parseColor, parseShadows, parseTracks } from "../src/style/parse.ts";
+import type { Style } from "@tongue-core/film";
 import { box, byId, inter, lay } from "./helpers.ts";
 
 describe("style parsing", () => {
@@ -33,6 +34,105 @@ describe("layout", () => {
     // Border-box: 1000 − 2×10 padding − 100 − 2×20 gaps = 840 to share 1:2.
     expect(box(byId(root, "b"))).toEqual([130, 10, 280, 180]);
     expect(box(byId(root, "c"))).toEqual([430, 10, 560, 180]);
+  });
+  // Every expected box here is what Chrome draws; tools/ui-bench/flex-check.ts compares many more.
+  describe("flexWrap", () => {
+    const chip = (id: string, width: number, height = 40) => <div id={id} style={{ width, height, flexShrink: 0 }} />;
+
+    test("an item that won't fit starts a new line, and the box grows to hold the lines", () => {
+      const root = lay(
+        <div id="p" style={{ width: 500, display: "flex", flexWrap: "wrap", rowGap: 6, columnGap: 20, padding: 10 }}>
+          {chip("a", 230)}{chip("b", 230)}{chip("c", 230)}
+        </div>,
+      );
+      expect(box(byId(root, "a"))).toEqual([10, 10, 230, 40]);
+      expect(box(byId(root, "b"))).toEqual([260, 10, 230, 40]);
+      expect(box(byId(root, "c"))).toEqual([10, 56, 230, 40]);
+      expect(box(byId(root, "p"))).toEqual([0, 0, 500, 106]);
+    });
+    test("an exact fit stays on the line; nowrap, the default, never breaks", () => {
+      const fits = lay(<div style={{ width: 500, display: "flex", flexWrap: "wrap" }}>{chip("a", 250)}{chip("b", 250)}</div>);
+      expect(box(byId(fits, "b"))).toEqual([250, 0, 250, 40]);
+      const nowrap = lay(<div style={{ width: 500, display: "flex" }}>{chip("a", 400)}{chip("b", 400)}</div>);
+      expect(box(byId(nowrap, "b"))).toEqual([400, 0, 400, 40]);
+    });
+    test("an item wider than the line has a line to itself", () => {
+      const root = lay(<div style={{ width: 500, display: "flex", flexWrap: "wrap" }}>{chip("a", 100)}{chip("b", 700)}{chip("c", 100)}</div>);
+      expect(box(byId(root, "b"))).toEqual([0, 40, 700, 40]);
+      expect(box(byId(root, "c"))).toEqual([0, 80, 100, 40]);
+    });
+    test("grow and justifyContent work line by line", () => {
+      const grown = lay(
+        <div style={{ width: 500, display: "flex", flexWrap: "wrap" }}>
+          <div id="a" style={{ width: 200, height: 40, flexGrow: 1 }} /><div id="b" style={{ width: 200, height: 40, flexGrow: 3 }} /><div id="c" style={{ width: 300, height: 40, flexGrow: 1 }} />
+        </div>,
+      );
+      expect(box(byId(grown, "b"))).toEqual([225, 0, 275, 40]);
+      expect(box(byId(grown, "c"))).toEqual([0, 40, 500, 40]);
+      const centered = lay(<div style={{ width: 500, display: "flex", flexWrap: "wrap", justifyContent: "center" }}>{chip("a", 200)}{chip("b", 200)}{chip("c", 300)}</div>);
+      expect(box(byId(centered, "a"))).toEqual([50, 0, 200, 40]);
+      expect(box(byId(centered, "c"))).toEqual([100, 40, 300, 40]);
+    });
+    test("each line is as tall as its tallest item, and aligns within itself", () => {
+      const root = lay(
+        <div style={{ width: 500, display: "flex", flexWrap: "wrap", alignItems: "center" }}>
+          {chip("a", 200, 20)}{chip("b", 200, 80)}{chip("c", 300, 50)}{chip("d", 300, 10)}
+        </div>,
+      );
+      expect(box(byId(root, "a"))).toEqual([0, 30, 200, 20]);
+      expect(box(byId(root, "c"))).toEqual([0, 80, 300, 50]);
+      expect(box(byId(root, "d"))).toEqual([0, 130, 300, 10]);
+    });
+    test("lines share a definite height, and stretched items fill their line", () => {
+      const root = lay(
+        <div style={{ width: 500, height: 300, display: "flex", flexWrap: "wrap", rowGap: 20 }}>
+          <div id="a" style={{ width: 300 }} />{chip("b", 300, 50)}{chip("c", 300, 50)}
+        </div>,
+      );
+      // 300 − 2 × 20 gaps − the lines' 0 + 50 + 50 leaves 160, or 53.33 a line.
+      expect(box(byId(root, "a"))).toEqual([0, 0, 300, 53.33]);
+      expect(box(byId(root, "b"))).toEqual([0, 73.33, 300, 50]);
+      expect(box(byId(root, "c"))).toEqual([0, 196.67, 300, 50]);
+    });
+    test("columns wrap on height and share the width", () => {
+      const root = lay(
+        <div style={{ width: 500, height: 300, display: "flex", flexDirection: "column", flexWrap: "wrap", columnGap: 40 }}>
+          <div id="a" style={{ height: 200 }} /><div id="b" style={{ height: 200 }} />
+        </div>,
+      );
+      expect(box(byId(root, "a"))).toEqual([0, 0, 230, 200]);
+      expect(box(byId(root, "b"))).toEqual([270, 0, 230, 200]);
+    });
+    test("a column with no height has nothing to wrap against", () => {
+      const root = lay(<div style={{ width: 500, display: "flex", flexDirection: "column", flexWrap: "wrap" }}><div id="a" style={{ height: 200 }} /><div id="b" style={{ height: 200 }} /></div>);
+      expect(box(byId(root, "b"))).toEqual([0, 200, 500, 200]);
+    });
+    test("a wrapping row can narrow inside its parent, instead of overflowing it", () => {
+      const root = lay(
+        <div style={{ width: 300, display: "flex" }}>
+          <div id="w" style={{ display: "flex", flexWrap: "wrap" }}>{chip("a", 200)}{chip("b", 200)}{chip("c", 200)}</div>
+        </div>,
+      );
+      expect(box(byId(root, "w"))).toEqual([0, 0, 300, 120]);
+      expect(box(byId(root, "c"))).toEqual([0, 80, 200, 40]);
+    });
+    test("text chips wrap by their measured width", () => {
+      const label: Style = { fontFamily: inter, fontSize: 40, padding: 10, whiteSpace: "nowrap" };
+      const root = lay(
+        <div style={{ width: 300, display: "flex", flexWrap: "wrap", gap: 8 }}>
+          <div id="a" style={label}>Masks</div><div id="b" style={label}>Blend modes</div><div id="c" style={label}>Strokes</div>
+        </div>,
+      );
+      const [ax, ay, aw] = box(byId(root, "a")) ?? [];
+      const [bx, by] = box(byId(root, "b")) ?? [];
+      expect([ax, ay]).toEqual([0, 0]);
+      expect(aw).toBeGreaterThan(100);
+      // "Blend modes" doesn't fit beside "Masks", and "Strokes" doesn't fit beside "Blend modes".
+      expect(bx).toBe(0);
+      expect(by).toBeGreaterThan(40);
+      const [, cy] = box(byId(root, "c")) ?? [];
+      expect(cy ?? 0).toBeGreaterThan(by ?? 0);
+    });
   });
   test("flex column with centering", () => {
     const root = lay(<div style={{ width: 600, height: 400, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}><div id="x" style={{ width: 200, height: 100 }} /></div>);

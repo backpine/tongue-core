@@ -1,10 +1,11 @@
 // Writes the display list: the flat, little-endian buffer of draw ops that the Rust raster
 // executes. The format is specified in docs/display-list.md; the opcode numbers here must match
 // crates/raster/src/list.rs.
+import type { BlendMode } from "@tongue-core/film/model";
 import type { PathVerb } from "../text/font-types.ts";
 
 export const MAGIC = 0x4c444c52;
-export const VERSION = 1;
+export const VERSION = 2;
 
 export const OP_END = 0;
 export const OP_TRANSFORM = 1;
@@ -18,6 +19,7 @@ export const OP_PUSH_CLIP = 8;
 export const OP_POP_CLIP = 9;
 export const OP_PUSH_LAYER = 10;
 export const OP_POP_LAYER = 11;
+export const OP_POP_MASK = 12;
 
 const VERB_MOVE = 0;
 const VERB_LINE = 1;
@@ -28,6 +30,7 @@ const VERB_CLOSE = 4;
 const PAINT_SOLID = 0;
 const PAINT_LINEAR = 1;
 const PAINT_RADIAL = 2;
+const PAINT_NOISE = 3;
 
 /** Premultiplied color, each channel 0..1. */
 export interface Rgba { readonly r: number; readonly g: number; readonly b: number; readonly a: number }
@@ -35,14 +38,31 @@ export interface Stop { readonly offset: number; readonly color: Rgba }
 export type Paint =
   | { readonly kind: "solid"; readonly color: Rgba }
   | { readonly kind: "linear"; readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number; readonly stops: ReadonlyArray<Stop> }
-  | { readonly kind: "radial"; readonly cx: number; readonly cy: number; readonly rx: number; readonly ry: number; readonly stops: ReadonlyArray<Stop> };
+  | { readonly kind: "radial"; readonly cx: number; readonly cy: number; readonly rx: number; readonly ry: number; readonly stops: ReadonlyArray<Stop> }
+  /** A color through noise. Solid: where the noise is below `threshold`, feathered by `soft`. Band:
+   *  only near the threshold, within `soft`. */
+  | { readonly kind: "noise"; readonly ridged: boolean; readonly band: boolean; readonly size: number; readonly threshold: number; readonly soft: number; readonly color: Rgba };
 /** `x' = a·x + c·y + e`, `y' = b·x + d·y + f`. */
 export interface Affine { readonly a: number; readonly b: number; readonly c: number; readonly d: number; readonly e: number; readonly f: number }
 export interface Rect { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
 export interface Radii { readonly tl: number; readonly tr: number; readonly br: number; readonly bl: number }
 /** Row-major 3×3 projective map. */
 export type Homography = readonly [number, number, number, number, number, number, number, number, number];
-export interface LayerEffects { readonly opacity: number; readonly brightness: number; readonly saturate: number; readonly blur: number }
+/** How a layer lands on its parent. "plus" adds, for averaging samples; it isn't an author's mode. */
+export type LayerBlend = BlendMode | "plus";
+const BLENDS: Readonly<Record<LayerBlend, number>> = { normal: 0, multiply: 1, screen: 2, overlay: 3, "soft-light": 4, "color-dodge": 5, plus: 6 };
+export interface LayerEffects {
+  readonly opacity: number;
+  readonly brightness: number;
+  readonly saturate: number;
+  readonly blur: number;
+  /** Default 1. */
+  readonly contrast?: number;
+  /** A hue rotation, as the cosine and sine of its angle (the raster has no trigonometry of its own). Default none. */
+  readonly hue?: { readonly cos: number; readonly sin: number };
+  /** Default "normal". */
+  readonly blend?: LayerBlend;
+}
 export interface PlacedGlyph { readonly glyph: number; readonly x: number; readonly y: number }
 
 /** A growable little-endian word buffer. Rejects non-finite numbers early, where the mistake is
@@ -103,6 +123,13 @@ function writePaint(w: Words, p: Paint): void {
       w.u32(PAINT_RADIAL);
       for (const v of [p.cx, p.cy, p.rx, p.ry]) w.f32(v);
       writeStops(w, p.stops);
+      return;
+    case "noise":
+      w.u32(PAINT_NOISE);
+      w.u32(p.ridged ? 1 : 0);
+      w.u32(p.band ? 1 : 0);
+      for (const v of [p.size, p.threshold, p.soft]) w.f32(v);
+      writeColor(w, p.color);
       return;
   }
 }
@@ -236,7 +263,8 @@ export class DisplayList {
 
   pushLayer(bounds: Rect, effects: LayerEffects): void {
     const w = this.op(OP_PUSH_LAYER);
-    for (const v of [bounds.x, bounds.y, bounds.w, bounds.h, effects.opacity, effects.brightness, effects.saturate, effects.blur]) w.f32(v);
+    for (const v of [bounds.x, bounds.y, bounds.w, bounds.h, effects.opacity, effects.brightness, effects.saturate, effects.blur, effects.contrast ?? 1, effects.hue?.cos ?? 1, effects.hue?.sin ?? 0]) w.f32(v);
+    w.u32(BLENDS[effects.blend ?? "normal"]);
     this.layers += 1;
     this.clips.push(0);
   }
@@ -252,6 +280,17 @@ export class DisplayList {
       w.u32(1);
       for (const v of projective) w.f32(v);
     }
+    this.layers -= 1;
+    this.clips.pop();
+  }
+
+  /** Pops the innermost layer as a mask: instead of drawing onto its parent, it multiplies the
+   *  parent's pixels by its alpha (or, inverted, by one minus its alpha). The parent stays open. */
+  popMask(invert: boolean): void {
+    if (this.layers < 2) throw new Error("display list: popMask needs a mask layer and a layer to mask");
+    if ((this.clips.at(-1) ?? 0) > 0) throw new Error("display list: popMask with clips still pushed inside the layer");
+    const w = this.op(OP_POP_MASK);
+    w.u32(invert ? 1 : 0);
     this.layers -= 1;
     this.clips.pop();
   }

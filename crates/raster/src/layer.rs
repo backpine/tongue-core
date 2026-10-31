@@ -11,6 +11,104 @@ pub struct Effects {
     pub brightness: f32,
     pub saturate: f32,
     pub blur: f32,
+    pub contrast: f32,
+    /// The cosine and sine of a hue rotation (1 and 0: none). Worked out by the engine: the raster
+    /// has no trigonometry, so these can't differ between hosts.
+    pub hue_cos: f32,
+    pub hue_sin: f32,
+    pub blend: Blend,
+}
+
+impl Effects {
+    /// Whether compositing has to run the color filter.
+    pub fn filtered(&self) -> bool {
+        self.brightness != 1.0 || self.saturate != 1.0 || self.contrast != 1.0 || self.hue_cos != 1.0 || self.hue_sin != 0.0
+    }
+}
+
+/// How a layer's pixels combine with its parent's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Blend {
+    Normal,
+    Multiply,
+    Screen,
+    Overlay,
+    SoftLight,
+    ColorDodge,
+    /// Adds source to destination (averaging samples with a weight as opacity).
+    Plus,
+}
+
+impl Blend {
+    pub fn from_u32(v: u32) -> Option<Blend> {
+        Some(match v {
+            0 => Blend::Normal,
+            1 => Blend::Multiply,
+            2 => Blend::Screen,
+            3 => Blend::Overlay,
+            4 => Blend::SoftLight,
+            5 => Blend::ColorDodge,
+            6 => Blend::Plus,
+            _ => return None,
+        })
+    }
+
+    /// The mode's function of one straight-alpha channel (backdrop, source), as in CSS compositing.
+    #[inline(always)]
+    fn channel(self, cb: f32, cs: f32) -> f32 {
+        let multiply = |a: f32, b: f32| a * b;
+        let screen = |a: f32, b: f32| a + b - a * b;
+        match self {
+            Blend::Normal | Blend::Plus => cs,
+            Blend::Multiply => multiply(cb, cs),
+            Blend::Screen => screen(cb, cs),
+            Blend::Overlay => {
+                if cb <= 0.5 {
+                    multiply(cs, 2.0 * cb)
+                } else {
+                    screen(cs, 2.0 * cb - 1.0)
+                }
+            }
+            Blend::SoftLight => {
+                if cs <= 0.5 {
+                    cb - (1.0 - 2.0 * cs) * cb * (1.0 - cb)
+                } else {
+                    let d = if cb <= 0.25 { ((16.0 * cb - 12.0) * cb + 4.0) * cb } else { cb.sqrt() };
+                    cb + (2.0 * cs - 1.0) * (d - cb)
+                }
+            }
+            Blend::ColorDodge => {
+                if cb <= 0.0 {
+                    0.0
+                } else if cs >= 1.0 {
+                    1.0
+                } else {
+                    (cb / (1.0 - cs)).min(1.0)
+                }
+            }
+        }
+    }
+
+    /// One premultiplied source pixel, scaled by `k`, onto a premultiplied destination.
+    #[inline(always)]
+    pub fn composite(self, dst: &mut [f32], src: [f32; 4], k: f32) {
+        let sa = src[3] * k;
+        let da = dst[3];
+        if self == Blend::Plus {
+            for c in 0..4 {
+                dst[c] += src[c] * k;
+            }
+            return;
+        }
+        for c in 0..3 {
+            let d = dst[c];
+            let s = src[c] * k;
+            let cb = if da > 0.0 { d / da } else { 0.0 };
+            let cs = if sa > 0.0 { s / sa } else { 0.0 };
+            dst[c] = s * (1.0 - da) + d * (1.0 - sa) + sa * da * self.channel(cb, cs);
+        }
+        dst[3] = sa + da - sa * da;
+    }
 }
 
 /// How far (in pixels) a blur of `sigma` spreads content.
@@ -202,6 +300,79 @@ pub fn blur(s: &mut Surface, region: IRect, sigma: f32, a: &mut Vec<f32>, b: &mu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const GREY: [f32; 4] = [0.5, 0.5, 0.5, 1.0];
+    fn over(mode: Blend, dst: [f32; 4], src: [f32; 4], k: f32) -> [f32; 4] {
+        let mut d = dst;
+        mode.composite(&mut d, src, k);
+        d
+    }
+    fn close(a: [f32; 4], b: [f32; 4]) {
+        for c in 0..4 {
+            assert!((a[c] - b[c]).abs() < 1e-5, "{a:?} vs {b:?}");
+        }
+    }
+
+    #[test]
+    fn separable_modes_match_their_definitions() {
+        let d = [0.6, 0.2, 0.8, 1.0];
+        let s = [0.5, 0.25, 0.75, 1.0];
+        close(over(Blend::Multiply, d, s, 1.0), [0.3, 0.05, 0.6, 1.0]);
+        close(over(Blend::Screen, d, s, 1.0), [0.8, 0.4, 0.95, 1.0]);
+        // Overlay is hard light with the layers swapped: dark backdrops multiply, light ones screen.
+        close(over(Blend::Overlay, d, s, 1.0), [0.6, 0.1, 0.9, 1.0]);
+        // Color dodge divides the backdrop by the source's inverse, capped at white.
+        close(over(Blend::ColorDodge, d, s, 1.0), [1.0, 0.2 / 0.75, 1.0, 1.0]);
+    }
+
+    #[test]
+    fn color_dodge_edges_follow_the_spec() {
+        // A black backdrop stays black; a white source burns anything else to white.
+        close(over(Blend::ColorDodge, [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0, 1.0], 1.0), [0.0, 0.0, 0.0, 1.0]);
+        close(over(Blend::ColorDodge, [0.1, 0.1, 0.1, 1.0], [1.0, 1.0, 1.0, 1.0], 1.0), [1.0, 1.0, 1.0, 1.0]);
+    }
+
+    #[test]
+    fn soft_light_of_mid_grey_changes_nothing() {
+        close(over(Blend::SoftLight, [0.3, 0.6, 0.9, 1.0], GREY, 1.0), [0.3, 0.6, 0.9, 1.0]);
+    }
+
+    #[test]
+    fn modes_with_nothing_under_them_are_the_source() {
+        for mode in [Blend::Multiply, Blend::Screen, Blend::Overlay, Blend::SoftLight, Blend::ColorDodge] {
+            close(over(mode, [0.0; 4], [0.2, 0.4, 0.6, 1.0], 1.0), [0.2, 0.4, 0.6, 1.0]);
+            close(over(mode, [0.0; 4], [0.1, 0.2, 0.3, 0.5], 1.0), [0.1, 0.2, 0.3, 0.5]);
+        }
+    }
+
+    #[test]
+    fn a_transparent_source_changes_nothing() {
+        for mode in [Blend::Multiply, Blend::Screen, Blend::Overlay, Blend::SoftLight, Blend::ColorDodge, Blend::Plus] {
+            close(over(mode, [0.3, 0.2, 0.1, 0.8], [0.0; 4], 1.0), [0.3, 0.2, 0.1, 0.8]);
+        }
+    }
+
+    #[test]
+    fn k_scales_the_source_linearly() {
+        // Half coverage of a multiply lands halfway between untouched and fully multiplied.
+        let (d, s) = ([0.8, 0.4, 0.2, 1.0], [0.5, 0.5, 0.5, 1.0]);
+        let full = over(Blend::Multiply, d, s, 1.0);
+        let half = over(Blend::Multiply, d, s, 0.5);
+        for c in 0..3 {
+            assert!((half[c] - (d[c] + full[c]) / 2.0).abs() < 1e-5);
+        }
+    }
+
+    #[test]
+    fn plus_adds_premultiplied_values_and_alpha() {
+        close(over(Blend::Plus, [0.25, 0.0, 0.0, 0.25], [0.5, 0.5, 0.0, 0.5], 0.5), [0.5, 0.25, 0.0, 0.5]);
+    }
+
+    #[test]
+    fn unknown_blend_numbers_are_refused() {
+        assert!(Blend::from_u32(7).is_none());
+        assert_eq!(Blend::from_u32(6), Some(Blend::Plus));
+    }
 
     #[test]
     fn blur_keeps_energy() {

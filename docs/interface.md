@@ -61,9 +61,13 @@ export default scene({
   optional object kit`.
 - **Declared keys.** The keys a scene offers to morphs are part of its interface; planning reports
   a morph whose clips share none.
-- **Primitives:** layout (block, flex, grid, stack, absolute), text and fonts, images, SVG, video
-  (`<video src={asset} in out speed reverse loop freeze>`), `Stage`, `Show` (enter/exit), `Camera`
-  and `Shot`, `Pointer` (`Move`, `Click`), `Typing`, `Say`, `Fill`, `Center`.
+- **Primitives:** layout (block, flex, grid, stack, absolute), text and fonts (italics, a variable
+  font's axes, text shadows), images, SVG with fills and strokes (`trim` draws a line along its
+  length), video (`<video src={asset} in out speed reverse loop freeze>`), `Stage`, `Show`
+  (enter/exit), `Camera` and `Shot`, `Pointer` (`Move`, `Click`), `Typing`, `Say`, `Fill`, `Center`,
+  `Mask` (children seen through a shape), `MotionBlur` (samples of a `render` function, averaged).
+- **Compositing:** `blend`, `contrast`, `hueRotate`, inset `boxShadow`, `transformOrigin`,
+  `perspective` and `perspectiveOrigin` on any element, `corners` to draw one onto a four-sided shape.
 
 ## Kit
 
@@ -135,6 +139,9 @@ service and a restaurant.
 - On a track, between two clips. The incoming clip starts where the outgoing one ends; the
   transition covers the incoming clip's first frames while the outgoing clip is held past its end
   (its scene keeps evaluating, so finished animations hold).
+- `Transition.Dissolve`: the incoming clip appears through noise that eats the outgoing one away, with
+  a fixed pattern (`cloud`, `ridged`), a size, and optionally a colored edge. Drawn by the raster, so
+  it stays byte-identical everywhere.
 - `Transition.Morph`: elements with the same key travel between the two clips (position, size,
   colour, radius, shadow); text travels by glyph when the words match and crossfades when not;
   images fly; unmatched elements leave and arrive with `others`. Falls back to a crossfade when
@@ -197,12 +204,16 @@ keeps the playhead.
 | Track or layer? | **Track** (editing vocabulary; "layer" stays a raster term). |
 | A scene whose length depends on its narration | The narration segment is a `t.voice()` prop; `duration` can be a function of props; cues are local. |
 | Kit: fixed shape or free-form? | **Typed, app-defined** with `t.kit`; the packages define none; scenes declare the kit they need. |
-| Blend modes | Normal + opacity; others when a real use needs them. |
+| Blend modes | A short list (`multiply screen overlay soft-light color-dodge`), on elements and clips, drawn where layers composite. An element with its own opacity, blur or blend isolates what is inside it, as in CSS. |
+| Masks | One element, `<Mask by={markup}>`, whose shape is ordinary markup, instead of a mask language in styles. Only alpha counts. |
+| Motion blur | `render` is a function, not children: children are worked out once, so they'd silently not blur. The compiler rules that out. |
+| Custom shaders | No: they would give up byte-identical frames. A fixed set of transitions lives in the raster (Dissolve), and a shader effect rendered elsewhere can come in as a video clip. |
+| 3D | No engine. `turn`, `tilt`, `perspective` and `corners` over the raster's projective map: an app projects its own faces. |
 | Where scenes and films are stored | **The client's concern.** |
 | Timeline as code or data | TSX first; film.json is extracted from it at build time, written and read by the same `t` schemas, and proven to reproduce the film. |
 | A scene on its own, or the film? | The film is what renders; one scene alone is a one-clip film of it (`sceneFilmDoc`). |
 | Where projects keep their dependencies | Nowhere: the CLI compiles projects with its own `@tongue-core/film`; `.tongue/types` points editors at it. |
-| Transitions | On the timeline between clips; library primitives (morph, fade, wipe, push). |
+| Transitions | On the timeline between clips; library primitives (morph, fade, wipe, push, dissolve). |
 | A film's assets | What its modules declare, collected per film by the host; `<Film assets>` overrides. |
 | Video in previews | Proxy segments decoded with WebCodecs in the UI's player; the poster on Cloudflare; the source in renders. |
 
@@ -219,4 +230,6 @@ keeps the playhead.
 - **Content hashes for caching** frames and segments, and **incremental renders** that redo only
   the clips that changed.
 - **The element tree in `info`** (ids, boxes, timing, keys at a frame), beyond the timeline.
-- **`above` for track order**, blend modes.
+- **`above` for track order**.
+- **Shapes other than straight lines in `corners`**, and mipmaps for layers warped far below their
+  size: a mapped element is sampled bilinearly, so keep its box about the size it appears.

@@ -16,15 +16,16 @@ export {
 } from "./schema/schema.ts";
 
 // Inside a scene
-export { Stage, Show, Camera, Shot, Pointer, Typing, Say, Fill, Center } from "./scene/primitives.ts";
-export type { StageProps, ShowProps, CameraProps, ShotProps, PointerProps, MoveProps, ClickProps, TypingProps, SayProps, FillProps, CenterProps } from "./scene/primitives.ts";
+export { Stage, Show, Camera, Shot, Pointer, Typing, Say, Fill, Center, Mask, MotionBlur } from "./scene/primitives.ts";
+export type { StageProps, ShowProps, CameraProps, ShotProps, PointerProps, MoveProps, ClickProps, TypingProps, SayProps, FillProps, CenterProps, MaskProps, MotionBlurProps } from "./scene/primitives.ts";
 export { now, type Now } from "./time/now.ts";
 export { after, before, frameOf, type At, type Cue } from "./time/at.ts";
 export { voiceover, CueError, type Voiceover, type VoiceSegment, type Cues, type VoiceoverOptions, type Span, type Word } from "./time/voiceover.ts";
 export { enter, exit, type EnterSpec, type ExitSpec, type EnterPreset, type ExitPreset, type Pose } from "./motion/pose.ts";
 export { bezier, springAt, type Ease, type EaseName, type SpringConfig } from "./motion/ease.ts";
 export * as math from "./motion/math.ts";
-export type { Style, Length, Size, Percent } from "./style.ts";
+export type { BlendMode, Style, Length, Size, Percent } from "./style.ts";
+export type { Corners } from "./jsx-runtime.ts";
 export type { Child, Node, Fit, Direction, Origin } from "./markup/node.ts";
 
 // Assets

@@ -20,7 +20,10 @@ export type SceneModules = ReadonlyMap<string, SceneDefinition>;
 export function assetsOf(doc: FilmDoc): ReadonlyArray<Asset> {
   return doc.assets.map((a): Asset => {
     switch (a.kind) {
-      case "font": return font(a.source, { name: a.name });
+      case "font": {
+        const italic = a.italic === undefined ? undefined : doc.assets.find((other) => other.kind === "font" && other.name === a.italic);
+        return font(a.source, italic ? { name: a.name, italic: italic.source } : { name: a.name });
+      }
       case "image": return image(a.source, { name: a.name, maxSize: a.maxSize });
       case "video": return video(a.source, { name: a.name, maxSize: a.maxSize });
       case "audio": return audio(a.source, { name: a.name });
@@ -74,12 +77,12 @@ function clipNode(clip: ClipDoc, path: string, reader: Reader): Node {
   switch (clip.kind) {
     case "scene": {
       const scene = reader.scene(clip.scene, `${path}.scene`);
-      return Clip({ ...placed, scene, props: reader.read(scene.propsSchema, clip.props, `${path}.props`), opacity: clip.opacity });
+      return Clip({ ...placed, scene, props: reader.read(scene.propsSchema, clip.props, `${path}.props`), opacity: clip.opacity, blend: clip.blend ?? "normal" });
     }
     case "video":
-      return Clip({ ...placed, video: reader.asset("video", clip.asset, `${path}.asset`), in: clip.in, out: clip.out, speed: clip.speed, reverse: clip.reverse, freeze: clip.freeze, fit: clip.fit, opacity: clip.opacity });
+      return Clip({ ...placed, video: reader.asset("video", clip.asset, `${path}.asset`), in: clip.in, out: clip.out, speed: clip.speed, reverse: clip.reverse, freeze: clip.freeze, fit: clip.fit, opacity: clip.opacity, blend: clip.blend ?? "normal" });
     case "image":
-      return Clip({ ...placed, image: reader.asset("image", clip.asset, `${path}.asset`), fit: clip.fit, opacity: clip.opacity });
+      return Clip({ ...placed, image: reader.asset("image", clip.asset, `${path}.asset`), fit: clip.fit, opacity: clip.opacity, blend: clip.blend ?? "normal" });
     case "audio":
       return Clip({ ...placed, audio: reader.asset("audio", clip.asset, `${path}.asset`), in: clip.in, out: clip.out, speed: clip.speed, gain: clip.gain, fadeIn: clip.fadeIn, fadeOut: clip.fadeOut });
   }
@@ -90,6 +93,7 @@ function transitionNode(t: TransitionDoc): Node {
     case "fade": return Transition.Fade({ frames: t.frames, ease: t.ease });
     case "wipe": return Transition.Wipe({ frames: t.frames, ease: t.ease, direction: t.direction });
     case "push": return Transition.Push({ frames: t.frames, ease: t.ease, direction: t.direction });
+    case "dissolve": return Transition.Dissolve(t.edge === null ? { frames: t.frames, ease: t.ease, noise: t.noise, size: t.size } : { frames: t.frames, ease: t.ease, noise: t.noise, size: t.size, edge: t.edge });
     case "morph": return Transition.Morph({ frames: t.frames, ease: t.ease, others: t.others });
   }
 }

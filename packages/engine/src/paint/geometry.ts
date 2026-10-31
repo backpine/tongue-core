@@ -26,7 +26,7 @@ export const rotation = (degrees: number): Affine => {
 
 export const apply = (m: Affine, x: number, y: number) => ({ x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f });
 
-/** Scale, rotate about a point (CSS transform-origin at the box center). */
+/** Scale, rotate about a point (CSS transform-origin). */
 export function about(cx: number, cy: number, scale: number, rotate: number): Affine {
   let m = translate(cx, cy);
   if (rotate !== 0) m = mul(m, rotation(rotate));
@@ -84,21 +84,38 @@ function mulH(m: Homography, n: Homography): Homography {
   return [a, b, c, d, e, f, g, h, i];
 }
 
-/** The rect → quad homography for a CSS rotateY(turn)/rotateX(tilt) with perspective `depth`,
- *  about the rect's center, in the same coordinate space. */
-export function perspective(r: Rect, turn: number, tilt: number, depth: number): Homography {
-  const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+export interface Point { readonly x: number; readonly y: number }
+
+/** The homography taking a rect's corners (top left, clockwise) to a quad's. */
+function rectMap(r: Rect, quad: ReadonlyArray<Point>): Homography {
+  // Compose: rect → unit square, then unit square → quad.
+  const toUnit: Homography = [1 / r.w, 0, -r.x / r.w, 0, 1 / r.h, -r.y / r.h, 0, 0, 1];
+  return mulH(squareToQuad(quad), toUnit);
+}
+
+/** The rect → quad homography for a CSS rotateY(turn)/rotateX(tilt) with perspective `depth`, in
+ *  the same coordinate space. It pivots on `pivot` and looks at `vanish`, both by default the
+ *  rect's center. */
+export function perspective(r: Rect, turn: number, tilt: number, depth: number, pivot?: Point, vanish?: Point): Homography {
+  const center = { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+  const { x: px, y: py } = pivot ?? center;
+  const { x: vx, y: vy } = vanish ?? center;
   const ty = radians(turn), tx = radians(tilt);
   const project = (x: number, y: number) => {
-    const lx = x - cx, ly = y - cy;
+    const lx = x - px, ly = y - py;
     // rotateY then rotateX, like `rotateY(turn) rotateX(tilt)`.
     const x1 = lx * cos(ty), z1 = -lx * sin(ty);
     const y2 = ly * cos(tx) - z1 * sin(tx), z2 = ly * sin(tx) + z1 * cos(tx);
     const w = 1 - z2 / depth;
-    return { x: cx + x1 / w, y: cy + y2 / w };
+    return { x: vx + (px + x1 - vx) / w, y: vy + (py + y2 - vy) / w };
   };
-  const quad = [project(r.x, r.y), project(r.x + r.w, r.y), project(r.x + r.w, r.y + r.h), project(r.x, r.y + r.h)];
-  // Compose: rect → unit square, then unit square → quad.
-  const toUnit: Homography = [1 / r.w, 0, -r.x / r.w, 0, 1 / r.h, -r.y / r.h, 0, 0, 1];
-  return mulH(squareToQuad(quad), toUnit);
+  return rectMap(r, [project(r.x, r.y), project(r.x + r.w, r.y), project(r.x + r.w, r.y + r.h), project(r.x, r.y + r.h)]);
+}
+
+/** The homography putting a rect on a four-sided shape; null when the shape has collapsed to a
+ *  line or a point, which nothing can be drawn on. */
+export function ontoQuad(r: Rect, quad: ReadonlyArray<Point>): Homography | null {
+  if (!(r.w > 0) || !(r.h > 0)) return null;
+  const m = rectMap(r, quad);
+  return m.every((v) => Number.isFinite(v)) ? m : null;
 }

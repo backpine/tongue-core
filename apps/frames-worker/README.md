@@ -8,7 +8,8 @@ the same engine as the CLI and the browser player, so a frame from the Worker is
 the same frame drawn by `tongue stills`.
 
 A showcase and a test bed for running Tongue on Workers, not a production service: it runs locally
-with `wrangler dev` (worker name `tongue-frames-lab`; nothing is deployed).
+with `wrangler dev`, and the test copy is deployed as `tongue-frames-lab` on the backpine labs account
+(`CLOUDFLARE_ACCOUNT_ID=… wrangler deploy`, then `wrangler secret put TOKEN`).
 
 ## Run it
 
@@ -17,6 +18,7 @@ bun packages/cli/src/bin.ts info apps/demo/src/film.tsx   # (repo root) imports 
 cd apps/frames-worker
 bun run build      # gen/ (engine, runner, raster) and library/ from ../demo/.tongue/assets
 bun run dev        # build + wrangler dev on 127.0.0.1:8787; the token is TOKEN in .dev.vars (dev-token)
+bun scripts/build.ts --also <project>  # a project's imported assets join the library too; two files under one name are refused
 bun run check      # typecheck the Worker code and the scripts (`bun run types` after changing wrangler.jsonc)
 bun scripts/try.ts # (from the repo root: bun apps/frames-worker/scripts/try.ts) the end-to-end check below
 ```
@@ -42,7 +44,7 @@ curl -H "authorization: Bearer $T" "$U/library"                                 
 `at` is a frame, a time (`"12.5s"`), a clip id (`"site"`) or a clip plus frames (`"site+30"`);
 `scale` is 0.05–1 (default 0.5); up to 24 frames per request, spread over 4 isolates. Errors are
 JSON `{error: {phase, message, file?, detail?}}` with phase `compile`, `build`, `load`, `film`,
-`assets`, `request` or `render`, so an agent can fix its film from the reply.
+`assets`, `request`, `render` or `memory`, so an agent can fix its film from the reply.
 
 A **built project** is every file of its `dist/` (build.json, film.json, `scenes/<id>.<hash>.js`).
 The host checks each bundle against the hash film.json gives it and hands film.json and the bundles
@@ -101,7 +103,8 @@ and Effect) it is 714 KB; the runner is 5 KB, the raster 236 KB. No engine chang
   it (film), a missing font (assets, also on the retry in a warm isolate), a frame outside the
   film (request). A video the library lacks renders as a placeholder. No token gives 401.
 
-Timings are local workerd on this machine, not Cloudflare's network.
+Timings are local workerd on this machine, not Cloudflare's network. **Run this against a deployed
+Worker too** (`try.ts <url> <token>`): `wrangler dev` doesn't enforce the 128 MB limit.
 
 ## Limits
 
@@ -111,7 +114,17 @@ Timings are local workerd on this machine, not Cloudflare's network.
 - **No video frames, no sound.** Posters stand in for video; WebCodecs isn't available in Workers.
 - **PNG only.** Deflate is the slow part of a 1080p frame; a fast level or a JPEG encoder would cut
   latency and size for previews.
-- **Memory:** an isolate has 128 MB; single 1080p frames fit, 4K doesn't yet.
+- **Memory:** frames take turns in an isolate, and each holds only the images it draws (fetched when
+  it asks, let go when a later frame doesn't draw them), so a film's length and photo count don't
+  matter; one frame's own cost does. A 1920×1080 photo decodes to about 11 MB with its mips, the frame
+  is 32-bit float (about 11 MB at half size, 33 MB at 1080p), and every full-frame layer (a mask, a
+  blend, a dissolve) costs the frame's size again. An isolate's memory only grows, so when one is
+  killed or its raster runs out, the host tries the frame in a fresh isolate, twice, before answering
+  with phase `memory`. Choose `scale` for what you draw:
+  a 2-minute film of 15 photos and every drawing feature (182 frames across all its clips and
+  transitions, 2026-10-31, deployed) renders all 182 at scale 0.5, 181 at 0.75, and 136 at 1. What
+  fails at 1 is frames with several full-frame layers and photos at once: a dissolve between two such
+  scenes, a masked scene under motion blur. Every frame that renders is byte-identical to `tongue stills`.
 - **The host recompiles the film on every request** (it's stateless). Caching compiled modules by
   hash and PNGs by film hash + frame + scale (frames never go stale) is the obvious next step, as is
   a per-agent token. Bump `ENGINE_VERSION` in `src/host.ts` when the engine changes, so warm

@@ -159,9 +159,16 @@ export class AssetShelf implements LoadedAssets {
   }
 }
 
+/** A frame needs an image that isn't here: a host loading on demand fetches `asset` and draws again. */
+export class ImageNotLoaded extends AssetError {
+  constructor(readonly asset: ImageAsset) {
+    super(`Image "${asset.name}" is not loaded (was it declared with image() and imported?).`);
+  }
+}
+
 export function imageOf(assets: LoadedAssets, asset: ImageAsset): LoadedImage {
   const image = assets.images.get(asset.name);
-  if (!image) throw new AssetError(`Image "${asset.name}" is not loaded (was it declared with image() and imported?).`);
+  if (!image) throw new ImageNotLoaded(asset);
   return image;
 }
 

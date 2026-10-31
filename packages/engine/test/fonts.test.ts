@@ -2,7 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { brotliDecompressSync } from "node:zlib";
+import { font } from "@tongue-core/film";
 import type { FontInstance } from "../src/text/font-types.ts";
+import { FontLibrary } from "../src/text/fonts.ts";
 import { Bin, FontError, checksum, readTables } from "../src/text/sfnt.ts";
 import { parseFont } from "../src/text/ttf.ts";
 import { woff2ToSfnt } from "../src/text/woff2.ts";
@@ -73,9 +75,9 @@ describe("parseFont", () => {
   test("instance keys name every axis, sorted, and instances are cached", () => {
     const font = parseFont(load("Inter"));
     const inst = font.instance({ wght: 600, opsz: 24 });
-    expect(inst.key).toBe("Inter opsz=24 wght=600");
+    expect(inst.key).toMatch(/^\d+:Inter opsz=24 wght=600$/);
     expect(font.instance({ opsz: 24, wght: 600 })).toBe(inst);
-    expect(font.instance({ wght: 5000 }).key).toBe("Inter opsz=14 wght=900");
+    expect(font.instance({ wght: 5000 }).key).toMatch(/^\d+:Inter opsz=14 wght=900$/);
   });
 
   test("weight changes outlines and advances (gvar + HVAR)", () => {
@@ -121,5 +123,26 @@ describe("parseFont", () => {
     const bin = new Bin(new Uint8Array([1, 2, 3]));
     expect(bin.u16(1)).toBe(0x0203);
     expect(() => bin.u16(2)).toThrow(FontError);
+  });
+});
+
+describe("two files of one family", () => {
+  // Upright and italic cuts of a variable family share a family name and axis values. They are
+  // different fonts: their glyph ids mean different shapes.
+  test("are separate instances, so their glyphs never mix", () => {
+    const upright = parseFont(load("Inter")), italic = parseFont(load("Inter"));
+    expect(upright.familyName).toBe(italic.familyName);
+    expect(upright.instance({}).key).not.toBe(italic.instance({}).key);
+    const library = new FontLibrary();
+    const a = font("family-upright.ttf"), b = font("family-italic.ttf");
+    library.add(a, upright);
+    library.add(b, italic);
+    expect(library.resolve(a, 400, 20).id).not.toBe(library.resolve(b, 400, 20).id);
+  });
+
+  test("a file's own instances stay shared", () => {
+    const file = parseFont(load("Inter"));
+    expect(file.instance({}).key).toBe(file.instance({}).key);
+    expect(file.instance({})).toBe(file.instance({}));
   });
 });

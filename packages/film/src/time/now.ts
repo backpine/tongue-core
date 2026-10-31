@@ -6,7 +6,8 @@ import { frameOf, type At } from "./at.ts";
 // 0 is the scene's first frame, wherever its clip sits on the timeline.
 
 export interface Now {
-  /** Frames since the start of the scene being drawn. */
+  /** Frames since the start of the scene being drawn. Whole numbers, except inside `MotionBlur`,
+   *  which draws moments between frames. */
   readonly frame: number;
   readonly fps: number;
   /** True before `at`. */

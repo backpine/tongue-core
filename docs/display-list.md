@@ -1,4 +1,4 @@
-# Display list and raster API (v1)
+# Display list and raster API (v2)
 
 The display list is the contract between the TypeScript engine (which decides *what* to draw)
 and the Rust rasterizer in `crates/raster` (which turns it into pixels). It is a flat buffer of
@@ -20,7 +20,7 @@ file exactly; the opcode numbers are also defined in `packages/engine/src/paint/
 | words | meaning |
 |---|---|
 | `u32` | magic `0x4C444C52` (bytes `R L D L`) |
-| `u32` | version, `1` |
+| `u32` | version, `2` |
 | `u32 u32` | surface width, height in pixels (must equal the size given to `init`) |
 | `f32 ×4` | clear color, premultiplied |
 
@@ -33,6 +33,7 @@ Used by `FILL_RRECT`, `STROKE_RRECT` and `FILL_PATH`.
 | `0` solid | `r g b a` |
 | `1` linear | `x0 y0 x1 y1` (local), `u32 n` (2..16), then `n × (offset r g b a)` |
 | `2` radial | `cx cy rx ry` (local; ellipse radii), `u32 n`, then `n × (offset r g b a)` |
+| `3` noise | `u32 ridged`, `u32 band`, `size threshold soft` (`size`, `soft` above 0), `r g b a`: the color through fractal noise of feature size `size` local units. Without `band`, it shows where the noise (0..1) is below `threshold`, feathered by `soft`; with it, only within `soft` of `threshold`. Integer hashing and basic float operations, so hosts agree |
 
 Gradients are evaluated per pixel in local space (pixel center mapped through the inverse
 transform), clamped at the ends, linear between stops.
@@ -58,13 +59,19 @@ Each op is a `u32` opcode followed by its operands.
 | 7 | `IMAGE` | `u32 image sx sy sw sh dx dy dw dh radius opacity` — draws the source rect (image pixels) into the destination rect (local), with rounded corners |
 | 8 | `PUSH_CLIP` | `x y w h radius` — intersects the clip with a rounded rect (local, current transform) |
 | 9 | `POP_CLIP` | — |
-| 10 | `PUSH_LAYER` | `x y w h opacity brightness saturate blur` — starts an offscreen layer covering that surface-pixel rect (rounded out, clamped). Draws inside keep using surface coordinates. A layer starts with no clip; the clips active outside it apply when it is composited |
+| 10 | `PUSH_LAYER` | `x y w h opacity brightness saturate blur contrast hueCos hueSin`, `u32 blend` — starts an offscreen layer covering that surface-pixel rect (rounded out, clamped). Draws inside keep using surface coordinates. A layer starts with no clip; the clips active outside it apply when it is composited. No filter is `contrast` 1, `hueCos` 1, `hueSin` 0. The engine works out the cosine and sine, since the raster has no trigonometry |
 | 11 | `POP_LAYER` | `u32 mode`; mode `0` composites in place; mode `1` is followed by 9 floats `h00 h01 h02 h10 h11 h12 h20 h21 h22`, a projective map from where the layer's pixels were drawn to where they land (`x' = (h00·x + h01·y + h02)/(h20·x + h21·y + h22)`, same for `y'` with row 1) |
+| 12 | `POP_MASK` | `u32 invert` — pops a layer that has no blur of its own without drawing it: every pixel its parent has drawn is multiplied by this layer's alpha (zero outside it), or with `invert` by one minus it. The parent stays open, and must itself be a layer |
 
 `POP_LAYER` applies, in order: blur (Gaussian, `blur` = sigma in surface pixels, done as three
-box passes), the color filter (`rgb × brightness`, then saturation `s` as `luma + (rgb − luma)·s`
-with Rec. 709 luma), then source-over with `opacity`, through the projective map in mode 1
-(bilinear sampling, anti-aliased edges).
+box passes), the color filter (`rgb × brightness`; contrast `k` as `(rgb − a/2)·k + a/2`; saturation
+`s` as `luma + (rgb − luma)·s` with Rec. 709 luma; the CSS hue-rotation matrix; then kept within
+0..alpha), then the blend with `opacity`, through the projective map in mode 1 (bilinear sampling,
+anti-aliased edges).
+
+`blend` is `0` normal (premultiplied source-over), `1` multiply, `2` screen, `3` overlay, `4` soft
+light, `5` color dodge, as defined by CSS compositing and computed on sRGB-encoded values, or `6`
+plus: `destination + source × opacity`, on all four channels, which averages samples.
 
 ## Glyph outlines
 

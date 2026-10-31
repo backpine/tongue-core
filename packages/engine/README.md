@@ -27,6 +27,10 @@ import raster from "@tongue-core/engine/raster.wasm";              // a WebAssem
 const renderer = await FilmRenderer.create(plan, assets, await Raster.create(raster));
 ```
 
+With little memory (a Worker), hold only what each frame draws: `displayList` throws `ImageNotLoaded`
+naming the image a frame needs, and `renderer.keepOnly(list)` frees the rest from the raster before
+`renderer.draw(list)`. `apps/frames-worker/src/runner.ts` does this.
+
 TypeScript needs `declare module "*.wasm" { const module: WebAssembly.Module; export default module; }`
 somewhere in the Worker's sources.
 

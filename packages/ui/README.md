@@ -38,6 +38,10 @@ player.fit(canvas.clientWidth);                                      // render a
 const bitmap = await player.preview(900, 160);                       // a thumbnail, when the workers are free
 ```
 
+The picture keeps the film's shape in whatever box the page gives the canvas: unless the page
+sets its own `object-fit`, the player sets `contain`, so a box of another shape letterboxes the
+frame instead of stretching it.
+
 A build is static files: `build.json`, `film.json`, `scenes/*.js`, `assets/…` (`tongue build`
 writes one). The player fetches the manifests and bundles, then the asset files frames need, nearest
 the playhead first, each checked against its hash. **A frame is drawn only once every file it needs

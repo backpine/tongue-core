@@ -127,15 +127,18 @@ state at their top level.
   `length` is the film's total. Times can be fractional.
 - **Clips** are a union on `kind`: `scene` (`scene`, `props`), `video` (`asset`, `in`, `out`,
   `speed`, `reverse`, `freeze`, `fit`), `image` (`asset`, `fit`) and `audio` (`asset`, `in`, `out`,
-  `speed`, `gain` in dB, `fadeIn`, `fadeOut` in frames). Visual clips have `opacity`. `origin` is
+  `speed`, `gain` in dB, `fadeIn`, `fadeOut` in frames). Visual clips have `opacity`, and `blend`
+  when it isn't normal. `origin` is
   where the clip was written (`null` when unknown).
-- **Transitions** are a union on `style`: `fade`, `wipe` and `push` (with `direction`), `morph`
+- **Transitions** are a union on `style`: `fade`, `dissolve` (with `noise`, `size` and `edge`, null
+  when it has none), `wipe` and `push` (with `direction`), `morph`
   (with `others` and `sharedKeys`). `from` and `to` are clip ids on the same track; `start` is
   where `to` starts. `ease` is a name (`linear glide settle snap in out swift`).
 - **Scenes** lists every scene in the project, used or not, with its bundle, its props as JSON
   Schema (what a timeline UI builds a form from) and the assets its bundle declares.
 - **Assets** are every file the film loads, each once per kind and name. Clips and props refer to
-  assets by name; `source` is relative to the project.
+  assets by name; `source` is relative to the project. A font's italic file is its own asset, and the
+  font names it in `italic`.
 - **The kit** is written with the kit schema the film's scenes declare (they must all declare the
   same one), or `null` when none does; `kitSchema` is that schema as JSON Schema, so the kit can be
   read (the assets it names) and edited without the bundles.

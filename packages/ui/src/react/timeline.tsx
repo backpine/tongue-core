@@ -208,10 +208,10 @@ export const Clip = memo(function Clip(props: Styled & { readonly clip: Timeline
 });
 
 /** A transition: the stretch where two clips overlap. */
-export const Transition = memo(function Transition(props: Styled & { readonly transition: TimelineTransition; readonly children?: ReactNode }) {
+export const Transition = memo(function Transition(props: Styled & { readonly transition: TimelineTransition; readonly title?: string; readonly children?: ReactNode }) {
   const t = props.transition;
   return (
-    <div data-tl-transition="" data-style={t.style} className={props.className} style={{ position: "absolute", top: 0, bottom: 0, left: px("--t-start"), width: px("--t-frames"), contain: "strict", "--t-start": t.start, "--t-frames": t.end - t.start, pointerEvents: "none", ...props.style }}>
+    <div data-tl-transition="" data-style={t.style} title={props.title} className={props.className} style={{ position: "absolute", top: 0, bottom: 0, left: px("--t-start"), width: px("--t-frames"), contain: "strict", "--t-start": t.start, "--t-frames": t.end - t.start, pointerEvents: "none", ...props.style }}>
       {props.children}
     </div>
   );

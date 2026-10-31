@@ -22,7 +22,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use crate::clip::{self, Clip};
 use crate::geom::{Affine, Homography, IRect};
 use crate::image::Image;
-use crate::layer::{self, Effects};
+use crate::layer::{self, Blend, Effects};
 use crate::list::*;
 use crate::math::{clampf, maxf, minf};
 use crate::output;
@@ -62,6 +62,8 @@ enum Op {
     PopClip,
     PushLayer { rect: [f32; 4], effects: Effects },
     PopLayer { projective: Option<Homography> },
+    /// Pops a layer and multiplies its parent by its alpha (inverted: by one minus its alpha).
+    PopMask { invert: bool },
 }
 
 impl Op {
@@ -114,6 +116,7 @@ pub fn op_name(op: u32) -> &'static str {
         OP_POP_CLIP => "pop_clip",
         OP_PUSH_LAYER => "push_layer",
         OP_POP_LAYER => "pop_layer",
+        OP_POP_MASK => "pop_mask",
         _ => "other",
     }
 }
@@ -131,6 +134,7 @@ fn opcode(op: &Op) -> u32 {
         Op::PopClip => OP_POP_CLIP,
         Op::PushLayer { .. } => OP_PUSH_LAYER,
         Op::PopLayer { .. } => OP_POP_LAYER,
+        Op::PopMask { .. } => OP_POP_MASK,
     }
 }
 
@@ -226,7 +230,7 @@ enum BandOut<'a> {
 }
 
 const MAX_SIDE: u32 = 16384;
-const NO_EFFECTS: Effects = Effects { opacity: 1.0, brightness: 1.0, saturate: 1.0, blur: 0.0 };
+const NO_EFFECTS: Effects = Effects { opacity: 1.0, brightness: 1.0, saturate: 1.0, blur: 0.0, contrast: 1.0, hue_cos: 1.0, hue_sin: 0.0, blend: Blend::Normal };
 const POOL: usize = 6;
 
 fn key(font: u32, glyph: u32) -> u64 {
@@ -313,18 +317,38 @@ fn outside(hole: &IRect, y: i32, lo: i32, hi: i32) -> [(i32, i32); 2] {
     [(lo, hole.x0.max(lo)), (hole.x1.min(hi), hi)]
 }
 
-/// The layer color filter (brightness, then saturation around Rec. 709 luma), applied to one
-/// premultiplied pixel. Linear in rgb, so it works on premultiplied values; stays in 0..=alpha.
+/// The layer color filter (brightness, contrast, saturation around Rec. 709 luma, then the hue
+/// rotation), applied to one premultiplied pixel. Each step is linear in rgb for a fixed alpha, so
+/// it works on premultiplied values; the result stays in 0..=alpha.
 #[inline(always)]
-fn filter(c: F4, bright: F4, brightness: f32, saturate: f32) -> F4 {
-    if saturate == 1.0 {
+fn filter(c: F4, bright: F4, fx: &Effects) -> F4 {
+    let (contrast, saturate, hc, hs) = (fx.contrast, fx.saturate, fx.hue_cos, fx.hue_sin);
+    if saturate == 1.0 && contrast == 1.0 && hc == 1.0 && hs == 0.0 {
         return c.mul(bright);
     }
     let [r, g, b, a] = c.lanes();
-    let (r, g, b) = (r * brightness, g * brightness, b * brightness);
-    let l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    let (mut r, mut g, mut b) = (r * fx.brightness, g * fx.brightness, b * fx.brightness);
+    if contrast != 1.0 {
+        let mid = 0.5 * a;
+        r = (r - mid) * contrast + mid;
+        g = (g - mid) * contrast + mid;
+        b = (b - mid) * contrast + mid;
+    }
+    if saturate != 1.0 {
+        let l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        r = l + (r - l) * saturate;
+        g = l + (g - l) * saturate;
+        b = l + (b - l) * saturate;
+    }
+    if hc != 1.0 || hs != 0.0 {
+        // The hue rotation matrix from the CSS filter spec.
+        let (r0, g0, b0) = (r, g, b);
+        r = r0 * (0.213 + hc * 0.787 - hs * 0.213) + g0 * (0.715 - hc * 0.715 - hs * 0.715) + b0 * (0.072 - hc * 0.072 + hs * 0.928);
+        g = r0 * (0.213 - hc * 0.213 + hs * 0.143) + g0 * (0.715 + hc * 0.285 + hs * 0.140) + b0 * (0.072 - hc * 0.072 - hs * 0.283);
+        b = r0 * (0.213 - hc * 0.213 - hs * 0.787) + g0 * (0.715 - hc * 0.715 + hs * 0.715) + b0 * (0.072 + hc * 0.928 + hs * 0.072);
+    }
     let keep = |v: f32| minf(maxf(v, 0.0), a);
-    F4::new([keep(l + (r - l) * saturate), keep(l + (g - l) * saturate), keep(l + (b - l) * saturate), a])
+    F4::new([keep(r), keep(g), keep(b), a])
 }
 
 /// Fills a convex shape. `shape` gives coverage at a local point; `shader` the color. Each row
@@ -549,7 +573,7 @@ fn plan(ops: &[Op]) -> Plan {
                 }
             }
             Op::PushLayer { .. } => clips.push(Vec::new()),
-            Op::PopLayer { .. } => {
+            Op::PopLayer { .. } | Op::PopMask { .. } => {
                 clips.pop();
                 if clips.is_empty() {
                     clips.push(Vec::new());
@@ -584,6 +608,8 @@ fn plan(ops: &[Op]) -> Plan {
                 holes[i] = top;
                 best.push(IRect::EMPTY);
             }
+            // A mask rewrites its parent, so nothing may be skipped for it; it is its own scope.
+            Op::PopMask { .. } => best.push(IRect::EMPTY),
             Op::PushLayer { .. } => {
                 best.pop();
                 if best.is_empty() {
@@ -661,7 +687,11 @@ fn decode(r: &mut Reader) -> Result<Vec<Op>, Fail> {
             OP_POP_CLIP => Op::PopClip,
             OP_PUSH_LAYER => {
                 let rect = f4(r)?;
-                Op::PushLayer { rect, effects: Effects { opacity: r.f32()?, brightness: r.f32()?, saturate: r.f32()?, blur: r.f32()? } }
+                let (opacity, brightness, saturate, blur) = (r.f32()?, r.f32()?, r.f32()?, r.f32()?);
+                let (contrast, hue_cos, hue_sin) = (r.f32()?, r.f32()?, r.f32()?);
+                let mode = r.u32()?;
+                let blend = Blend::from_u32(mode).ok_or_else(|| Fail::new(E_VALUE, format!("unknown blend mode {mode} at byte {at}")))?;
+                Op::PushLayer { rect, effects: Effects { opacity, brightness, saturate, blur, contrast, hue_cos, hue_sin, blend } }
             }
             OP_POP_LAYER => {
                 let mode = r.u32()?;
@@ -677,6 +707,13 @@ fn decode(r: &mut Reader) -> Result<Vec<Op>, Fail> {
                     _ => return Err(Fail::new(E_VALUE, format!("unknown POP_LAYER mode {mode} at byte {at}"))),
                 };
                 Op::PopLayer { projective }
+            }
+            OP_POP_MASK => {
+                let flag = r.u32()?;
+                if flag > 1 {
+                    return Err(Fail::new(E_VALUE, format!("POP_MASK flag {flag} at byte {at}")));
+                }
+                Op::PopMask { invert: flag == 1 }
             }
             _ => return Err(Fail::new(E_OPCODE, format!("unknown opcode {op} at byte {at}"))),
         });
@@ -806,6 +843,7 @@ impl Renderer {
                 Op::Transform(m) => format!("transform {:.3} {:.3} {:.3} {:.3} {:.1} {:.1}", m.a, m.b, m.c, m.d, m.e, m.f),
                 Op::PushLayer { rect, effects } => format!("push_layer {rect:?} {effects:?}"),
                 Op::PopLayer { projective } => format!("pop_layer projective={}", projective.is_some()),
+                Op::PopMask { invert } => format!("pop_mask invert={invert}"),
                 Op::PushClip { rect, radius } => format!("push_clip {rect:?} r={radius}"),
                 other => op_name(opcode(other)).to_string(),
             })
@@ -967,7 +1005,7 @@ impl Renderer {
         for (i, op) in ops.iter().enumerate() {
             match op {
                 Op::PushLayer { .. } => pushes.push(i),
-                Op::PopLayer { .. } => {
+                Op::PopLayer { .. } | Op::PopMask { .. } => {
                     if let Some(p) = pushes.pop() {
                         pop_of[p] = i;
                     }
@@ -1105,6 +1143,7 @@ impl Renderer {
             }
             // The composite draws into the parent, so its hole is scaled for the parent there.
             Op::PopLayer { projective } => self.pop_layer(*projective, &frame_hole),
+            Op::PopMask { invert } => self.pop_mask(*invert),
         }
     }
 
@@ -1505,6 +1544,44 @@ impl Renderer {
         Ok(())
     }
 
+    /// Multiplies the parent layer by this layer's alpha. Everything the parent drew is visited,
+    /// because outside the mask's own pixels its alpha is zero.
+    fn pop_mask(&mut self, invert: bool) -> Result<(), Fail> {
+        if self.layers.len() < 3 {
+            return Err(Fail::new(E_BALANCE, "POP_MASK needs a mask layer and a layer to mask"));
+        }
+        let mask = match self.layers.pop() {
+            Some(l) => l,
+            None => return Err(Fail::new(E_BALANCE, "no layer to pop")),
+        };
+        if !mask.clips.is_empty() {
+            return Err(Fail::new(E_BALANCE, "POP_MASK with clips still pushed inside the layer"));
+        }
+        if mask.effects.blur > 0.0 {
+            return Err(Fail::new(E_VALUE, "a mask layer has no blur of its own: blur what is inside it"));
+        }
+        let scale = self.scale_of();
+        self.transform = scaled(&self.raw, scale);
+        let parent = self.layers.last_mut().ok_or_else(|| Fail::new(E_STATE, "no parent layer"))?;
+        let region = parent.dirty.intersect(&parent.surface.rect);
+        if !region.is_empty() {
+            let src = &mask.surface;
+            for y in region.y0..region.y1 {
+                let row = parent.surface.row(y, region.x0, region.x1);
+                for (i, p) in row.chunks_exact_mut(4).enumerate() {
+                    let a = src.get(region.x0 + i as i32, y)[3];
+                    let k = if invert { 1.0 - a } else { a };
+                    for v in p.iter_mut() {
+                        *v *= k;
+                    }
+                }
+            }
+        }
+        let fin = Finished { touched: mask.dirty, ratio: 1.0, opacity: 1.0, layer: mask };
+        self.recycle(fin);
+        Ok(())
+    }
+
     /// The first half of popping a layer: work out what it touched and blur it.
     fn finish_layer(&mut self, mut layer: Layer, parent_scale: f32) -> Finished {
         let fx = layer.effects;
@@ -1762,7 +1839,7 @@ fn composite_in_place(parent: &mut Layer, source: &Source, region: IRect, fx: &E
     if bbox.is_empty() || hole.contains(&bbox) {
         return;
     }
-    let filtered = fx.brightness != 1.0 || fx.saturate != 1.0;
+    let filtered = fx.filtered();
     let bright = F4::new([fx.brightness, fx.brightness, fx.brightness, 1.0]);
     let clips = &parent.clips;
     let dst = &mut parent.surface;
@@ -1784,7 +1861,7 @@ fn composite_in_place(parent: &mut Layer, source: &Source, region: IRect, fx: &E
                     continue;
                 }
                 if filtered {
-                    s = filter(s, bright, fx.brightness, fx.saturate);
+                    s = filter(s, bright, fx);
                 }
                 let x = lo + i as i32;
                 let mut k = opacity;
@@ -1794,7 +1871,11 @@ fn composite_in_place(parent: &mut Layer, source: &Source, region: IRect, fx: &E
                         continue;
                     }
                 }
-                blend(p, s, k);
+                if fx.blend == Blend::Normal {
+                    blend(p, s, k);
+                } else {
+                    fx.blend.composite(p, s.lanes(), k);
+                }
             }
         }
     }
@@ -1824,7 +1905,7 @@ fn composite_projective(parent: &mut Layer, source: &Source, region: IRect, h: &
     if bbox.is_empty() || hole.contains(&bbox) {
         return;
     }
-    let filtered = fx.brightness != 1.0 || fx.saturate != 1.0;
+    let filtered = fx.filtered();
     let bright = F4::new([fx.brightness, fx.brightness, fx.brightness, 1.0]);
     // The touched region in the source's texel space, fixed point, for the walker's bounds test.
     let scale = source.scale;
@@ -1879,7 +1960,7 @@ fn composite_projective(parent: &mut Layer, source: &Source, region: IRect, h: &
                         continue;
                     }
                     if filtered {
-                        s = filter(s, bright, fx.brightness, fx.saturate);
+                        s = filter(s, bright, fx);
                     }
                     let mut k = opacity;
                     if !c.solid(x) {
@@ -1888,7 +1969,11 @@ fn composite_projective(parent: &mut Layer, source: &Source, region: IRect, h: &
                             continue;
                         }
                     }
-                    blend(p, s, k);
+                    if fx.blend == Blend::Normal {
+                        blend(p, s, k);
+                    } else {
+                        fx.blend.composite(p, s.lanes(), k);
+                    }
                 }
             }
         }

@@ -107,13 +107,17 @@ const mixSide = (a: Side, b: Side, t: number): Side => ({ width: lerp(a.width, b
 
 /** Corners, borders and shadows blend; a solid background blends, anything else cross-fades. */
 function mixLook(a: Look, b: Look, t: number, tone: number): { readonly look: Look; readonly under: Look | null; readonly overAlpha: number } {
-  const count = Math.max(a.shadows.length, b.shadows.length);
-  const clear = { x: 0, y: 0, blur: 0, spread: 0, color: { r: 0, g: 0, b: 0, a: 0 } };
-  const shadows = Array.from({ length: count }, (_, i) => {
-    const sa = a.shadows[i] ?? { ...(b.shadows[i] ?? clear), color: { ...(b.shadows[i] ?? clear).color, a: 0 } };
-    const sb = b.shadows[i] ?? { ...sa, color: { ...sa.color, a: 0 } };
-    return { x: lerp(sa.x, sb.x, t), y: lerp(sa.y, sb.y, t), blur: lerp(sa.blur, sb.blur, t), spread: lerp(sa.spread, sb.spread, t), color: mixColor(sa.color, sb.color, t) };
-  });
+  // Outer shadows pair with outer ones and inset with inset: one can't become the other.
+  const mixed = (inset: boolean) => {
+    const from = a.shadows.filter((s) => s.inset === inset), to = b.shadows.filter((s) => s.inset === inset);
+    const clear = { x: 0, y: 0, blur: 0, spread: 0, color: { r: 0, g: 0, b: 0, a: 0 }, inset };
+    return Array.from({ length: Math.max(from.length, to.length) }, (_, i) => {
+      const sa = from[i] ?? { ...(to[i] ?? clear), color: { ...(to[i] ?? clear).color, a: 0 } };
+      const sb = to[i] ?? { ...sa, color: { ...sa.color, a: 0 } };
+      return { x: lerp(sa.x, sb.x, t), y: lerp(sa.y, sb.y, t), blur: lerp(sa.blur, sb.blur, t), spread: lerp(sa.spread, sb.spread, t), color: mixColor(sa.color, sb.color, t), inset };
+    });
+  };
+  const shadows = [...mixed(false), ...mixed(true)];
   const radii = { tl: lerp(a.radii.tl, b.radii.tl, t), tr: lerp(a.radii.tr, b.radii.tr, t), br: lerp(a.radii.br, b.radii.br, t), bl: lerp(a.radii.bl, b.radii.bl, t) };
   const border: Look["border"] = [mixSide(a.border[0], b.border[0], t), mixSide(a.border[1], b.border[1], t), mixSide(a.border[2], b.border[2], t), mixSide(a.border[3], b.border[3], t)];
   const fa = a.background.length === 1 ? a.background[0] : undefined;

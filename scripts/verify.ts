@@ -79,6 +79,7 @@ const FULL_STEPS: ReadonlyArray<{ readonly name: string; readonly cmd: ReadonlyA
   { name: "film projects: every template through the CLI", cmd: ["bun", "tools/project-check.ts"] },
   { name: "the UI's player in Chrome: builds served locally and from another origin, against BUDGETS", cmd: ["bun", "tools/ui-bench/player-check.ts"] },
   { name: "the UI's React timeline in Chrome: an hour of clips, zoom, pan, play, pointer and keys, against BUDGETS", cmd: ["bun", "tools/ui-bench/react-check.ts"] },
+  { name: "flex layout against Chrome's, box for box", cmd: ["bun", "tools/ui-bench/flex-check.ts"] },
   { name: "tongue studio: a project (live edits) and a remote build, in Chrome", cmd: ["bun", "tools/ui-bench/studio-check.ts"] },
   { name: "the packages as published: compiled, packed, installed in a clean folder and used", cmd: ["bun", "scripts/release.ts", "smoke"] },
 ];

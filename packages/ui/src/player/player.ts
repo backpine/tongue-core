@@ -148,6 +148,9 @@ const SETTLE_MS = 90;
 export function createPlayer(options: PlayerOptions): Player {
   const canvas = options.canvas;
   const ctx = canvas.getContext("2d");
+  // The picture keeps the film's shape in whatever box the page gives the canvas: letterboxed,
+  // never stretched. A page that sets its own object-fit keeps it.
+  if (canvas.style.objectFit === "") canvas.style.objectFit = "contain";
   if (!ctx) throw new Error("The player needs a canvas with a 2D context.");
   const pool = new WorkerPool({ workerUrl: options.workerUrl, workers: options.workers ?? defaultWorkers() });
   const cache = new FrameCache<ImageBitmap>(options.frameCacheBytes ?? BUDGETS.frameCacheBytes);

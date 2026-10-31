@@ -7,6 +7,8 @@ export interface FontAsset {
   readonly kind: "font";
   readonly name: string;
   readonly source: string;
+  /** The file `fontStyle: "italic"` uses. */
+  readonly italic?: FontAsset;
 }
 
 export interface ImageAsset {
@@ -79,8 +81,16 @@ export interface SizedAssetOptions extends AssetOptions {
   readonly maxSize?: number;
 }
 
-export const font = (source: string, options: AssetOptions = {}): FontAsset =>
-  register({ kind: "font", name: options.name ?? nameOf(source), source });
+export interface FontOptions extends AssetOptions {
+  /** The family's italic file, used by `fontStyle: "italic"` and `<em>`. */
+  readonly italic?: string;
+}
+
+export const font = (source: string, options: FontOptions = {}): FontAsset => {
+  const name = options.name ?? nameOf(source);
+  if (options.italic === undefined) return register({ kind: "font", name, source });
+  return register({ kind: "font", name, source, italic: register({ kind: "font", name: `${name}-italic`, source: options.italic }) });
+};
 
 export const image = (source: string, options: SizedAssetOptions = {}): ImageAsset =>
   register({ kind: "image", name: options.name ?? nameOf(source), source, maxSize: options.maxSize ?? 1600 });

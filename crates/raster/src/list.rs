@@ -5,7 +5,7 @@ use crate::paint::{Paint, Stop};
 use crate::path::Verb;
 
 pub const MAGIC: u32 = 0x4C44_4C52;
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 
 pub const OP_END: u32 = 0;
 pub const OP_TRANSFORM: u32 = 1;
@@ -19,6 +19,7 @@ pub const OP_PUSH_CLIP: u32 = 8;
 pub const OP_POP_CLIP: u32 = 9;
 pub const OP_PUSH_LAYER: u32 = 10;
 pub const OP_POP_LAYER: u32 = 11;
+pub const OP_POP_MASK: u32 = 12;
 
 const MAX_VERBS: u32 = 1 << 20;
 const MAX_GLYPHS: u32 = 1 << 20;
@@ -97,6 +98,14 @@ impl<'a> Reader<'a> {
             2 => {
                 let (cx, cy, rx, ry) = (self.f32()?, self.f32()?, self.f32()?, self.f32()?);
                 Ok(Paint::radial(cx, cy, rx, ry, self.stops()?))
+            }
+            3 => {
+                let (ridged, band) = (self.u32()? != 0, self.u32()? != 0);
+                let (size, threshold, soft) = (self.f32()?, self.f32()?, self.f32()?);
+                if !(size > 0.0) || !(soft > 0.0) {
+                    return Err(Fail::new(E_VALUE, format!("a noise paint needs a size and softness above 0, at byte {at}")));
+                }
+                Ok(Paint::Noise { ridged, band, inv_size: 1.0 / size, threshold, soft, color: self.color()? })
             }
             k => Err(Fail::new(E_VALUE, format!("unknown paint kind {k} at byte {at}"))),
         }

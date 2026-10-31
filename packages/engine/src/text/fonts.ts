@@ -5,6 +5,10 @@ export class FontMissing extends Error {
   override readonly name = "FontMissing";
 }
 
+export class FontAxisError extends Error {
+  override readonly name = "FontAxisError";
+}
+
 export interface ResolvedFont {
   /** Small integer used in display lists; stable for the life of this library. */
   readonly id: number;
@@ -28,7 +32,7 @@ export class FontLibrary {
     return this.files.has(asset.name);
   }
 
-  resolve(asset: FontAsset, weight: number, size: number): ResolvedFont {
+  resolve(asset: FontAsset, weight: number, size: number, axes: Readonly<Record<string, number>> = {}): ResolvedFont {
     const file = this.files.get(asset.name);
     if (!file) throw new FontMissing(`Font "${asset.name}" is not loaded (was it listed in the film's assets?).`);
     const settings: Record<string, number> = {};
@@ -36,6 +40,10 @@ export class FontLibrary {
       if (axis.tag === "wght") settings["wght"] = weight;
       // Round optical size so animated sizes reuse a handful of instances.
       if (axis.tag === "opsz") settings["opsz"] = Math.round(Math.min(axis.max, Math.max(axis.min, size)));
+    }
+    for (const [tag, value] of Object.entries(axes)) {
+      if (!file.axes.some((a) => a.tag === tag)) throw new FontAxisError(`fontAxes: font "${asset.name}" has no axis "${tag}"${file.axes.length > 0 ? `; it has ${file.axes.map((a) => a.tag).join(", ")}` : ": it isn't a variable font"}.`);
+      settings[tag] = value;
     }
     const instance = file.instance(settings);
     let id = this.ids.get(instance.key);

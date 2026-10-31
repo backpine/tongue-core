@@ -36,6 +36,20 @@ function pick<T extends string>(r: PropRecord, key: string, options: ReadonlyArr
   return found;
 }
 
+/** A pair of finite numbers, or undefined when the property is absent. */
+function pair(r: PropRecord, key: string): readonly [number, number] | undefined {
+  const v = r[key];
+  if (v === undefined) return undefined;
+  if (Array.isArray(v) && v.length === 2 && typeof v[0] === "number" && Number.isFinite(v[0]) && typeof v[1] === "number" && Number.isFinite(v[1])) return [v[0], v[1]];
+  throw new StyleError(`${key}: expected [x, y] as fractions of the box, like [0.5, 0.5], got ${JSON.stringify(v)}.`);
+}
+
+function perspectiveOf(v: number | undefined): number | null {
+  if (v === undefined) return null;
+  if (!(v > 0)) throw new StyleError(`perspective: expected a camera distance above 0, got ${v}.`);
+  return v;
+}
+
 const numOrString = (r: PropRecord, key: string): number | string | undefined => {
   const v = r[key];
   if (v === undefined || typeof v === "number" || typeof v === "string") return v;
@@ -60,6 +74,9 @@ export const rootText: TextStyle = {
   font: null,
   fontSize: 16,
   fontWeight: 400,
+  italic: false,
+  axes: {},
+  shadows: [],
   lineHeight: { kind: "multiple", v: 1.25 },
   letterSpacing: 0,
   textAlign: "left",
@@ -76,9 +93,15 @@ const zero: Dim = { kind: "px", v: 0 };
 /** The text style an element passes to its children. */
 export function textStyleOf(r: PropRecord | null, parent: TextStyle, tag: string): TextStyle {
   const bold = tag === "strong" || tag === "b" ? 700 : null;
-  if (!r) return bold === null ? parent : { ...parent, fontWeight: bold };
+  // <em> leans when the font has an italic file to lean with, and otherwise stays as it is.
+  const emphasis = (font: TextStyle["font"]) => tag === "em" && font?.italic !== undefined;
+  if (!r) return bold === null && !emphasis(parent.font) ? parent : { ...parent, fontWeight: bold ?? parent.fontWeight, italic: parent.italic || emphasis(parent.font) };
   const family = r["fontFamily"];
   if (family !== undefined && !isFontAsset(family)) throw new StyleError("fontFamily: expected a font asset from font().");
+  const fontStyle = pick(r, "fontStyle", ["normal", "italic"]);
+  const textShadow = text(r, "textShadow");
+  const shadows = textShadow === undefined ? parent.shadows : parseShadows(textShadow);
+  if (shadows.some((s) => s.inset)) throw new StyleError("textShadow: inset is for boxShadow; text shadows are always outside.");
   const lh = r["lineHeight"];
   let lineHeight: LineHeight = parent.lineHeight;
   if (typeof lh === "number") lineHeight = { kind: "multiple", v: lh };
@@ -89,12 +112,28 @@ export function textStyleOf(r: PropRecord | null, parent: TextStyle, tag: string
     font: family ?? parent.font,
     fontSize: num(r, "fontSize") ?? parent.fontSize,
     fontWeight: num(r, "fontWeight") ?? bold ?? parent.fontWeight,
+    italic: fontStyle === undefined ? parent.italic || emphasis(family ?? parent.font) : fontStyle === "italic",
+    // Axes belong to a font: a new family starts without the ones it inherited.
+    axes: axesOf(r, family === undefined || family === parent.font ? parent.axes : {}),
+    shadows,
     lineHeight,
     letterSpacing: num(r, "letterSpacing") ?? parent.letterSpacing,
     textAlign: pick(r, "textAlign", ["left", "center", "right"]) ?? parent.textAlign,
     whiteSpace: pick(r, "whiteSpace", ["normal", "nowrap", "pre", "pre-line"]) ?? parent.whiteSpace,
     color: color === undefined ? parent.color : parseColor(color),
   };
+}
+
+function axesOf(r: PropRecord, parent: Readonly<Record<string, number>>): Readonly<Record<string, number>> {
+  const v = r["fontAxes"];
+  if (v === undefined) return parent;
+  if (!isRecord(v)) throw new StyleError(`fontAxes: expected axis tags and numbers, like { SOFT: 100 }, got ${JSON.stringify(v)}.`);
+  const out: Record<string, number> = { ...parent };
+  for (const [tag, value] of Object.entries(v)) {
+    if (typeof value !== "number" || !Number.isFinite(value)) throw new StyleError(`fontAxes: ${tag} must be a number, got ${JSON.stringify(value)}.`);
+    out[tag] = value;
+  }
+  return out;
 }
 
 function sides(r: PropRecord): readonly [Side, Side, Side, Side] {
@@ -193,7 +232,12 @@ export function computeStyle(r: PropRecord | null, parentText: TextStyle, tag: s
     blur: num(r, "blur") ?? 0,
     brightness: num(r, "brightness") ?? 1,
     saturate: num(r, "saturate") ?? 1,
-    transform: { x: num(r, "x") ?? 0, y: num(r, "y") ?? 0, scale: num(r, "scale") ?? 1, rotate: num(r, "rotate") ?? 0, turn: num(r, "turn") ?? 0, tilt: num(r, "tilt") ?? 0 },
+    perspective: perspectiveOf(num(r, "perspective")),
+    perspectiveOrigin: pair(r, "perspectiveOrigin") ?? [0.5, 0.5],
+    contrast: num(r, "contrast") ?? 1,
+    hueRotate: num(r, "hueRotate") ?? 0,
+    blend: pick(r, "blend", ["normal", "multiply", "screen", "overlay", "soft-light", "color-dodge"]) ?? "normal",
+    transform: { x: num(r, "x") ?? 0, y: num(r, "y") ?? 0, scale: num(r, "scale") ?? 1, rotate: num(r, "rotate") ?? 0, turn: num(r, "turn") ?? 0, tilt: num(r, "tilt") ?? 0, origin: pair(r, "transformOrigin") ?? [0.5, 0.5] },
     text: textStyle,
     textOverflow: pick(r, "textOverflow", ["clip", "ellipsis"]) ?? "clip",
     objectFit: pick(r, "objectFit", ["cover", "contain", "fill"]) ?? "fill",
@@ -216,8 +260,8 @@ export function defaults(textStyle: TextStyle, display: Display): Computed {
     columns: [], columnSpan: 1,
     overflowHidden: false, zIndex: 0,
     background: [], border: [noSide, noSide, noSide, noSide], radius: [zero, zero, zero, zero], shadows: [],
-    opacity: 1, blur: 0, brightness: 1, saturate: 1,
-    transform: { x: 0, y: 0, scale: 1, rotate: 0, turn: 0, tilt: 0 },
+    opacity: 1, blur: 0, brightness: 1, saturate: 1, perspective: null, perspectiveOrigin: [0.5, 0.5], contrast: 1, hueRotate: 0, blend: "normal",
+    transform: { x: 0, y: 0, scale: 1, rotate: 0, turn: 0, tilt: 0, origin: [0.5, 0.5] },
     text: textStyle, textOverflow: "clip", objectFit: "fill", objectPosition: [0.5, 0.5],
   };
 }

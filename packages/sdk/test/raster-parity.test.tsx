@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { brotliDecompressSync } from "node:zlib";
-import { Clip, Film, font, image, planFilm, scene, Track, Transition, type Child, type FilmPlan, type Node } from "@tongue-core/film";
+import { Clip, Film, font, image, Mask, MotionBlur, now, planFilm, scene, Track, Transition, type BlendMode, type Child, type FilmPlan, type Node } from "@tongue-core/film";
 import { encodeQoi, FilmRenderer, loadAssets, woff2ToSfnt, type LoadedAssets, type RasterBackend } from "@tongue-core/engine";
 import { GpuRaster, gpuRasterAvailable } from "../src/raster/gpu.ts";
 import { NativeRaster, nativeRasterAvailable, type NativeRasterOptions } from "../src/raster/native.ts";
@@ -80,6 +80,48 @@ const films: ReadonlyArray<{ readonly name: string; readonly plan: FilmPlan; rea
   },
 ];
 
+// Everything that composites differently from "normal": the blend modes, the color filters and
+// masks, alone and on top of each other, over a picture with real detail. Blurs inside make the
+// masked layers go through the bands' whole-layer path too.
+const wash = page("linear-gradient(120deg, #102030 0%, #a04030 60%, #f0c060 100%)", photo, card);
+const blends: ReadonlyArray<BlendMode> = ["multiply", "screen", "overlay", "soft-light", "color-dodge"];
+const blendCards = blends.map((blend, i) => (
+  <div style={{ position: "absolute", left: 16 + i * 122, top: 40 + i * 30, width: 114, height: 220, borderRadius: 16, background: "linear-gradient(180deg, #808080, #30a0c0)", blend }} />
+));
+const shape = <div style={{ position: "absolute", left: 60, top: 40, fontFamily: inter, fontSize: 150, fontWeight: 900, color: "#000000", lineHeight: 1 }}>Mask</div>;
+const featureFilms: typeof films = [
+  { name: "dissolves, clip blends, shadows and strokes", frames: [10, 16, 40], plan: film(
+    <Track>
+      <Clip duration={10}>{page("#c0392b", card)}</Clip>
+      <Transition.Dissolve frames={14} noise="ridged" edge="#ffb765" size={120} ease="linear" />
+      <Clip duration={20}>{page("#2f6b4a", photo)}</Clip>
+      <Transition.Dissolve frames={14} noise="cloud" />
+      <Clip duration={20}>{page("#3d5a80", <div style={{ position: "absolute", left: 60, top: 60, width: 300, height: 160, borderRadius: 30, background: "#e8e0d0", boxShadow: "inset 8px 10px 22px rgba(0,0,0,0.55), 0 8px 24px rgba(0,0,0,0.4)", fontFamily: inter, fontSize: 60, fontWeight: 800, color: "#ffffff", textShadow: "0 2px 12px rgba(0,0,0,0.6)" }}>Sharp</div>, <svg viewBox="0 0 640 360" style={{ position: "absolute", left: 0, top: 0, width: 640, height: 360 }}><path d="M40 320C160 200 300 340 600 120" stroke="#ffd080" strokeWidth={9} strokeCap="round" trim={0.8} /><path d="M420 60H600V240Z" stroke="#ffffff" strokeWidth={5} strokeJoin="round" fill="#20304080" /></svg>)}</Clip>
+    </Track>,
+    <Track><Clip duration={60} blend="overlay">{page("linear-gradient(90deg, #303030, #d0d0d0)")}</Clip></Track>,
+  ) },
+  { name: "motion blur", frames: [6, 12], plan: film(<Track><Clip duration={30}>{page("#1c2a22", photo,
+    <MotionBlur samples={6} shutter={270} render={() => <div style={{ position: "absolute", left: now().frame * 24, top: 60 + now().frame * 8, width: 220, height: 120, borderRadius: 30, background: "#d97757", rotate: now().frame * 6, fontFamily: inter, fontSize: 40, color: "#ffffff" }}>Moving</div>} />,
+    <MotionBlur samples={4} render={() => <div style={{ position: "absolute", left: 300, top: 220, width: 200, height: 80, background: "#30a0c0", x: now().frame * 9, blur: 3 }} />} />,
+  )}</Clip></Track>) },
+  { name: "perspective, hinges and corners", frames: [0], plan: film(<Track><Clip duration={30}>{page("#203040",
+    <div style={{ position: "absolute", inset: 0, perspective: 900, perspectiveOrigin: [0.4, 0.5] }}>
+      <div style={{ position: "absolute", left: 30, top: 30, width: 200, height: 300, turn: -50, transformOrigin: [0, 0.5], background: "#d97757" }}>{card}</div>
+      <div style={{ position: "absolute", left: 410, top: 30, width: 200, height: 300, turn: 118, transformOrigin: [1, 0.5], blur: 2 }}>{photo}</div>
+    </div>,
+    <div style={{ position: "absolute", left: 0, top: 0, width: 320, height: 200 }} corners={[[240, 90], [420, 60], [430, 300], [230, 340]]}>{card}</div>,
+    <img src={swatch} style={{ position: "absolute", left: 0, top: 0, width: 200, height: 120 }} corners={[[20, 250], [190, 220], [210, 340], [10, 350]]} />,
+  )}</Clip></Track>) },
+  { name: "blend modes", frames: [0], plan: film(<Track><Clip duration={30}>{page("#000000", wash, ...blendCards, <div style={{ position: "absolute", left: 40, top: 280, fontFamily: inter, fontSize: 60, fontWeight: 900, color: "#cdb48a", blend: "color-dodge" }}>Oiled</div>)}</Clip></Track>) },
+  { name: "color filters", frames: [0], plan: film(<Track><Clip duration={30}>{page("#101418", <div style={{ position: "absolute", inset: 0, contrast: 1.4, hueRotate: 40, saturate: 1.3, brightness: 1.05 }}>{wash}</div>, <img src={swatch} style={{ position: "absolute", left: 20, top: 220, width: 200, height: 120, hueRotate: 200, contrast: 0.5 }} />)}</Clip></Track>) },
+  { name: "masks", frames: [0, 15], plan: film(<Track><Clip duration={30}>{page("#203040",
+    <Mask invert by={shape}>{wash}</Mask>,
+    <Mask by={<div style={{ position: "absolute", left: 340, top: 180, width: 280, height: 160, borderRadius: 40, background: "#000000", blur: 8 }} />}>{page("#d97757", card)}</Mask>,
+    <Mask by={<div style={{ position: "absolute", inset: 0, background: "linear-gradient(90deg, #000000 20%, rgba(0,0,0,0) 80%)" }} />} style={{ opacity: 0.7, blend: "screen" }}>{page("#30a060", mark)}</Mask>,
+    <Mask by={<svg viewBox="0 0 640 360"><path d="M20 340 L160 200 L300 340Z" fill="#000000" /></svg>}><Mask by={<div style={{ position: "absolute", left: 0, top: 260, width: 640, height: 100, background: "#000000" }} />}>{wash}</Mask></Mask>,
+  )}</Clip></Track>) },
+];
+
 const loaded = async (): Promise<LoadedAssets> => loadAssets([inter, swatch], fetcher, { audio: false });
 
 /** The wasm raster's RGBA and I420 for a frame. */
@@ -98,7 +140,7 @@ const maxDiff = (a: Uint8Array, b: Uint8Array) => {
 
 describe("native raster", () => {
   const settings: ReadonlyArray<readonly [string, NativeRasterOptions]> = [["auto bands", {}], ["whole frames", { bands: "off" }], ["16-row bands", { bands: 16 }], ["4 threads", { threads: 4 }]];
-  for (const { name, plan, frames } of films) {
+  for (const { name, plan, frames } of [...films, ...featureFilms]) {
     test.skipIf(!nativeRasterAvailable())(`${name}: byte-identical to wasm at 1× and 2×, every band setting, fused or not`, async () => {
       for (const scale of [1, 2]) {
         for (const frame of frames) {
@@ -142,7 +184,7 @@ describe("GPU raster", () => {
     const probe = await gpu();
     if (!probe) return; // a render node, but no driver that answers: nothing to compare
     probe.dispose();
-    for (const { name, plan, frames } of films) {
+    for (const { name, plan, frames } of [...films, ...featureFilms]) {
       for (const frame of frames) {
         const want = await reference(plan, frame, 1);
         const raster = await gpu();

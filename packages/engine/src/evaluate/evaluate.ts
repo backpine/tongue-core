@@ -1,14 +1,15 @@
 import {
-  composePose, easeOf, enterPose, enterSpec, exitLength, exitPose, exitSpec, flatten, frameOf, isAt, isImageAsset, isVideoAsset, keysOf, rest, timeAt, withTime,
-  type CameraNode, type Child, type ClickNode, type Cues, type FullPose, type MoveNode, type Node, type PointerNode, type PropRecord, type SayNode, type ShotNode,
+  composePose, easeOf, enterPose, enterSpec, exitLength, exitPose, exitSpec, flatten, frameOf, isAt, isImageAsset, isVideoAsset, keysOf, node, rest, timeAt, withTime,
+  type CameraNode, type Child, type ClickNode, type Cues, type FullPose, type MaskNode, type MotionBlurNode, type MoveNode, type Node, type PointerNode, type PropRecord, type SayNode, type ShotNode,
   type ShowNode, type TypingNode,
 } from "@tongue-core/film/model";
 import { schedule, typedAt } from "./typing.ts";
 import { parseColor, StyleError } from "../style/parse.ts";
 import { computeStyle, defaults, overrideOf, recordOf, rootText, textStyleOf } from "../style/resolve.ts";
 import { parsePath, parseViewBox } from "../style/svg.ts";
-import type { TextStyle } from "../style/computed.ts";
-import type { Box, Caret, Owner, Picture, Run, SayState, SvgPath } from "./tree.ts";
+import type { Computed, TextStyle } from "../style/computed.ts";
+import type { StrokeCap, StrokeJoin } from "../paint/stroke.ts";
+import type { Box, Caret, Owner, Picture, Quad, Run, SayState, SvgPath } from "./tree.ts";
 
 // Runs a scene's markup at one frame of its own time and resolves the primitives (Show, Typing,
 // Say, Fill…) into a plain box tree, plus the scene's camera, pointer and the sounds due on this
@@ -92,13 +93,20 @@ class Evaluator {
   /** Where each narration's word matching has got to (Says match words in order). */
   private readonly sayCursors = new Map<Cues, number>();
 
-  constructor(private readonly frame: number, private readonly env: EvalEnv) {}
+  /** Set for one of MotionBlur's samples: it is a moment between frames, not the frame. */
+  private readonly sampling: boolean;
+
+  /** `parent`: the evaluator a MotionBlur sample passes its sounds to; `null` drops them. */
+  constructor(private readonly frame: number, private readonly env: EvalEnv, private readonly parent: Evaluator | null | undefined = undefined) {
+    this.sampling = parent !== undefined;
+  }
 
   controls(): Controls {
     return { camera: this.camera, pointer: this.pointer, sounds: this.sounds, switches: this.switches };
   }
 
   private sound(kind: SoundEvent["kind"], at: number) {
+    if (this.sampling) { this.parent?.sound(kind, at); return; }
     if (at >= this.frame && at < this.frame + this.env.soundWindow) this.sounds.push({ kind, at });
   }
 
@@ -136,6 +144,7 @@ class Evaluator {
       case "element": return this.element(c.tag, c.props, c.children, ctx);
       case "show": return this.show(c, ctx);
       case "camera": {
+        if (this.sampling) throw new EvalError("<Camera> can't go inside <MotionBlur>: put the MotionBlur inside the camera's world.");
         this.camera = { node: c, shots: nodesOf(c.children).flatMap((s) => (s.kind === "shot" ? [s] : [])) };
         return [];
       }
@@ -149,6 +158,8 @@ class Evaluator {
         return [{ kind: "box", box: { ...this.stageBox(c.style, kids, ctx.text), pose: ctx.pose } }];
       }
       case "center": return this.center(c.style, c.children, ctx);
+      case "mask": return this.mask(c, ctx);
+      case "motion-blur": return this.motionBlur(c, ctx);
       case "shot": case "move": case "click": return [];
       case "clip": case "transition": case "track": case "film":
         throw new EvalError(`<${c.kind === "film" ? "Film" : c.kind === "track" ? "Track" : c.kind === "clip" ? "Clip" : "Transition"}> belongs in the timeline, not inside a scene.`);
@@ -158,7 +169,8 @@ class Evaluator {
   private element(tag: string, props: Readonly<Record<string, unknown>>, children: ReadonlyArray<Child>, ctx: Ctx): ReadonlyArray<Item> {
     const styleRecord = recordOf(props["style"], `<${tag}> style`);
     const id = typeof props["id"] === "string" ? props["id"] : null;
-    const morph = typeof props["morph"] === "string" ? props["morph"] : null;
+    // Every sample would hold the same key, and a key means one element. Inside a blur there is none.
+    const morph = !this.sampling && typeof props["morph"] === "string" ? props["morph"] : null;
     this.noteKey(morph);
     const style = computeStyle(styleRecord, ctx.text, tag);
     if (style.display === "none") return [];
@@ -181,7 +193,7 @@ class Evaluator {
     }
     const hovered = overrideOf(props["hovered"], `<${tag}> hovered`);
     const pressed = overrideOf(props["pressed"], `<${tag}> pressed`);
-    const shell = { tag, id, morph, style, hovered, pressed, pose: ctx.pose, screen: false, grow: ctx.grow };
+    const shell = { tag, id, morph, style, hovered, pressed, pose: ctx.pose, screen: false, grow: ctx.grow, corners: cornersOf(props["corners"], style, tag) };
     if (tag === "img") {
       const src = props["src"];
       if (!isImageAsset(src)) throw new EvalError("<img> needs src={an image asset}.");
@@ -193,9 +205,7 @@ class Evaluator {
       if (typeof view !== "string") throw new EvalError("<svg> needs a viewBox.");
       const paths = flatten(children).flatMap((k): ReadonlyArray<SvgPath> => {
         if (typeof k === "string" || k.kind !== "element" || k.tag !== "path") return [];
-        const d = k.props["d"], fill = k.props["fill"], rule = k.props["fillRule"];
-        if (typeof d !== "string") throw new StyleError("<path> needs d.");
-        return [{ verbs: parsePath(d), fill: typeof fill === "string" ? parseColor(fill) : style.text.color, rule: rule === "evenodd" ? "evenodd" : "nonzero" }];
+        return [pathOf(k.props, style.text)];
       });
       return [{ kind: "box", box: { ...shell, content: { kind: "svg", view: parseViewBox(view), paths } } }];
     }
@@ -206,6 +216,7 @@ class Evaluator {
   /** The frame a <video> shows now: playback starts at `start` (scene frames) and runs through
    *  the file from `in` to `out` at `speed`, optionally reversed, looped or frozen. */
   private videoPicture(props: PropRecord): Picture {
+    if (this.sampling) throw new EvalError("<video> can't go inside <MotionBlur>: footage has its own blur. Put it beside the MotionBlur.");
     const src = props["src"];
     if (!isVideoAsset(src)) throw new EvalError("<video> needs src={a video asset}.");
     const num = (key: string, fallback: number) => {
@@ -293,6 +304,7 @@ class Evaluator {
   }
 
   private pointerNode(p: PointerNode): ReadonlyArray<Item> {
+    if (this.sampling) throw new EvalError("<Pointer> can't go inside <MotionBlur>: it belongs to the scene.");
     const steps = nodesOf(p.steps);
     const moves = steps.flatMap((s) => (s.kind === "move" ? [s] : []));
     const clicks = steps.flatMap((s) => (s.kind === "click" ? [s] : []));
@@ -369,10 +381,52 @@ class Evaluator {
   private fill(f: Extract<Node, { kind: "fill" }>, ctx: Ctx): ReadonlyArray<Item> {
     const from = f.from === null ? -Infinity : frameOf(f.from);
     if (this.frame < from) return [];
-    this.noteKey(f.morph);
+    const morph = this.sampling ? null : f.morph;
+    this.noteKey(morph);
     const pose = composePose(ctx.pose, enterPose(enterSpec(f.enter), this.frame - from, this.env.fps));
     const style = computeStyle({ position: "absolute", inset: 0, background: f.color }, ctx.text, "div");
-    return [{ kind: "box", box: { tag: "fill", id: null, morph: f.morph, hovered: null, pressed: null, pose, screen: true, grow: 1, style, content: { kind: "boxes", children: [] } } }];
+    return [{ kind: "box", box: { tag: "fill", id: null, morph, hovered: null, pressed: null, pose, screen: true, grow: 1, style, content: { kind: "boxes", children: [] } } }];
+  }
+
+  private mask(m: MaskNode, ctx: Ctx): ReadonlyArray<Item> {
+    const style = computeStyle({ position: "absolute", inset: 0, ...m.style }, ctx.text, "div");
+    const inner: Ctx = { text: style.text, pose: rest, grow: 1 };
+    const part = (content: ReadonlyArray<Child>, tag: string): Box => ({
+      tag, id: null, morph: null, hovered: null, pressed: null, pose: rest, screen: false, grow: 1,
+      style: computeStyle({ position: "absolute", inset: 0, display: "stack" }, style.text, "div"),
+      content: { kind: "boxes", children: this.asBoxes(this.children(content, inner), style.text) },
+    });
+    const box: Box = {
+      tag: "mask", id: null, morph: null, hovered: null, pressed: null, pose: ctx.pose, screen: false, grow: ctx.grow, style,
+      content: { kind: "boxes", children: [part(m.children, "mask-content"), part([m.by], "mask-shape")] },
+      group: { kind: "mask", invert: m.invert },
+    };
+    return [{ kind: "box", box }];
+  }
+
+  /** The same content at several moments around this frame, centered on it. Each sample has its own
+   *  evaluator at its own time. Only the middle one's sounds count: the rest are the same sounds. */
+  private motionBlur(n: MotionBlurNode, ctx: Ctx): ReadonlyArray<Item> {
+    if (!(n.shutter >= 0 && n.shutter <= 720)) throw new EvalError(`<MotionBlur> shutter: expected 0 to 720 degrees, got ${n.shutter}.`);
+    if (!Number.isInteger(n.samples) || n.samples < 2 || n.samples > 64) throw new EvalError(`<MotionBlur> samples: expected a whole number from 2 to 64, got ${n.samples}.`);
+    const style = computeStyle({ position: "absolute", inset: 0, ...n.style }, ctx.text, "div");
+    const inner: Ctx = { text: style.text, pose: rest, grow: 1 };
+    const open = n.shutter / 360;
+    const children = Array.from({ length: n.samples }, (_, i): Box => {
+      const at = this.frame + (i / (n.samples - 1) - 0.5) * open;
+      const ev = new Evaluator(at, this.env, i === n.samples >> 1 ? this : null);
+      const items = withTime(timeAt(at, this.env.fps), () => ev.children([node({ kind: "component", name: "MotionBlur", render: n.render })], inner));
+      return {
+        tag: "motion-sample", id: null, morph: null, hovered: null, pressed: null, pose: rest, screen: false, grow: 1,
+        style: computeStyle({ position: "absolute", inset: 0, display: "stack" }, style.text, "div"),
+        content: { kind: "boxes", children: ev.asBoxes(items, style.text) },
+      };
+    });
+    const box: Box = {
+      tag: "motion-blur", id: null, morph: null, hovered: null, pressed: null, pose: ctx.pose, screen: false, grow: ctx.grow, style,
+      content: { kind: "boxes", children }, group: { kind: "samples" },
+    };
+    return [{ kind: "box", box }];
   }
 
   private center(styleRecord: Readonly<Record<string, unknown>> | null, children: ReadonlyArray<Child>, ctx: Ctx): ReadonlyArray<Item> {
@@ -392,6 +446,56 @@ class Evaluator {
 }
 
 const rootTextFallback: TextStyle = rootText;
+
+const point = (v: unknown): readonly [number, number] | null =>
+  Array.isArray(v) && v.length === 2 && typeof v[0] === "number" && Number.isFinite(v[0]) && typeof v[1] === "number" && Number.isFinite(v[1]) ? [v[0], v[1]] : null;
+
+function cornersOf(v: unknown, style: Computed, tag: string): Quad | undefined {
+  if (v === undefined) return undefined;
+  const list: ReadonlyArray<unknown> = Array.isArray(v) ? v : [];
+  const [a, b, c, d] = list.map(point);
+  if (list.length !== 4 || !a || !b || !c || !d) throw new StyleError(`<${tag}> corners: expected four [x, y] points, top left, top right, bottom right, bottom left; got ${JSON.stringify(v)}.`);
+  if (style.transform.turn !== 0 || style.transform.tilt !== 0) throw new StyleError(`<${tag}> has corners and turn or tilt: corners already say where it lands, so remove turn and tilt.`);
+  return [a, b, c, d];
+}
+
+const CAPS: ReadonlyArray<StrokeCap> = ["butt", "round", "square"];
+const JOINS: ReadonlyArray<StrokeJoin> = ["miter", "round", "bevel"];
+
+function oneOf<T extends string>(v: unknown, options: ReadonlyArray<T>, fallback: T, what: string): T {
+  if (v === undefined) return fallback;
+  const found = options.find((o) => o === v);
+  if (found === undefined) throw new StyleError(`<path> ${what}: expected one of ${options.join(", ")}, got ${JSON.stringify(v)}.`);
+  return found;
+}
+
+function trimOf(v: unknown): readonly [number, number] {
+  if (v === undefined) return [0, 1];
+  if (typeof v === "number" && Number.isFinite(v)) return [0, v];
+  if (Array.isArray(v) && v.length === 2 && typeof v[0] === "number" && Number.isFinite(v[0]) && typeof v[1] === "number" && Number.isFinite(v[1])) return [v[0], v[1]];
+  throw new StyleError(`<path> trim: expected a fraction or [from, to], got ${JSON.stringify(v)}.`);
+}
+
+/** One `<path>`, its props read once. Paths aren't styled elements, so this is their boundary. */
+function pathOf(props: PropRecord, text: TextStyle): SvgPath {
+  const d = props["d"], fill = props["fill"], rule = props["fillRule"], stroke = props["stroke"], width = props["strokeWidth"];
+  if (typeof d !== "string") throw new StyleError("<path> needs d.");
+  if (stroke !== undefined && typeof stroke !== "string") throw new StyleError("<path> stroke: expected a color.");
+  if (width !== undefined && (typeof width !== "number" || !Number.isFinite(width) || width < 0)) throw new StyleError(`<path> strokeWidth: expected a number of at least 0, got ${JSON.stringify(width)}.`);
+  if (props["trim"] !== undefined && stroke === undefined) throw new StyleError("<path> trim needs a stroke: it says how much of the outline to draw.");
+  return {
+    verbs: parsePath(d),
+    fill: fill === "none" ? null : typeof fill === "string" ? parseColor(fill) : stroke === undefined ? text.color : null,
+    rule: rule === "evenodd" ? "evenodd" : "nonzero",
+    stroke: stroke === undefined ? null : {
+      color: parseColor(stroke),
+      width: width ?? 1,
+      cap: oneOf(props["strokeCap"], CAPS, "butt", "strokeCap"),
+      join: oneOf(props["strokeJoin"], JOINS, "miter", "strokeJoin"),
+      trim: trimOf(props["trim"]),
+    },
+  };
+}
 
 function textOf(n: Node): string {
   switch (n.kind) {

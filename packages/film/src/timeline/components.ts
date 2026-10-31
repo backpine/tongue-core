@@ -1,7 +1,8 @@
 import type { Asset, AudioAsset, ImageAsset, VideoAsset } from "../assets.ts";
 import type { Ease } from "../motion/ease.ts";
+import type { BlendMode } from "../style.ts";
 import type { EnterPreset, ExitPreset } from "../motion/pose.ts";
-import { listOf, node, type Child, type ClipSource, type Direction, type Fit, type Node, type TransitionStyle } from "../markup/node.ts";
+import { listOf, node, type Child, type ClipSource, type Direction, type DissolveNoise, type Fit, type Node, type TransitionStyle } from "../markup/node.ts";
 import type { Scene } from "../scene/scene.ts";
 import type { At } from "../time/at.ts";
 import type { Voiceover } from "../time/voiceover.ts";
@@ -65,6 +66,8 @@ interface Placement {
 
 interface Visual extends Placement {
   readonly opacity?: number;
+  /** How the clip combines with the tracks under it (default "normal"), like grain on "overlay". */
+  readonly blend?: BlendMode;
 }
 
 /** The fields of the other kinds of clip, ruled out so a clip is exactly one kind. */
@@ -152,6 +155,7 @@ export function Clip<P, K>(p: ClipProps<P, K>): Node {
     duration: p.duration ?? null,
     until: p.until ?? null,
     opacity: "opacity" in p ? (p.opacity ?? 1) : 1,
+    blend: "blend" in p ? (p.blend ?? "normal") : "normal",
     source: sourceOf(p),
   });
 }
@@ -169,12 +173,21 @@ export interface MorphProps extends TransitionProps {
   readonly others?: { readonly enter?: EnterPreset; readonly exit?: ExitPreset; readonly stagger?: number };
 }
 
+export interface DissolveProps extends TransitionProps {
+  /** The pattern it eats through: "cloud" (default), soft and billowing, or "ridged", veined like a burn. */
+  readonly noise?: DissolveNoise;
+  /** The size of the pattern's features, in pixels (default 220). */
+  readonly size?: number;
+  /** A color for the moving edge, like an ember's. Default: no edge. */
+  readonly edge?: string;
+}
+
 export interface SlideProps extends TransitionProps {
   /** Which way the incoming clip moves in (default "left"). */
   readonly direction?: Direction;
 }
 
-function transition(style: TransitionStyle, p: TransitionProps, extra: { readonly others?: MorphProps["others"]; readonly direction?: Direction }): Node {
+function transition(style: TransitionStyle, p: TransitionProps, extra: { readonly others?: MorphProps["others"]; readonly direction?: Direction | undefined; readonly dissolve?: DissolveProps }): Node {
   return node({
     kind: "transition",
     style,
@@ -182,6 +195,7 @@ function transition(style: TransitionStyle, p: TransitionProps, extra: { readonl
     ease: p.ease ?? (style === "morph" ? "glide" : "swift"),
     others: { enter: extra.others?.enter ?? "fade", exit: extra.others?.exit ?? "fade", stagger: extra.others?.stagger ?? 0 },
     direction: extra.direction ?? "left",
+    dissolve: { noise: extra.dissolve?.noise ?? "cloud", size: extra.dissolve?.size ?? 220, edge: extra.dissolve?.edge ?? null },
   });
 }
 
@@ -196,4 +210,6 @@ export const Transition = {
   Wipe: (p: SlideProps): Node => transition("wipe", p, { direction: p.direction }),
   /** The incoming clip pushes the outgoing one out of the frame. */
   Push: (p: SlideProps): Node => transition("push", p, { direction: p.direction }),
+  /** The incoming clip appears through a pattern of noise that eats away the outgoing one. */
+  Dissolve: (p: DissolveProps): Node => transition("dissolve", p, { dissolve: p }),
 };

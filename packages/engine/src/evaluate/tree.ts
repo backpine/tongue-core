@@ -1,6 +1,7 @@
 import type { FullPose, ImageAsset, VideoAsset } from "@tongue-core/film/model";
 import type { PathVerb } from "../text/font-types.ts";
 import type { Color, Computed, Override, TextStyle } from "../style/computed.ts";
+import type { StrokeCap, StrokeJoin } from "../paint/stroke.ts";
 
 // A scene evaluated at one frame: components have run, Show/Typing/Say have resolved their
 // state for this frame, and every element has a computed style. Layout reads this tree.
@@ -29,10 +30,20 @@ export interface SayState {
   readonly words: ReadonlyArray<FullPose>;
 }
 
+export interface SvgStroke {
+  readonly color: Color;
+  readonly width: number;
+  readonly cap: StrokeCap;
+  readonly join: StrokeJoin;
+  /** The stretch of the outline to draw, as fractions of its length. */
+  readonly trim: readonly [number, number];
+}
+
 export interface SvgPath {
   readonly verbs: ReadonlyArray<PathVerb>;
-  readonly fill: Color;
+  readonly fill: Color | null;
   readonly rule: "nonzero" | "evenodd";
+  readonly stroke: SvgStroke | null;
 }
 
 /** What an image box shows: a photo, or one frame of a video. */
@@ -68,4 +79,15 @@ export interface Box {
   /** Fraction of its laid-out height the box takes (Show `expand`); below 1 it clips. */
   readonly grow: number;
   readonly content: Content;
+  /** Drawn onto this four-sided shape, in its parent's coordinates. */
+  readonly corners?: Quad;
+  /** Paints its children as a group instead of one after another. */
+  readonly group?: BoxGroup;
 }
+
+export type Quad = readonly [readonly [number, number], readonly [number, number], readonly [number, number], readonly [number, number]];
+
+export type BoxGroup =
+  | { readonly kind: "mask"; readonly invert: boolean }
+  /** Motion blur: its children are the same content at different moments, averaged. */
+  | { readonly kind: "samples" };

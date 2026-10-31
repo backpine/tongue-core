@@ -4,8 +4,9 @@
 //   gen/raster.wasm.bin  the raster's WebAssembly, byte for byte the engine's embedded copy
 //   library/             the asset library: the demo's imported fonts, photos and video facts and
 //                        posters (apps/demo/.tongue/assets, written by `tongue info`), plus index.json
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+// Usage: bun scripts/build.ts [--also <project>]...   a project's imported assets join the library
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { rasterWasmBase64 } from "../../../packages/engine/src/raster/wasm-bytes.ts";
 
 const root = join(import.meta.dir, "..");
@@ -57,13 +58,34 @@ const demo = join(root, "../demo");
 const imported = join(demo, ".tongue/assets");
 if (!existsSync(join(imported, "manifest.json"))) throw new Error(`No imported assets at ${imported}: run \`bun packages/cli/src/bin.ts info apps/demo/src/film.tsx\` from the repo root first.`);
 const isRecord = (v: unknown): v is Readonly<Record<string, unknown>> => typeof v === "object" && v !== null && !Array.isArray(v);
-const manifest: unknown = JSON.parse(readFileSync(join(imported, "manifest.json"), "utf8"));
-const entries = isRecord(manifest) && isRecord(manifest["assets"]) ? manifest["assets"] : {};
+const also = process.argv.flatMap((arg, i) => (process.argv[i - 1] === "--also" ? [join(resolve(arg), ".tongue/assets")] : []));
+for (const dir of also) if (!existsSync(join(dir, "manifest.json"))) throw new Error(`No imported assets at ${dir}: run \`tongue info\` on that project first.`);
+const sources = [imported, ...also];
+const entries: Record<string, unknown> = {};
+for (const dir of sources) {
+  const manifest: unknown = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
+  if (isRecord(manifest) && isRecord(manifest["assets"])) Object.assign(entries, manifest["assets"]);
+}
 const durationOf = (key: string): number | null => {
   const entry = entries[key];
   const duration = isRecord(entry) ? entry["duration"] : undefined;
   return typeof duration === "number" ? duration : null;
 };
+/** The names a kind's folder holds across the sources, sorted, with the folder each came from. A
+ *  film finds an asset by name alone, so one name can't stand for two different files. */
+function filesOf(kind: string): ReadonlyArray<readonly [string, string]> {
+  const found = new Map<string, string>();
+  for (const dir of sources) {
+    for (const file of existsSync(join(dir, kind)) ? readdirSync(join(dir, kind)) : []) {
+      const first = found.get(file);
+      if (first === undefined) found.set(file, dir);
+      else if (!statSync(join(dir, kind, file)).isDirectory() && !readFileSync(join(first, kind, file)).equals(readFileSync(join(dir, kind, file)))) {
+        throw new Error(`${dir} and ${first} have different files called ${kind}/${file}: name one of them differently (\`font(file, { name })\`, \`image(file, { name })\`).`);
+      }
+    }
+  }
+  return [...found].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+}
 
 interface Index {
   readonly fonts: Array<{ readonly name: string; readonly use: string }>;
@@ -75,25 +97,25 @@ const index: Index = { fonts: [], images: [], video: [], audio: [] };
 rmSync(library, { recursive: true, force: true });
 for (const kind of ["fonts", "images"]) {
   mkdirSync(join(library, kind), { recursive: true });
-  for (const file of readdirSync(join(imported, kind)).sort()) {
-    copyFileSync(join(imported, kind, file), join(library, kind, file));
+  for (const [file, from] of filesOf(kind)) {
+    copyFileSync(join(from, kind, file), join(library, kind, file));
     const name = file.replace(/\.[^.]+$/, "");
     if (kind === "fonts") index.fonts.push({ name, use: `font("${name}")` });
     else {
-      const bytes = readFileSync(join(imported, kind, file));
+      const bytes = readFileSync(join(from, kind, file));
       index.images.push({ name, use: `image("${name}")`, width: bytes.readUInt32BE(4), height: bytes.readUInt32BE(8) });
     }
   }
 }
-for (const name of existsSync(join(imported, "video")) ? readdirSync(join(imported, "video")).sort() : []) {
+for (const [name, from] of filesOf("video")) {
   mkdirSync(join(library, "video", name), { recursive: true });
-  for (const file of ["info.json", "poster.qoi"]) copyFileSync(join(imported, "video", name, file), join(library, "video", name, file));
-  const info: unknown = JSON.parse(readFileSync(join(imported, "video", name, "info.json"), "utf8"));
+  for (const file of ["info.json", "poster.qoi"]) copyFileSync(join(from, "video", name, file), join(library, "video", name, file));
+  const info: unknown = JSON.parse(readFileSync(join(from, "video", name, "info.json"), "utf8"));
   const size = (key: string) => (isRecord(info) && typeof info[key] === "number" ? info[key] : 0);
   index.video.push({ name, use: `video("${name}")`, width: size("width"), height: size("height"), duration: durationOf(`video:${name}`), note: "shows its poster: a Worker can't decode video" });
 }
 // Audio files stay out (frames have no sound); their lengths let timelines plan.
-for (const file of existsSync(join(imported, "audio")) ? readdirSync(join(imported, "audio")).sort() : []) {
+for (const [file] of filesOf("audio")) {
   const name = file.replace(/\.[^.]+$/, "");
   index.audio.push({ name, use: `audio("${name}")`, duration: durationOf(`audio:${name}`), note: "silent here; plans its clips" });
 }

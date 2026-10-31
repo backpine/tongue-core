@@ -69,7 +69,7 @@ What film.json ([docs/film-json.md](../../docs/film-json.md)) is made from lives
 | Path | Holds |
 |---|---|
 | `timeline/` | `Film`, `Track`, `Clip`, `Transition`; planning (`planFilm`), the plan's types, what plays at a frame, text and JSON summaries |
-| `scene/` | `scene()` and the primitives scenes are made of: `Stage`, `Show`, `Camera`/`Shot`, `Pointer`, `Typing`, `Say`, `Fill`, `Center` |
+| `scene/` | `scene()` and the primitives scenes are made of: `Stage`, `Show`, `Camera`/`Shot`, `Pointer`, `Typing`, `Say`, `Fill`, `Center`, `Mask`, `MotionBlur` |
 | `schema/` | `t`: schemas for props and kits that check, report paths, and narrow without casts |
 | `time/` | moments and cues, `now()`, `voiceover()` and its segments |
 | `motion/` | eases, springs, enter/exit poses, deterministic math (`math`) |

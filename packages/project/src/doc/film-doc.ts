@@ -65,7 +65,13 @@ export const SceneDoc = Schema.Struct({
 });
 export type SceneDoc = typeof SceneDoc.Type;
 
-const FontDoc = Schema.Struct({ kind: Schema.Literal("font"), name: Name, source: Schema.String });
+const FontDoc = Schema.Struct({
+  kind: Schema.Literal("font"),
+  name: Name,
+  source: Schema.String,
+  /** The name of the font asset `fontStyle: "italic"` uses. */
+  italic: Schema.optionalKey(Name),
+});
 const ImageDoc = Schema.Struct({ kind: Schema.Literal("image"), name: Name, source: Schema.String, maxSize: Pixels });
 const VideoDoc = Schema.Struct({ kind: Schema.Literal("video"), name: Name, source: Schema.String, maxSize: Pixels });
 const AudioDoc = Schema.Struct({ kind: Schema.Literal("audio"), name: Name, source: Schema.String });
@@ -74,6 +80,9 @@ export const AssetDoc = Schema.Union([FontDoc, ImageDoc, VideoDoc, AudioDoc]);
 export type AssetDoc = typeof AssetDoc.Type;
 
 // ---------------------------------------------------------------- clips
+
+/** How a clip combines with the tracks under it; left out when it is "normal". */
+const Blend = Schema.Literals(["multiply", "screen", "overlay", "soft-light", "color-dodge", "normal"]);
 
 const placement = {
   id: Id,
@@ -91,6 +100,7 @@ export const SceneClipDoc = Schema.Struct({
   /** Written by the scene's props schema (see `scenes[].props`). */
   props: Schema.Json,
   opacity: Unit,
+  blend: Schema.optionalKey(Blend),
 });
 export type SceneClipDoc = typeof SceneClipDoc.Type;
 
@@ -105,10 +115,11 @@ export const VideoClipDoc = Schema.Struct({
   freeze: Schema.Boolean,
   fit: Fit,
   opacity: Unit,
+  blend: Schema.optionalKey(Blend),
 });
 export type VideoClipDoc = typeof VideoClipDoc.Type;
 
-export const ImageClipDoc = Schema.Struct({ kind: Schema.Literal("image"), ...placement, asset: Name, fit: Fit, opacity: Unit });
+export const ImageClipDoc = Schema.Struct({ kind: Schema.Literal("image"), ...placement, asset: Name, fit: Fit, opacity: Unit, blend: Schema.optionalKey(Blend) });
 export type ImageClipDoc = typeof ImageClipDoc.Type;
 
 export const AudioClipDoc = Schema.Struct({
@@ -167,6 +178,15 @@ const joining = {
 };
 
 export const FadeDoc = Schema.Struct({ style: Schema.Literal("fade"), ...joining });
+export const DissolveDoc = Schema.Struct({
+  style: Schema.Literal("dissolve"),
+  ...joining,
+  noise: Schema.Literals(["cloud", "ridged"]),
+  /** Pixels. */
+  size: Length,
+  /** The moving edge's color, when it has one. */
+  edge: Schema.NullOr(Schema.String),
+});
 export const SlideDoc = Schema.Struct({ style: Schema.Literals(["wipe", "push"]), ...joining, direction: Direction });
 export const MorphDoc = Schema.Struct({
   style: Schema.Literal("morph"),
@@ -176,7 +196,7 @@ export const MorphDoc = Schema.Struct({
   /** Morph keys both scenes declare (null when either declares none). */
   sharedKeys: Schema.NullOr(Schema.Array(Schema.String)),
 });
-export const TransitionDoc = Schema.Union([FadeDoc, SlideDoc, MorphDoc]);
+export const TransitionDoc = Schema.Union([FadeDoc, SlideDoc, MorphDoc, DissolveDoc]);
 export type TransitionDoc = typeof TransitionDoc.Type;
 export type MorphDoc = typeof MorphDoc.Type;
 

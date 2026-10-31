@@ -13,10 +13,15 @@ import { USAGE } from "./usage.ts";
 // through the Library entrypoint below.
 
 /** Dynamic Worker isolates are cached by this plus the film's hash: bump it when the engine changes. */
-const ENGINE_VERSION = "tongue-0.1.0+2";
+const ENGINE_VERSION = "tongue-0.1.0+8";
 const MAX_FRAMES = 24;
 /** Isolates a multi-frame request spreads over (each is single-threaded). */
 const SHARDS = 4;
+/** Fresh isolates a frame gets when its own dies. An isolate's memory only grows to its high-water
+ *  mark, so a long-lived one can run out on a frame that fits easily in a new one. */
+const RETRIES = 2;
+/** How long one try may take. An isolate killed mid-request can leave it waiting forever. */
+const TRY_MS = 45_000;
 
 /** Paths a film's Worker may read: the index, fonts, images and video facts and posters. */
 const LIBRARY_PATH = /^(index\.json|fonts\/[a-z0-9-]+\.ttf|images\/[a-z0-9-]+\.qoi|video\/[a-z0-9-]+\/(info\.json|poster\.qoi))$/;
@@ -36,6 +41,12 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body, 
 const fail = (status: number, phase: string, message: string, extra: Record<string, unknown> = {}) => json({ error: { phase, message, ...extra } }, status);
 
 class RequestError extends Error {}
+
+/** One try at a frame: its answer, and whether a fresh isolate might do better. */
+interface Try {
+  readonly res: Response;
+  readonly again: boolean;
+}
 
 /** What to draw: a film's source files and its entry, or a built project's files. */
 type FilmSource =
@@ -163,33 +174,59 @@ export default {
     if (req.at.length > MAX_FRAMES) return fail(400, "request", `At most ${MAX_FRAMES} frames per request.`);
     const id = `${ENGINE_VERSION}:${req.film.kind}:${film.key}`;
     const code = workerCode(film.modules, ctx.exports.Library({}));
-    const worker = (shard: number) => env.LOADER.get(`${id}#${shard}`, async () => code).getEntrypoint();
-    const call = async (shard: number, path: string): Promise<Response> => {
+    const worker = (isolate: string) => env.LOADER.get(`${id}#${isolate}`, async () => code).getEntrypoint();
+    /** One try on one isolate. `again` says a fresh isolate might do better. */
+    const once = async (isolate: string, path: string): Promise<Try> => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const gaveUp = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`no answer in ${TRY_MS / 1000} s`)), TRY_MS);
+      });
       try {
-        return await worker(shard).fetch(new Request(`https://film${path}`));
+        const res = await Promise.race([worker(isolate).fetch(new Request(`https://film${path}`)), gaveUp]);
+        // The whole answer, here: an isolate killed while streaming it could no longer be retried.
+        const body = await Promise.race([res.arrayBuffer(), gaveUp]);
+        return { res: new Response(body, res), again: res.status === 503 };
       } catch (e) {
-        return fail(500, "worker", e instanceof Error ? e.message : String(e));
+        return { res: fail(500, "worker", e instanceof Error ? e.message : String(e)), again: true };
+      } finally {
+        if (timer !== undefined) clearTimeout(timer);
       }
+    };
+    /** Fresh isolates, one at a time: a request may only run a few Dynamic Workers at once. */
+    const retried = async (first: Try, path: string): Promise<Response> => {
+      let last = first, tries = 1;
+      while (last.again && tries <= RETRIES) {
+        last = await once(crypto.randomUUID(), path);
+        tries++;
+      }
+      const headers = new Headers(last.res.headers);
+      headers.set("x-tongue-tries", String(tries));
+      return new Response(last.res.body, { status: last.res.status, headers });
     };
     const headers = { "x-tongue-film": id };
 
     if (route === "info") {
-      const res = await call(0, "/info");
+      const res = await retried(await once("0", "/info"), "/info");
       return new Response(res.body, { status: res.status, headers: { ...Object.fromEntries(res.headers), ...headers, "x-tongue-ms": String(Date.now() - started) } });
     }
     const frameUrl = (at: string) => `/frame?at=${encodeURIComponent(at)}&scale=${req.scale}`;
     if (req.at.length === 1) {
-      const res = await call(0, frameUrl(req.at[0] ?? "0"));
+      const path = frameUrl(req.at[0] ?? "0");
+      const res = await retried(await once("0", path), path);
       return new Response(res.body, { status: res.status, headers: { ...Object.fromEntries(res.headers), ...headers, "x-tongue-ms": String(Date.now() - started) } });
     }
     // Several frames: spread over a few isolates, returned together as JSON with base64 PNGs.
+    const firsts = await Promise.all(req.at.map((at, i) => once(String(i % SHARDS), frameUrl(at))));
+    const answers: Array<Response> = [];
+    for (const [i, first] of firsts.entries()) answers.push(await retried(first, frameUrl(req.at[i] ?? "0")));
     const results = await Promise.all(req.at.map(async (at, i) => {
-      const res = await call(i % SHARDS, frameUrl(at));
+      const res = answers[i];
+      if (!res) return { at, error: "no answer" };
       if (!res.ok || res.headers.get("content-type") !== "image/png") return { at, error: await res.json().catch(() => res.statusText) };
       const bytes = new Uint8Array(await res.arrayBuffer());
       let binary = "";
       for (let k = 0; k < bytes.length; k += 0x8000) binary += String.fromCharCode(...bytes.subarray(k, k + 0x8000));
-      return { at, frame: Number(res.headers.get("x-tongue-frame")), size: res.headers.get("x-tongue-size"), png: btoa(binary) };
+      return { at, frame: Number(res.headers.get("x-tongue-frame")), size: res.headers.get("x-tongue-size"), rasterMb: Number(res.headers.get("x-tongue-raster-mb")), tries: Number(res.headers.get("x-tongue-tries")), png: btoa(binary) };
     }));
     return json({ film: id, ms: Date.now() - started, frames: results }, results.every((r) => "png" in r) ? 200 : 207);
   },

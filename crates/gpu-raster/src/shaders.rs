@@ -83,6 +83,7 @@ pub fn draw_fs() -> String {
 layout(std430, binding = 1) readonly buffer Segs { vec4 S[]; };
 uniform highp usampler2D uImage;
 uniform highp sampler2D uLayer;
+uniform highp sampler2D uBackdrop;
 uniform vec2 uOrigin;
 flat in ivec4 vInfo;
 out vec4 outColor;
@@ -153,11 +154,58 @@ vec4 ramp(int p, int n, float t) {
   return P[p + 7 + n - 1];
 }
 
-/// Paint record: (kind, stops, lut, _), geometry, extra, 4 vec4 of stop offsets, the colors.
+/// The same noise as crates/raster/src/paint.rs, on integers and highp floats.
+float noiseHash(int ix, int iy) {
+  uint h = uint(ix) * 0x27D4EB2Du ^ uint(iy) * 0x165667B1u;
+  h ^= h >> 15;
+  h *= 0x2C1B3C6Du;
+  h ^= h >> 12;
+  h *= 0x297A2D39u;
+  h ^= h >> 15;
+  return float(h & 0x00FFFFFFu) / 16777215.0;
+}
+
+float noiseValue(vec2 q) {
+  vec2 f = floor(q);
+  ivec2 i = ivec2(f);
+  vec2 t = q - f;
+  vec2 u = t * t * (3.0 - 2.0 * t);
+  float top = mix(noiseHash(i.x, i.y), noiseHash(i.x + 1, i.y), u.x);
+  float bot = mix(noiseHash(i.x, i.y + 1), noiseHash(i.x + 1, i.y + 1), u.x);
+  return mix(top, bot, u.y);
+}
+
+float noiseAt(vec2 q, bool ridged) {
+  float sum = 0.0;
+  float amp = 0.5;
+  for (int i = 0; i < 5; i++) {
+    float v = noiseValue(q);
+    if (ridged) v = 1.0 - abs(2.0 * v - 1.0);
+    sum += v * amp;
+    amp *= 0.5;
+    q = q * 2.02 + vec2(17.3, 9.1);
+  }
+  return clamp((sum - (ridged ? 0.62 : 0.484)) * 2.4 + 0.5, 0.0, 1.0);
+}
+
+/// Paint record: (kind, stops, lut, _), geometry, extra, 4 vec4 of stop offsets, the colors. For
+/// noise: (3, ridged, band, _), (1/size, threshold, soft, _), the color.
 vec4 paintAt(int p, vec2 lp) {
   vec4 h = P[p];
   int kind = int(h.x);
   if (kind == 0) return P[p + 1];
+  if (kind == 3) {
+    vec4 n = P[p + 1];
+    float v = noiseAt(lp * n.x, h.y > 0.5);
+    float k;
+    if (h.z > 0.5) {
+      float d = max(1.0 - abs((v - n.y) / n.z), 0.0);
+      k = d * d;
+    } else {
+      k = 1.0 - smoothstep(n.y - n.z, n.y + n.z, v);
+    }
+    return P[p + 2] * k;
+  }
   vec4 g = P[p + 1];
   float t;
   if (kind == 1) {
@@ -234,11 +282,53 @@ vec4 layerSample(vec2 p, vec4 sr) {
   return mix(top, bot, t.y);
 }
 
-vec4 filterC(vec4 c, float br, float sat) {
-  if (sat == 1.0) return c * vec4(br, br, br, 1.0);
+/// fx: (filtered, contrast, hue cos, hue sin).
+vec4 filterC(vec4 c, float br, float sat, vec4 fx) {
+  float hc = fx.z;
+  float hs = fx.w;
+  if (sat == 1.0 && fx.y == 1.0 && hc == 1.0 && hs == 0.0) return c * vec4(br, br, br, 1.0);
   vec3 rgb = c.rgb * br;
-  float l = 0.2126 * rgb.r + 0.7152 * rgb.g + 0.0722 * rgb.b;
-  return vec4(min(max(l + (rgb - l) * sat, 0.0), c.a), c.a);
+  if (fx.y != 1.0) rgb = (rgb - 0.5 * c.a) * fx.y + 0.5 * c.a;
+  if (sat != 1.0) {
+    float l = 0.2126 * rgb.r + 0.7152 * rgb.g + 0.0722 * rgb.b;
+    rgb = l + (rgb - l) * sat;
+  }
+  if (hc != 1.0 || hs != 0.0) {
+    rgb = vec3(
+      rgb.r * (0.213 + hc * 0.787 - hs * 0.213) + rgb.g * (0.715 - hc * 0.715 - hs * 0.715) + rgb.b * (0.072 - hc * 0.072 + hs * 0.928),
+      rgb.r * (0.213 - hc * 0.213 + hs * 0.143) + rgb.g * (0.715 + hc * 0.285 + hs * 0.140) + rgb.b * (0.072 - hc * 0.072 - hs * 0.283),
+      rgb.r * (0.213 - hc * 0.213 - hs * 0.787) + rgb.g * (0.715 - hc * 0.715 + hs * 0.715) + rgb.b * (0.072 + hc * 0.928 + hs * 0.072));
+  }
+  return vec4(min(max(rgb, 0.0), c.a), c.a);
+}
+
+float screenCh(float a, float b) { return a + b - a * b; }
+
+/// A blend mode's function of one straight-alpha channel (backdrop, source).
+float blendCh(int mode, float cb, float cs) {
+  if (mode == 1) return cb * cs;
+  if (mode == 2) return screenCh(cb, cs);
+  if (mode == 3) return cb <= 0.5 ? cs * (2.0 * cb) : screenCh(cs, 2.0 * cb - 1.0);
+  if (mode == 4) {
+    if (cs <= 0.5) return cb - (1.0 - 2.0 * cs) * cb * (1.0 - cb);
+    float d = cb <= 0.25 ? ((16.0 * cb - 12.0) * cb + 4.0) * cb : sqrt(cb);
+    return cb + (2.0 * cs - 1.0) * (d - cb);
+  }
+  if (cb <= 0.0) return 0.0;
+  if (cs >= 1.0) return 1.0;
+  return min(cb / (1.0 - cs), 1.0);
+}
+
+/// What to write for a blend mode so that premultiplied "over" gives the mode's result. Linear in
+/// the source's coverage, so the coverage can still scale it afterwards.
+vec4 blended(vec4 s, int mode) {
+  vec4 d = texelFetch(uBackdrop, ivec2(gl_FragCoord.xy), 0);
+  float sa = s.a;
+  float da = d.a;
+  vec3 cb = da > 0.0 ? d.rgb / da : vec3(0.0);
+  vec3 cs = sa > 0.0 ? s.rgb / sa : vec3(0.0);
+  vec3 b = vec3(blendCh(mode, cb.r, cs.r), blendCh(mode, cb.g, cs.g), blendCh(mode, cb.b, cs.b));
+  return vec4(s.rgb * (1.0 - da) + sa * da * b, sa);
 }
 
 void main() {
@@ -303,9 +393,15 @@ void main() {
     vec4 sr = P[o + 1];
     vec4 s = h.x == 1.0 ? layerTexel(ivec2(floor(p)), sr) : layerSample(p * h.x, sr);
     if (s.r <= 0.0 && s.g <= 0.0 && s.b <= 0.0 && s.a <= 0.0) discard;
-    if (P[o + 2].x > 0.5) s = filterC(s, h.z, h.w);
+    if (P[o + 2].x > 0.5) s = filterC(s, h.z, h.w, P[o + 2]);
+    if (P[o + 3].x > 0.5) s = blended(s, int(P[o + 3].x));
     cov = h.y;
     color = s;
+  } else if (kind == 7) {
+    // A mask: nothing is discarded, because the parent's pixels are multiplied everywhere.
+    float a = layerTexel(ivec2(floor(p)), P[o]).a;
+    outColor = vec4(P[o + 1].x > 0.5 ? 1.0 - a : a);
+    return;
   } else if (kind == 6) {
     vec4 h = P[o];
     vec4 sr = P[o + 1];
@@ -320,7 +416,8 @@ void main() {
     if (u.x < b.x || u.x > b.z || u.y < b.y || u.y > b.w) discard;
     vec4 s = layerSample(q, sr);
     if (s.r <= 0.0 && s.g <= 0.0 && s.b <= 0.0 && s.a <= 0.0) discard;
-    if (P[o + 6].x > 0.5) s = filterC(s, h.z, h.w);
+    if (P[o + 6].x > 0.5) s = filterC(s, h.z, h.w, P[o + 6]);
+    if (P[o + 7].x > 0.5) s = blended(s, int(P[o + 7].x));
     cov = h.y;
     color = s;
   }

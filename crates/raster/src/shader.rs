@@ -42,6 +42,8 @@ enum Kind {
     Solid([f32; 4]),
     Linear { ta: f32, tb: f32, tc: f32 },
     Radial { ua: f32, ub: f32, uc: f32, va: f32, vb: f32, vc: f32 },
+    /// Noise isn't affine in surface coordinates: each pixel maps back to local space on its own.
+    Noise { inv: Affine, paint: Paint },
 }
 
 impl PaintShader {
@@ -50,6 +52,7 @@ impl PaintShader {
         let i = inv;
         let (kind, stops) = match paint {
             Paint::Solid(c) => (Kind::Solid(*c), None),
+            Paint::Noise { .. } => (Kind::Noise { inv: *inv, paint: paint.clone() }, None),
             Paint::Linear { x0, y0, dx, dy, inv_len2, stops } => {
                 let k = *inv_len2;
                 (
@@ -89,6 +92,7 @@ impl Shader for PaintShader {
     fn row(&mut self, _y: i32, fy: f32) {
         match self.kind {
             Kind::Solid(_) => {}
+            Kind::Noise { .. } => self.v0 = fy,
             Kind::Linear { tb, tc, .. } => self.u0 = tb * fy + tc,
             Kind::Radial { ub, uc, vb, vc, .. } => {
                 self.u0 = ub * fy + uc;
@@ -101,6 +105,10 @@ impl Shader for PaintShader {
     fn color(&self, _x: i32, fx: f32) -> F4 {
         match self.kind {
             Kind::Solid(c) => F4::new(c),
+            Kind::Noise { ref inv, ref paint } => {
+                let (lx, ly) = inv.apply(fx, self.v0);
+                F4::new(paint.at(lx, ly))
+            }
             Kind::Linear { ta, .. } => self.lookup(ta * fx + self.u0),
             Kind::Radial { ua, va, .. } => {
                 let u = ua * fx + self.u0;
@@ -118,7 +126,7 @@ impl Shader for PaintShader {
         use core::arch::x86_64::*;
         let n = row.len() / 4;
         let quads = n / 4;
-        if matches!(self.kind, Kind::Solid(_)) || quads == 0 {
+        if matches!(self.kind, Kind::Solid(_) | Kind::Noise { .. }) || quads == 0 {
             for (i, p) in row.chunks_exact_mut(4).enumerate() {
                 let x = x0 + i as i32;
                 crate::simd::blend(p, self.color(x, x as f32 + 0.5), 1.0);
@@ -137,7 +145,7 @@ impl Shader for PaintShader {
                         let v = _mm_add_ps(_mm_mul_ps(_mm_set1_ps(va), fx), _mm_set1_ps(self.v0));
                         _mm_sqrt_ps(_mm_add_ps(_mm_mul_ps(u, u), _mm_mul_ps(v, v)))
                     }
-                    Kind::Solid(_) => _mm_setzero_ps(),
+                    Kind::Solid(_) | Kind::Noise { .. } => _mm_setzero_ps(),
                 };
                 // `if t > 0 { t.min(1) } else { 0 }`: max(t, 0) takes 0 for NaN too, as the branch does.
                 let t = _mm_min_ps(_mm_max_ps(t, _mm_setzero_ps()), _mm_set1_ps(1.0));

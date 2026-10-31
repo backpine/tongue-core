@@ -41,7 +41,12 @@ type PairRule = (left: number, right: number, scalars: Float64Array | null) => n
 const empty: RawGlyph = { kind: "empty" };
 const maxDepth = 8;
 
+/** Each parsed file's own number. Two files of one family (an upright and an italic) share a name
+ *  and axis values, so that can't tell their instances apart: their glyph ids mean different shapes. */
+let filesParsed = 0;
+
 export function parseFont(bytes: Uint8Array): TrueTypeFont {
+  const file = ++filesParsed;
   const records = readTables(bytes);
   const table = (tag: string): Bin | null => {
     const r = records.get(tag);
@@ -109,7 +114,7 @@ export function parseFont(bytes: Uint8Array): TrueTypeFont {
   const instance = (settings: Readonly<Record<string, number>>): FontInstance => {
     const values = axes.map((axis) => clamp(settings[axis.tag] ?? axis.defaultValue, axis.min, axis.max));
     const parts = axes.map((axis, i) => `${axis.tag}=${formatValue(values[i] ?? axis.defaultValue)}`).sort();
-    const key = parts.length > 0 ? `${familyName} ${parts.join(" ")}` : familyName;
+    const key = parts.length > 0 ? `${file}:${familyName} ${parts.join(" ")}` : `${file}:${familyName}`;
     const cached = instances.get(key);
     if (cached) return cached;
     const coords = normalize(axes, avar, values);

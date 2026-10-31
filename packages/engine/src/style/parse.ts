@@ -120,10 +120,9 @@ export function parseShadows(input: string): ReadonlyArray<Shadow> {
   if (cached) return cached;
   const list = input.trim() === "none" ? [] : splitTop(input).map((one) => {
     const tokens = splitTop(one, " ");
-    if (tokens.includes("inset")) throw new StyleError("Inset shadows are not supported.");
     const colorToken = tokens.find((t) => isColor(t));
-    const lengths = tokens.filter((t) => t !== colorToken).map(parseLength);
-    return { x: lengths[0] ?? 0, y: lengths[1] ?? 0, blur: lengths[2] ?? 0, spread: lengths[3] ?? 0, color: colorToken ? parseColor(colorToken) : { r: 0, g: 0, b: 0, a: 0.3 } };
+    const lengths = tokens.filter((t) => t !== colorToken && t !== "inset").map(parseLength);
+    return { x: lengths[0] ?? 0, y: lengths[1] ?? 0, blur: lengths[2] ?? 0, spread: lengths[3] ?? 0, color: colorToken ? parseColor(colorToken) : { r: 0, g: 0, b: 0, a: 0.3 }, inset: tokens.includes("inset") };
   });
   shadows.set(input, list);
   return list;

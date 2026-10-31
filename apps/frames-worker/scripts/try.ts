@@ -5,12 +5,16 @@
 //   3. broken films → the error an agent would get back
 //   4. a built project (tongue init + tongue build: film.json and its scene bundles) → frames, each
 //      compared byte for byte with `tongue stills` of the same project; a tampered bundle is refused
+//   5. a film using every drawing feature (features-film.tsx) → frames, each compared byte for byte
+//      with the same frame drawn in Bun from the same library files
 // From the repo root, with `bun run dev` running in apps/frames-worker:
 //   bun apps/frames-worker/scripts/try.ts [base url] [token]
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+import { FilmRenderer, loadAssets, Raster } from "@tongue-core/engine";
+import { collectAssets, planFilm } from "@tongue-core/film";
 
 const [base = "http://127.0.0.1:8787", token = "dev-token"] = process.argv.slice(2);
 const repo = join(import.meta.dir, "../../..");
@@ -159,6 +163,7 @@ const cases: ReadonlyArray<readonly [string, string, string]> = [
   ["not a film", `export default <div />;`, "film"],
   ["a transition with nothing after it", tiny(`import { Transition } from "@tongue-core/film"; export default <Film width={100} height={100} fps={30}><Track><Clip duration={10}><div /></Clip><Transition.Fade frames={4} /></Track></Film>;`), "film"],
   ["missing asset", tiny(`import { font } from "@tongue-core/film"; const f = font("comic-sans"); export default <Film width={100} height={100} fps={30}><Track><Clip duration={10}><div style={{ fontFamily: f }}>x</div></Clip></Track></Film>;`), "assets"],
+  ["missing image", tiny(`import { image } from "@tongue-core/film"; const p = image("not-a-photo"); export default <Film width={100} height={100} fps={30}><Track><Clip image={p} duration={10} /></Track></Film>;`), "assets"],
   ["frame outside the film", tiny(`export default <Film width={100} height={100} fps={30}><Track><Clip duration={10}><div /></Clip></Track></Film>;`), "request"],
 ];
 for (const [what, source, phase] of cases) {
@@ -214,6 +219,28 @@ console.log("4. a built project: film.json and its scene bundles (tongue init --
   const refused = await post("/render", JSON.stringify({ build: tampered, at: ["0"] }), true);
   check(refused.res.status === 400 && (await errorOf(refused.res)).startsWith("build:"), `a bundle that isn't the one film.json was built with is refused (${refused.res.status})`);
   rmSync(project, { recursive: true, force: true });
+}
+
+// ---------------------------------------------------------------- 5. every drawing feature
+
+console.log("5. every drawing feature (masks, blends, filters, strokes, depth, corners, motion blur, dissolves, clip blend)");
+{
+  const library = join(import.meta.dir, "../library");
+  const { value, assets } = await collectAssets(() => import("./features-film.tsx"));
+  const plan = planFilm(value.default, { assets });
+  const loaded = await loadAssets(plan.assets, async (path) => new Uint8Array(readFileSync(join(library, path))), { audio: false });
+  const renderer = await FilmRenderer.create(plan, loaded, await Raster.create());
+  const at: ReadonlyArray<string> = ["10", "25", "looks+15", "45", "lines+20", "depth+10", "depth+25", "blur", "blur+15", "blur+28"];
+  const text = readFileSync(join(import.meta.dir, "features-film.tsx"), "utf8");
+  const { res, ms } = await post("/render", JSON.stringify({ files: { "film.tsx": text }, entry: "film.tsx", at, scale: 0.5 }), true);
+  const frames = framesOf(res.ok ? await res.json() : null);
+  check(frames.length === at.length, `${frames.length}/${at.length} frames in ${ms.toFixed(0)} ms${frames.length === at.length ? "" : ` (HTTP ${res.status})`}`);
+  for (const f of frames) {
+    renderer.render(f.frame, { scale: 0.5 });
+    const mine = renderer.png();
+    writeFileSync(join(out, `features-${String(f.frame).padStart(4, "0")}.png`), f.png);
+    check(sha(mine) === sha(f.png), `frame ${f.frame} (${f.at}): worker ${sha(f.png)} vs bun ${sha(mine)}`);
+  }
 }
 
 console.log(failures === 0 ? "\nall good" : `\n${failures} failed`);

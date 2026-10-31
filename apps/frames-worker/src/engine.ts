@@ -6,7 +6,7 @@ export * from "@tongue-core/film";
 export { jsx, jsxs, Fragment } from "@tongue-core/film/jsx-runtime";
 export { allClips } from "@tongue-core/film/model";
 export {
-  FilmRenderer, Raster, loadAssets, parseVideoInfo, PLACEHOLDER_SIZE, qoiSize, videoInfoPath, videoPosterPath,
-  type LoadedAssets, type LoadedVideo, type VideoInfo,
+  FilmRenderer, ImageNotLoaded, importedPath, Raster, loadAssets, parseVideoInfo, PLACEHOLDER_SIZE, qoiSize, videoInfoPath, videoPosterPath,
+  type DrawnFrame, type LoadedImage, type LoadedVideo, type VideoInfo,
 } from "@tongue-core/engine";
 export { filmFromBuild } from "./build-film.ts";

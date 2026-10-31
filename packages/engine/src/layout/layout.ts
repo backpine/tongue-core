@@ -1,4 +1,4 @@
-import type { Dim, GridTrack } from "../style/computed.ts";
+import type { Dim, GridTrack, TextStyle } from "../style/computed.ts";
 import type { FontLibrary, ResolvedFont } from "../text/fonts.ts";
 import { layoutParagraph, minContentWidth, type InlineRun, type Paragraph } from "../text/paragraph.ts";
 import type { Box, Picture } from "../evaluate/tree.ts";
@@ -52,6 +52,8 @@ const hExtra = (b: Box) => b.style.padding[1] + b.style.padding[3] + b.style.bor
 const vExtra = (b: Box) => b.style.padding[0] + b.style.padding[2] + b.style.border[0].width + b.style.border[2].width;
 const clampTo = (v: number, min: number | null, max: number | null) => Math.max(min ?? -Infinity, Math.min(max ?? Infinity, v));
 // A grid with no column template is one flexible column.
+/** Slack for fitting a line: widths from percentages add up to a hair over the room they were cut from. */
+const FITS_WITHIN = 1e-6;
 const oneColumn: ReadonlyArray<GridTrack> = [{ kind: "fr", v: 1 }];
 const inFlow = (b: Box) => b.style.display !== "none" && b.style.position !== "absolute";
 
@@ -77,10 +79,12 @@ class Engine {
     };
   }
 
-  private fontFor(box: Box, weight: number, size: number): ResolvedFont {
-    const font = box.style.text.font;
-    if (!font) throw new LayoutError(`<${box.tag}> has text but no fontFamily (set one on the Stage or an ancestor).`);
-    return this.env.fonts.resolve(font, weight, size);
+  private fontFor(box: Box, style: TextStyle): ResolvedFont {
+    const family = style.font;
+    if (!family) throw new LayoutError(`<${box.tag}> has text but no fontFamily (set one on the Stage or an ancestor).`);
+    const file = style.italic ? family.italic : family;
+    if (!file) throw new LayoutError(`<${box.tag}> is italic, but font "${family.name}" has no italic file: declare it with font("${family.source}", { italic: "…" }).`);
+    return this.env.fonts.resolve(file, style.fontWeight, style.fontSize, style.axes);
   }
 
   private runs(box: Box): ReadonlyArray<InlineRun> {
@@ -88,7 +92,7 @@ class Engine {
     return box.content.runs.map((r) => ({
       text: r.text,
       style: r.style,
-      font: this.fontFor(box, r.style.fontWeight, r.style.fontSize),
+      font: this.fontFor(box, r.style),
       owner: r.owner,
       visible: r.visible,
     }));
@@ -101,7 +105,7 @@ class Engine {
       align: t.textAlign,
       whiteSpace: t.whiteSpace,
       ellipsis: box.style.textOverflow === "ellipsis" && box.style.overflowHidden,
-      strut: box.style.text.font ? { style: t, font: this.fontFor(box, t.fontWeight, t.fontSize) } : null,
+      strut: box.style.text.font ? { style: t, font: this.fontFor(box, t) } : null,
     });
   }
 
@@ -156,7 +160,8 @@ class Engine {
     else {
       const kids = box.content.children.filter(inFlow);
       const outer = (k: Box) => this.minContent(k) + marginOf(k.style.margin[1], 0) + marginOf(k.style.margin[3], 0);
-      if (s.display === "flex" && s.direction === "row") w = kids.reduce((sum, k) => sum + outer(k), 0) + s.columnGap * Math.max(0, kids.length - 1);
+      // A row that wraps can narrow until each item has a line of its own.
+      if (s.display === "flex" && s.direction === "row" && !s.wrap) w = kids.reduce((sum, k) => sum + outer(k), 0) + s.columnGap * Math.max(0, kids.length - 1);
       else if (s.display === "grid") w = this.gridIntrinsic(box, kids, (k) => this.minContent(k));
       else w = kids.reduce((m, k) => Math.max(m, outer(k)), 0);
       w += hExtra(box);
@@ -378,8 +383,11 @@ class Engine {
     const s = box.style;
     const row = s.direction === "row";
     const gap = row ? s.columnGap : s.rowGap;
+    const crossGap = row ? s.rowGap : s.columnGap;
     const mainAvail = row ? innerW : innerH;
     const crossAvail = row ? innerH : innerW;
+    // A column with no height has nothing to wrap against: everything fits.
+    const wraps = s.wrap && mainAvail !== null;
     const alignOf = (k: Box) => (k.style.alignSelf === "auto" ? s.align : k.style.alignSelf);
 
     const items = kids.map((k) => {
@@ -392,7 +400,8 @@ class Engine {
       const maxMain = row ? px(ks.maxWidth, innerW) : px(ks.maxHeight, innerH);
       const crossFor = (): number => {
         if (row) return 0;
-        const stretch = alignOf(k) === "stretch" && ks.width.kind === "auto";
+        // Wrapped columns are as wide as their widest item, so an item can't fill one yet.
+        const stretch = !wraps && alignOf(k) === "stretch" && ks.width.kind === "auto";
         return stretch ? Math.max(0, innerW - crossMargin) : this.widthIn(k, innerW, "fit");
       };
       let basis = px(ks.basis, mainAvail) ?? specifiedMain;
@@ -408,63 +417,101 @@ class Engine {
       return { box: k, basis, hyp: clampTo(basis, autoMin, maxMain), minMain: autoMin, maxMain, mainMargin, crossMargin, m, crossFor };
     });
 
-    const totalGap = gap * Math.max(0, items.length - 1);
-    const sizes = items.map((i) => i.hyp);
-    if (mainAvail !== null) {
-      const free = mainAvail - totalGap - items.reduce((sum, i, n) => sum + (sizes[n] ?? 0) + i.mainMargin, 0);
-      const growTotal = items.reduce((sum, i) => sum + i.box.style.grow, 0);
-      const shrinkTotal = items.reduce((sum, i) => sum + i.box.style.shrink * i.basis, 0);
-      if (free > 0 && growTotal > 0) items.forEach((i, n) => { sizes[n] = clampTo((sizes[n] ?? 0) + (free * i.box.style.grow) / growTotal, i.minMain, i.maxMain); });
-      else if (free < 0 && shrinkTotal > 0) items.forEach((i, n) => { sizes[n] = clampTo((sizes[n] ?? 0) + (free * i.box.style.shrink * i.basis) / shrinkTotal, i.minMain, i.maxMain); });
-    }
-
-    // Lay out each item at its main size to learn its cross size.
-    const first = items.map((i, n) => {
-      const main = sizes[n] ?? 0;
-      if (row) return this.layout(i.box, { width: innerW, height: innerH }, { w: main });
-      return this.layout(i.box, { width: innerW, height: innerH }, { w: i.crossFor(), h: main });
-    });
-    const crossSize = crossAvail ?? first.reduce((mx, node, n) => Math.max(mx, (row ? node.h : node.w) + (items[n]?.crossMargin ?? 0)), 0);
-    const nodes = items.map((i, n) => {
-      const node = first[n];
-      if (!node) throw new LayoutError("flex item missing");
-      const stretch = alignOf(i.box) === "stretch" && (row ? i.box.style.height.kind === "auto" : i.box.style.width.kind === "auto");
-      if (!stretch) return node;
-      const target = Math.max(0, crossSize - i.crossMargin);
-      if (row && node.h !== target) return this.layout(i.box, { width: innerW, height: target }, { w: node.w, h: target });
-      return node;
+    // Each line sizes its own items along the main axis, then lays them out to learn its cross size.
+    const lines = (s.wrap && mainAvail !== null ? breakLines(items, mainAvail, gap) : [items]).map((line) => {
+      const totalGap = gap * Math.max(0, line.length - 1);
+      const sizes = line.map((i) => i.hyp);
+      if (mainAvail !== null) {
+        const free = mainAvail - totalGap - line.reduce((sum, i, n) => sum + (sizes[n] ?? 0) + i.mainMargin, 0);
+        const growTotal = line.reduce((sum, i) => sum + i.box.style.grow, 0);
+        const shrinkTotal = line.reduce((sum, i) => sum + i.box.style.shrink * i.basis, 0);
+        if (free > 0 && growTotal > 0) line.forEach((i, n) => { sizes[n] = clampTo((sizes[n] ?? 0) + (free * i.box.style.grow) / growTotal, i.minMain, i.maxMain); });
+        else if (free < 0 && shrinkTotal > 0) line.forEach((i, n) => { sizes[n] = clampTo((sizes[n] ?? 0) + (free * i.box.style.shrink * i.basis) / shrinkTotal, i.minMain, i.maxMain); });
+      }
+      const first = line.map((i, n) => {
+        const main = sizes[n] ?? 0;
+        if (row) return this.layout(i.box, { width: innerW, height: innerH }, { w: main });
+        return this.layout(i.box, { width: innerW, height: innerH }, { w: i.crossFor(), h: main });
+      });
+      const natural = first.reduce((mx, node, n) => Math.max(mx, (row ? node.h : node.w) + (line[n]?.crossMargin ?? 0)), 0);
+      return { items: line, first, totalGap, natural };
     });
 
-    const used = nodes.reduce((sum, node, n) => sum + (row ? node.w : node.h) + (items[n]?.mainMargin ?? 0), 0) + totalGap;
-    const space = mainAvail === null ? 0 : mainAvail - used;
-    const autoMargins = items.reduce((c, i) => c + (row ? [i.box.style.margin[1], i.box.style.margin[3]] : [i.box.style.margin[0], i.box.style.margin[2]]).filter((d) => d.kind === "auto").length, 0);
-    let pos = 0, between = gap;
-    if (autoMargins === 0 && space > 0) {
-      const count = items.length;
-      if (s.justify === "center") pos = space / 2;
-      else if (s.justify === "end") pos = space;
-      else if (s.justify === "space-between" && count > 1) between = gap + space / (count - 1);
-      else if (s.justify === "space-around" && count > 0) { pos = space / count / 2; between = gap + space / count; }
-      else if (s.justify === "space-evenly" && count > 0) { pos = space / (count + 1); between = gap + space / (count + 1); }
-    }
-    const perAuto = autoMargins > 0 && space > 0 ? space / autoMargins : 0;
-    nodes.forEach((node, n) => {
-      const i = items[n];
-      if (!i) return;
-      const ms = i.box.style.margin;
-      const [before, after] = row ? [ms[3], ms[1]] : [ms[0], ms[2]];
-      const lead = (row ? (i.m[3] ?? 0) : (i.m[0] ?? 0)) + (before.kind === "auto" ? perAuto : 0);
-      const trail = (row ? (i.m[1] ?? 0) : (i.m[2] ?? 0)) + (after.kind === "auto" ? perAuto : 0);
-      const main = row ? node.w : node.h;
-      const cross = row ? node.h : node.w;
-      const crossLead = row ? (i.m[0] ?? 0) : (i.m[3] ?? 0);
-      const a = alignOf(i.box);
-      const crossOffset = a === "center" ? (crossSize - cross - i.crossMargin) / 2 : a === "end" ? crossSize - cross - i.crossMargin : 0;
-      if (row) { node.x = left + pos + lead; node.y = top + crossLead + crossOffset; }
-      else { node.y = top + pos + lead; node.x = left + crossLead + crossOffset; }
-      pos += lead + main + trail + (n < nodes.length - 1 ? between : 0);
+    // A line that can't wrap fills the box. Wrapped lines take their tallest item, then share what
+    // is left of a definite size equally (CSS's align-content: stretch, the default).
+    const naturalTotal = lines.reduce((sum, l) => sum + l.natural, 0) + crossGap * Math.max(0, lines.length - 1);
+    const share = wraps && crossAvail !== null && lines.length > 0 ? Math.max(0, crossAvail - naturalTotal) / lines.length : 0;
+    const crossSizes = lines.map((l) => (wraps ? l.natural + share : crossAvail ?? l.natural));
+
+    const placed: Array<Node> = [];
+    let lineStart = 0, mainEnd = 0;
+    lines.forEach((line, lineIndex) => {
+      const crossSize = crossSizes[lineIndex] ?? 0;
+      const nodes = line.items.map((i, n) => {
+        const node = line.first[n];
+        if (!node) throw new LayoutError("flex item missing");
+        const stretch = alignOf(i.box) === "stretch" && (row ? i.box.style.height.kind === "auto" : i.box.style.width.kind === "auto");
+        if (!stretch) return node;
+        const target = Math.max(0, crossSize - i.crossMargin);
+        if (row && node.h !== target) return this.layout(i.box, { width: innerW, height: target }, { w: node.w, h: target });
+        if (!row && node.w !== target) return this.layout(i.box, { width: innerW, height: innerH }, { w: target, h: node.h });
+        return node;
+      });
+
+      const used = nodes.reduce((sum, node, n) => sum + (row ? node.w : node.h) + (line.items[n]?.mainMargin ?? 0), 0) + line.totalGap;
+      const space = mainAvail === null ? 0 : mainAvail - used;
+      const autoMargins = line.items.reduce((c, i) => c + (row ? [i.box.style.margin[1], i.box.style.margin[3]] : [i.box.style.margin[0], i.box.style.margin[2]]).filter((d) => d.kind === "auto").length, 0);
+      let pos = 0, between = gap;
+      if (autoMargins === 0 && space > 0) {
+        const count = line.items.length;
+        if (s.justify === "center") pos = space / 2;
+        else if (s.justify === "end") pos = space;
+        else if (s.justify === "space-between" && count > 1) between = gap + space / (count - 1);
+        else if (s.justify === "space-around" && count > 0) { pos = space / count / 2; between = gap + space / count; }
+        else if (s.justify === "space-evenly" && count > 0) { pos = space / (count + 1); between = gap + space / (count + 1); }
+      }
+      const perAuto = autoMargins > 0 && space > 0 ? space / autoMargins : 0;
+      nodes.forEach((node, n) => {
+        const i = line.items[n];
+        if (!i) return;
+        const ms = i.box.style.margin;
+        const [before, after] = row ? [ms[3], ms[1]] : [ms[0], ms[2]];
+        const lead = (row ? (i.m[3] ?? 0) : (i.m[0] ?? 0)) + (before.kind === "auto" ? perAuto : 0);
+        const trail = (row ? (i.m[1] ?? 0) : (i.m[2] ?? 0)) + (after.kind === "auto" ? perAuto : 0);
+        const main = row ? node.w : node.h;
+        const cross = row ? node.h : node.w;
+        const crossLead = lineStart + (row ? (i.m[0] ?? 0) : (i.m[3] ?? 0));
+        const a = alignOf(i.box);
+        const crossOffset = a === "center" ? (crossSize - cross - i.crossMargin) / 2 : a === "end" ? crossSize - cross - i.crossMargin : 0;
+        if (row) { node.x = left + pos + lead; node.y = top + crossLead + crossOffset; }
+        else { node.y = top + pos + lead; node.x = left + crossLead + crossOffset; }
+        pos += lead + main + trail + (n < nodes.length - 1 ? between : 0);
+      });
+      mainEnd = Math.max(mainEnd, pos);
+      lineStart += crossSize + crossGap;
+      placed.push(...nodes);
     });
-    const height = row ? crossSize : innerH ?? pos;
-    return { nodes, height };
+    const crossTotal = crossSizes.reduce((sum, size) => sum + size, 0) + crossGap * Math.max(0, lines.length - 1);
+    const height = row ? innerH ?? crossTotal : innerH ?? mainEnd;
+    return { nodes: placed, height };
   }
+}
+
+/** CSS's line breaking: an item starts a new line when it wouldn't fit on this one, and every line
+ *  holds at least one item, however wide. */
+function breakLines<T extends { readonly hyp: number; readonly mainMargin: number }>(items: ReadonlyArray<T>, room: number, gap: number): ReadonlyArray<ReadonlyArray<T>> {
+  const lines: Array<Array<T>> = [];
+  let used = 0;
+  for (const item of items) {
+    const outer = item.hyp + item.mainMargin;
+    const line = lines.at(-1);
+    if (line && used + gap + outer <= room + FITS_WITHIN) {
+      line.push(item);
+      used += gap + outer;
+    } else {
+      lines.push([item]);
+      used = outer;
+    }
+  }
+  return lines;
 }

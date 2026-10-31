@@ -149,6 +149,12 @@ export class Raster implements RasterBackend {
     return this.x.has_image(id) === 1;
   }
 
+  /** The raster's WebAssembly memory. It grows to its high-water mark and stays there; what is freed
+   *  inside it is used again. */
+  get memoryBytes(): number {
+    return this.x.memory.buffer.byteLength;
+  }
+
   /** Executes a display list into the frame. */
   render(list: Uint8Array): void {
     const code = this.withBytes(list, (ptr, len) => this.x.render(ptr, len));

@@ -1,5 +1,5 @@
 import { declaredAssets, uniqueAssets, type Asset } from "../assets.ts";
-import { COLOR_FORMS, readColor } from "../color.ts";
+import { COLOR_FORMS, isColor, readColor } from "../color.ts";
 import { expand, isNode, originOf, type ClipNode, type ClipSource, type FilmNode, type Node, type TrackNode, type TransitionNode } from "../markup/node.ts";
 import { frameOf } from "../time/at.ts";
 import type { ClipPlan, FilmPlan, MediaInfo, PlannedSource, TrackKind, TrackPlan, TransitionPlan } from "./types.ts";
@@ -170,6 +170,8 @@ function planTrack(track: PlannedTrack, clipIdOf: (clip: ClipNode, position: num
       if (pending) throw new FilmError(`Two transitions in a row on track "${id}" (after clip "${previous.id}").`);
       if (kind === "audio") throw new FilmError(`Track "${id}" plays audio; join audio clips with fadeIn/fadeOut instead of a transition.`);
       if (!(n.frames > 0)) throw new FilmError(`A ${n.style} transition on track "${id}" lasts ${n.frames} frames; it must be more than 0.`);
+      if (!(n.dissolve.size > 0)) throw new FilmError(`A dissolve on track "${id}" has size ${n.dissolve.size}; the pattern's size must be above 0 pixels.`);
+      if (n.dissolve.edge !== null && !isColor(n.dissolve.edge)) throw new FilmError(`A dissolve on track "${id}" has edge "${n.dissolve.edge}"; it must be a color (${COLOR_FORMS}).`);
       pending = { node: n, after: previous };
       continue;
     }
@@ -202,7 +204,7 @@ function planTrack(track: PlannedTrack, clipIdOf: (clip: ClipNode, position: num
     }
     if (!(length > 0 && Number.isFinite(length))) throw new FilmError(`Clip "${clipId}" is ${length} frames long; it must be more than 0.`);
     if (!(n.opacity >= 0 && n.opacity <= 1)) throw new FilmError(`Clip "${clipId}" has opacity ${n.opacity}; it must be from 0 to 1.`);
-    const clip: ClipPlan = { id: clipId, track: id, start, duration: length, end: start + length, opacity: n.opacity, source: withLength(source, length, film.fps), origin: originOf(n) };
+    const clip: ClipPlan = { id: clipId, track: id, start, duration: length, end: start + length, opacity: n.opacity, blend: n.blend, source: withLength(source, length, film.fps), origin: originOf(n) };
 
     if (pending) {
       const t = pending.node;
@@ -217,7 +219,7 @@ function planTrack(track: PlannedTrack, clipIdOf: (clip: ClipNode, position: num
           warnings.push(`The morph from "${pending.after.id}" to "${clipId}" joins media without keyed elements; it will crossfade.`);
         }
       }
-      transitions.push({ style: t.style, frames: t.frames, ease: t.ease, others: t.others, direction: t.direction, from: pending.after.id, to: clipId, start, end: start + t.frames, sharedKeys, origin: originOf(t) });
+      transitions.push({ style: t.style, frames: t.frames, ease: t.ease, others: t.others, direction: t.direction, dissolve: t.dissolve, from: pending.after.id, to: clipId, start, end: start + t.frames, sharedKeys, origin: originOf(t) });
       pending = null;
     }
     clips.push(clip);

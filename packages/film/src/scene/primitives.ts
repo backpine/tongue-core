@@ -197,6 +197,45 @@ export function Fill(p: FillProps): Node {
   return node({ kind: "fill", color: p.color, morph: p.morph ?? null, from: p.from ?? null, enter: p.enter ?? "none" });
 }
 
+export interface MaskProps {
+  /** Markup used only for its shape, never seen itself. Children show where it is opaque, fade where
+   *  it is partly transparent and are hidden where it is empty. Text, a path, a gradient or an image
+   *  with transparency all work, and it animates like any other markup. */
+  readonly by: Child;
+  /** Cut the shape out instead: children show everywhere except inside it. */
+  readonly invert?: boolean;
+  /** The mask's own box. By default it fills its parent; an element's styles (position, size,
+   *  transforms, opacity, blend) apply to the masked result. */
+  readonly style?: Style;
+  /** What gets masked. Children and `by` each stack on top of each other, filling the mask's box. */
+  readonly children?: Child;
+}
+
+/** Shows its children only through the shape of `by`. */
+export function Mask(p: MaskProps): Node {
+  return node({ kind: "mask", by: p.by, invert: p.invert ?? false, style: p.style ?? null, children: listOf(p.children) });
+}
+
+export interface MotionBlurProps {
+  /** Runs once per sample, each at its own moment: read `now()` inside it. A value worked out
+   *  outside it was worked out once, and wouldn't move between samples. */
+  readonly render: () => Child;
+  /** How long the shutter stays open, in degrees: 360 is a whole frame, 180 (default) half of one. */
+  readonly shutter?: number;
+  /** Moments to average, 2 to 64 (default 8). Each draws everything inside once, so more is smoother
+   *  and proportionally slower. Fast moves need more, or the steps show. */
+  readonly samples?: number;
+  /** The box the result is drawn in. By default it fills its parent. */
+  readonly style?: Style;
+}
+
+/** Real motion blur for what `render` draws: fast movement smears along its path, still things stay
+ *  sharp. Footage can't go inside: it has its own. Nor can a Camera or a Pointer: they belong to
+ *  the scene. Morph keys inside are ignored. */
+export function MotionBlur(p: MotionBlurProps): Node {
+  return node({ kind: "motion-blur", shutter: p.shutter ?? 180, samples: p.samples ?? 8, style: p.style ?? null, render: p.render });
+}
+
 export interface CenterProps {
   readonly style?: Style;
   readonly children?: Child;

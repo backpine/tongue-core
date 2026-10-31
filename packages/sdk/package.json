@@ -1,6 +1,6 @@
 {
   "name": "@tongue-core/sdk",
-  "version": "0.1.0-rc.2",
+  "version": "0.1.0-rc.3",
   "description": "Everything you do with a Tongue film, as a library: start a project from a template, build it into film.json, import, plan, check, render frames and video. Built with Effect.",
   "type": "module",
   "license": "MIT",
@@ -24,6 +24,7 @@
   ],
   "dependencies": {
     "@effect/platform-bun": "4.0.6",
+    "@effect/platform-node-shared": "4.0.6",
     "@tongue-core/engine": "workspace:*",
     "@tongue-core/film": "workspace:*",
     "@tongue-core/project": "workspace:*",

@@ -14,7 +14,11 @@ GET  /library  the fonts, images, videos and audio a film can use
 
 at:    a frame number, a time ("12.5s"), a clip id ("site") or a clip plus frames ("site+30")
 scale: 0.05 to 1 of the film's size (default 0.5)
-Errors are JSON {error: {phase, message, file?, detail?}}; phase is compile, build, load, film, assets, request or render.
+Errors are JSON {error: {phase, message, file?, detail?}}; phase is compile, build, load, film, assets, request, render or memory.
+
+Everything in the film markup draws here: <Mask>, <MotionBlur>, blend, filters, perspective, corners,
+strokes, shadows, font axes, <Transition.Dissolve>, <Clip blend>. An italic needs its own file in the
+library: font("fraunces", { italic: "fraunces-italic" }).
 
 Video clips show their poster here (or a placeholder when the library has no such video): a
 Worker can't decode video. Audio plays no part in frames.

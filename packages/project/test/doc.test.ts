@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { buildProject, clipAssets, decodeFilmDoc, filmDocProblems, openBuild, planFilmDoc, sceneFilmDoc, type FilmDoc, type TrackDoc } from "@tongue-core/project";
-import { failure, fileHost, fixture, readProject, run } from "./support.ts";
+import { edited, failure, fileHost, fixture, readProject, run } from "./support.ts";
 
 // film.json on its own: decoding it, the checks that it holds together, and turning it back into
 // a film (whole, or one scene of it).
@@ -132,5 +132,67 @@ describe("back to a film", () => {
     expect((await run(planFilmDoc(longer, opened.scenes))).length).toBe(43);
     expect((await failure(sceneFilmDoc(opened.doc, opened.scenes, "nope"))).message).toBe('There is no scene "nope": scenes: card, hook, unused');
     expect((await failure(sceneFilmDoc(opened.doc, opened.scenes, "card", { line: 3 }))).message).toBe('Scene "card" doesn\'t take these props: props.line: expected text, got number 3');
+  });
+});
+
+const files = readProject(fixture("basic"));
+const film = (files.get("film.tsx") ?? "")
+  .replace(`<Transition.Fade frames={8} />`, `<Transition.Dissolve frames={8} noise="ridged" size={120} edge="#ffb765" />`)
+  .replace(`<Transition.Push frames={10} direction="up" ease="glide" />`, `<Transition.Dissolve frames={10} />`)
+  .replace(`from={10} opacity={0.5} />`, `from={10} opacity={0.5} blend="overlay" />`)
+  .replace(`fit="contain" />`, `fit="contain" blend="screen" />`)
+  .replace(`id="card-one" />`, `id="card-one" blend="multiply" />`);
+const assetsFile = (files.get("assets.ts") ?? "").replace(`font("assets/fonts/Inter.woff2")`, `font("assets/fonts/Inter.woff2", { italic: "assets/fonts/Inter-Italic.woff2" })`);
+const project = edited(files, { "film.tsx": film, "assets.ts": assetsFile });
+const made = await run(buildProject(project, fileHost(), { tongue: "0.1.0", assets: [] }));
+const reopened = await run(openBuild(async (path) => {
+  const file = made.files.find((f) => f.path === path);
+  if (!file) throw new Error(`no ${path}`);
+  return file.text;
+}, fileHost()));
+
+
+describe("the drawing features in film.json", () => {
+  test("a build writes dissolves and blends, and they decode to themselves", async () => {
+    const [first] = made.doc.tracks;
+    const dissolves = first?.transitions.filter((t) => t.style === "dissolve") ?? [];
+    expect(dissolves).toHaveLength(2);
+    expect(dissolves[0]).toMatchObject({ style: "dissolve", noise: "ridged", size: 120, edge: "#ffb765" });
+    expect(dissolves[1]).toMatchObject({ style: "dissolve", noise: "cloud", size: 220, edge: null });
+    expect(first?.clips.find((c) => c.id === "card-one")).toMatchObject({ blend: "multiply" });
+    expect(await run(decodeFilmDoc(JSON.parse(JSON.stringify(made.doc))))).toEqual(made.doc);
+  });
+
+  test("a normal clip leaves blend out, so older film.json files read the same", () => {
+    const hook = made.doc.tracks[0]?.clips[0];
+    expect(hook && "blend" in hook).toBe(false);
+  });
+
+  test("planning it gives the same dissolves and blends back", async () => {
+    const plan = await run(planFilmDoc(reopened.doc, reopened.scenes));
+    const [first, broll] = plan.tracks;
+    expect(first?.transitions.map((t) => [t.style, t.dissolve.noise, t.dissolve.size, t.dissolve.edge])).toEqual([
+      ["morph", "cloud", 220, null],
+      ["dissolve", "ridged", 120, "#ffb765"],
+      ["dissolve", "cloud", 220, null],
+    ]);
+    expect(first?.clips.map((c) => c.blend)).toEqual(["normal", "multiply", "normal", "screen"]);
+    expect(broll?.clips[0]?.blend).toBe("overlay");
+  });
+
+  test("an italic file is listed as an asset, attached to its font", async () => {
+    const fonts = made.doc.assets.filter((a) => a.kind === "font");
+    expect(fonts).toContainEqual({ kind: "font", name: "inter-italic", source: "assets/fonts/Inter-Italic.woff2" });
+    expect(fonts).toContainEqual({ kind: "font", name: "inter", source: "assets/fonts/Inter.woff2", italic: "inter-italic" });
+    const plan = await run(planFilmDoc(reopened.doc, reopened.scenes));
+    const inter = plan.assets.find((a) => a.kind === "font" && a.name === "inter");
+    expect(inter?.kind === "font" ? inter.italic?.source : null).toBe("assets/fonts/Inter-Italic.woff2");
+  });
+
+  test("a bad blend in film.json is named at its path", async () => {
+    const raw = JSON.parse(JSON.stringify(made.doc));
+    raw.tracks[0].clips[1].blend = "difference";
+    const e = await failure(decodeFilmDoc(raw));
+    expect(e._tag === "DocError" ? e.problems.map((p) => p.path) : []).toContain("tracks[0].clips[1].blend");
   });
 });

@@ -48,8 +48,15 @@ interface CommonProps {
   readonly hovered?: Style;
   /** Style while the pointer is clicking it. */
   readonly pressed?: Style;
+  /** Draws the element onto any four-sided shape: its corners land on these points, in the order
+   *  top left, top right, bottom right, bottom left, in its parent's coordinates. For textured faces
+   *  of 3D objects. The element keeps its own size as its resolution, so size it about as large as
+   *  it appears. Replaces `turn` and `tilt`. */
+  readonly corners?: Corners;
   readonly children?: Child;
 }
+
+export type Corners = readonly [readonly [number, number], readonly [number, number], readonly [number, number], readonly [number, number]];
 
 interface ImageProps extends CommonProps {
   readonly src: ImageAsset;
@@ -77,8 +84,20 @@ interface SvgProps extends CommonProps {
 
 interface PathProps {
   readonly d: string;
+  /** A color, or "none". Default: the text color, or "none" when the path has a `stroke`. */
   readonly fill?: string;
   readonly fillRule?: "nonzero" | "evenodd";
+  /** Draws the outline in this color. */
+  readonly stroke?: string;
+  /** In the svg's viewBox units (default 1). */
+  readonly strokeWidth?: number;
+  /** How open ends finish (default "butt"). */
+  readonly strokeCap?: "butt" | "round" | "square";
+  /** How corners turn (default "miter"). */
+  readonly strokeJoin?: "miter" | "round" | "bevel";
+  /** How much of the outline to draw, for lines that draw themselves: `0.4` is the first 40% of its
+   *  length, `[0.2, 0.6]` the stretch between those fractions. Needs `stroke`. */
+  readonly trim?: number | readonly [number, number];
 }
 
 export declare namespace JSX {

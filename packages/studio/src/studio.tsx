@@ -2,7 +2,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import type { ClipDoc } from "@tongue-core/project/doc";
+import type { ClipDoc, TransitionDoc } from "@tongue-core/project/doc";
 import type { LoadedFilm } from "@tongue-core/ui/player";
 import { Filmstrip, Timeline, TimelineProvider, useAtomEffect, useTimelineContext, useTimelineKeys, usePlayer, useTransport } from "@tongue-core/ui/react";
 import { connectPlayer, frameToX, makeTimeline, timecode, type TimelineClip, type TimelineRow } from "@tongue-core/ui/timeline";
@@ -130,10 +130,13 @@ function Stage(props: { readonly canvas: RefObject<HTMLCanvasElement | null>; re
   const stage = useRef<HTMLDivElement>(null);
   // Whether what is on screen is the playhead's frame, sharp: written to the element, not rendered.
   useAtomEffect(timeline.shown, (s) => { if (stage.current) stage.current.dataset["exact"] = s?.exact ? "yes" : "no"; });
-  const aspect = props.film ? `${props.film.doc.film.width} / ${props.film.doc.film.height}` : "16 / 9";
+  const size = props.film ? props.film.doc.film : { width: 16, height: 9 };
+  // As large as the stage allows in both directions, in the film's shape (the stage is a size
+  // container: 100cqw and 100cqh are its width and height).
+  const frame = { aspectRatio: `${size.width} / ${size.height}`, width: `min(100cqw, calc(100cqh * ${size.width / size.height}))` };
   return (
     <section className="stage" ref={stage}>
-      <div className="stage-frame" style={{ aspectRatio: aspect }}>
+      <div className="stage-frame" style={frame}>
         <canvas ref={props.canvas} className="stage-canvas" />
         {!props.film && !props.loadError ? <div className="stage-note">Opening the film…</div> : null}
         {props.loadError ? <div className="stage-note bad">{props.loadError}</div> : null}
@@ -252,10 +255,25 @@ const mb = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).t
 
 const KIND_NAMES: Readonly<Record<ClipDoc["kind"], string>> = { scene: "Scene", video: "Video", image: "Image", audio: "Audio" };
 
+/** A transition in words: what film.json says about it. */
+function transitionText(t: TransitionDoc): string {
+  switch (t.style) {
+    case "fade": return `Fade, ${t.frames} frames`;
+    case "wipe": return `Wipe ${t.direction}, ${t.frames} frames`;
+    case "push": return `Push ${t.direction}, ${t.frames} frames`;
+    case "morph": return `Morph, ${t.frames} frames`;
+    case "dissolve": return `Dissolve, ${t.noise} noise at ${t.size} px${t.edge ? `, ${t.edge} edge` : ""}, ${t.frames} frames`;
+  }
+}
+
 function ClipDetails(props: { readonly clip: TimelineClip; readonly fps: number }) {
   const { clip, fps } = props;
   const doc = clip.doc;
   const transport = useTransport();
+  const { timeline } = useTimelineContext();
+  const model = useAtomValue(timeline.model);
+  const transitions = model?.rows.find((r) => r.id === clip.row)?.transitions ?? [];
+  const into = transitions.find((t) => t.to === clip.id), outOf = transitions.find((t) => t.from === clip.id);
   return (
     <section className="panel">
       <h2 className="clip-title"><span className="kind" data-kind={clip.kind}>{KIND_NAMES[clip.kind]}</span> {clip.id}</h2>
@@ -268,6 +286,10 @@ function ClipDetails(props: { readonly clip: TimelineClip; readonly fps: number 
         {doc.kind === "video" || doc.kind === "audio" ? <Field name="Source">{doc.in.toFixed(2)} s → {doc.out.toFixed(2)} s{doc.speed !== 1 ? ` at ${doc.speed}×` : ""}</Field> : null}
         {doc.kind === "audio" ? <Field name="Gain">{doc.gain} dB · fades {doc.fadeIn}/{doc.fadeOut} frames</Field> : null}
         {doc.kind === "video" && (doc.reverse || doc.freeze) ? <Field name="Plays">{doc.freeze ? "frozen" : "reversed"}</Field> : null}
+        {doc.kind !== "audio" && doc.blend ? <Field name="Blend">{doc.blend}</Field> : null}
+        {doc.kind !== "audio" && doc.opacity !== 1 ? <Field name="Opacity">{doc.opacity}</Field> : null}
+        {into ? <Field name="Comes in">{transitionText(into.doc)}</Field> : null}
+        {outOf ? <Field name="Goes out">{transitionText(outOf.doc)}</Field> : null}
         {doc.origin ? <Field name="Written at">{doc.origin.file}:{doc.origin.line}</Field> : null}
       </dl>
       {doc.kind === "scene" ? <pre className="props">{JSON.stringify(doc.props, null, 2)}</pre> : null}
@@ -286,7 +308,7 @@ const StudioClip = memo(function StudioClip(props: { readonly clip: TimelineClip
   return (
     <Timeline.Clip clip={clip} className="clip">
       {props.picture && clip.kind !== "audio" ? <Filmstrip clip={clip} className="clip-strip" /> : null}
-      <span className="clip-label"><span className="clip-name">{clip.detail ?? clip.label}</span>{clip.detail ? <span className="clip-sub">{clip.label}</span> : null}</span>
+      <span className="clip-label"><span className="clip-name">{clip.detail ?? clip.label}</span>{clip.detail ? <span className="clip-sub">{clip.label}</span> : clip.doc.kind !== "audio" && clip.doc.blend ? <span className="clip-sub">{clip.doc.blend}</span> : null}</span>
     </Timeline.Clip>
   );
 });
@@ -316,7 +338,8 @@ function TimelinePanel() {
           <Timeline.PlayRange className="range" />
           <Timeline.Rows>
             {(row) => (
-              <Timeline.Row key={row.id} row={row} className="row" renderClip={(clip) => <StudioClip key={clip.id} clip={clip} picture={row.kind === "visual"} />} />
+              <Timeline.Row key={row.id} row={row} className="row" renderClip={(clip) => <StudioClip key={clip.id} clip={clip} picture={row.kind === "visual"} />}
+                renderTransition={(t) => <Timeline.Transition key={`${t.from}>${t.to}`} transition={t} title={transitionText(t.doc)} />} />
             )}
           </Timeline.Rows>
           <Timeline.Playhead className="playhead"><span className="playhead-handle" /></Timeline.Playhead>

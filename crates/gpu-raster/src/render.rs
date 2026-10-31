@@ -10,7 +10,7 @@ use std::collections::HashMap;
 
 use raster::geom::{Affine, Homography, IRect};
 use raster::image::Image;
-use raster::layer::{reach, Effects};
+use raster::layer::{reach, Blend, Effects};
 use raster::list::*;
 use raster::paint::Paint;
 use raster::path::{self, Seg, Verb};
@@ -32,6 +32,7 @@ enum Op {
     PopClip,
     PushLayer { rect: [f32; 4], effects: Effects },
     PopLayer { projective: Option<Homography> },
+    PopMask { invert: bool },
 }
 
 fn decode(r: &mut Reader) -> Result<Vec<Op>, Fail> {
@@ -88,7 +89,11 @@ fn decode(r: &mut Reader) -> Result<Vec<Op>, Fail> {
             OP_POP_CLIP => Op::PopClip,
             OP_PUSH_LAYER => {
                 let rect = f4(r)?;
-                Op::PushLayer { rect, effects: Effects { opacity: r.f32()?, brightness: r.f32()?, saturate: r.f32()?, blur: r.f32()? } }
+                let (opacity, brightness, saturate, blur) = (r.f32()?, r.f32()?, r.f32()?, r.f32()?);
+                let (contrast, hue_cos, hue_sin) = (r.f32()?, r.f32()?, r.f32()?);
+                let mode = r.u32()?;
+                let blend = Blend::from_u32(mode).ok_or_else(|| Fail::new(E_VALUE, format!("unknown blend mode {mode} at byte {at}")))?;
+                Op::PushLayer { rect, effects: Effects { opacity, brightness, saturate, blur, contrast, hue_cos, hue_sin, blend } }
             }
             OP_POP_LAYER => {
                 let projective = match r.u32()? {
@@ -103,10 +108,29 @@ fn decode(r: &mut Reader) -> Result<Vec<Op>, Fail> {
                 };
                 Op::PopLayer { projective }
             }
+            OP_POP_MASK => {
+                let flag = r.u32()?;
+                if flag > 1 {
+                    return Err(Fail::new(E_VALUE, format!("POP_MASK flag {flag} at byte {at}")));
+                }
+                Op::PopMask { invert: flag == 1 }
+            }
             _ => return Err(Fail::new(E_OPCODE, format!("unknown opcode {op} at byte {at}"))),
         });
     }
     Ok(ops)
+}
+
+/// A blend mode's number in the shader.
+fn blend_id(b: Blend) -> f32 {
+    match b {
+        Blend::Normal | Blend::Plus => 0.0,
+        Blend::Multiply => 1.0,
+        Blend::Screen => 2.0,
+        Blend::Overlay => 3.0,
+        Blend::SoftLight => 4.0,
+        Blend::ColorDodge => 5.0,
+    }
 }
 
 struct ClipRec {
@@ -129,9 +153,22 @@ struct LayerState {
     dirty: IRect,
 }
 
+/// What a draw does to the pixels already there.
+#[derive(Clone, Copy, PartialEq)]
+enum DrawHow {
+    /// Source over, the usual; `Some` also reads this target as the backdrop of a blend mode.
+    Over(Option<usize>),
+    /// Adds, for a layer blending with "plus".
+    Plus,
+    /// Multiplies by the source's alpha.
+    Mask,
+}
+
 enum Cmd {
     Clear { target: usize, color: [f32; 4] },
-    Draw { target: usize, first: usize, count: usize, image: Option<u32>, layer: Option<usize> },
+    Draw { target: usize, first: usize, count: usize, image: Option<u32>, layer: Option<usize>, how: DrawHow },
+    /// Copies a target, so a blend mode can read what it is drawing onto.
+    Backdrop { from: usize, to: usize },
     Blur { target: usize, region: IRect, sigma: f32 },
     Release { target: usize },
 }
@@ -488,6 +525,11 @@ impl GpuRaster {
                 self.param([0.0; 4]);
                 self.stops(stops);
             }
+            Paint::Noise { ridged, band, inv_size, threshold, soft, color } => {
+                self.param([3.0, if *ridged { 1.0 } else { 0.0 }, if *band { 1.0 } else { 0.0 }, 0.0]);
+                self.param([*inv_size, *threshold, *soft, 0.0]);
+                self.param(*color);
+            }
         }
     }
 
@@ -535,20 +577,51 @@ impl GpuRaster {
         let i = self.instances.len();
         self.instances.push([b.x0, b.y0, b.x1, b.y1, kind, off as i32, layer.clip_off, layer.clips.len() as i32, self.seq, 0, 0, 0]);
         self.seq += 1;
-        if let Some(Cmd::Draw { target, first, count, image: im, layer: ly }) = self.cmds.last_mut() {
+        if let Some(Cmd::Draw { target, first, count, image: im, layer: ly, how: DrawHow::Over(None) }) = self.cmds.last_mut() {
             if *target == layer.target && *first + *count == i && *im == image && *ly == source {
                 *count += 1;
                 return;
             }
         }
-        self.cmds.push(Cmd::Draw { target: layer.target, first: i, count: 1, image, layer: source });
+        self.cmds.push(Cmd::Draw { target: layer.target, first: i, count: 1, image, layer: source, how: DrawHow::Over(None) });
+    }
+
+    /// A layer's composite, in the way its blend mode needs. Normal shares a batch with its
+    /// neighbours; the others each get their own draw (and the rest of the frame stays in order).
+    fn add_composite(&mut self, parent: &LayerState, b: IRect, kind: i32, off: usize, source: usize, blend: Blend) {
+        match blend {
+            Blend::Normal => self.add(parent, b, kind, off, None, Some(source)),
+            Blend::Plus => self.add_how(parent, b, kind, off, source, DrawHow::Plus),
+            _ => {
+                let to = self.rects.len();
+                self.rects.push(parent.rect);
+                self.covers.push(Vec::new());
+                self.cmds.push(Cmd::Backdrop { from: parent.target, to });
+                self.add_how(parent, b, kind, off, source, DrawHow::Over(Some(to)));
+                self.cmds.push(Cmd::Release { target: to });
+            }
+        }
+    }
+
+    fn add_how(&mut self, layer: &LayerState, b: IRect, kind: i32, off: usize, source: usize, how: DrawHow) {
+        let i = self.instances.len();
+        self.instances.push([b.x0, b.y0, b.x1, b.y1, kind, off as i32, layer.clip_off, layer.clips.len() as i32, self.seq, 0, 0, 0]);
+        self.seq += 1;
+        self.cmds.push(Cmd::Draw { target: layer.target, first: i, count: 1, image: None, layer: Some(source), how });
+    }
+
+    /// Where a blend mode and the color filter go in a composite's parameters.
+    fn composite_params(&mut self, fx: &Effects) {
+        let filtered = if fx.filtered() { 1.0 } else { 0.0 };
+        self.param([filtered, fx.contrast, fx.hue_cos, fx.hue_sin]);
+        self.param([blend_id(fx.blend), 0.0, 0.0, 0.0]);
     }
 
     /// Builds the frame's instances and commands from a display list.
     fn build(&mut self, bytes: &[u8]) -> Result<(), Fail> {
         let mut r = Reader::new(bytes);
         if r.u32()? != MAGIC || r.u32()? != raster::list::VERSION {
-            return Err(Fail::new(E_HEADER, "not a v1 tongue display list"));
+            return Err(Fail::new(E_HEADER, format!("not a v{} tongue display list", raster::list::VERSION)));
         }
         let (w, h) = (r.u32()?, r.u32()?);
         if w != self.width || h != self.height {
@@ -567,7 +640,7 @@ impl GpuRaster {
         let frame = IRect::new(0, 0, w as i32, h as i32);
         self.rects.push(frame);
         self.cmds.push(Cmd::Clear { target: 0, color: clear });
-        let no_fx = Effects { opacity: 1.0, brightness: 1.0, saturate: 1.0, blur: 0.0 };
+        let no_fx = Effects { opacity: 1.0, brightness: 1.0, saturate: 1.0, blur: 0.0, contrast: 1.0, hue_cos: 1.0, hue_sin: 0.0, blend: Blend::Normal };
         let mut layers = vec![LayerState { target: 0, rect: frame, scale: 1.0, effects: no_fx, clips: Vec::new(), clip_off: 0, dirty: IRect::EMPTY }];
         let mut raw = Affine::IDENTITY;
         let mut t = Affine::IDENTITY;
@@ -757,7 +830,6 @@ impl GpuRaster {
                         if sigma >= 0.3 {
                             self.cmds.push(Cmd::Blur { target: layer.target, region: touched, sigma });
                         }
-                        let filtered = if fx.brightness != 1.0 || fx.saturate != 1.0 { 1.0 } else { 0.0 };
                         let sr = [layer.rect.x0 as f32, layer.rect.y0 as f32, layer.rect.x1 as f32, layer.rect.y1 as f32];
                         let parent = Self::layer(&mut layers)?;
                         match projective {
@@ -768,9 +840,9 @@ impl GpuRaster {
                                     let off = self.params.len();
                                     self.param([ratio, opacity, fx.brightness, fx.saturate]);
                                     self.param(sr);
-                                    self.param([filtered, 0.0, 0.0, 0.0]);
+                                    self.composite_params(&fx);
                                     let parent = Self::layer(&mut layers)?;
-                                    self.add(parent, b, 5, off, None, Some(layer.target));
+                                    self.add_composite(parent, b, 5, off, layer.target, fx.blend);
                                 }
                             }
                             Some(hm) => {
@@ -802,15 +874,39 @@ impl GpuRaster {
                                         self.param([im[4], im[5], im[6], im[7]]);
                                         self.param([im[8], 0.0, 0.0, 0.0]);
                                         self.param([rg.x0 as f32 - 0.5, rg.y0 as f32 - 0.5, rg.x1 as f32 - 0.5, rg.y1 as f32 - 0.5]);
-                                        self.param([filtered, 0.0, 0.0, 0.0]);
+                                        self.composite_params(&fx);
                                         let parent = Self::layer(&mut layers)?;
-                                        self.add(parent, b, 6, off, None, Some(layer.target));
+                                        self.add_composite(parent, b, 6, off, layer.target, fx.blend);
                                     }
                                 }
                             }
                         }
                     }
                     self.cmds.push(Cmd::Release { target: layer.target });
+                }
+                Op::PopMask { invert } => {
+                    if layers.len() < 3 {
+                        return Err(Fail::new(E_BALANCE, "POP_MASK needs a mask layer and a layer to mask"));
+                    }
+                    let mask = match layers.pop() {
+                        Some(l) => l,
+                        None => return Err(Fail::new(E_BALANCE, "no layer")),
+                    };
+                    if mask.effects.blur > 0.0 {
+                        return Err(Fail::new(E_VALUE, "a mask layer has no blur of its own: blur what is inside it"));
+                    }
+                    t = scaled(&raw, Self::layer(&mut layers)?.scale);
+                    let sr = [mask.rect.x0 as f32, mask.rect.y0 as f32, mask.rect.x1 as f32, mask.rect.y1 as f32];
+                    let parent = Self::layer(&mut layers)?;
+                    let region = parent.dirty.intersect(&parent.rect);
+                    if !region.is_empty() {
+                        let off = self.params.len();
+                        self.param(sr);
+                        self.param([if *invert { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0]);
+                        let parent = Self::layer(&mut layers)?;
+                        self.add_how(parent, region, 7, off, mask.target, DrawHow::Mask);
+                    }
+                    self.cmds.push(Cmd::Release { target: mask.target });
                 }
             }
         }
@@ -980,6 +1076,7 @@ impl GpuRaster {
                         format!("draw t{target} ×{count} kinds {kinds:?} area {:.2} Mpx", area as f64 / 1e6)
                     }
                     Cmd::Blur { region, sigma, .. } => format!("blur σ{sigma:.1} {}x{}", region.width(), region.height()),
+                    Cmd::Backdrop { to, .. } => format!("backdrop t{to}"),
                     Cmd::Release { .. } => continue,
                 };
                 if let Some(p) = &mut self.profile {
@@ -1022,7 +1119,18 @@ impl GpuRaster {
                         }
                     }
                 }
-                Cmd::Draw { target, first, count, image, layer } => {
+                Cmd::Backdrop { from, to } => {
+                    self.ensure(targets, *from)?;
+                    self.ensure(targets, *to)?;
+                    if let (Some(a), Some(b)) = (&targets[*from], &targets[*to]) {
+                        unsafe {
+                            glBindFramebuffer(READ_FRAMEBUFFER, a.fbo);
+                            glBindFramebuffer(DRAW_FRAMEBUFFER, b.fbo);
+                            glBlitFramebuffer(0, 0, a.w, a.h, 0, 0, a.w, a.h, COLOR_BUFFER_BIT, NEAREST as GLenum);
+                        }
+                    }
+                }
+                Cmd::Draw { target, first, count, image, layer, how } => {
                     self.ensure(targets, *target)?;
                     let r = self.rects[*target];
                     let t = match &targets[*target] {
@@ -1045,12 +1153,28 @@ impl GpuRaster {
                                 glBindTexture(TEXTURE_2D, st.tex);
                             }
                         }
+                        if let DrawHow::Over(Some(backdrop)) = how {
+                            if let Some(st) = &targets[*backdrop] {
+                                glUniform1i(self.progs.draw.loc("uBackdrop"), 2);
+                                glActiveTexture(TEXTURE0 + 2);
+                                glBindTexture(TEXTURE_2D, st.tex);
+                            }
+                        }
+                        match how {
+                            DrawHow::Over(_) => {}
+                            DrawHow::Plus => glBlendFunc(ONE, ONE),
+                            DrawHow::Mask => glBlendFunc(ZERO, SRC_ALPHA),
+                        }
                         Self::attribs(*first);
-                        glEnable(DEPTH_TEST);
+                        // A mask covers everything its layer drew, whatever comes after it.
+                        if *how != DrawHow::Mask {
+                            glEnable(DEPTH_TEST);
+                        }
                         glDepthFunc(GEQUAL);
                         glDepthMask(0);
                         glDrawArraysInstanced(TRIANGLES, 0, 6, *count as i32);
                         glDisable(DEPTH_TEST);
+                        glBlendFunc(ONE, ONE_MINUS_SRC_ALPHA);
                     }
                     self.draws += 1;
                 }

@@ -1,4 +1,4 @@
-import type { Color, FontAsset } from "@tongue-core/film/model";
+import type { BlendMode, Color, FontAsset } from "@tongue-core/film/model";
 
 // Styles as the engine uses them: what `computeStyle` turns an author's Style (from
 // @tongue-core/film) into. Lengths are pixels in the film's coordinate space.
@@ -22,6 +22,8 @@ export interface Shadow {
   readonly blur: number;
   readonly spread: number;
   readonly color: Color;
+  /** Cast inside the box instead of outside it. */
+  readonly inset: boolean;
 }
 
 export interface Side {
@@ -48,6 +50,9 @@ export interface TextStyle {
   readonly font: FontAsset | null;
   readonly fontSize: number;
   readonly fontWeight: number;
+  readonly italic: boolean;
+  readonly axes: Readonly<Record<string, number>>;
+  readonly shadows: ReadonlyArray<Shadow>;
   readonly lineHeight: LineHeight;
   readonly letterSpacing: number;
   readonly textAlign: "left" | "center" | "right";
@@ -62,6 +67,8 @@ export interface Transform {
   readonly rotate: number;
   readonly turn: number;
   readonly tilt: number;
+  /** Where the box pivots, as fractions of its size. */
+  readonly origin: readonly [number, number];
 }
 
 export interface Computed {
@@ -104,6 +111,12 @@ export interface Computed {
   readonly blur: number;
   readonly brightness: number;
   readonly saturate: number;
+  /** Camera distance for direct children that turn or tilt; null: they turn alone. */
+  readonly perspective: number | null;
+  readonly perspectiveOrigin: readonly [number, number];
+  readonly contrast: number;
+  readonly hueRotate: number;
+  readonly blend: BlendMode;
   readonly transform: Transform;
   readonly text: TextStyle;
   readonly textOverflow: "clip" | "ellipsis";

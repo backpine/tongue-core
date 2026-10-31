@@ -2,7 +2,8 @@ import type { Asset, AudioAsset, ImageAsset, VideoAsset } from "../assets.ts";
 import type { Color } from "../color.ts";
 import type { Ease } from "../motion/ease.ts";
 import type { EnterPreset, ExitPreset } from "../motion/pose.ts";
-import type { Child, Direction, Fit, Origin, TransitionStyle } from "../markup/node.ts";
+import type { BlendMode } from "../style.ts";
+import type { Child, Direction, Fit, Origin, TransitionNode, TransitionStyle } from "../markup/node.ts";
 import type { SceneInstance } from "../scene/scene.ts";
 
 // A planned film: the timeline with everything worked out (where each clip starts and ends, what
@@ -45,6 +46,7 @@ export interface ClipPlan {
   readonly duration: number;
   readonly end: number;
   readonly opacity: number;
+  readonly blend: BlendMode;
   readonly source: PlannedSource;
   /** Where the clip was written, when its JSX was compiled for development. */
   readonly origin: Origin | null;
@@ -86,6 +88,7 @@ export interface TransitionPlan {
   readonly ease: Ease;
   readonly others: { readonly enter: EnterPreset; readonly exit: ExitPreset; readonly stagger: number };
   readonly direction: Direction;
+  readonly dissolve: TransitionNode["dissolve"];
   /** The clip leaving (it keeps playing past its end for `frames`) and the clip arriving. */
   readonly from: string;
   readonly to: string;

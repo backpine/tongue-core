@@ -4,10 +4,11 @@ import type { LBox } from "../layout/layout.ts";
 import type { BackgroundLayer, Color, Computed, Dim, Override, Shadow, Side } from "../style/computed.ts";
 import type { PathVerb } from "../text/font-types.ts";
 import type { PlacedGlyph as LaidGlyph } from "../text/paragraph.ts";
-import { about, apply, bounds, fitRect, identity, inflate, lerpRect, mul, perspective, scaleOf, translate, union } from "./geometry.ts";
-import type { Affine, DisplayList, Homography, Paint, Radii, Rect, Rgba } from "./list.ts";
+import { about, apply, bounds, fitRect, identity, inflate, lerpRect, mul, ontoQuad, perspective, scaleOf, translate, union, type Point } from "./geometry.ts";
+import type { Affine, DisplayList, Homography, LayerEffects, Paint, Radii, Rect, Rgba } from "./list.ts";
+import { strokeOutline } from "./stroke.ts";
 import { screenGlyphs, type SceneFrame, type ScreenGlyph, type Target, type Travel } from "../evaluate/scene-frame.ts";
-import type { Box, Picture } from "../evaluate/tree.ts";
+import type { Box, Picture, Run } from "../evaluate/tree.ts";
 
 // Turns laid-out scenes into display-list ops. Positions are in stage pixels; `m` transforms
 // map stage pixels to surface pixels (device = design screen × render scale).
@@ -56,8 +57,12 @@ export function extentOf(lb: LBox): Rect {
   const hit = extents.get(lb);
   if (hit) return hit;
   let r: Rect = rectOf(lb);
-  for (const s of lb.box.style.shadows) r = union(r, inflate({ x: lb.x + s.x - s.spread, y: lb.y + s.y - s.spread, w: lb.w + 2 * s.spread, h: lb.h + 2 * s.spread }, s.blur * 1.5));
-  if (lb.text) r = union(r, { x: lb.text.x, y: lb.text.y, w: lb.text.paragraph.width, h: lb.text.paragraph.height });
+  for (const s of lb.box.style.shadows) if (!s.inset) r = union(r, inflate({ x: lb.x + s.x - s.spread, y: lb.y + s.y - s.spread, w: lb.w + 2 * s.spread, h: lb.h + 2 * s.spread }, s.blur * 1.5));
+  if (lb.text) {
+    const text = { x: lb.text.x, y: lb.text.y, w: lb.text.paragraph.width, h: lb.text.paragraph.height };
+    r = union(r, text);
+    if (lb.box.content.kind === "text") for (const run of lb.box.content.runs) for (const s of run.style.shadows) r = union(r, inflate({ ...text, x: text.x + s.x, y: text.y + s.y }, s.blur * 1.5));
+  }
   if (!lb.box.style.overflowHidden) for (const c of lb.children) r = union(r, extentOf(c));
   extents.set(lb, r);
   return r;
@@ -99,6 +104,8 @@ export class Painter {
   private lifted: Array<() => void> | null = null;
   /** Screen → surface for the scene being painted (render scale, plus any whole-scene move). */
   private screenBase: Affine;
+  /** The camera the children now being painted share (their parent's `perspective`), in surface pixels. */
+  private view: { readonly depth: number; readonly vanish: Point } | null = null;
 
   constructor(readonly list: DisplayList, readonly res: Resources, readonly device: Affine) {
     this.screenBase = device;
@@ -139,7 +146,7 @@ export class Painter {
     return { x: 0, y: 0, w: this.list.width, h: this.list.height };
   }
 
-  layer(bounds: Rect, effects: { readonly opacity: number; readonly brightness: number; readonly saturate: number; readonly blur: number }) {
+  layer(bounds: Rect, effects: LayerEffects) {
     this.list.pushLayer(bounds, effects);
     this.current = null;
   }
@@ -189,17 +196,28 @@ export class Painter {
     const turn = t.turn + pose.turn, tilt = t.tilt + pose.tilt;
     const opacity = s.opacity * pose.opacity;
     if (opacity <= 0.002) return;
+    // Perspective reaches only direct children: this element uses its parent's, and its own
+    // descendants start without one.
+    const view = this.view;
+    this.view = null;
     const blur = s.blur + pose.blur;
     const brightness = s.brightness * pose.brightness;
     const cx = lb.x + lb.w / 2, cy = lb.y + lb.h / 2;
-    const local = mul(about(cx, cy, scale, rotate), translate(t.x + pose.x, t.y + pose.y));
-    const m = mul(base, local);
-    const flat = turn === 0 && tilt === 0;
-    const layered = opacity < 0.998 || blur > 0.01 || Math.abs(brightness - 1) > 0.001 || Math.abs(s.saturate - 1) > 0.001 || !flat;
+    const ox = lb.x + lb.w * t.origin[0], oy = lb.y + lb.h * t.origin[1];
+    const local = mul(about(ox, oy, scale, rotate), translate(t.x + pose.x, t.y + pose.y));
+    const corners = lb.box.corners;
+    // A mapped element is drawn at the corner of its layer, wherever layout put it, then warped.
+    const moved = mul(base, local);
+    const source = corners ? bounds(moved, rectOf(lb)) : null;
+    const m = source ? mul(translate(-source.x, -source.y), moved) : moved;
+    const onto = corners && source ? ontoQuad({ ...source, x: 0, y: 0 }, corners.map(([x, y]) => apply(base, x, y))) : null;
+    if (corners && !onto) { this.view = view; return; }
+    const flat = turn === 0 && tilt === 0 && !corners;
+    const layered = opacity < 0.998 || blur > 0.01 || Math.abs(brightness - 1) > 0.001 || Math.abs(s.saturate - 1) > 0.001 || Math.abs(s.contrast - 1) > 0.001 || s.hueRotate !== 0 || s.blend !== "normal" || !flat;
     const k = scaleOf(m);
     if (layered) {
       const area = inflate(bounds(m, extentOf(lb)), blur * 3 * k + 2);
-      this.layer(area, { opacity, brightness, saturate: s.saturate, blur: blur * k });
+      this.layer(area, { opacity, brightness, saturate: s.saturate, blur: blur * k, contrast: s.contrast, hue: s.hueRotate === 0 ? undefined : { cos: cos(radians(s.hueRotate)), sin: sin(radians(s.hueRotate)) }, blend: s.blend });
     }
     const iris = pose.iris < 0.999;
     if (iris) {
@@ -210,11 +228,14 @@ export class Painter {
     if (part === "full") this.decorate(lb, m, look);
     this.content(sf, lb, m, cam, hooks);
     if (iris) this.list.popClip();
+    this.view = view;
     if (layered) {
-      if (flat) this.list.popLayer();
+      if (onto) this.list.popLayer(onto);
+      else if (flat) this.list.popLayer();
       else {
         const box = bounds(m, rectOf(lb));
-        this.list.popLayer(perspective(box, turn, tilt, 1800 * k));
+        const custom = view !== null || t.origin[0] !== 0.5 || t.origin[1] !== 0.5;
+        this.list.popLayer(custom ? perspective(box, turn, tilt, view?.depth ?? 1800 * k, apply(m, ox, oy), view?.vanish) : perspective(box, turn, tilt, 1800 * k));
       }
       this.current = null;
     }
@@ -227,7 +248,7 @@ export class Painter {
   decorateRect(rect: Rect, m: Affine, look: Look, alpha = 1): void {
     this.setTransform(m);
     for (const sh of look.shadows) {
-      if (sh.color.a <= 0) continue;
+      if (sh.color.a <= 0 || sh.inset) continue;
       const r = { x: rect.x + sh.x - sh.spread, y: rect.y + sh.y - sh.spread, w: rect.w + 2 * sh.spread, h: rect.h + 2 * sh.spread };
       this.list.shadowRRect(r, Math.max(0, (look.radii.tl + look.radii.tr + look.radii.br + look.radii.bl) / 4 + sh.spread), Math.max(0.01, sh.blur / 2), premul(sh.color, alpha));
     }
@@ -235,6 +256,8 @@ export class Painter {
       const paint = this.paintOf(layer, rect, alpha);
       if (paint) this.list.fillRRect(rect, look.radii, paint);
     }
+    for (const sh of look.shadows) if (sh.inset && sh.color.a > 0) this.insetShadow(rect, m, look.radii, sh, alpha);
+    this.setTransform(m);
     const [top, right, bottom, left] = look.border;
     const uniform = top.width === right.width && top.width === bottom.width && top.width === left.width &&
       [right, bottom, left].every((x) => x.color.r === top.color.r && x.color.g === top.color.g && x.color.b === top.color.b && x.color.a === top.color.a);
@@ -248,6 +271,32 @@ export class Painter {
       ];
       for (const [side, r] of sides) if (side.width > 0 && side.color.a > 0) this.list.fillRRect(r, { tl: 0, tr: 0, br: 0, bl: 0 }, { kind: "solid", color: premul(side.color, alpha) });
     }
+  }
+
+  /** A shadow cast inside a box: everything outside the box's shape, shifted and blurred, seen
+   *  through the box. */
+  private insetShadow(rect: Rect, m: Affine, radii: Radii, sh: Shadow, alpha: number): void {
+    const k = scaleOf(m);
+    const sigma = sh.blur / 2;
+    const reach = sigma * 3 + Math.abs(sh.x) + Math.abs(sh.y) + Math.abs(sh.spread) + 2;
+    const outer = inflate(rect, reach);
+    const hole = { x: rect.x + sh.x + sh.spread, y: rect.y + sh.y + sh.spread, w: Math.max(0, rect.w - 2 * sh.spread), h: Math.max(0, rect.h - 2 * sh.spread) };
+    const verbs: ReadonlyArray<PathVerb> = [
+      { kind: "move", x: outer.x, y: outer.y },
+      { kind: "line", x: outer.x + outer.w, y: outer.y },
+      { kind: "line", x: outer.x + outer.w, y: outer.y + outer.h },
+      { kind: "line", x: outer.x, y: outer.y + outer.h },
+      { kind: "close" },
+      ...rrectVerbs(hole, radii, -sh.spread),
+    ];
+    this.setTransform(m);
+    this.list.pushClip(rect, radii.tl);
+    this.layer(inflate(bounds(m, rect), reach * k), { opacity: 1, brightness: 1, saturate: 1, blur: sigma * k });
+    this.setTransform(m);
+    this.list.fillPath(verbs, "evenodd", { kind: "solid", color: premul(sh.color, alpha) });
+    this.popLayer();
+    this.setTransform(m);
+    this.list.popClip();
   }
 
   private paintOf(layer: BackgroundLayer, r: Rect, alpha: number): Paint | null {
@@ -323,6 +372,17 @@ export class Painter {
     this.list.popClip();
   }
 
+  /** Fills a rect of stage pixels with a paint (transitions). */
+  fillStage(rect: Rect, paint: Paint): void {
+    this.setTransform(this.device);
+    this.list.fillRRect(rect, { tl: 0, tr: 0, br: 0, bl: 0 }, paint);
+  }
+
+  popMask(invert: boolean): void {
+    this.list.popMask(invert);
+    this.current = null;
+  }
+
   popLayer(projective?: Homography): void {
     if (projective) this.list.popLayer(projective);
     else this.list.popLayer();
@@ -343,8 +403,49 @@ export class Painter {
       this.setTransform(m);
       this.list.pushClip(inner, Math.max(0, radii.tl - s.border[0].width));
     }
-    this.children(sf, lb, m, cam, hooks);
+    if (b.style.perspective !== null) {
+      const [fx, fy] = b.style.perspectiveOrigin;
+      this.view = { depth: b.style.perspective * scaleOf(m), vanish: apply(m, lb.x + lb.w * fx, lb.y + lb.h * fy) };
+    }
+    if (b.group?.kind === "mask") this.maskGroup(sf, lb, m, cam, hooks, b.group.invert);
+    else if (b.group?.kind === "samples") this.sampleGroup(sf, lb, m, cam, hooks);
+    else this.children(sf, lb, m, cam, hooks);
+    this.view = null;
     if (clip) this.list.popClip();
+  }
+
+  /** Motion blur: each sample in its own layer, added into one with its share of the weight. The
+   *  layers add rather than cover, so a partly transparent trail averages correctly. */
+  private sampleGroup(sf: SceneFrame, lb: LBox, m: Affine, cam: Affine, hooks: PaintHooks): void {
+    const area = union(this.surfaceRect(), inflate(bounds(m, extentOf(lb)), 2));
+    const weight = 1 / lb.children.length;
+    this.layer(area, { opacity: 1, brightness: 1, saturate: 1, blur: 0 });
+    for (const sample of lb.children) {
+      this.layer(area, { opacity: weight, brightness: 1, saturate: 1, blur: 0, blend: "plus" });
+      this.box(sf, sample, m, cam, hooks);
+      this.popLayer();
+    }
+    this.popLayer();
+  }
+
+  /** The content in a layer, then the shape in another, which is multiplied into the first. Both
+   *  layers span at least the whole frame: anything inside may be transformed beyond its box. */
+  private maskGroup(sf: SceneFrame, lb: LBox, m: Affine, cam: Affine, hooks: PaintHooks, invert: boolean): void {
+    const [content, shape] = lb.children;
+    if (!content || !shape) return;
+    const area = union(this.surfaceRect(), inflate(bounds(m, extentOf(lb)), 2));
+    const plain = { opacity: 1, brightness: 1, saturate: 1, blur: 0 };
+    // Keyed elements inside can't travel out from under the mask.
+    const lifted = this.lifted;
+    this.lifted = null;
+    this.layer(area, plain);
+    this.box(sf, content, m, cam, hooks);
+    this.layer(area, plain);
+    this.box(sf, shape, m, cam, hooks);
+    this.list.popMask(invert);
+    this.current = null;
+    this.popLayer();
+    this.lifted = lifted;
   }
 
   image(lb: LBox, m: Affine, picture: Picture, alpha = 1): void {
@@ -366,8 +467,14 @@ export class Painter {
     const box = { x: lb.x + s.padding[3], y: lb.y + s.padding[0], w: lb.w - s.padding[1] - s.padding[3], h: lb.h - s.padding[0] - s.padding[2] };
     const k = Math.min(box.w / vw, box.h / vh);
     const view = mul(translate(box.x + (box.w - vw * k) / 2, box.y + (box.h - vh * k) / 2), mul({ a: k, b: 0, c: 0, d: k, e: 0, f: 0 }, translate(-vx, -vy)));
-    this.setTransform(mul(m, view));
-    for (const p of lb.box.content.paths) this.list.fillPath(p.verbs, p.rule, { kind: "solid", color: premul(p.fill, alpha) });
+    const full = mul(m, view);
+    this.setTransform(full);
+    for (const p of lb.box.content.paths) {
+      if (p.fill) this.list.fillPath(p.verbs, p.rule, { kind: "solid", color: premul(p.fill, alpha) });
+      if (!p.stroke) continue;
+      const outline = strokeOutline(p.verbs, p.stroke, scaleOf(full));
+      if (outline.length > 0) this.list.fillPath(outline, "nonzero", { kind: "solid", color: premul(p.stroke.color, alpha) });
+    }
   }
 
   /** Paragraph text: glyph runs, Say words (each with its own pose) and the caret. */
@@ -399,10 +506,12 @@ export class Painter {
         const wm = mul(m, mul(about(wr.x + wr.w / 2, wr.y + wr.h / 2, pose.scale, pose.rotate), translate(pose.x, pose.y)));
         const layered = pose.opacity < 0.998 || pose.blur > 0.01;
         if (layered) this.layer(inflate(bounds(wm, wr), pose.blur * 3 * scaleOf(wm) + wr.h * 0.3), { opacity: pose.opacity, brightness: 1, saturate: 1, blur: pose.blur * scaleOf(wm) });
+        this.textShadows(c.runs, glyphs, laid.x, laid.y, wm, wr);
         this.glyphs(glyphs, laid.x, laid.y, wm, color, 1);
         if (layered) { this.list.popLayer(); this.current = null; }
       }
     } else {
+      this.textShadows(c.runs, visible, laid.x, laid.y, m, { x: laid.x, y: laid.y, w: laid.paragraph.width, h: laid.paragraph.height });
       this.glyphs(visible, laid.x, laid.y, m, color, 1);
     }
     // Keyed text moving to a new place inside the scene draws at its travelling position.
@@ -434,6 +543,27 @@ export class Painter {
       if (pc && press > 0) col = mixColor(col, pc, press);
       return col;
     };
+  }
+
+  /** Text shadows, each run's own, the last listed lowest (as in CSS). */
+  private textShadows(runs: ReadonlyArray<Run>, list: ReadonlyArray<LaidGlyph>, ox: number, oy: number, m: Affine, box: Rect): void {
+    runs.forEach((run, index) => {
+      if (run.style.shadows.length === 0) return;
+      const glyphs = list.filter((g) => g.run === index);
+      if (glyphs.length === 0) return;
+      const size = run.style.fontSize;
+      for (const sh of [...run.style.shadows].reverse()) {
+        if (sh.color.a <= 0) continue;
+        const moved = mul(m, translate(sh.x, sh.y));
+        const k = scaleOf(moved);
+        const sigma = sh.blur / 2;
+        const layered = sigma > 0.05;
+        // Glyphs reach past their line boxes, so the layer allows for a font size all round.
+        if (layered) this.layer(inflate(bounds(moved, box), size * k + sigma * 3 * k + 2), { opacity: 1, brightness: 1, saturate: 1, blur: sigma * k });
+        this.glyphs(glyphs, ox, oy, moved, () => sh.color, 1);
+        if (layered) this.popLayer();
+      }
+    });
   }
 
   /** Draws glyphs (positions relative to a paragraph origin), batching runs that share a font,
@@ -477,6 +607,28 @@ export class Painter {
   static point(m: Affine, x: number, y: number) {
     return apply(m, x, y);
   }
+}
+
+/** A rounded rect as path verbs. Corner radii follow the shape as it grows or shrinks by `grow`. */
+function rrectVerbs(r: Rect, radii: Radii, grow: number): ReadonlyArray<PathVerb> {
+  const fit = Math.min(r.w, r.h) / 2;
+  const at = (v: number) => Math.min(fit, Math.max(0, v + grow));
+  const [tl, tr, br, bl] = [at(radii.tl), at(radii.tr), at(radii.br), at(radii.bl)];
+  // A quarter circle as one cubic.
+  const K = 1 - 0.5522847498;
+  const [x0, y0, x1, y1] = [r.x, r.y, r.x + r.w, r.y + r.h];
+  return [
+    { kind: "move", x: x0 + tl, y: y0 },
+    { kind: "line", x: x1 - tr, y: y0 },
+    { kind: "cubic", c1x: x1 - tr * K, c1y: y0, c2x: x1, c2y: y0 + tr * K, x: x1, y: y0 + tr },
+    { kind: "line", x: x1, y: y1 - br },
+    { kind: "cubic", c1x: x1, c1y: y1 - br * K, c2x: x1 - br * K, c2y: y1, x: x1 - br, y: y1 },
+    { kind: "line", x: x0 + bl, y: y1 },
+    { kind: "cubic", c1x: x0 + bl * K, c1y: y1, c2x: x0, c2y: y1 - bl * K, x: x0, y: y1 - bl },
+    { kind: "line", x: x0, y: y0 + tl },
+    { kind: "cubic", c1x: x0, c1y: y0 + tl * K, c2x: x0 + tl * K, c2y: y0, x: x0 + tl, y: y0 },
+    { kind: "close" },
+  ];
 }
 
 /** An arrow cursor in a unit box, inset by `inset` for the dark inner shape. */

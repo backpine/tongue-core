@@ -66,7 +66,7 @@ generators, editors.
 ## Principles
 
 - **Primitives, not concepts.** The package provides structure, motion, camera, pointer, typing, text,
-  media and transitions. App windows, ad formats and playbooks belong to the apps built on top.
+  media, masks, blending, depth, motion blur and transitions. App windows, ad formats and playbooks belong to the apps built on top.
 - **Scenes are the unit.** A scene is one file with typed props, a kit and a duration; it renders,
   previews and caches on its own. Films arrange scenes as clips on tracks.
 - **Storage is the client's.** Tongue takes code and returns frames, info and video. Where
@@ -102,7 +102,10 @@ tongue render my-film                        # out/my-film.mp4, rendered from fi
 tongue stills my-film --scene hook           # one scene on its own
 ```
 
-Agents add `--json` to any command. Film projects and film.json are described in
+Agents add `--json` to any command. **[skills/tongue](skills/tongue/SKILL.md)** is an Agent Skill
+that teaches an agent the whole loop (write scenes, check, look at frames, render, verify), with
+the authoring API and the CLI as references; copy the folder into an agent's skills (for Claude
+Code, `~/.claude/skills/tongue`). Film projects and film.json are described in
 [docs/film-json.md](docs/film-json.md); the UI and the studio in [docs/ui.md](docs/ui.md).
 
 In this repo, the demo film (a single film module) runs through the workspace's CLI:

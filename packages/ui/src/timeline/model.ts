@@ -23,6 +23,8 @@ export interface TimelineClip {
 export interface TimelineTransition {
   readonly row: string;
   readonly style: TransitionDoc["style"];
+  /** Everything film.json says about it: a dissolve's noise and edge, a wipe's direction. */
+  readonly doc: TransitionDoc;
   readonly from: string;
   readonly to: string;
   /** Film frames [start, end). */
@@ -86,7 +88,7 @@ export function timelineModel(doc: FilmDoc): TimelineModel {
     const transitions = track.transitions.map((t): TimelineTransition => {
       edges.add(t.start);
       edges.add(t.end);
-      return { row: track.id, style: t.style, from: t.from, to: t.to, start: t.start, end: t.end };
+      return { row: track.id, style: t.style, doc: t, from: t.from, to: t.to, start: t.start, end: t.end };
     });
     return { id: track.id, kind: track.kind, clips: rowClips, transitions };
   });

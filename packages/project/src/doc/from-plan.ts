@@ -37,17 +37,18 @@ function jsonOf(schema: SceneDefinition["propsSchema"], value: unknown, clip: st
 function clipDoc(clip: ClipPlan, ids: ReadonlyMap<SceneDefinition, string>): ClipDoc {
   const placed = { id: clip.id, start: clip.start, duration: clip.duration, end: clip.end, origin: originDoc(clip.origin) };
   const s = clip.source;
+  const blended = clip.blend === "normal" ? {} : { blend: clip.blend };
   switch (s.kind) {
     case "scene": {
       const scene = s.instance.scene;
       const id = ids.get(scene);
       if (id === undefined) throw new Refusal(clip.id, `Clip "${clip.id}" plays scene "${scene.name}", which isn't one of the project's scenes; move it to scenes/${scene.name}.tsx.`);
-      return { kind: "scene", ...placed, scene: id, props: jsonOf(scene.propsSchema, s.instance.props, clip.id, `Clip "${clip.id}"'s props`), opacity: clip.opacity };
+      return { kind: "scene", ...placed, scene: id, props: jsonOf(scene.propsSchema, s.instance.props, clip.id, `Clip "${clip.id}"'s props`), opacity: clip.opacity, ...blended };
     }
     case "video":
-      return { kind: "video", ...placed, asset: s.asset.name, in: s.in, out: s.out, speed: s.speed, reverse: s.reverse, freeze: s.freeze, fit: s.fit, opacity: clip.opacity };
+      return { kind: "video", ...placed, asset: s.asset.name, in: s.in, out: s.out, speed: s.speed, reverse: s.reverse, freeze: s.freeze, fit: s.fit, opacity: clip.opacity, ...blended };
     case "image":
-      return { kind: "image", ...placed, asset: s.asset.name, fit: s.fit, opacity: clip.opacity };
+      return { kind: "image", ...placed, asset: s.asset.name, fit: s.fit, opacity: clip.opacity, ...blended };
     case "audio":
       if (s.voice) throw new Refusal(clip.id, `Clip "${clip.id}" plays narration, which film.json can't hold yet; render this film from film.tsx.`);
       return { kind: "audio", ...placed, asset: s.asset.name, in: s.in, out: s.out, speed: s.speed, gain: s.gain, fadeIn: s.fadeIn, fadeOut: s.fadeOut };
@@ -79,6 +80,7 @@ function transitionDoc(t: TransitionPlan): TransitionDoc {
     case "fade": return { style: "fade", ...joining };
     case "wipe": return { style: "wipe", ...joining, direction: t.direction };
     case "push": return { style: "push", ...joining, direction: t.direction };
+    case "dissolve": return { style: "dissolve", ...joining, noise: t.dissolve.noise, size: t.dissolve.size, edge: t.dissolve.edge };
     case "morph":
       return { style: "morph", ...joining, others: { enter: enterDoc(t.others.enter, where, t.to), exit: exitDoc(t.others.exit, where, t.to), stagger: t.others.stagger }, sharedKeys: t.sharedKeys };
   }
@@ -98,7 +100,7 @@ function kitDoc(kit: unknown, scenes: ReadonlyArray<ProjectScene>): { readonly k
 
 const assetDoc = (a: FilmPlan["assets"][number]): AssetDoc => {
   switch (a.kind) {
-    case "font": return { kind: "font", name: a.name, source: a.source };
+    case "font": return a.italic ? { kind: "font", name: a.name, source: a.source, italic: a.italic.name } : { kind: "font", name: a.name, source: a.source };
     case "image": return { kind: "image", name: a.name, source: a.source, maxSize: a.maxSize };
     case "video": return { kind: "video", name: a.name, source: a.source, maxSize: a.maxSize };
     case "audio": return { kind: "audio", name: a.name, source: a.source };
