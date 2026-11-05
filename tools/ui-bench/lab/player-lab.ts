@@ -1,5 +1,5 @@
-import { createPlayer, type PlayState, type Shown } from "@tongue-core/ui/player";
-import type { Lab, PlayStats } from "./lab-api.ts";
+import { createPlayer, type FilmSource, type PlayState, type Shown } from "@tongue-core/ui/player";
+import type { Lab, Loaded, PlayStats } from "./lab-api.ts";
 
 // The player alone on a page, for the checks and benchmarks: ?workers=4&scale=0.5.
 
@@ -42,13 +42,31 @@ const hex = async (bytes: Uint8Array) => {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 };
 
+/** Loads a source; resolves when the first frame is on screen, exact. */
+async function measuredLoad(source: FilmSource): Promise<Loaded> {
+  loadStarted = performance.now();
+  const film = await player.load(source);
+  await until(exactAt(player.frame));
+  return { ms: performance.now() - loadStarted, frames: film.doc.film.length, width: film.doc.film.width, height: film.doc.film.height };
+}
+
+const reads: Array<string> = [];
+
 const lab: Lab = {
-  async load(build) {
-    loadStarted = performance.now();
-    const film = await player.load({ build });
-    await until(exactAt(player.frame));
-    return { ms: performance.now() - loadStarted, frames: film.doc.film.length, width: film.doc.film.width, height: film.doc.film.height };
+  load: (build) => measuredLoad({ build }),
+  loadFiles(build) {
+    reads.length = 0;
+    const folder = new URL(build, location.href);
+    return measuredLoad({
+      read: async (path, signal) => {
+        reads.push(path);
+        const response = await fetch(new URL(path, folder), { signal });
+        if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+        return new Uint8Array(await response.arrayBuffer());
+      },
+    });
   },
+  reads: () => [...reads],
   ready() {
     return new Promise((resolve) => {
       const check = () => {

@@ -7,7 +7,7 @@ import { FrameCache } from "./frames.ts";
 import { FilmNeeds, type Range } from "./needs.ts";
 import { Cancelled, WorkerPool, type FileFor } from "./pool.ts";
 import { bufferedAhead, clampFrame, startBuffer, wantedFrames, type Scales } from "./schedule.ts";
-import { openSource, type BuildSource, type OpenedSource } from "./source.ts";
+import { openFilm, type FilmSource, type OpenedBuild } from "./source.ts";
 import { Transport, type PlayState } from "./transport.ts";
 
 // The player: a build, played on a canvas. What it does, in the order it matters:
@@ -83,8 +83,9 @@ export interface Mix {
 }
 
 export interface Player {
-  /** Loads a build (again, after a rebuild: the playhead and range are kept, unchanged files aren't fetched again). */
-  load(source: BuildSource): Promise<LoadedFilm>;
+  /** Loads a build, served as files (`{ build }`) or read a file at a time (`{ read }`); again after a
+   *  rebuild or for another version: the playhead and range are kept, unchanged files aren't read again. */
+  load(source: FilmSource): Promise<LoadedFilm>;
   /** Loads the current build again. */
   reload(): Promise<LoadedFilm>;
   seek(frame: number): void;
@@ -117,7 +118,7 @@ export interface Player {
 
 interface Session {
   readonly generation: number;
-  readonly source: OpenedSource;
+  readonly source: OpenedBuild;
   readonly needs: FilmNeeds;
   readonly loader: AssetLoader;
   readonly film: LoadedFilm;
@@ -165,7 +166,7 @@ export function createPlayer(options: PlayerOptions): Player {
   };
 
   let session: Session | null = null;
-  let lastSource: BuildSource | null = null;
+  let lastSource: FilmSource | null = null;
   /** A seek asked for before the first film loaded: where that film starts. */
   let seekOnLoad: number | null = null;
   let generation = 0;
@@ -325,10 +326,10 @@ export function createPlayer(options: PlayerOptions): Player {
     if (transport.state !== "paused" || readinessDirty || pool.drawing().length > 0 || moving()) requestTick();
   }
 
-  async function load(source: BuildSource): Promise<LoadedFilm> {
+  async function load(source: FilmSource): Promise<LoadedFilm> {
     const mine = ++generation;
     lastSource = source;
-    const opened = await openSource(source, typeof location !== "undefined" ? location.href : "http://localhost/");
+    const opened = await openFilm(source, typeof location !== "undefined" ? location.href : "http://localhost/");
     if (mine !== generation) throw new Cancelled();
     const doc = opened.doc;
     const needs = FilmNeeds.of(doc, opened.assets.map((a) => a.path));

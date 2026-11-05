@@ -43,8 +43,16 @@ sets its own `object-fit`, the player sets `contain`, so a box of another shape 
 frame instead of stretching it.
 
 A build is static files: `build.json`, `film.json`, `scenes/*.js`, `assets/…` (`tongue build`
-writes one). The player fetches the manifests and bundles, then the asset files frames need, nearest
-the playhead first, each checked against its hash. **A frame is drawn only once every file it needs
+writes one). The player fetches them from the build's folder or, given `read` instead of `build`,
+reads them a file at a time from wherever the build is kept (a Git commit, memory, an archive):
+
+```ts
+// Each path as the build gives it: "build.json", "scenes/title.5ebf1e9a05d5.js", "assets/fonts/inter.ttf"…
+await player.load({ read: (path, signal) => commit.bytes(path, signal) });
+```
+
+Either way it reads the manifests and bundles, then the asset files frames need, nearest the
+playhead first, each checked against its hash. **A frame is drawn only once every file it needs
 is there**; until then the last frame stays up. Video plays from the proxy segments import makes
 (H.264, decoded with WebCodecs in a worker), sound from the soundtrack mixed a few seconds at a time.
 Frames, video frames and sound are byte-for-byte what Bun makes from the same build.

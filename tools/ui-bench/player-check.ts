@@ -2,6 +2,7 @@
 //   - a promo from the template, served locally: frames byte-identical to Bun's, first frame,
 //     seek latency, scrubbing, playback, previews, readiness, against BUDGETS
 //   - the same build from another origin with latency (CORS, 80 ms a request): the same frames
+//   - the same build read a file at a time (a file source, as from a Git commit): the same frames
 //   - the hour-long bench film: load, readiness, seeks across the hour, playback
 //   - the sound film: the soundtrack mixed in the browser, a window at a time, sample for sample
 //     the same as Bun's, and playback keeping time with it
@@ -131,6 +132,25 @@ try {
     const distinct = new Set(assetRequests.map((r) => r.path)).size;
     check(distinct === assetRequests.length, `each asset file fetched once (${assetRequests.length} requests for ${distinct} files)`);
     results["remote"] = { loaded, ready };
+    await page.close();
+  }
+
+  console.log("promo, read a file at a time (a file source, as from a Git commit):");
+  {
+    const page = await newPage();
+    await openLab(page);
+    const loaded = await page.evaluate(() => window.lab?.loadFiles("/promo/"));
+    check(loaded !== undefined && loaded.frames === 375, `loads: ${loaded?.frames ?? "?"} frames, first frame in ${ms(loaded?.ms ?? 0)}`);
+    const ready = await page.evaluate(() => window.lab?.ready());
+    check(ready !== undefined && ready.failed === 0, `every file read in ${ms(ready?.ms ?? 0)}: ${ready?.files ?? "?"} files`);
+    const hashes = await page.evaluate(({ frames, scale }) => window.lab?.hashes(frames, scale), { frames: FRAMES, scale: SCALE });
+    const same = (hashes ?? []).filter((h, i) => h === expected[i]).length;
+    check(same === FRAMES.length, `${same}/${FRAMES.length} frames byte-identical to Bun`);
+    const reads = (await page.evaluate(() => window.lab?.reads())) ?? [];
+    check(reads[0] === "build.json" && new Set(reads).size === reads.length, `the manifest first, and each file read once (${reads.length} reads)`);
+    const errors = (await page.evaluate(() => window.lab?.errors())) ?? [];
+    check(errors.length === 0, errors.length === 0 ? "no player errors" : `player errors: ${errors.join("; ")}`);
+    results["files"] = { loaded, ready };
     await page.close();
   }
 

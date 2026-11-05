@@ -7,6 +7,12 @@ export interface Measured {
   readonly ms: number;
 }
 
+export interface Loaded extends Measured {
+  readonly frames: number;
+  readonly width: number;
+  readonly height: number;
+}
+
 export interface PlayStats {
   /** Distinct frames shown while playing. */
   readonly shown: number;
@@ -27,7 +33,11 @@ export interface ScrubStats {
 
 export interface Lab {
   /** Loads a build; resolves when the first frame is on screen, exact. */
-  load(build: string): Promise<Measured & { readonly frames: number; readonly width: number; readonly height: number }>;
+  load(build: string): Promise<Loaded>;
+  /** Loads the same build read a file at a time (a file source, as from a Git commit), not by URL. */
+  loadFiles(build: string): Promise<Loaded>;
+  /** The paths the last loadFiles read, in order. */
+  reads(): ReadonlyArray<string>;
   /** Resolves when every file of the build is loaded (ms since load was called). */
   ready(): Promise<Measured & { readonly files: number; readonly bytes: number; readonly failed: number }>;
   /** Stretches of the film ready to draw now. */
