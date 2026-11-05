@@ -11,4 +11,5 @@ export { ruler, stepFor, minorFor, rulerLabel, timecode, LABEL_SPACING, MINOR_SP
 export { reduceSelection, emptySelection, type Selection, type SelectionAction } from "./selection.ts";
 export { rowItems, rowTransitions, clipInRun, octaveOf, sameRowItems, MIN_CLIP_PX, type RowItem } from "./items.ts";
 export { filmstrip, PreviewCache, type PreviewSource, type StripFrame } from "./previews.ts";
+export { narration, wordAt, wordsIn, lastStartedBy, type NarrationWord } from "./narration.ts";
 export { BUDGETS, type Budgets } from "../budgets.ts";

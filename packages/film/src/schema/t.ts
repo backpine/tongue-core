@@ -1,8 +1,8 @@
 import { isAudioAsset, isFontAsset, isImageAsset, isVideoAsset, type Asset, type AudioAsset, type FontAsset, type ImageAsset, type VideoAsset } from "../assets.ts";
 import { COLOR_FORMS, isColor } from "../color.ts";
 import { isChild, type Child } from "../markup/node.ts";
-import { isAt, isCue, type At } from "../time/at.ts";
-import { isCues, type Cues } from "../time/voiceover.ts";
+import { frameOf, isAt, type At } from "../time/at.ts";
+import { CueError, cuesFromJson, cuesToJson, isCues, type Cues } from "../time/voiceover.ts";
 import {
   describeValue, issue, problems, schemaOf, written,
   type EnumSchema, type Fields, type Issue, type Json, type JsonForm, type JsonResult, type JsonSchema, type KitSchema, type ListSchema,
@@ -107,15 +107,12 @@ function color(): Schema<string> {
   return schemaOf("color", "a color", check, plain({ type: "string", format: "color", description: `a color: ${COLOR_FORMS}` }, check, isString));
 }
 
-/** A moment: in JSON, a frame number (a cue has no JSON form yet). */
+/** A moment: in JSON, a frame number (a cue is written as the frame it starts on). */
 function moment(): Schema<At> {
   const check = (v: unknown, path: string) => (isAt(v) ? ok : issue(path, `expected a frame number or a cue, got ${describeValue(v)}`));
   return schemaOf("at", "a moment (a frame number or a cue)", check, {
     schema: { type: "number", description: "a frame number" },
-    encode: (value, path) => {
-      if (isCue(value)) return problems(issue(path, `a cue ("${value.text}") can't be written as JSON yet; use a frame number`));
-      return typeof value === "number" && Number.isFinite(value) ? written(value) : problems(check(value, path));
-    },
+    encode: (value, path) => (isAt(value) ? written(frameOf(value)) : problems(check(value, path))),
     decode: (json) => written(json),
   });
 }
@@ -125,10 +122,32 @@ function markup(): Schema<Child> {
   return schemaOf("markup", "markup", (v, path) => (isChild(v) ? ok : issue(path, `expected markup (JSX, text or a list of them), got ${describeValue(v)}`)), noJson("markup"));
 }
 
-/** Narration: a voiceover, or a segment of one (`vo.segment(…)`). */
+/** Narration: a voiceover, or a segment of one (`vo.segment(…)`). In JSON, its words (`CuesJson`), marked `x-tongue-voice`. */
 function voice(): Schema<Cues> {
-  return schemaOf("voice", "narration (a voiceover or a segment of one)", (v, path) =>
-    isCues(v) ? ok : issue(path, `expected narration from voiceover() or .segment(), got ${describeValue(v)}`), noJson("narration"));
+  const check = (v: unknown, path: string) => (isCues(v) ? ok : issue(path, `expected narration from voiceover() or .segment(), got ${describeValue(v)}`));
+  return schemaOf("voice", "narration (a voiceover or a segment of one)", check, {
+    schema: {
+      type: "object",
+      description: "narration: its words in frames from its start, the fps those are in, and its length in frames",
+      "x-tongue-voice": true,
+      properties: {
+        fps: { type: "number", exclusiveMinimum: 0 },
+        frames: { type: "number", minimum: 0 },
+        words: { type: "array", items: { type: "object", properties: { text: { type: "string" }, start: { type: "number", minimum: 0 }, end: { type: "number", minimum: 0 } }, required: ["text", "start", "end"], additionalProperties: false } },
+      },
+      required: ["fps", "frames", "words"],
+      additionalProperties: false,
+    },
+    encode: (value, path) => (isCues(value) ? written(cuesToJson(value)) : problems(check(value, path))),
+    decode: (json, _assets, path) => {
+      try {
+        return written(cuesFromJson(json));
+      } catch (e) {
+        if (e instanceof CueError) return problems(issue(path, e.message));
+        throw e;
+      }
+    },
+  });
 }
 
 /** An asset: in JSON, its name, looked up among the film's assets when read back. */

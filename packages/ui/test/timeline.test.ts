@@ -5,6 +5,7 @@ import type { FilmDoc } from "@tongue-core/project/doc";
 import type { LoadedFilm, PlayerEvent, PlayerEvents } from "../src/player/player.ts";
 import { connectPlayer, type PlayerPort } from "../src/timeline/connect.ts";
 import { clipAt, clipsIn, nextEdge, previousEdge, timelineModel } from "../src/timeline/model.ts";
+import { lastStartedBy, narration, wordAt, wordsIn } from "../src/timeline/narration.ts";
 import { filmstrip, PreviewCache, type PreviewSource } from "../src/timeline/previews.ts";
 import { clipInRun, octaveOf, rowItems, rowTransitions, sameRowItems } from "../src/timeline/items.ts";
 import { emptySelection, reduceSelection } from "../src/timeline/selection.ts";
@@ -350,5 +351,42 @@ describe("the atom graph", () => {
     part();
     emit("frame", { frame: 99 });
     expect(registry.get(t.playhead)).toBe(40);
+  });
+});
+
+describe("narration", () => {
+  const spoken = (id: string, start: number, duration: number, speed = 1) => ({
+    ...audioClip(id, "voice", start, duration),
+    speed,
+    voice: { words: [{ text: "Hello,", start: 6, end: 18 }, { text: "world.", start: 21, end: 36 }, { text: "late", start: 900, end: 930 }] },
+  });
+  const narrated = film([
+    { id: "main", kind: "visual", clips: [sceneClip("intro", "title", 0, 300, { title: "Hello" })], transitions: [] },
+    { id: "voice", kind: "audio", clips: [spoken("one", 100, 60), spoken("two", 200, 30, 2)], transitions: [] },
+    { id: "music", kind: "audio", clips: [audioClip("bed", "tone", 0, 300)], transitions: [] },
+  ], 300);
+
+  test("every narration word on the film's clock, in order: the clip's start and speed applied, words past the clip left out", () => {
+    const words = narration(narrated);
+    expect(words.map((w) => [w.text, w.start, w.end, w.clip])).toEqual([
+      ["Hello,", 106, 118, "one"],
+      ["world.", 121, 136, "one"],
+      ["Hello,", 203, 209, "two"],
+      ["world.", 210.5, 218, "two"],
+    ]);
+    expect(narration(two)).toEqual([]);
+  });
+
+  test("the word at a frame, by binary search; none between words or before the first", () => {
+    const words = narration(narrated);
+    expect(wordAt(words, 50)).toBeNull();
+    expect(wordAt(words, 106)?.text).toBe("Hello,");
+    expect(wordAt(words, 117.9)?.text).toBe("Hello,");
+    expect(wordAt(words, 119)).toBeNull();
+    expect(wordAt(words, 121)?.text).toBe("world.");
+    expect(lastStartedBy(words, 50)).toBe(-1);
+    expect(lastStartedBy(words, 119)).toBe(0);
+    expect(lastStartedBy(words, 1000)).toBe(3);
+    expect(wordsIn(words, 115, 125).map((w) => w.text)).toEqual(["Hello,", "world."]);
   });
 });

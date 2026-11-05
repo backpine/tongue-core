@@ -49,9 +49,10 @@ function clipDoc(clip: ClipPlan, ids: ReadonlyMap<SceneDefinition, string>): Cli
       return { kind: "video", ...placed, asset: s.asset.name, in: s.in, out: s.out, speed: s.speed, reverse: s.reverse, freeze: s.freeze, fit: s.fit, opacity: clip.opacity, ...blended };
     case "image":
       return { kind: "image", ...placed, asset: s.asset.name, fit: s.fit, opacity: clip.opacity, ...blended };
-    case "audio":
-      if (s.voice) throw new Refusal(clip.id, `Clip "${clip.id}" plays narration, which film.json can't hold yet; render this film from film.tsx.`);
-      return { kind: "audio", ...placed, asset: s.asset.name, in: s.in, out: s.out, speed: s.speed, gain: s.gain, fadeIn: s.fadeIn, fadeOut: s.fadeOut };
+    case "audio": {
+      const voice = s.voice === null ? {} : { voice: { words: s.voice.words.map((w) => ({ text: w.text, start: w.start, end: w.end })) } };
+      return { kind: "audio", ...placed, asset: s.asset.name, in: s.in, out: s.out, speed: s.speed, gain: s.gain, fadeIn: s.fadeIn, fadeOut: s.fadeOut, ...voice };
+    }
     case "inline":
       throw new Refusal(clip.id, `Clip "${clip.id}" is inline markup, which film.json can't hold; make it a scene in scenes/.`);
   }

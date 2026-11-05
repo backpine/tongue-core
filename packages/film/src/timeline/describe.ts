@@ -12,7 +12,7 @@ function sourceText(s: PlannedSource): string {
     case "inline": return "inline markup";
     case "image": return `image ${s.asset.name} (${s.fit})`;
     case "video": return `video ${s.asset.name} ${s.in.toFixed(2)}–${s.out.toFixed(2)} s${s.speed !== 1 ? ` ×${s.speed}` : ""}${s.reverse ? " reversed" : ""}${s.freeze ? " frozen" : ""}`;
-    case "audio": return `${s.voice ? "voice" : "audio"} ${s.asset.name} ${s.in.toFixed(2)}–${s.out.toFixed(2)} s${s.speed !== 1 ? ` ×${s.speed}` : ""}${s.gain !== 0 ? ` ${s.gain > 0 ? "+" : ""}${s.gain} dB` : ""}`;
+    case "audio": return `${s.voice === null ? "audio" : `voice (${s.voice.words.length} words)`} ${s.asset.name} ${s.in.toFixed(2)}–${s.out.toFixed(2)} s${s.speed !== 1 ? ` ×${s.speed}` : ""}${s.gain !== 0 ? ` ${s.gain > 0 ? "+" : ""}${s.gain} dB` : ""}`;
   }
 }
 

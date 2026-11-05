@@ -2,7 +2,7 @@
   "name": "tongue-core",
   "private": true,
   "type": "module",
-  "version": "0.1.0-rc.4",
+  "version": "0.1.0-rc.5",
   "license": "MIT",
   "description": "Tongue: an agent-first engine for animated and edited video. The version here is the one version every published package shares.",
   "workspaces": [

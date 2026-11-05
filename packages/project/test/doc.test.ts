@@ -41,6 +41,20 @@ describe("filmDocProblems", () => {
     expect(filmDocProblems(doc)).toEqual([]);
   });
 
+  test("narration's words end after they start, inside the clip, in order", () => {
+    const sound = doc.tracks[2];
+    const clip = sound?.clips[0];
+    if (!sound || !clip || clip.kind !== "audio") throw new Error("fixture changed");
+    const voiced: FilmDoc = { ...doc, tracks: [...doc.tracks.slice(0, 2), { ...sound, clips: [{ ...clip, voice: { words: [{ text: "a", start: 5, end: 3 }, { text: "b", start: 2, end: 100 }] } }] }] };
+    expect(messages(voiced).filter((m) => m.includes("voice"))).toEqual([
+      'tracks[2].clips[0].voice.words[0].end: "a" ends at 3, before it starts (5)',
+      'tracks[2].clips[0].voice.words[1].end: "b" ends at 100, after the clip (60 frames)',
+      'tracks[2].clips[0].voice.words[1].start: "b" starts at 2, before the word before it (5); words come in order',
+    ]);
+    const fine: FilmDoc = { ...doc, tracks: [...doc.tracks.slice(0, 2), { ...sound, clips: [{ ...clip, voice: { words: [{ text: "a", start: 0, end: 10 }, { text: "b", start: 12, end: 60 }] } }] }] };
+    expect(filmDocProblems(fine)).toEqual([]);
+  });
+
   test("overlaps, times that don't add up, and references to nothing", () => {
     const [hook, one, two, hero] = main.clips;
     if (!hook || !one || !two || !hero || hook.kind !== "scene") throw new Error("fixture changed");

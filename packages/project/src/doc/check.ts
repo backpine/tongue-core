@@ -1,5 +1,5 @@
 import { Effect, Schema } from "effect";
-import { FilmDoc, type ClipDoc, type TrackDoc } from "./film-doc.ts";
+import { FilmDoc, type ClipDoc, type TrackDoc, type WordDoc } from "./film-doc.ts";
 import { docError, schemaProblems, type DocProblem } from "./issues.ts";
 
 // What film.json must hold to together beyond its shape: ids that exist and don't repeat, clips
@@ -22,6 +22,7 @@ function checkTrack(track: TrackDoc, at: string, scenes: ReadonlySet<string>, as
     if (clip.kind === "scene" && !scenes.has(clip.scene)) out.push({ path: `${path}.scene`, message: `there is no scene "${clip.scene}" in scenes` });
     if (clip.kind !== "scene" && !assets.has(`${clip.kind}:${clip.asset}`)) out.push({ path: `${path}.asset`, message: `there is no ${clip.kind} asset named "${clip.asset}" in assets` });
     if ((clip.kind === "video" || clip.kind === "audio") && !(clip.out > clip.in)) out.push({ path: `${path}.out`, message: `must be after in (${clip.in} s)` });
+    if (clip.kind === "audio" && clip.voice !== undefined) checkWords(clip.voice.words, clip.duration, `${path}.voice.words`, out);
     if (clip.kind === "scene" && (typeof clip.props !== "object" || clip.props === null || Array.isArray(clip.props))) out.push({ path: `${path}.props`, message: "must be an object" });
     previous = clip;
   });
@@ -42,6 +43,17 @@ function checkTrack(track: TrackDoc, at: string, scenes: ReadonlySet<string>, as
     if (t.start !== b.start) out.push({ path: `${path}.start`, message: `must be where "${b.id}" starts (${b.start}), not ${t.start}` });
     if (t.end !== t.start + t.frames) out.push({ path: `${path}.end`, message: `must be start + frames (${t.start + t.frames}), not ${t.end}` });
     if (t.frames > b.duration + EPSILON) out.push({ path: `${path}.frames`, message: `lasts ${t.frames} frames, longer than "${b.id}" (${b.duration})` });
+  });
+}
+
+/** Narration's words: each ends after it starts, inside the clip, and they come in order. */
+function checkWords(words: ReadonlyArray<WordDoc>, duration: number, at: string, out: Array<DocProblem>): void {
+  let previous = 0;
+  words.forEach((word, i) => {
+    if (word.end < word.start) out.push({ path: `${at}[${i}].end`, message: `"${word.text}" ends at ${word.end}, before it starts (${word.start})` });
+    if (word.end > duration + EPSILON) out.push({ path: `${at}[${i}].end`, message: `"${word.text}" ends at ${word.end}, after the clip (${duration} frames)` });
+    if (word.start < previous - EPSILON) out.push({ path: `${at}[${i}].start`, message: `"${word.text}" starts at ${word.start}, before the word before it (${previous}); words come in order` });
+    previous = Math.max(previous, word.start);
   });
 }
 

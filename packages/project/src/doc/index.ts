@@ -3,7 +3,7 @@
 // Light on purpose: no compiler, nothing that touches files.
 
 export {
-  FilmDoc, FilmFacts, TrackDoc, ClipDoc, SceneClipDoc, VideoClipDoc, ImageClipDoc, AudioClipDoc, TransitionDoc, FadeDoc, SlideDoc, MorphDoc,
+  FilmDoc, FilmFacts, TrackDoc, ClipDoc, SceneClipDoc, VideoClipDoc, ImageClipDoc, AudioClipDoc, VoiceDoc, WordDoc, TransitionDoc, FadeDoc, SlideDoc, MorphDoc,
   SceneDoc, AssetDoc, Origin, Id, EaseName, Fit, Direction, FILM_FORMAT, FILM_VERSION, formatFilmDoc,
 } from "./film-doc.ts";
 export { decodeFilmDoc, parseFilmDoc, filmDocProblems } from "./check.ts";

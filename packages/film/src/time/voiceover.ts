@@ -159,10 +159,65 @@ function makeSegment(voice: Voiceover, from: string | number | undefined, until:
   const words = voice.words
     .filter((w) => w.start >= start && w.start < end)
     .map((w) => ({ ...w, start: w.start - start, end: w.end - start }));
-  const { cue, find, span } = lookups(words);
-  const segment = Object.assign(cue, { find, span, words, fps: voice.fps, frames: end - start, voice, start });
-  cuesMade.add(segment);
+  const segment: VoiceSegment = Object.assign(makeCues(words, voice.fps, end - start), { voice, start });
   return segment;
+}
+
+/** The lookups over some words, as a callable Cues: what a voiceover, a segment and narration read back from JSON all are. */
+function makeCues(words: ReadonlyArray<Word>, fps: number, frames: number): Cues {
+  const { cue, find, span } = lookups(words);
+  const cues: Cues = Object.assign(cue, { find, span, words, fps, frames });
+  cuesMade.add(cues);
+  return cues;
+}
+
+/**
+ * Narration as JSON (film.json): its words in frames from its own start, the fps those frames
+ * are in, and its length in frames. What `t.voice()` props are written as, and what an audio clip
+ * that plays narration carries, so a build keeps the words and a player can show them.
+ */
+export type CuesJson = {
+  readonly fps: number;
+  readonly frames: number;
+  readonly words: ReadonlyArray<{ readonly text: string; readonly start: number; readonly end: number }>;
+};
+
+/** The narration's JSON form (`CuesJson`). A voiceover's audio and window are not part of it: the words are. */
+export const cuesToJson = (cues: Cues): CuesJson => ({ fps: cues.fps, frames: cues.frames, words: cues.words.map((w) => ({ text: w.text, start: w.start, end: w.end })) });
+
+const isFiniteNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/** Narration read back from its JSON form (`cuesToJson`); a CueError names what is wrong with the JSON. */
+export function cuesFromJson(json: unknown): Cues {
+  if (!isRecord(json)) throw new CueError(`Narration must be an object with fps, frames and words, not ${typeof json}.`);
+  const fps = json["fps"], frames = json["frames"], words = json["words"];
+  if (!isFiniteNumber(fps) || !(fps > 0)) throw new CueError("Narration needs an fps above 0.");
+  if (!isFiniteNumber(frames) || !(frames >= 0)) throw new CueError("Narration needs a length in frames, 0 or more.");
+  if (!Array.isArray(words)) throw new CueError("Narration needs a words array.");
+  const items: ReadonlyArray<unknown> = words;
+  const read = items.map((word, i): Word => {
+    if (!isRecord(word)) throw new CueError(`Narration word ${i} is not an object.`);
+    const text = word["text"], start = word["start"], end = word["end"];
+    if (typeof text !== "string" || !isFiniteNumber(start) || !isFiniteNumber(end)) throw new CueError(`Narration word ${i} needs text, start and end.`);
+    if (!(start >= 0 && end >= start)) throw new CueError(`Narration word ${i} ("${text}") must start at 0 or later and end after it starts.`);
+    return { text, key: normalize(text), start, end };
+  });
+  return makeCues(read, fps, frames);
+}
+
+/**
+ * A voiceover over words already timed in frames (cues, or their JSON form): the narration of
+ * `audio` from `from` seconds into it, as long as the cues. What a build reads back for a clip
+ * that plays narration; also how narration is made from words that were never a transcript file.
+ */
+export function narration(audio: AudioAsset, cues: Cues | CuesJson, from = 0): Voiceover {
+  const timed = isCues(cues) ? cues : cuesFromJson(cues);
+  const voice: Voiceover = Object.assign(makeCues(timed.words, timed.fps, timed.frames), {
+    audio, from, to: from + timed.frames / timed.fps,
+    segment: (segmentFrom?: string | number, until?: string | number) => makeSegment(voice, segmentFrom, until),
+  });
+  voiceoversMade.add(voice);
+  return voice;
 }
 
 /** Reads a transcript and turns its words into cues, in frames from `from` (default 0 s). */
@@ -180,12 +235,10 @@ export function voiceover({ audio, transcript, fps, from = 0, to = Infinity, fix
   const words = applyFixes(split.filter((w) => w.key.length > 0), fix);
   const last = words[words.length - 1];
   const frames = Number.isFinite(to) ? (to - from) * fps : (last?.end ?? 0);
-  const { cue, find, span } = lookups(words);
-  const voice: Voiceover = Object.assign(cue, {
-    find, span, words, fps, frames, audio, from, to: Number.isFinite(to) ? to : from + frames / fps,
+  const voice: Voiceover = Object.assign(makeCues(words, fps, frames), {
+    audio, from, to: Number.isFinite(to) ? to : from + frames / fps,
     segment: (segmentFrom?: string | number, until?: string | number) => makeSegment(voice, segmentFrom, until),
   });
-  cuesMade.add(voice);
   voiceoversMade.add(voice);
   return voice;
 }

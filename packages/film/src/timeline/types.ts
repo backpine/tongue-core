@@ -5,6 +5,7 @@ import type { EnterPreset, ExitPreset } from "../motion/pose.ts";
 import type { BlendMode } from "../style.ts";
 import type { Child, Direction, Fit, Origin, TransitionNode, TransitionStyle } from "../markup/node.ts";
 import type { SceneInstance } from "../scene/scene.ts";
+import type { Cues } from "../time/voiceover.ts";
 
 // A planned film: the timeline with everything worked out (where each clip starts and ends, what
 // it plays, which transitions join which clips, props and kit already checked). Renderers read
@@ -78,8 +79,8 @@ export type PlannedSource =
       /** Frames. */
       readonly fadeIn: number;
       readonly fadeOut: number;
-      /** True for the narration (a voice clip). */
-      readonly voice: boolean;
+      /** The narration, for a voice clip: its words, in frames from the clip's start. Null for plain audio. */
+      readonly voice: Cues | null;
     };
 
 export interface TransitionPlan {

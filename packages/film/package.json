@@ -1,6 +1,6 @@
 {
   "name": "@tongue-core/film",
-  "version": "0.1.0-rc.4",
+  "version": "0.1.0-rc.5",
   "description": "Write films for Tongue: scenes, clips, tracks and transitions as typed TSX. No dependencies.",
   "type": "module",
   "license": "MIT",

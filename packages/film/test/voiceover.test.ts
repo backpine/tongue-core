@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { audio, CueError, voiceover } from "@tongue-core/film";
+import { audio, CueError, cuesFromJson, cuesToJson, voiceover } from "@tongue-core/film";
 
 // "To get started, install our MCP server. Out of the box, hay segment builds high-converting
 //  forms. Out of the box again." (seconds in the audio file)
@@ -73,5 +73,30 @@ describe("voiceover", () => {
   test("a bad transcript is reported", () => {
     expect(() => voiceover({ audio: audio("x.mp4"), transcript: { words: [{ text: "a" }] }, fps: 30 })).toThrow("Transcript word 0 needs text, start and end.");
     expect(() => voiceover({ audio: audio("x.mp4"), transcript: [], fps: 30 })).toThrow("`words` array");
+  });
+
+  test("narration round-trips through JSON: the same words, frames and cues", () => {
+    const json = cuesToJson(vo);
+    expect(json.fps).toBe(30);
+    expect(json.frames).toBe(270);
+    expect(json.words.map((w) => w.text)).toEqual(vo.words.map((w) => w.text));
+    expect(json.words[0]?.start).toBe(0);
+    expect(json.words[0]?.end).toBeCloseTo(6);
+    expect(JSON.parse(JSON.stringify(json))).toEqual(json);
+    const back = cuesFromJson(JSON.parse(JSON.stringify(json)));
+    expect(back.words).toEqual(vo.words);
+    expect(back("install").start).toBe(30);
+    expect(back.find("out of the box").length).toBe(2);
+    expect(back.span("install", "server").words.map((w) => w.text)).toEqual(["install", "our", "MCP", "server."]);
+    // A segment's JSON counts from the segment's start, as the segment does.
+    const middle = vo.segment("Out of the box, Heysegment", "again");
+    expect(cuesFromJson(cuesToJson(middle))("builds").start).toBeCloseTo(48);
+  });
+
+  test("narration JSON that is not narration says what is wrong", () => {
+    expect(() => cuesFromJson(null)).toThrow("Narration must be an object");
+    expect(() => cuesFromJson({ fps: 0, frames: 1, words: [] })).toThrow("fps above 0");
+    expect(() => cuesFromJson({ fps: 30, frames: 1, words: [{ text: "a", start: 2, end: 1 }] })).toThrow('word 0 ("a") must start at 0 or later and end after it starts');
+    expect(() => cuesFromJson({ fps: 30, frames: 1, words: [{ text: 1 }] })).toThrow("word 0 needs text, start and end");
   });
 });

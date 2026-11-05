@@ -73,7 +73,7 @@ function sourceOf(clip: ClipNode, id: string, kit: unknown, fps: number, options
       return { source: { kind: "image", asset: s.asset, fit: s.fit }, natural: null };
     case "voice": {
       const v = s.voice;
-      return { source: { kind: "audio", asset: v.audio, in: v.from, out: v.to, speed: 1, gain: s.gain, fadeIn: s.fadeIn, fadeOut: s.fadeOut, voice: true }, natural: v.frames };
+      return { source: { kind: "audio", asset: v.audio, in: v.from, out: v.to, speed: 1, gain: s.gain, fadeIn: s.fadeIn, fadeOut: s.fadeOut, voice: v }, natural: v.frames };
     }
     case "video":
     case "audio": {
@@ -89,7 +89,7 @@ function sourceOf(clip: ClipNode, id: string, kit: unknown, fps: number, options
       const resolvedOut = out ?? Number.NaN;
       const source: PlannedSource = s.kind === "video"
         ? { kind: "video", asset: s.asset, in: s.in, out: resolvedOut, speed: s.speed, reverse: s.reverse, freeze: s.freeze, fit: s.fit }
-        : { kind: "audio", asset: s.asset, in: s.in, out: resolvedOut, speed: s.speed, gain: s.gain, fadeIn: s.fadeIn, fadeOut: s.fadeOut, voice: false };
+        : { kind: "audio", asset: s.asset, in: s.in, out: resolvedOut, speed: s.speed, gain: s.gain, fadeIn: s.fadeIn, fadeOut: s.fadeOut, voice: null };
       return { source, natural };
     }
   }

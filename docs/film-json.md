@@ -127,7 +127,10 @@ state at their top level.
   `length` is the film's total. Times can be fractional.
 - **Clips** are a union on `kind`: `scene` (`scene`, `props`), `video` (`asset`, `in`, `out`,
   `speed`, `reverse`, `freeze`, `fit`), `image` (`asset`, `fit`) and `audio` (`asset`, `in`, `out`,
-  `speed`, `gain` in dB, `fadeIn`, `fadeOut` in frames). Visual clips have `opacity`, and `blend`
+  `speed`, `gain` in dB, `fadeIn`, `fadeOut` in frames). An audio clip that plays narration
+  (`<Clip voice>`) also has `voice`: `{ "words": [{ "text", "start", "end" }] }`, each word's frames
+  counted from the clip's start, so a player can show what is being said (`@tongue-core/ui`'s
+  `narration(doc)` puts them on the film's clock). Visual clips have `opacity`, and `blend`
   when it isn't normal. `origin` is
   where the clip was written (`null` when unknown).
 - **Transitions** are a union on `style`: `fade`, `dissolve` (with `noise`, `size` and `edge`, null
@@ -154,10 +157,11 @@ Props and kits are written by their scenes' `t` schemas: `toJson(schema, value)`
 | `t` | JSON |
 |---|---|
 | `string` `number` `boolean` `oneOf` `color` | the value |
-| `at` | a frame number (a cue has no JSON form yet) |
+| `at` | a frame number (a cue is written as the frame it starts on) |
 | `font` `image` `video` `audio` | the asset's name (`"x-tongue-asset"` in the JSON Schema) |
 | `list` `object` `kit` | arrays and objects; optional fields left out |
-| `markup` `voice` | none: a scene can take them, but not from film.json |
+| `voice` | the narration's words: `{ "fps", "frames", "words": [{ "text", "start", "end" }] }`, frames from its start (`"x-tongue-voice"` in the JSON Schema); read back as cues |
+| `markup` | none: a scene can take it, but not from film.json |
 
 ### Not in film.json yet
 
@@ -165,7 +169,6 @@ A film that uses these still renders from `film.tsx` (`tongue render film.tsx`),
 build: the build names the clip and what to change.
 
 - Inline clips (`<Clip>…markup…</Clip>`): make the markup a scene.
-- Narration (`<Clip voice>`, `t.voice()` props, cues as moments).
 - Markup as props (`t.markup()`).
 - Eases given as functions (`bezier(…)`), in transitions.
 - Scenes defined anywhere but `scenes/`.

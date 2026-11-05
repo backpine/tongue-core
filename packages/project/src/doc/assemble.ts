@@ -1,5 +1,5 @@
 import {
-  audio, Clip, Film, font, fromJson, image, SchemaError, Track, Transition, video,
+  audio, Clip, Film, font, fromJson, image, narration, SchemaError, Track, Transition, video,
   type Asset, type AssetLookup, type Json, type Node, type SceneDefinition, type Schema,
 } from "@tongue-core/film";
 import { setOrigin } from "@tongue-core/film/model";
@@ -72,7 +72,7 @@ function kitOf(doc: FilmDoc, reader: Reader): unknown {
 
 const isKind = <K extends Asset["kind"]>(asset: Asset, kind: K): asset is Extract<Asset, { readonly kind: K }> => asset.kind === kind;
 
-function clipNode(clip: ClipDoc, path: string, reader: Reader): Node {
+function clipNode(clip: ClipDoc, path: string, reader: Reader, fps: number): Node {
   const placed = { id: clip.id, from: clip.start, duration: clip.duration };
   switch (clip.kind) {
     case "scene": {
@@ -83,8 +83,15 @@ function clipNode(clip: ClipDoc, path: string, reader: Reader): Node {
       return Clip({ ...placed, video: reader.asset("video", clip.asset, `${path}.asset`), in: clip.in, out: clip.out, speed: clip.speed, reverse: clip.reverse, freeze: clip.freeze, fit: clip.fit, opacity: clip.opacity, blend: clip.blend ?? "normal" });
     case "image":
       return Clip({ ...placed, image: reader.asset("image", clip.asset, `${path}.asset`), fit: clip.fit, opacity: clip.opacity, blend: clip.blend ?? "normal" });
-    case "audio":
-      return Clip({ ...placed, audio: reader.asset("audio", clip.asset, `${path}.asset`), in: clip.in, out: clip.out, speed: clip.speed, gain: clip.gain, fadeIn: clip.fadeIn, fadeOut: clip.fadeOut });
+    case "audio": {
+      const asset = reader.asset("audio", clip.asset, `${path}.asset`);
+      // Narration is the clip's words, in frames from its start: a voiceover over the file from `in`.
+      if (clip.voice !== undefined) {
+        const voice = narration(asset, { fps, frames: clip.duration, words: clip.voice.words }, clip.in);
+        return Clip({ ...placed, voice, gain: clip.gain, fadeIn: clip.fadeIn, fadeOut: clip.fadeOut });
+      }
+      return Clip({ ...placed, audio: asset, in: clip.in, out: clip.out, speed: clip.speed, gain: clip.gain, fadeIn: clip.fadeIn, fadeOut: clip.fadeOut });
+    }
   }
 }
 
@@ -105,11 +112,11 @@ function placedAt(node: Node, origin: Origin): Node {
 }
 
 /** A track's clips in order, each transition just before the clip it brings in. */
-function trackNode(track: TrackDoc, path: string, reader: Reader): Node {
+function trackNode(track: TrackDoc, path: string, reader: Reader, fps: number): Node {
   const into = new Map(track.transitions.map((t) => [t.to, t]));
   const children = track.clips.flatMap((clip, i) => {
     const t = into.get(clip.id);
-    const node = placedAt(clipNode(clip, `${path}.clips[${i}]`, reader), clip.origin);
+    const node = placedAt(clipNode(clip, `${path}.clips[${i}]`, reader, fps), clip.origin);
     return t ? [placedAt(transitionNode(t), t.origin), node] : [node];
   });
   return Track({ id: track.id, children });
@@ -130,7 +137,7 @@ export const assembleFilm = Effect.fn("assembleFilm")(function* (doc: FilmDoc, s
         kit: kitOf(doc, reader),
         tail: doc.film.tail,
         assets,
-        children: doc.tracks.map((track, i) => trackNode(track, `tracks[${i}]`, reader)),
+        children: doc.tracks.map((track, i) => trackNode(track, `tracks[${i}]`, reader, doc.film.fps)),
       });
     },
     catch: (e) => (e instanceof DocError ? e : docError("film.json couldn't be assembled", [{ path: "", message: e instanceof Error ? e.message : String(e) }])),

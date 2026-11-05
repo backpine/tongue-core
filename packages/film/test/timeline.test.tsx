@@ -127,7 +127,9 @@ describe("planFilm: media and audio", () => {
       <Track id="music"><Clip audio={bed} out={4} fadeIn={15} /></Track>,
     ]));
     expect(plan.tracks.map((t) => t.kind)).toEqual(["visual", "audio", "audio"]);
-    expect(plan.tracks[1]?.clips[0]?.source).toMatchObject({ kind: "audio", in: 1, out: 3, voice: true, gain: -2 });
+    const source = plan.tracks[1]?.clips[0]?.source;
+    expect(source).toMatchObject({ kind: "audio", in: 1, out: 3, gain: -2 });
+    expect(source?.kind === "audio" ? source.voice?.words.map((w) => w.text) : null).toEqual(["hello"]);
     expect(plan.length).toBe(120);
     expect(() => planFilm(film(<Track><Clip scene={Plain} /><Clip audio={bed} out={1} /></Track>))).toThrow("mixes visual and audio clips");
     expect(() => planFilm(film(<Track><Clip audio={bed} out={1} /><Transition.Fade /><Clip audio={bed} out={1} /></Track>))).toThrow("join audio clips with fadeIn/fadeOut");

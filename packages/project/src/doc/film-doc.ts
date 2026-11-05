@@ -122,6 +122,14 @@ export type VideoClipDoc = typeof VideoClipDoc.Type;
 export const ImageClipDoc = Schema.Struct({ kind: Schema.Literal("image"), ...placement, asset: Name, fit: Fit, opacity: Unit, blend: Schema.optionalKey(Blend) });
 export type ImageClipDoc = typeof ImageClipDoc.Type;
 
+/** A spoken word: its text, and when it starts and ends, in frames from the clip's start. */
+export const WordDoc = Schema.Struct({ text: Schema.String, start: Frames, end: Frames });
+export type WordDoc = typeof WordDoc.Type;
+
+/** The narration an audio clip plays (a `<Clip voice>`): its words. Left out of a plain audio clip. */
+export const VoiceDoc = Schema.Struct({ words: Schema.Array(WordDoc) });
+export type VoiceDoc = typeof VoiceDoc.Type;
+
 export const AudioClipDoc = Schema.Struct({
   kind: Schema.Literal("audio"),
   ...placement,
@@ -134,6 +142,8 @@ export const AudioClipDoc = Schema.Struct({
   /** Frames. */
   fadeIn: Frames,
   fadeOut: Frames,
+  /** Its words, when it plays narration: a player can show what is being said. */
+  voice: Schema.optionalKey(VoiceDoc),
 });
 export type AudioClipDoc = typeof AudioClipDoc.Type;
 

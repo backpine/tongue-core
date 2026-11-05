@@ -20,7 +20,7 @@ export { Stage, Show, Camera, Shot, Pointer, Typing, Say, Fill, Center, Mask, Mo
 export type { StageProps, ShowProps, CameraProps, ShotProps, PointerProps, MoveProps, ClickProps, TypingProps, SayProps, FillProps, CenterProps, MaskProps, MotionBlurProps } from "./scene/primitives.ts";
 export { now, type Now } from "./time/now.ts";
 export { after, before, frameOf, type At, type Cue } from "./time/at.ts";
-export { voiceover, CueError, type Voiceover, type VoiceSegment, type Cues, type VoiceoverOptions, type Span, type Word } from "./time/voiceover.ts";
+export { voiceover, narration, cuesToJson, cuesFromJson, CueError, type Voiceover, type VoiceSegment, type Cues, type CuesJson, type VoiceoverOptions, type Span, type Word } from "./time/voiceover.ts";
 export { enter, exit, type EnterSpec, type ExitSpec, type EnterPreset, type ExitPreset, type Pose } from "./motion/pose.ts";
 export { bezier, springAt, type Ease, type EaseName, type SpringConfig } from "./motion/ease.ts";
 export * as math from "./motion/math.ts";

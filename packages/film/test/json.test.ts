@@ -68,11 +68,21 @@ describe("toJson / fromJson", () => {
     expect(thrown(() => fromJson(t.image(), "inter", assets))).toBe('value: there is no image named "inter"');
   });
 
-  test("markup, narration and cues have no JSON form", () => {
-    const vo = voiceover({ audio: audio("v.wav"), transcript: { words: [{ text: "Hello", start: 0, end: 0.5 }] }, fps: 30 });
+  test("narration is written as its words and read back as cues; a cue as a moment is its frame", () => {
+    const vo = voiceover({ audio: audio("v.wav"), transcript: { words: [{ text: "Hello", start: 0, end: 0.5 }, { text: "world", start: 0.6, end: 1.0 }] }, fps: 30 });
+    const props = t.object({ voice: t.voice(), from: t.at() });
+    const json = toJson(props, { voice: vo, from: vo("world") });
+    expect(json).toEqual({ voice: { fps: 30, frames: 30, words: [{ text: "Hello", start: 0, end: 15 }, { text: "world", start: 18, end: 30 }] }, from: 18 });
+    const back = fromJson(props, json, assets);
+    expect(back.voice("world").start).toBe(18);
+    expect(back.voice.words.map((w) => w.text)).toEqual(["Hello", "world"]);
+    expect(back.from).toBe(18);
+    expect(thrown(() => fromJson(t.voice(), { fps: 30, frames: 1, words: "no" }, assets))).toBe("value: Narration needs a words array.");
+    expect(thrown(() => toJson(t.voice(), "hi"))).toBe('value: expected narration from voiceover() or .segment(), got the text "hi"');
+  });
+
+  test("markup has no JSON form", () => {
     expect(thrown(() => toJson(t.object({ slot: t.markup() }), { slot: "hi" }))).toBe("value: slot: markup can't be written as JSON");
-    expect(thrown(() => toJson(t.voice(), vo))).toBe("value: narration can't be written as JSON");
-    expect(thrown(() => toJson(t.at(), vo("hello")))).toBe('value: a cue ("Hello") can\'t be written as JSON yet; use a frame number');
     // An optional slot that isn't set is fine: it is left out.
     expect(toJson(t.object({ slot: t.optional(t.markup()), n: t.number() }), { n: 1 })).toEqual({ n: 1 });
   });
@@ -88,6 +98,7 @@ describe("jsonSchema", () => {
       tags: t.optional(t.list(t.string(), { maxLength: 3 })),
       accent: t.color(),
       slot: t.optional(t.markup()),
+      voice: t.optional(t.voice()),
     });
     expect(props.jsonSchema).toEqual({
       type: "object",
@@ -99,6 +110,18 @@ describe("jsonSchema", () => {
         tags: { type: "array", items: { type: "string" }, maxItems: 3 },
         accent: { type: "string", format: "color", description: "a color: #rgb, #rgba, #rrggbb, #rrggbbaa, rgb(), rgba(), black, white or transparent" },
         slot: { not: {}, description: "markup (not available as JSON)" },
+        voice: {
+          type: "object",
+          description: "narration: its words in frames from its start, the fps those are in, and its length in frames",
+          "x-tongue-voice": true,
+          properties: {
+            fps: { type: "number", exclusiveMinimum: 0 },
+            frames: { type: "number", minimum: 0 },
+            words: { type: "array", items: { type: "object", properties: { text: { type: "string" }, start: { type: "number", minimum: 0 }, end: { type: "number", minimum: 0 } }, required: ["text", "start", "end"], additionalProperties: false } },
+          },
+          required: ["fps", "frames", "words"],
+          additionalProperties: false,
+        },
       },
       required: ["headline", "photo", "count", "tone", "accent"],
       additionalProperties: false,

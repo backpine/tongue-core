@@ -10,7 +10,7 @@ export {
 } from "./markup/node.ts";
 export { timeAt, withTime, now, type Now } from "./time/now.ts";
 export { frameOf, isAt, isCue, type At, type Cue } from "./time/at.ts";
-export { isCues, isVoiceover, keysOf, normalize, type Cues, type Span, type Word, type Voiceover } from "./time/voiceover.ts";
+export { cuesFromJson, cuesToJson, isCues, isVoiceover, keysOf, normalize, type Cues, type CuesJson, type Span, type Word, type Voiceover } from "./time/voiceover.ts";
 export { easeOf, bezier, springAt, springDuration, smooth, easeOutPow, type Ease, type EaseFn, type EaseName, type SpringConfig } from "./motion/ease.ts";
 export {
   rest, full, mixPose, composePose, isRest, enterSpec, exitSpec, enterLength, exitLength, enterPose, exitPose,

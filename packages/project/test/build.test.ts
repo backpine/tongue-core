@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { buildProject, compileProject, extractFilm, formatFilmDoc, loadProject } from "@tongue-core/project";
+import { buildProject, compileProject, extractFilm, formatFilmDoc, loadProject, openBuild, planFilmDoc } from "@tongue-core/project";
+import { describePlan } from "@tongue-core/film";
 import { edited, failure, fileHost, fixture, readProject, run } from "./support.ts";
 
 // Building a project: its shape, its bundles, and film.json.
@@ -115,6 +116,44 @@ describe("film.json", () => {
     expect(a.files.map((f) => f.text)).toEqual(b.files.map((f) => f.text));
     expect(a.manifest).toMatchObject({ format: "tongue.build", version: 1, tongue: "0.1.0", project: "basic", film: "film.json", assets: { dir: "assets", files: ASSETS } });
     expect(a.files[1]?.text).toBe(formatFilmDoc(a.doc));
+  });
+
+  test("narration builds: a voice clip keeps its words, a voice prop its cues, and both read back", async () => {
+    const film = basic.get("film.tsx") ?? "";
+    const narrated = edited(basic, {
+      "film.tsx": film
+        .replace('import { Clip, Film, Track, Transition } from "@tongue-core/film";', 'import { Clip, Film, Track, Transition, voiceover } from "@tongue-core/film";\nimport Narrated from "./scenes/narrated.tsx";')
+        .replace("export default (", 'const vo = voiceover({ audio: tone, transcript: { words: [{ text: "Hello,", start: 0.2, end: 0.6 }, { text: "world.", start: 0.7, end: 1.2 }] }, fps: 30 });\nexport default (')
+        .replace('<Clip audio={tone} in={0} out={2} gain={-6} fadeOut={10} />', "<Clip voice={vo} gain={-6} fadeOut={10} />")
+        .replace('<Clip image={hero} duration={30} fit="contain" />', '<Clip scene={Narrated} props={{ voice: vo.segment("world") }} />'),
+      "scenes/narrated.tsx":
+        'import { scene, Show, t } from "@tongue-core/film";\n' +
+        'export default scene({ name: "narrated", props: { voice: t.voice() }, duration: ({ voice }) => voice.frames + 6, render: ({ voice }) => <Show from={voice("world")}><div>{voice.words.map((w) => w.text).join(" ")}</div></Show> });\n',
+    });
+    const built = await run(buildProject(narrated, fileHost(), { tongue: "0.1.0", assets: [] }));
+    const sound = built.doc.tracks.find((t) => t.id === "sound")?.clips[0];
+    expect(sound?.kind === "audio" ? { in: sound.in, out: sound.out, duration: sound.duration, voice: sound.voice } : null).toEqual({
+      in: 0,
+      out: 1.2,
+      duration: 36,
+      voice: { words: [{ text: "Hello,", start: 6, end: 18 }, { text: "world.", start: 21, end: 36 }] },
+    });
+    const clip = built.doc.tracks[0]?.clips.find((c) => c.id === "narrated");
+    expect(clip?.kind === "scene" ? { props: clip.props, duration: clip.duration } : null).toEqual({
+      props: { voice: { fps: 30, frames: 15, words: [{ text: "world.", start: 0, end: 15 }] } },
+      duration: 21,
+    });
+    const schema = built.doc.scenes.find((s) => s.id === "narrated")?.props;
+    expect(JSON.stringify(schema)).toContain('"x-tongue-voice":true');
+    // The build reads back to a film that plans the same: the scene gets its cues again.
+    const opened = await run(openBuild(async (path) => {
+      const file = built.files.find((f) => f.path === path);
+      if (!file) throw new Error(`no ${path}`);
+      return file.text;
+    }, fileHost()));
+    const plan = await run(planFilmDoc(opened.doc, opened.scenes));
+    expect(plan.tracks[0]?.clips.find((c) => c.id === "narrated")?.end).toBe(clip?.end);
+    expect(describePlan(plan)).toContain("voice (2 words) tone 0.00–1.20 s");
   });
 
   test("what film.json can't hold yet is refused with the clip and what to change", async () => {
