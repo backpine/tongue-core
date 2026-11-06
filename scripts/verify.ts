@@ -30,7 +30,7 @@ const crates = dirsIn("crates").filter((d) => existsSync(join(root, d, "Cargo.to
 /** Code that runs while frames are drawn must give the same bytes in every JavaScript engine, so it
  *  uses the film package's deterministic math, never Math.sin/exp/pow… (JSC and V8 differ in the
  *  last bit). The math module itself and import-time code are exempt. */
-const DETERMINISTIC = ["packages/film/src", "packages/engine/src", "packages/templates/templates", "apps/demo/src"];
+const DETERMINISTIC = ["packages/film/src", "packages/engine/src", "packages/templates/templates", "apps/demo/src", "tools/render-bench/films"];
 const DETERMINISM_EXEMPT = [/\/math\.ts$/, /\/codecs\//, /\/import\//];
 
 function sourceFiles(dir: string): ReadonlyArray<string> {
