@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { Clip, Film, image, planFilm, scene, Track, Transition, Typing, video, type Child, type Node } from "@tongue-core/film";
 import { encodeQoi } from "../src/assets/codecs/qoi.ts";
 import type { LoadedAssets } from "../src/assets/store.ts";
-import { mix, mixWindow, SAMPLE_RATE } from "../src/audio/mix.ts";
+import { busWindow, limitAudio, mix, mixWindow, SAMPLE_RATE } from "../src/audio/mix.ts";
 import { FilmRenderer } from "../src/render/renderer.ts";
 import { collectSounds } from "../src/render/sounds.ts";
 import { fontLibrary } from "./helpers.ts";
@@ -188,6 +188,33 @@ describe("determinism and sound", () => {
       expect(left.length).toBe(Math.ceil((to / plan.fps) * SAMPLE_RATE) - at);
       expect(Buffer.from(left.buffer).equals(Buffer.from((whole.channels[0] ?? new Float32Array(0)).slice(at, at + left.length).buffer))).toBe(true);
     }
+  });
+
+  test("the mix is its bus through the limiter, and stems mixed apart add up to the same bus", () => {
+    const Typer = scene({ name: "typer", duration: 90, render: () => <Typing at={0} cps={12} keys>stems and buses</Typing> });
+    const plan = planFilm(film(<Track><Clip scene={Typer} /></Track>));
+    const tone = (hz: number) => ({ sampleRate: SAMPLE_RATE, channels: [Float32Array.from({ length: SAMPLE_RATE * 3 }, (_, i) => 0.6 * Math.sin((2 * Math.PI * hz * i) / SAMPLE_RATE))] });
+    const voice = { pcm: tone(220), start: 0, end: 60, in: 0, speed: 1, gain: 0, fadeIn: 4, fadeOut: 4 };
+    const music = { pcm: tone(330), start: 30, end: 90, in: 0.2, speed: 1, gain: -2, fadeIn: 0, fadeOut: 10 };
+    const sounds = collectSounds(plan);
+    const input = { fps: plan.fps, clips: [voice, music], sounds, from: 0, to: plan.length };
+    const bytes = (a: Float32Array | undefined) => Buffer.from((a ?? new Float32Array(0)).buffer);
+    // Byte for byte what mixWindow always made.
+    const limited = limitAudio(busWindow(input));
+    const mixed = mixWindow(input);
+    expect(bytes(limited.channels[0]).equals(bytes(mixed.channels[0]))).toBe(true);
+    expect(bytes(limited.channels[1]).equals(bytes(mixed.channels[1]))).toBe(true);
+    // Loud enough that the limiter acts: the bus goes past what the mix lets through.
+    const bus = busWindow(input);
+    expect(Math.max(...(bus.channels[0] ?? new Float32Array(0)))).toBeGreaterThan(Math.max(...(mixed.channels[0] ?? new Float32Array(0))));
+    // A stem of the voice and a bed of the rest sum to the whole bus (up to float rounding).
+    const stem = busWindow({ ...input, clips: [voice], sounds: [] });
+    const bed = busWindow({ ...input, clips: [music] });
+    const left = bus.channels[0] ?? new Float32Array(0);
+    expect((stem.channels[0] ?? new Float32Array(0)).length).toBe(left.length);
+    let worst = 0;
+    for (let i = 0; i < left.length; i++) worst = Math.max(worst, Math.abs((stem.channels[0]?.[i] ?? 0) + (bed.channels[0]?.[i] ?? 0) - (left[i] ?? 0)));
+    expect(worst).toBeLessThan(1e-6);
   });
 
   test("sounds can be collected for a stretch of frames", () => {

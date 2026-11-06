@@ -1,6 +1,6 @@
 {
   "name": "@tongue-core/engine",
-  "version": "0.1.0-rc.5",
+  "version": "0.1.0-rc.6",
   "description": "Frame to pixels for Tongue films: evaluate, layout, paint and rasterize, deterministic everywhere.",
   "type": "module",
   "license": "MIT",

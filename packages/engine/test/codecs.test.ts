@@ -11,7 +11,7 @@ import { CodecError, decodePng } from "../src/assets/codecs/png.ts";
 import { decodeQoi, encodeQoi } from "../src/assets/codecs/qoi.ts";
 import { resizeImage } from "../src/assets/codecs/resize.ts";
 import type { RgbaImage } from "../src/assets/codecs/types.ts";
-import { readWav, writeWav } from "../src/assets/codecs/wav.ts";
+import { readWav, writeFloatWav, writeWav } from "../src/assets/codecs/wav.ts";
 
 const IMAGES = join(import.meta.dir, "fixtures/images");
 const inflate = (data: Uint8Array) => new Uint8Array(inflateSync(data));
@@ -350,6 +350,17 @@ describe("wav", () => {
     expect(read.sampleRate).toBe(48000);
     expect(read.channels.length).toBe(2);
     grid.forEach((channel, c) => channel.forEach((v, i) => expect(Math.abs((read.channels[c]?.[i] ?? 9) - v)).toBeLessThanOrEqual(1 / 32768)));
+  });
+
+  test("32-bit float round trip is exact, past full scale too", () => {
+    const channels = [...signal(4800, 2).map((c) => c.map((v) => v * 1.7)), Float32Array.from([0, -0, 1e-30, 3.25, -7.5])];
+    for (const audio of [{ sampleRate: 48000, channels: channels.slice(0, 2) }, { sampleRate: 22050, channels: [channels[2] ?? new Float32Array(0)] }]) {
+      const read = readWav(writeFloatWav(audio));
+      expect(read.sampleRate).toBe(audio.sampleRate);
+      expect(read.channels.length).toBe(audio.channels.length);
+      audio.channels.forEach((c, i) => expect(Buffer.from((read.channels[i] ?? new Float32Array(0)).buffer).equals(Buffer.from(c.buffer))).toBe(true));
+    }
+    expect(() => writeFloatWav({ sampleRate: 48000, channels: [] })).toThrow(CodecError);
   });
 
   test("clips instead of wrapping", () => {

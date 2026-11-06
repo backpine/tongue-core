@@ -1,36 +1,48 @@
-import { join } from "node:path";
+import { readFile } from "node:fs/promises";
+import { basename, extname, join, resolve } from "node:path";
 import { describePlan, filmAssets, planFilm, summarizePlan, type Asset, type FilmPlan, type Json, type PlanSummary } from "@tongue-core/film";
-import { FILM_FILE, formatBuildDoc, formatFilmDoc, planFilmDoc, PROJECT_FILE, sceneFilmDoc, sha256 } from "@tongue-core/project";
+import { BUILD_FILE, FILM_FILE, formatBuildDoc, formatFilmDoc, openBuild, planFilmDoc, PROJECT_FILE, sceneFilmDoc, sha256 } from "@tongue-core/project";
 import { Effect, FileSystem, Path } from "effect";
 import { buildFilmProject, buildForWork } from "./build/build.ts";
 import { FilmFailure, InvalidRequest, messageOf } from "./errors.ts";
 import { importAssets, type ImportReport } from "./import/importer.ts";
-import { importFilm } from "./render/film-loader.ts";
+import { buildHost, importFilm } from "./render/film-loader.ts";
 import type { FilmSource } from "./render/protocol.ts";
 
 // What a film lives in. A film project is a folder with a tongue.json: it is built (film.json and a
-// bundle per scene) and planned from the build. A film module (film.tsx in a folder with a
-// package.json, the way films were written before projects) is imported and planned directly.
-// Either way, asset sources are relative to the root; Tongue works in .tongue and renders to out.
+// bundle per scene) and planned from the build. A build folder (what `tongue build` writes: a
+// build.json, film.json, the scene bundles and the imported assets) is opened and planned as it is.
+// A film module (film.tsx in a folder with a package.json, the way films were written before
+// projects) is imported and planned directly. Either way, asset sources are relative to the root;
+// Tongue works in .tongue and renders to out.
 
 export interface Project {
-  /** "project": a film project (tongue.json). "module": one film module. */
-  readonly kind: "project" | "module";
+  /** "project": a film project (tongue.json). "build": a build folder (build.json). "module": one
+   *  film module. */
+  readonly kind: "project" | "build" | "module";
+  /** What asset sources are relative to: the project, the module's folder, or for a build, the
+   *  project it sits in (dist/ of a project) or else the build folder itself. */
   readonly root: string;
-  /** The film module (absolute): a project's film.tsx. */
+  /** The film (absolute): a project's film.tsx, a module, or a build's build.json. */
   readonly film: string;
-  /** Generated files: imported assets, builds, render work. */
+  /** Generated files: imported assets, builds, render work, caches. */
   readonly workDir: string;
   readonly assetsDir: string;
   readonly outDir: string;
 }
 
-const projectAt = (kind: Project["kind"], root: string, film: string): Project => {
+const projectAt = (kind: "project" | "module", root: string, film: string): Project => {
   const workDir = join(root, ".tongue");
   return { kind, root, film, workDir, assetsDir: join(workDir, "assets"), outDir: join(root, "out") };
 };
 
-/** The project `path` is: a project folder, or a film module (inside a project, or not). */
+/** A build folder: its assets are its own (the manifest names the folder; `openBuildFolder` reads
+ *  it), and its work goes to the root's .tongue. */
+const buildAt = (root: string, dir: string): Project =>
+  ({ kind: "build", root, film: join(dir, BUILD_FILE), workDir: join(root, ".tongue"), assetsDir: join(dir, "assets"), outDir: join(root, "out") });
+
+/** The project `path` is: a project folder, a build folder, or a film module (inside a project, or
+ *  not). */
 export const openProject = Effect.fn("openProject")(function* (path: string) {
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
@@ -39,7 +51,11 @@ export const openProject = Effect.fn("openProject")(function* (path: string) {
   const info = yield* fs.stat(target).pipe(Effect.mapError(() => new FilmFailure({ film: path, phase: "load", message: `There is no film at ${target}.` })));
   if (info.type === "Directory") {
     if (yield* exists(paths.join(target, PROJECT_FILE))) return projectAt("project", target, paths.join(target, FILM_FILE));
-    return yield* new FilmFailure({ film: path, phase: "load", message: `${target} isn't a film project: it has no ${PROJECT_FILE}. Start one with \`tongue init\`, or pass a film module (film.tsx).` });
+    if (yield* exists(paths.join(target, BUILD_FILE))) {
+      const parent = paths.dirname(target);
+      return buildAt((yield* exists(paths.join(parent, PROJECT_FILE))) ? parent : target, target);
+    }
+    return yield* new FilmFailure({ film: path, phase: "load", message: `${target} isn't a film project or a build: it has no ${PROJECT_FILE} or ${BUILD_FILE}. Start a project with \`tongue init\`, or pass a film module (film.tsx).` });
   }
   let dir = paths.dirname(target);
   while (true) {
@@ -59,12 +75,22 @@ export interface OpenFilm {
   readonly imported: ImportReport;
   /** How render processes load the same film. */
   readonly source: FilmSource;
+  /** Where videos are decoded from when the film renders, by asset name (absolute paths). A
+   *  video not named here is decoded from its source path under the root. */
+  readonly sources?: Readonly<Record<string, string>>;
+  /** The scene opened on its own, when one was. */
+  readonly scene?: string;
 }
 
 export interface OpenOptions {
   /** One scene of a film project on its own, with these props (default: those of the first clip
    *  that plays it). */
   readonly scene?: { readonly id: string; readonly props?: Json };
+  /** Where videos are decoded from when the film renders, by asset name: for footage that isn't
+   *  at its source path under the root, such as a build rendered on a machine where the original
+   *  files live somewhere else. Relative paths are from the working directory. A render decodes
+   *  every video from its original file, and fails when one isn't there. */
+  readonly sources?: Readonly<Record<string, string>>;
 }
 
 /** A film module: imported, its assets imported, planned. */
@@ -107,24 +133,79 @@ const openBuilt = Effect.fn("openBuilt")(function* (project: Project, options: O
     }
   }
   const plan = yield* planFilmDoc(doc, built.scenes, built.media);
-  const film: OpenFilm = { project, plan, assets: plan.assets, imported: built.imported, source: { kind: "build", dir: built.dir, manifest } };
+  const film: OpenFilm = { project, plan, assets: plan.assets, imported: built.imported, source: { kind: "build", dir: built.dir, manifest }, ...(options.scene ? { scene: options.scene.id } : {}) };
   return film;
 });
 
-/** Opens a film: a project folder (or a file in one), or a film module. */
+/** A build folder, opened as it is: nothing is built or imported. Its film.json already holds the
+ *  media lengths import found, and its assets folder the imported files; only the videos' original
+ *  files are read again, to decode their frames when it renders. */
+const openBuildFolder = Effect.fn("openBuildFolder")(function* (project: Project, options: OpenOptions) {
+  const paths = yield* Path.Path;
+  if (options.scene) return yield* new InvalidRequest({ message: "One scene on its own needs a film project (a folder with tongue.json); this is a build." });
+  const dir = paths.dirname(project.film);
+  const opened = yield* openBuild((file) => readFile(join(dir, file), "utf8"), buildHost(dir), BUILD_FILE);
+  const plan = yield* planFilmDoc(opened.doc, opened.scenes, { duration: () => null });
+  const imported: ImportReport = { imported: [], skipped: [], durations: new Map() };
+  const film: OpenFilm = { project: { ...project, assetsDir: join(dir, opened.manifest.assets.dir) }, plan, assets: plan.assets, imported, source: { kind: "build", dir, manifest: BUILD_FILE } };
+  return film;
+});
+
+/** The film with `sources` checked against its videos and made absolute. */
+const withSources = Effect.fn("withSources")(function* (film: OpenFilm, sources: Readonly<Record<string, string>> | undefined) {
+  if (sources === undefined) return film;
+  const videos = film.assets.filter((a) => a.kind === "video").map((a) => a.name);
+  const unknown = Object.keys(sources).filter((name) => !videos.includes(name));
+  if (unknown.length > 0) {
+    return yield* new InvalidRequest({ message: `sources names ${unknown.map((n) => `"${n}"`).join(", ")}, which ${unknown.length === 1 ? "isn't a video" : "aren't videos"} of this film (its videos: ${videos.length > 0 ? videos.join(", ") : "none"}).` });
+  }
+  const absolute: Record<string, string> = {};
+  for (const [name, path] of Object.entries(sources)) absolute[name] = resolve(path);
+  const out: OpenFilm = { ...film, sources: absolute };
+  return out;
+});
+
+/** Opens a film: a project folder (or a file in one), a build folder, or a film module. */
 export const openFilm = Effect.fn("openFilm")(function* (path: string, options: OpenOptions = {}) {
   const project = yield* openProject(path);
-  if (project.kind === "project") return yield* openBuilt(project, options);
-  if (options.scene) return yield* new InvalidRequest({ message: "One scene on its own needs a film project (a folder with tongue.json); this is a film module." });
-  return yield* openModule(project);
+  switch (project.kind) {
+    case "project":
+      return yield* withSources(yield* openBuilt(project, options), options.sources);
+    case "build":
+      return yield* withSources(yield* openBuildFolder(project, options), options.sources);
+    case "module":
+      if (options.scene) return yield* new InvalidRequest({ message: "One scene on its own needs a film project (a folder with tongue.json); this is a film module." });
+      return yield* withSources(yield* openModule(project), options.sources);
+  }
 });
+
+/** Where each of the film's videos is decoded from when it renders, by asset name: its `sources`
+ *  entry, else its source path under the root. */
+export const videoInputs = (film: OpenFilm): Readonly<Record<string, string>> => {
+  const out: Record<string, string> = {};
+  for (const asset of film.assets) if (asset.kind === "video") out[asset.name] = film.sources?.[asset.name] ?? resolve(film.project.root, asset.source);
+  return out;
+};
+
+/** What a film's outputs are called: the project's folder (or the module's file) name, and the
+ *  scene's id when one scene was opened on its own. */
+export const outputName = (film: OpenFilm): string => {
+  const name = film.project.kind === "module" ? basename(film.project.film, extname(film.project.film)) : basename(film.project.root);
+  return film.scene === undefined ? name : `${name}-${film.scene}`;
+};
+
+/** Where a render goes when no `out` is given: out/<name>.mp4 under the root. */
+export const defaultVideoOut = (film: OpenFilm): string => join(film.project.outDir, `${outputName(film)}.mp4`);
+
+/** Where stills go when no `outDir` is given: out/stills (out/stills-<scene> for one scene). */
+export const defaultStillsDir = (film: OpenFilm): string => join(film.project.outDir, film.scene === undefined ? "stills" : `stills-${film.scene}`);
 
 /** Builds a film project into `out` (default: its dist folder): build.json, film.json and a bundle
  *  per scene. */
 export const buildFilm = Effect.fn("buildFilm")(function* (path: string, options: { readonly out?: string } = {}) {
   const paths = yield* Path.Path;
   const project = yield* openProject(path);
-  if (project.kind !== "project") return yield* new InvalidRequest({ message: `${project.film} is a film module; tongue build builds a film project (a folder with tongue.json).` });
+  if (project.kind !== "project") return yield* new InvalidRequest({ message: `${project.film} is a ${project.kind === "build" ? "build" : "film module"}; tongue build builds a film project (a folder with tongue.json).` });
   return yield* buildFilmProject(project, options.out ? paths.resolve(options.out) : join(project.root, "dist"));
 });
 

@@ -43,8 +43,18 @@ export class RenderFailure extends Schema.TaggedError<RenderFailure>()("RenderFa
   message: Schema.String,
 }) {}
 
+/** A sound processor failed, or gave back audio that would break the film's sync (another rate, other
+ *  channels, another length) or isn't audio (a sample that isn't a finite number). */
+export class ProcessorFailure extends Schema.TaggedError<ProcessorFailure>()("ProcessorFailure", {
+  /** The processor's key. */
+  processor: Schema.String,
+  /** What it was processing: "track voiceover", "master"… */
+  stem: Schema.String,
+  message: Schema.String,
+}) {}
+
 export const SdkError = Schema.Union([
-  FilmFailure, AssetFailure, InvalidRequest, ToolFailure, BackendUnavailable, RenderFailure,
+  FilmFailure, AssetFailure, InvalidRequest, ToolFailure, BackendUnavailable, RenderFailure, ProcessorFailure,
   LayoutError, CompileError, LoadError, TimelineError, DocError, TemplateError,
 ]);
 export type SdkError = typeof SdkError.Type;
@@ -66,6 +76,7 @@ export function exitCodeOf(error: SdkError): number {
     case "ToolFailure":
     case "BackendUnavailable":
     case "RenderFailure":
+    case "ProcessorFailure":
       return 3;
   }
 }

@@ -32,7 +32,16 @@ bun add -d typescript@5.9.3 @types/bun@1.3.1
    processes running plain TypeScript, so the coordinator picks a backend by name
    (`raster/backends.ts`, `encode/encoders.ts`) and each worker builds its own. A Layer can't cross
    a process boundary. (Today the SDK needs no services of its own: it uses the platform's,
-   `FileSystem`, `Path` and `ChildProcessSpawner`, provided by `BunServices.layer`.)
+   `FileSystem`, `Path` and `ChildProcessSpawner`, provided by `TongueServices.layer`.)
+
+   **Extension points** follow the same line. What runs in the coordinator is an option on the
+   call, holding values the consumer built: a sound processor (`AudioProcessor`) is made with
+   `AudioProcessor.make`, which takes the services it needs from where it is made (`Effect.context`)
+   and provides them to itself, so its `process` needs nothing and `renderVideo`'s requirements
+   never grow. The SDK checks what comes back (rate, channels, length: sync is enforced, not
+   trusted). What would run inside the workers is chosen by name or by module path, never passed
+   as a closure. Selections that must reach another process (which clips a stem takes) are data;
+   only the resolved clip ids cross.
 3. **Functions that return Effects** use `Effect.fn("Service.method")(function*…)`. Use
    `Effect.fnUntraced` for internal helpers. Never `.pipe` an `Effect.fn`: pass combinators as
    extra arguments, e.g. `Effect.fn("x")(function*(){…}, Effect.scoped)`.

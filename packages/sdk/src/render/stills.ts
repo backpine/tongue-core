@@ -3,9 +3,10 @@ import { FilmRenderer, loadAssets, type LoadedAssets } from "@tongue-core/engine
 import type { VideoAsset } from "@tongue-core/film";
 import { Effect, FileSystem, Path } from "effect";
 import { InvalidRequest, messageOf, RenderFailure } from "../errors.ts";
-import type { OpenFilm } from "../project.ts";
+import { defaultStillsDir, videoInputs, type OpenFilm } from "../project.ts";
 import { ffmpegPath, runTool } from "../tools.ts";
 import { frameWithVideo } from "./frame.ts";
+import { checkVideoInputs } from "./inputs.ts";
 import { FfmpegVideoFrames } from "./video-frames.ts";
 
 // Stills: frames of a film as PNG files, drawn in this process by the embedded wasm raster (the one
@@ -15,11 +16,13 @@ import { FfmpegVideoFrames } from "./video-frames.ts";
 export const loadFilmAssets = (film: OpenFilm, options: { readonly audio?: boolean } = {}): Promise<LoadedAssets> =>
   loadAssets(film.assets, (path) => Bun.file(join(film.project.assetsDir, path)).bytes(), options);
 
-/** Decodes a film's video clips from their source files. */
+/** Decodes a film's video clips from their original files (`videoInputs`). */
 export function videoFramesFor(film: OpenFilm, assets: LoadedAssets, ffmpeg: string): FfmpegVideoFrames {
+  const inputs = videoInputs(film);
   return new FfmpegVideoFrames(ffmpeg, (asset: VideoAsset) => {
     const info = assets.videos.get(asset.name)?.info;
-    return info ? { path: join(film.project.root, asset.source), info } : null;
+    const path = inputs[asset.name];
+    return info && path !== undefined ? { path, info } : null;
   });
 }
 
@@ -27,7 +30,8 @@ export interface StillsOptions {
   readonly frames: ReadonlyArray<number>;
   /** Of the film's size (default 0.5). */
   readonly scale?: number;
-  readonly outDir: string;
+  /** Default: out/stills under the root (out/stills-<scene> for one scene). */
+  readonly outDir?: string;
 }
 
 export interface Still {
@@ -42,8 +46,10 @@ export const renderStills = Effect.fn("renderStills")(function* (film: OpenFilm,
   if (!(scale > 0 && scale <= 4)) return yield* new InvalidRequest({ message: `scale must be above 0 and at most 4, not ${scale}.` });
   const outside = options.frames.filter((f) => !(Number.isInteger(f) && f >= 0 && f < film.plan.length));
   if (outside.length) return yield* new InvalidRequest({ message: `${outside.length === 1 ? `Frame ${outside.join("")} is` : `Frames ${outside.join(", ")} are`} outside the film (0–${film.plan.length - 1}).` });
+  yield* checkVideoInputs(film);
   const ffmpeg = yield* ffmpegPath;
-  yield* fs.makeDirectory(options.outDir, { recursive: true });
+  const outDir = options.outDir ?? defaultStillsDir(film);
+  yield* fs.makeDirectory(outDir, { recursive: true });
   const fail = (e: unknown) => new RenderFailure({ message: messageOf(e) });
   const assets = yield* Effect.tryPromise({ try: () => loadFilmAssets(film, { audio: false }), catch: fail });
   const renderer = yield* Effect.tryPromise({ try: () => FilmRenderer.create(film.plan, assets), catch: fail });
@@ -57,7 +63,7 @@ export const renderStills = Effect.fn("renderStills")(function* (film: OpenFilm,
       },
       catch: (e) => new RenderFailure({ message: `Frame ${frame}: ${messageOf(e)}` }),
     });
-    const file = path.join(options.outDir, `f${String(frame).padStart(5, "0")}.png`);
+    const file = path.join(outDir, `f${String(frame).padStart(5, "0")}.png`);
     yield* fs.writeFile(file, png);
     stills.push({ frame, path: file });
   }
@@ -68,7 +74,7 @@ export const renderStills = Effect.fn("renderStills")(function* (film: OpenFilm,
 export const renderSheet = Effect.fn("renderSheet")(function* (film: OpenFilm, options: StillsOptions & { readonly columns?: number }) {
   const stills = yield* renderStills(film, options);
   const path = yield* Path.Path;
-  const out = path.join(options.outDir, "sheet.png");
+  const out = path.join(options.outDir ?? defaultStillsDir(film), "sheet.png");
   if (stills.length === 1) return { stills, sheet: stills[0]?.path ?? out };
   const columns = Math.max(1, Math.min(options.columns ?? 4, stills.length));
   const at = (i: number) => {

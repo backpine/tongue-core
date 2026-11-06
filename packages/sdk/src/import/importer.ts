@@ -86,7 +86,9 @@ export const importAssets = Effect.fn("importAssets")(function* (project: Projec
         const names = (yield* fs.readDirectory(proxyDir)).filter((n) => n.endsWith(".mp4")).sort();
         const segments = yield* Effect.forEach(names, (n) => fs.readFile(path.join(proxyDir, n)));
         const proxy = yield* proxyInfo(asset.name, segments);
-        yield* write(importedPath(asset), new TextEncoder().encode(JSON.stringify({ ...video.info, source, proxy })));
+        // The facts and the proxy only: never the source's absolute path, which names this
+        // machine and is wrong on any other (renders find the source themselves, see videoInputs).
+        yield* write(importedPath(asset), new TextEncoder().encode(JSON.stringify({ ...video.info, proxy })));
         yield* write(videoPosterPath(asset), video.poster);
         break;
       }

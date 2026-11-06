@@ -1,8 +1,7 @@
 import { availableParallelism } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { sizeAtScale, type FrameSize } from "@tongue-core/engine";
-import { Cause, Deferred, Effect, Fiber, FileSystem, Queue, Ref, Stream } from "effect";
+import { Cause, Deferred, Effect, Fiber, FileSystem, Queue, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import {
   AUTO_ENCODERS, DEFAULT_SETTINGS, encoderSpec, encoderWorks, EncoderError,
@@ -10,9 +9,16 @@ import {
 } from "../encode/encoders.ts";
 import { BackendUnavailable, InvalidRequest, messageOf, RenderFailure } from "../errors.ts";
 import { autoRaster, rasterPlugin, type RasterName, type RasterPlugin } from "../raster/rasters.ts";
-import type { OpenFilm } from "../project.ts";
+import { defaultVideoOut, type OpenFilm } from "../project.ts";
+import { plan as planSound, type SoundRule } from "../sound/Sound.ts";
+import { renderSoundtrack } from "../sound/soundtrack.ts";
 import { ffmpegPath, ffprobePath, runTool } from "../tools.ts";
+import { entry } from "./entries.ts";
+import type { RenderEvent, RenderStart, VideoResult } from "./events.ts";
+import { checkVideoInputs } from "./inputs.ts";
 import { parseReport, planSegments, type Segment, type WorkerJob } from "./protocol.ts";
+
+export type { RenderEvent, RenderStart, SoundReport, VideoResult } from "./events.ts";
 
 // Rendering a film to video. A pool of warm worker processes (one per physical core) pulls short
 // segments of frames from a queue, each segment its own closed-GOP encode; a separate process mixes
@@ -25,7 +31,8 @@ import { parseReport, planSegments, type Segment, type WorkerJob } from "./proto
 //               join:         concat + audio ─(stream copy)─▶ film.mp4
 
 export interface VideoOptions {
-  readonly out: string;
+  /** The MP4 to write (default: out/<name>.mp4 under the film's root, see defaultVideoOut). */
+  readonly out?: string;
   /** Of the film's size (default 1). */
   readonly scale?: number;
   /** Frames [from, to) of the film (default: all of it). */
@@ -39,40 +46,16 @@ export interface VideoOptions {
   /** Segment length bounds in frames (default one to two seconds). */
   readonly segment?: { readonly min: number; readonly max: number };
   readonly audioBitrate?: string;
+  /** Sound processing: stems of selected clips, and the whole mix, through processors, in order
+   *  (see Sound and AudioProcessor). Default: none, and the soundtrack is mixed as it always is. */
+  readonly sound?: ReadonlyArray<SoundRule>;
   /** Once the request is checked and the raster and encoder are chosen, before any frame is drawn. */
   readonly onStart?: (start: RenderStart) => void;
   readonly onProgress?: (progress: { readonly frames: number; readonly total: number; readonly fps: number }) => void;
 }
 
-export interface RenderStart {
-  readonly frames: number;
-  readonly width: number;
-  readonly height: number;
-  readonly raster: RasterName;
-  readonly encoder: string;
-  readonly workers: number;
-}
-
-export interface VideoResult {
-  readonly out: string;
-  readonly width: number;
-  readonly height: number;
-  readonly frames: number;
-  /** Seconds of video. */
-  readonly duration: number;
-  readonly raster: RasterName;
-  readonly encoder: string;
-  readonly workers: number;
-  /** How long the render took, in seconds, and its speed in frames per second. */
-  readonly seconds: number;
-  readonly fps: number;
-}
-
 /** One worker per physical core: each draws on one thread while its encoder uses the other. */
 export const defaultWorkers = (): number => Math.max(1, Math.round(availableParallelism() / 2));
-
-const here = fileURLToPath(import.meta.url);
-const entry = (name: string) => join(dirname(here), here.endsWith(".ts") ? `${name}.ts` : `${name}.js`);
 
 const resolveRaster = (choice: "auto" | RasterName): Effect.Effect<RasterPlugin, BackendUnavailable> => {
   if (choice === "auto") return Effect.succeed(autoRaster());
@@ -91,7 +74,7 @@ const resolveEncoder = Effect.fn("resolveEncoder")(function* (choice: "auto" | E
 });
 
 /** Runs one worker process: it pulls segments from `queue` until the queue is done. */
-const runWorker = Effect.fn("runWorker")(function* (index: number, job: WorkerJob, cwd: string, queue: Queue.Dequeue<Segment, Cause.Done>, onFrames: (segment: number, frames: number) => void, segments: ReadonlyArray<Segment>) {
+const runWorker = Effect.fn("runWorker")(function* (index: number, job: WorkerJob, cwd: string, queue: Queue.Dequeue<Segment, Cause.Done>, onFrames: (segment: number, frames: number) => Effect.Effect<void>, segments: ReadonlyArray<Segment>) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const mine = yield* Queue.unbounded<Segment, Cause.Done>();
   const fail = (message: string) => new RenderFailure({ message: `Render worker ${index + 1}: ${message}` });
@@ -117,8 +100,8 @@ const runWorker = Effect.fn("runWorker")(function* (index: number, job: WorkerJo
       if (report.kind === "failed") return Effect.sync(() => { reported.last = report; });
       if (report.kind === "ready") return Deferred.succeed(ready, undefined).pipe(Effect.andThen(next));
       const segment = segments[report.id];
-      if (report.kind === "progress") return Effect.sync(() => onFrames(report.id, report.frames));
-      return Effect.sync(() => onFrames(report.id, segment ? segment.to - segment.from : 0)).pipe(Effect.andThen(next));
+      if (report.kind === "progress") return onFrames(report.id, report.frames);
+      return onFrames(report.id, segment ? segment.to - segment.from : 0).pipe(Effect.andThen(next));
     }),
     Effect.mapError((e) => fail(e.message)),
   );
@@ -132,13 +115,15 @@ const runWorker = Effect.fn("runWorker")(function* (index: number, job: WorkerJo
   }
 }, Effect.scoped);
 
-export const renderVideo = Effect.fn("renderVideo")(function* (film: OpenFilm, options: VideoOptions) {
+/** Renders a film to video, telling `emit` how it goes. */
+const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: VideoOptions, emit: (event: RenderEvent) => Effect.Effect<void>) {
   const fs = yield* FileSystem.FileSystem;
   const started = performance.now();
   const plan = film.plan;
   const scale = options.scale ?? 1;
   const from = options.from ?? 0;
   const to = options.to ?? plan.length;
+  const out = options.out ?? defaultVideoOut(film);
   if (!(scale > 0 && scale <= 4)) return yield* new InvalidRequest({ message: `scale must be above 0 and at most 4, not ${scale}.` });
   if (!(Number.isInteger(from) && Number.isInteger(to))) return yield* new InvalidRequest({ message: `The range ${from}–${to} has to be whole frames.` });
   if (to <= from) return yield* new InvalidRequest({ message: `The range ${from}–${to} is empty: it has to end after it starts.` });
@@ -146,6 +131,9 @@ export const renderVideo = Effect.fn("renderVideo")(function* (film: OpenFilm, o
   if (options.workers !== undefined && !(Number.isInteger(options.workers) && options.workers >= 1)) {
     return yield* new InvalidRequest({ message: `workers must be a whole number, at least 1, not ${options.workers}.` });
   }
+  const sound = yield* planSound(plan, options.sound ?? []);
+  // Every video's original file, before a frame is drawn (and not a poster standing in for one).
+  const videos = Object.fromEntries(yield* checkVideoInputs(film));
   const ffmpeg = yield* ffmpegPath;
   const ffprobe = yield* ffprobePath;
   const raster = yield* resolveRaster(options.raster ?? "auto");
@@ -157,56 +145,71 @@ export const renderVideo = Effect.fn("renderVideo")(function* (film: OpenFilm, o
   const renders = join(film.project.workDir, "render");
   yield* fs.makeDirectory(renders, { recursive: true });
   const work = yield* fs.makeTempDirectoryScoped({ directory: renders, prefix: "render-" });
-  yield* fs.makeDirectory(dirname(options.out), { recursive: true });
+  yield* fs.makeDirectory(dirname(out), { recursive: true });
 
   const wanted = Math.max(1, Math.min(options.workers ?? defaultWorkers(), raster.maxWorkers ?? Infinity));
   const segmentSize = options.segment ?? { min: Math.round(plan.fps), max: Math.round(plan.fps * 2) };
   const segments: ReadonlyArray<Segment> = planSegments(from, to, wanted, segmentSize).map((s, id) => ({ id, ...s, out: join(work, `seg-${String(id).padStart(4, "0")}.mp4`) }));
   const workers = Math.min(wanted, segments.length);
-  options.onStart?.({ frames: to - from, width: size.width, height: size.height, raster: raster.name, encoder: encoder.spec.name, workers });
+  yield* emit({ _tag: "Started", start: { frames: to - from, width: size.width, height: size.height, raster: raster.name, encoder: encoder.spec.name, workers } });
   const job: WorkerJob = {
-    source: film.source, root: film.project.root, assetsDir: film.project.assetsDir, scale,
+    source: film.source, videos, assetsDir: film.project.assetsDir, scale,
     raster: raster.name, encoder: encoder.name, settings, ffmpeg, ffprobe,
   };
 
-  // The soundtrack, alongside the video.
-  const audio = join(work, "audio.m4a");
-  const soundtrack = yield* runTool(process.execPath, [entry("soundtrack-process"), JSON.stringify({
-    source: film.source, assetsDir: film.project.assetsDir, from, to, wav: join(work, "mix.wav"), out: audio, bitrate: options.audioBitrate ?? "320k", ffmpeg,
-  })], { cwd: film.project.root }).pipe(
-    Effect.mapError((e) => new RenderFailure({ message: `The soundtrack failed: ${e.message}` })),
-    Effect.forkScoped,
-  );
+  // The soundtrack, alongside the video (and its sound processing, if any).
+  const soundtrack = yield* renderSoundtrack(film, { sound, from, to, work, bitrate: options.audioBitrate ?? "320k", ffmpeg, emit }).pipe(Effect.forkScoped);
 
-  // The pool.
-  const done = yield* Ref.make(new Map<number, number>());
+  // The pool. Progress is reported at most twice a second, and once when every frame is drawn.
   const total = to - from;
+  const done = new Map<number, number>();
   let lastReport = 0;
-  const onFrames = (segment: number, frames: number) => {
-    Effect.runSync(Ref.update(done, (m) => new Map(m).set(segment, frames)));
+  const frames = () => [...done.values()].reduce((a, b) => a + b, 0);
+  const progress = (frames: number): RenderEvent => ({ _tag: "Frames", frames, total, fps: frames / Math.max(0.001, (performance.now() - started) / 1000) });
+  const onFrames = (segment: number, count: number) => Effect.suspend(() => {
+    done.set(segment, count);
     const now = performance.now();
-    if (!options.onProgress || now - lastReport < 500) return;
+    if (now - lastReport < 500) return Effect.void;
     lastReport = now;
-    const sum = [...Effect.runSync(Ref.get(done)).values()].reduce((a, b) => a + b, 0);
-    options.onProgress({ frames: sum, total, fps: sum / Math.max(0.001, (now - started) / 1000) });
-  };
+    return emit(progress(frames()));
+  });
   const queue = yield* Queue.unbounded<Segment, Cause.Done>();
   yield* Queue.offerAll(queue, segments);
   yield* Queue.end(queue);
   yield* Effect.forEach(Array.from({ length: workers }, (_, i) => i), (i) => runWorker(i, job, film.project.root, queue, onFrames, segments), { concurrency: "unbounded" });
-  yield* Fiber.join(soundtrack);
+  yield* emit(progress(total));
+  const { audio, sound: processed } = yield* Fiber.join(soundtrack);
 
   // Join without re-encoding, then check what came out.
+  yield* emit({ _tag: "Joining" });
   const list = join(work, "segments.txt");
   yield* fs.writeFileString(list, segments.map((s) => `file '${s.out}'`).join("\n") + "\n");
-  yield* runTool(ffmpeg, ["-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", list, "-i", audio, "-map", "0:v", "-map", "1:a", "-c", "copy", "-movflags", "+faststart", options.out]);
-  const { stdout } = yield* runTool(ffprobe, ["-v", "error", "-count_packets", "-select_streams", "v", "-show_entries", "stream=width,height,nb_read_packets", "-of", "csv=p=0", options.out]);
-  const [width = 0, height = 0, frames = 0] = stdout.trim().split(",").map(Number);
-  if (frames !== total) return yield* new RenderFailure({ message: `Expected ${total} frames in ${options.out}, found ${frames}.` });
-  if (width !== size.width || height !== size.height) return yield* new RenderFailure({ message: `${options.out} came out ${width}×${height}, not ${size.width}×${size.height} (the ${encoder.spec.name} encoder).` });
+  yield* runTool(ffmpeg, ["-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", list, "-i", audio, "-map", "0:v", "-map", "1:a", "-c", "copy", "-movflags", "+faststart", out]);
+  const { stdout } = yield* runTool(ffprobe, ["-v", "error", "-count_packets", "-select_streams", "v", "-show_entries", "stream=width,height,nb_read_packets", "-of", "csv=p=0", out]);
+  const [width = 0, height = 0, count = 0] = stdout.trim().split(",").map(Number);
+  if (count !== total) return yield* new RenderFailure({ message: `Expected ${total} frames in ${out}, found ${count}.` });
+  if (width !== size.width || height !== size.height) return yield* new RenderFailure({ message: `${out} came out ${width}×${height}, not ${size.width}×${size.height} (the ${encoder.spec.name} encoder).` });
   const seconds = (performance.now() - started) / 1000;
-  const result: VideoResult = { out: options.out, width, height, frames, duration: total / plan.fps, raster: raster.name, encoder: encoder.spec.name, workers, seconds, fps: total / seconds };
+  const result: VideoResult = { out, width, height, frames: count, duration: total / plan.fps, raster: raster.name, encoder: encoder.spec.name, workers, seconds, fps: total / seconds, sound: processed };
   return result;
 }, Effect.scoped);
+
+/** Renders a film (or a range of it) to an MP4 with its sound. `onStart` and `onProgress` hear how
+ *  it goes; renderVideoEvents streams everything that happens instead. */
+export const renderVideo = (film: OpenFilm, options: VideoOptions = {}) =>
+  render(film, options, (event) => Effect.sync(() => {
+    if (event._tag === "Started") options.onStart?.(event.start);
+    else if (event._tag === "Frames") options.onProgress?.({ frames: event.frames, total: event.total, fps: event.fps });
+  }));
+
+/** renderVideo as a stream of what happens: Started, Frames, Sound (each processor's progress),
+ *  Joining, and Done with the result, last. The render runs while the stream is pulled, and stops
+ *  if the stream is. A failed render fails the stream. */
+export const renderVideoEvents = (film: OpenFilm, options: VideoOptions = {}) =>
+  Stream.callback<RenderEvent, Effect.Error<ReturnType<typeof renderVideo>>, Effect.Services<ReturnType<typeof renderVideo>>>((queue) =>
+    render(film, options, (event) => Queue.offer(queue, event).pipe(Effect.asVoid)).pipe(
+      Effect.flatMap((result) => Queue.offer(queue, { _tag: "Done", result })),
+      Effect.andThen(Queue.end(queue)),
+    ));
 
 export { EncoderError };

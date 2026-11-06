@@ -90,28 +90,49 @@ function random(seed: number): () => number {
   };
 }
 
-export function writeWav(audio: PcmAudio, seed = 0x5eed): Uint8Array {
+/** A WAV header for `frames` of `channels` samples of `bits` each, in the given format; the
+ *  samples go after it, at byte 44. */
+function header(audio: PcmAudio, format: number, bits: number): { readonly out: Uint8Array; readonly view: DataView; readonly frames: number } {
   const channels = audio.channels.length;
   const frames = audio.channels[0]?.length ?? 0;
   if (channels === 0) fail("no channels");
   if (audio.channels.some((c) => c.length !== frames)) fail("channels have different lengths");
   if (!Number.isInteger(audio.sampleRate) || audio.sampleRate <= 0) fail(`bad sample rate ${audio.sampleRate}`);
-
-  const dataLength = frames * channels * 2;
+  const bytes = bits / 8;
+  const dataLength = frames * channels * bytes;
   const out = new Uint8Array(44 + dataLength);
   const view = new DataView(out.buffer);
   out.set([0x52, 0x49, 0x46, 0x46]); // RIFF
   view.setUint32(4, 36 + dataLength, true);
   out.set([0x57, 0x41, 0x56, 0x45, 0x66, 0x6d, 0x74, 0x20], 8); // WAVEfmt␠
   view.setUint32(16, 16, true);
-  view.setUint16(20, FORMAT_PCM, true);
+  view.setUint16(20, format, true);
   view.setUint16(22, channels, true);
   view.setUint32(24, audio.sampleRate, true);
-  view.setUint32(28, audio.sampleRate * channels * 2, true);
-  view.setUint16(32, channels * 2, true);
-  view.setUint16(34, 16, true);
+  view.setUint32(28, audio.sampleRate * channels * bytes, true);
+  view.setUint16(32, channels * bytes, true);
+  view.setUint16(34, bits, true);
   out.set([0x64, 0x61, 0x74, 0x61], 36); // data
   view.setUint32(40, dataLength, true);
+  return { out, view, frames };
+}
+
+/** 32-bit float WAV: every sample kept exactly as it is, with no dither and no clipping. For audio
+ *  between steps (a stem on its way to a processor), where 16 bits would round it each time. */
+export function writeFloatWav(audio: PcmAudio): Uint8Array {
+  const { out, view, frames } = header(audio, FORMAT_FLOAT, 32);
+  let at = 44;
+  for (let f = 0; f < frames; f++) {
+    for (const channel of audio.channels) {
+      view.setFloat32(at, channel[f] ?? 0, true);
+      at += 4;
+    }
+  }
+  return out;
+}
+
+export function writeWav(audio: PcmAudio, seed = 0x5eed): Uint8Array {
+  const { view, out, frames } = header(audio, FORMAT_PCM, 16);
 
   // TPDF dither: the difference of two uniform variables spans ±1 LSB with a triangular
   // distribution, which decorrelates the rounding error from the signal.

@@ -35,7 +35,8 @@ try {
   const renderer = await FilmRenderer.create(plan, loaded, backend);
   const video = new FfmpegVideoFrames(job.ffmpeg, (asset: VideoAsset) => {
     const info = loaded.videos.get(asset.name)?.info;
-    return info ? { path: join(job.root, asset.source), info } : null;
+    const path = job.videos[asset.name];
+    return info && path !== undefined ? { path, info } : null;
   });
   const spec = encoderSpec(job.encoder, job.settings, plan.fps);
   const { width, height } = renderer.sizeAt(job.scale);

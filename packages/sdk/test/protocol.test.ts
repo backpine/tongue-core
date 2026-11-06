@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { formatReport, parseJob, parseReport, parseSegment, planSegments, ProtocolError } from "../src/render/protocol.ts";
+import { formatReport, parseJob, parseReport, parseSegment, parseSoundJob, planSegments, ProtocolError, type FilmSource, type SoundJob } from "../src/render/protocol.ts";
 
 describe("planSegments", () => {
   const size = { min: 30, max: 60 };
@@ -48,7 +48,7 @@ describe("reports", () => {
 });
 
 describe("jobs and segments", () => {
-  const job = { source: { kind: "build", dir: "/f/.tongue/build", manifest: "build.json" }, root: "/f", assetsDir: "/f/.tongue/assets", scale: 1, raster: "wasm", encoder: "x264", settings: { crf: 18 }, ffmpeg: "ffmpeg", ffprobe: "ffprobe" };
+  const job = { source: { kind: "build", dir: "/f/.tongue/build", manifest: "build.json" }, videos: { screen: "/media/screen.mp4" }, assetsDir: "/f/.tongue/assets", scale: 1, raster: "wasm", encoder: "x264", settings: { crf: 18 }, ffmpeg: "ffmpeg", ffprobe: "ffprobe" };
 
   test("a job parses, filling in encoder settings", () => {
     const parsed = parseJob(JSON.stringify(job));
@@ -56,6 +56,7 @@ describe("jobs and segments", () => {
     expect(parsed.settings.crf).toBe(18);
     expect(parsed.settings.preset).toBe("veryfast");
     expect(parsed.source).toEqual({ kind: "build", dir: "/f/.tongue/build", manifest: "build.json" });
+    expect(parsed.videos).toEqual({ screen: "/media/screen.mp4" });
     expect(parseJob(JSON.stringify({ ...job, source: { kind: "module", film: "/f/film.tsx" } })).source).toEqual({ kind: "module", film: "/f/film.tsx" });
   });
 
@@ -69,10 +70,33 @@ describe("jobs and segments", () => {
     expect(() => parseJob(JSON.stringify({ ...job, encoder: "av1" }))).toThrow(/unknown encoder "av1"/);
     expect(() => parseJob(JSON.stringify({ ...job, scale: "1" }))).toThrow(/"scale" must be a number/);
     expect(() => parseJob("[]")).toThrow(/JSON object/);
+    expect(() => parseJob(JSON.stringify({ ...job, videos: { screen: 3 } }))).toThrow('job: "videos.screen" must be a string');
+    expect(() => parseJob(JSON.stringify({ ...job, videos: undefined }))).toThrow('job: "videos" must be an object');
   });
 
   test("a segment parses", () => {
     expect(parseSegment('{"id":2,"from":60,"to":120,"out":"/w/seg-0002.mp4"}')).toEqual({ id: 2, from: 60, to: 120, out: "/w/seg-0002.mp4" });
     expect(() => parseSegment('{"id":2,"from":60}')).toThrow(/"to" must be a number/);
+  });
+});
+
+describe("soundtrack jobs", () => {
+  const source: FilmSource = { kind: "build", dir: "/f/.tongue/build", manifest: "build.json" };
+
+  test("each mode parses", () => {
+    const mix = { mode: "mix", source, assetsDir: "/a", from: 0, to: 90, wav: "/w/mix.wav", out: "/w/audio.m4a", bitrate: "320k", ffmpeg: "ffmpeg" } satisfies SoundJob;
+    expect(parseSoundJob(JSON.stringify(mix))).toEqual(mix);
+    const stems = { mode: "stems", source, assetsDir: "/a", stems: [{ clips: ["vo-1", "vo-2"], out: "/w/stem-0.wav" }], bed: "/w/bed.wav" } satisfies SoundJob;
+    expect(parseSoundJob(JSON.stringify(stems))).toEqual(stems);
+    const sum = { mode: "sum", inputs: ["/w/bed.wav", "/c/x.wav"], out: "/w/mix.wav" } satisfies SoundJob;
+    expect(parseSoundJob(JSON.stringify(sum))).toEqual(sum);
+    const finish = { mode: "finish", inputs: ["/w/mix.wav"], fps: 30, from: 30, to: 60, wav: "/w/16.wav", out: "/w/audio.m4a", bitrate: "320k", ffmpeg: "ffmpeg" } satisfies SoundJob;
+    expect(parseSoundJob(JSON.stringify(finish))).toEqual(finish);
+  });
+
+  test("anything else is refused", () => {
+    expect(() => parseSoundJob(JSON.stringify({ mode: "stretch" }))).toThrow('soundtrack: "mode" must be "mix", "stems", "sum" or "finish"');
+    expect(() => parseSoundJob(JSON.stringify({ mode: "stems", source, assetsDir: "/a", stems: [{ clips: [1], out: "/x" }], bed: "/b" }))).toThrow('"clips[0]" must be a string');
+    expect(() => parseSoundJob(JSON.stringify({ mode: "sum", inputs: "/a.wav", out: "/b" }))).toThrow('"inputs" must be an array');
   });
 });

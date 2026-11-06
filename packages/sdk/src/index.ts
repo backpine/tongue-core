@@ -5,21 +5,33 @@
 export { createTongue, type Tongue } from "./client.ts";
 
 // Effect API
-export { openFilm, openProject, buildFilm, describeFilm, type OpenFilm, type OpenOptions, type Project } from "./project.ts";
+export * as TongueServices from "./TongueServices.ts";
+export {
+  openFilm, openProject, buildFilm, describeFilm, videoInputs, outputName, defaultVideoOut, defaultStillsDir,
+  type OpenFilm, type OpenOptions, type Project,
+} from "./project.ts";
 export { buildFilmProject, readProjectFiles, fileModuleHost, linkFilmTypes, type BuiltProject } from "./build/build.ts";
 export { initProject, listTemplates, readTemplate, type InitOptions, type InitReport } from "./init.ts";
 export type { FilmSource } from "./render/protocol.ts";
 export { importAssets, type ImportReport } from "./import/importer.ts";
 export { checkFilm, type CheckReport, type CheckProblem } from "./check.ts";
 export { renderStills, renderSheet, type StillsOptions, type Still } from "./render/stills.ts";
-export { renderVideo, defaultWorkers, type RenderStart, type VideoOptions, type VideoResult } from "./render/pipeline.ts";
+export { renderVideo, renderVideoEvents, defaultWorkers, type VideoOptions } from "./render/pipeline.ts";
+export type { RenderEvent, RenderStart, SoundReport, VideoResult } from "./render/events.ts";
+export { checkVideoInputs } from "./render/inputs.ts";
+export { parsePoint, parseFrame, parseRange, clipRange, spreadFrames, everyFrames, type Planned } from "./points.ts";
 export { listBackends, type BackendsReport } from "./backends.ts";
 export { studioServer, type StudioOptions } from "./studio/server.ts";
 export { ENCODER_NAMES, AUTO_ENCODERS, DEFAULT_SETTINGS, isEncoderName, type EncoderName, type EncoderSettings } from "./encode/encoders.ts";
 export { RASTER_NAMES, isRasterName, type RasterName } from "./raster/rasters.ts";
 // The server rasters, for applications that drive a raster themselves (FilmRenderer from @tongue-core/engine)
 export { NativeRaster, nativeRasterAvailable, GpuRaster, gpuRasterAvailable, type NativeRasterOptions } from "./raster/index.ts";
-export { FilmFailure, AssetFailure, InvalidRequest, ToolFailure, BackendUnavailable, RenderFailure, SdkError, isSdkError, exitCodeOf } from "./errors.ts";
+export { FilmFailure, AssetFailure, InvalidRequest, ToolFailure, BackendUnavailable, RenderFailure, ProcessorFailure, SdkError, isSdkError, exitCodeOf } from "./errors.ts";
 
-// The film types results carry
-export type { FilmPlan, PlanSummary } from "@tongue-core/film";
+// Sound processing: what extensions plug into a render with
+export * as Sound from "./sound/Sound.ts";
+export * as AudioProcessor from "./sound/AudioProcessor.ts";
+
+// The film and audio types results and processors carry
+export type { FilmPlan, PlanSummary, ClipPlan, TrackPlan, Json } from "@tongue-core/film";
+export type { PcmAudio } from "@tongue-core/engine";

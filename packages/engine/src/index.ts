@@ -4,7 +4,7 @@
 
 export { FilmRenderer, sizeAtScale, type FrameOptions, type FrameSize, type DrawnFrame, type ImageUpload } from "./render/renderer.ts";
 export { collectSounds, audioClips } from "./render/sounds.ts";
-export { mix, mixWindow, SAMPLE_RATE, SOUND_SECONDS, type MixInput, type WindowInput, type ClipAudio } from "./audio/mix.ts";
+export { mix, mixWindow, busWindow, limitAudio, SAMPLE_RATE, SOUND_SECONDS, type MixInput, type WindowInput, type ClipAudio } from "./audio/mix.ts";
 export { loadAssets, AssetShelf, ImageNotLoaded, imageOf, videoOf, audioOf, parseVideoInfo, parseProxyInfo, qoiSize, imageSize, AssetError, type LoadedAssets, type LoadedImage, type LoadedVideo, type VideoInfo, type ProxyInfo, type Fetcher, type LoadOptions } from "./assets/store.ts";
 export { importedPath, importedFiles, videoInfoPath, videoPosterPath, videoProxyDir, videoProxyPath, PROXY_SEGMENT_SECONDS, PROXY_KEYFRAME_SECONDS, type AssetKey } from "./assets/paths.ts";
 export { demuxMp4, sampleData, Mp4Error, type Mp4Video, type Mp4Sample } from "./media/mp4.ts";
@@ -21,7 +21,7 @@ export { decodePng } from "./assets/codecs/png.ts";
 export { decodeJpeg } from "./assets/codecs/jpeg.ts";
 export { encodeQoi, decodeQoi } from "./assets/codecs/qoi.ts";
 export { resizeImage } from "./assets/codecs/resize.ts";
-export { readWav, writeWav } from "./assets/codecs/wav.ts";
+export { readWav, writeWav, writeFloatWav } from "./assets/codecs/wav.ts";
 export { woff2ToSfnt } from "./text/woff2.ts";
 export { parseFont } from "./text/ttf.ts";
 export type { RgbaImage, PcmAudio } from "./assets/codecs/types.ts";

@@ -7,8 +7,11 @@ here, with the same results. Built with Effect v4 (orchestration only: the per-f
 TypeScript); a Promise facade is included for applications that don't use Effect.
 
 ```bash
-bun add @tongue-core/sdk@next      # Bun ≥ 1.3; ffmpeg and ffprobe on the PATH
+bun add @tongue-core/sdk@next effect@4.0.6      # Bun ≥ 1.3; ffmpeg and ffprobe on the PATH
 ```
+
+`effect` is a peer dependency: your application and the SDK share one copy of it, so the SDK's
+services, errors and Layers are the same values as yours.
 
 ## Promise API
 
@@ -31,27 +34,32 @@ Failures reject with the SDK's tagged errors (below).
 ## Effect API
 
 ```ts
-import { BunServices } from "@effect/platform-bun";
-import { openFilm, renderVideo } from "@tongue-core/sdk";
+import { openFilm, renderVideo, TongueServices } from "@tongue-core/sdk";
 import { Effect } from "effect";
 
 const program = Effect.gen(function* () {
   const film = yield* openFilm("src/film.tsx");          // load, import assets, plan
   return yield* renderVideo(film, { out: "out/film.mp4", encoder: "auto", raster: "auto" });
 });
-await Effect.runPromise(program.pipe(Effect.provide(BunServices.layer)));
+await Effect.runPromise(program.pipe(Effect.provide(TongueServices.layer)));
 ```
+
+`TongueServices.layer` is what every SDK function runs on (the file system, paths and child
+processes, from Bun): provide it once, where your application runs its Effects.
 
 | Function | Does |
 |---|---|
 | `initProject(dir, { template, name })` | a film project in a new or empty folder, from a built-in template or a template folder |
 | `listTemplates()` / `readTemplate(nameOrPath)` | the built-in templates, or one by name or path |
 | `buildFilm(project, { out })` | builds a film project into `out` (default `dist/`): build.json, film.json, a bundle per scene |
-| `openFilm(path, { scene })` | a film ready to render: a project is built (into `.tongue/builds/<id>`, named by its content) and planned from film.json, a film module is imported and planned; assets imported (cached by size, mtime and options) either way. `scene: { id, props }` opens one scene of a project on its own |
+| `openFilm(path, { scene, sources })` | a film ready to render: a project is built (into `.tongue/builds/<id>`, named by its content) and planned from film.json, a build folder (what `buildFilm` writes) is opened as it is, a film module is imported and planned; assets imported (cached by size, mtime and options) either way. `scene: { id, props }` opens one scene of a project on its own; `sources` says where videos are decoded from ([Footage](#footage)) |
 | `describeFilm(film)` | the plan as text (for agents to read) and as a JSON summary |
 | `checkFilm(path)` | problems and warnings as data |
 | `renderStills(film, { frames, scale, outDir })` / `renderSheet(…)` | PNGs drawn by the wasm raster (the player's), or tiled into one labelled sheet |
-| `renderVideo(film, options)` | an MP4 with sound: the whole film or `[from, to)`, at any scale; `onStart` once the request is checked and the raster and encoder are chosen, `onProgress` while it draws. A frame that throws fails the render with `Frame <n>: <message>` |
+| `renderVideo(film, options)` | an MP4 with sound: the whole film or `[from, to)`, at any scale (`out` defaults to `out/<name>.mp4`); `sound` runs [sound processing](#sound-processing-extensions); `onStart` once the request is checked and the raster and encoder are chosen, `onProgress` while it draws. A frame that throws fails the render with `Frame <n>: <message>` |
+| `renderVideoEvents(film, options)` | the same render as a `Stream` of `RenderEvent`s: `Started`, `Frames`, `Sound` (each processor's progress), `Joining`, then `Done` with the result |
+| `parsePoint`, `parseFrame`, `parseRange`, `clipRange`, `spreadFrames`, `everyFrames` | points in a film as people write them (`90`, `3s`, `50%`, `end`, `site`, `site+30`), for a command line or form of your own; bad ones fail with `InvalidRequest` saying how to write them |
+| `videoInputs(film)`, `checkVideoInputs(film)` | where each video is decoded from, and a check that every one is there |
 | `listBackends()` | every raster and encoder, each tried for real |
 | `studioServer(path, { port, remote })` | the studio on a project (rebuilt and reloaded on every edit) or on a build served anywhere |
 
@@ -81,12 +89,121 @@ the SDK loads it, plus the media its clips play; `<Film assets={[…]}>` replace
 Importing turns them into what the engine reads: TrueType fonts, QOI images, WAV audio, video facts
 and a poster frame.
 
+## Footage
+
+A render decodes every video from its **original file**: a build holds only a video's facts, a
+poster and a preview-quality proxy (what the studio plays). Before a frame is drawn, `renderVideo`
+and `renderStills` check that each video's file is there and fail with `AssetFailure` naming the
+ones that aren't; a frame ffmpeg can't decode, or a file shorter than its import counted, fails the
+render with `Frame <n>: Video "<name>": …` and ffmpeg's reason. A poster never stands in for
+footage in a render (that is the player's fallback while frames arrive).
+
+A video is decoded from its source path under the film's root, unless `sources` says otherwise:
+
+```ts
+const film = yield* openFilm("renders/1234/dist", {   // a build, without the project around it
+  sources: { screen: "/data/media/screen.mp4", camera: "/data/media/camera.mp4" },
+});
+```
+
+A build inside a project (`my-film/dist`) finds its footage in the project; a build on its own
+needs `sources` for every video that isn't beside it.
+
+## Sound processing (extensions)
+
+A render can put part of its soundtrack through processing of your own (voice enhancement, noise
+removal, levelling, effects) and still produce one MP4, in sync. The SDK defines the contract and
+runs it; what a processor does and what it needs (a model, a native tool, a service) is yours, so
+nobody who doesn't use it installs it.
+
+```ts
+import { AudioProcessor, openFilm, renderVideo, Sound } from "@tongue-core/sdk";
+
+const enhance = yield* enhanceVoice({ peakDb: -3 });        // an AudioProcessor (below)
+yield* renderVideo(film, {
+  sound: [
+    Sound.track("voiceover", enhance),   // the clips of the track with id "voiceover"
+    Sound.track("voiceover", level),     // the same selection again: runs after enhance
+    Sound.master(loudness),              // then the whole mix
+  ],
+});
+```
+
+**What a rule takes.** `Sound.track(id, p)`; `Sound.stem({ clips: ["a", "b"] }, p)`;
+`Sound.stem({ voice: true }, p)` (every narration clip); `Sound.master(p)` (the whole mix, after
+the stems, before the limiter). A selection is data (`Sound.AudioSelection` decodes it from flags or
+JSON). The selected clips are mixed into a **stem** of their own (their trims, speed, gain and fades
+applied) across the whole film, processed, and added back; everything else sounds as it always has.
+A track or clip the film doesn't have, or a visual track, is an `InvalidRequest` listing what it
+does have; a clip goes into one stem, so overlapping selections are refused unless they are the same
+(then their processors run in order).
+
+**The contract.** A processor gets a `Stem`: `samples` per channel (the whole film at 48 kHz, from
+its first frame), `channels` (2), the stem as a float WAV `file` and as decoded `pcm`, the `clips` in
+it and the `plan`, a `workDir`, and `progress(0..1)`. It returns `{ pcm }` or `{ file }`, plus an
+optional `report` (any JSON). What it returns must have exactly the stem's rate, channels and
+length, and only finite samples, or the render fails with `ProcessorFailure`: that is what keeps
+the sound in sync, so a processor with a delay (a model's lookahead) takes it out itself. Any
+failure of the processor, or a defect in it, is a `ProcessorFailure` naming it.
+
+**Two ways to make one.** `AudioProcessor.fromPcm({ key, process: (pcm, stem) => pcm })` for
+processing that needs only the samples. `AudioProcessor.make({ key, process: (stem) => Effect })`
+for anything else: the services `process` uses are taken from where `make` runs and travel with the
+processor, so the render itself never needs them:
+
+```ts
+// voice-enhance: its own package, depending on @tongue-core/sdk and on what it needs.
+interface DenoiserOperations {
+  readonly name: string;
+  readonly denoise: (channel: Float32Array, sampleRate: number) => Effect.Effect<Float32Array>;
+}
+export class Denoiser extends Context.Service<Denoiser, DenoiserOperations>()("voice-enhance/Denoiser") {
+  static readonly layer = Layer.effect(Denoiser, loadModel);   // the heavy part, paid once, only by those who provide it
+}
+
+export const enhanceVoice = (settings: EnhanceSettings) =>
+  AudioProcessor.make({
+    key: `voice-enhance/v1 peak ${settings.peakDb} dB`,
+    process: (stem) => Effect.gen(function* () {
+      const denoiser = yield* Denoiser;
+      const pcm = yield* stem.pcm;
+      const channels = yield* Effect.forEach(pcm.channels, (c) => denoiser.denoise(c, pcm.sampleRate));
+      yield* stem.progress(1);
+      return { pcm: { sampleRate: pcm.sampleRate, channels }, report: { denoiser: denoiser.name } };
+    }),
+  });   // Effect<AudioProcessor, never, Denoiser>
+
+// In your command line: make the processor where its Layer is provided.
+const render = Command.make("render", { project: Argument.String("project"), enhance: Flag.String("enhance").pipe(Flag.atLeast(0)) },
+  Effect.fn(function* (flags) {
+    const film = yield* openFilm(flags.project);
+    const enhance = yield* enhanceVoice({ peakDb: -3 });
+    return yield* renderVideo(film, { sound: flags.enhance.map((track) => Sound.track(track, enhance)) });
+  }),
+).pipe(Command.provide(Denoiser.layer));
+```
+
+**The key and the cache.** A processor's `key` names it, its version and its settings. A result is
+cached by the key and the exact audio it was given (`.tongue/cache/sound`, the newest 32 kept): render
+again after changing anything that doesn't change that audio (the picture, another track, the
+range, the scale) and the processor doesn't run; the result says `cached: true`. Change the key
+whenever the output would change.
+
+**What happened.** `VideoResult.sound` lists each processor run: the stem, its clips, the
+processor's key, whether it was cached, its seconds and its report. `renderVideoEvents` streams
+`Sound` events (`started`, `progress`, `done`, `cached`) while it runs.
+
+**Where it runs.** Processors run in your process, alongside the render workers, while the frames
+are drawn (the soundtrack always has); keep heavy work off its main thread (`effect/workers`, a
+child process), or it slows the hand-off of frames to the workers.
+
 ## How a video renders
 
 ```
 coordinator ──segments──▶ worker 1: frames ─▶ raster ─▶ encoder ─▶ seg-0000.mp4
             ◀─progress──  worker 2 …                              seg-0001.mp4
             soundtrack:   sounds + audio clips ─▶ mix ─▶ AAC        audio.m4a
+              with sound processing: stems ─▶ processors (here, cached) ─▶ sum ─▶ master ─▶ limiter ─▶ AAC
             join:         concat + audio ─(stream copy)─▶ film.mp4, frame count probed
 ```
 
@@ -95,8 +212,11 @@ coordinator ──segments──▶ worker 1: frames ─▶ raster ─▶ encode
   encoder, so the JIT stays warm and glyphs and images stay uploaded.
 - **Segments** are one to two seconds of frames, shrinking towards the end so the last ones finish
   together. Each is a closed-GOP encode; the join copies streams without re-encoding.
-- **Video clips** are decoded by ffmpeg in order, frame after frame, and restarted on jumps.
-- **The soundtrack** is mixed in its own process while the workers draw (`soundtrack-process.ts`).
+- **Video clips** are decoded by ffmpeg from their original files, in order, frame after frame,
+  and restarted on jumps; a frame that can't be decoded fails the render ([Footage](#footage)).
+- **The soundtrack** is mixed in its own process while the workers draw (`soundtrack-process.ts`);
+  with sound processing, it writes the stems, the processors run in the coordinator, and it adds
+  them back, limits and encodes (`sound/soundtrack.ts`).
 
 Rasters (who draws) and encoders (who encodes) are chosen by name, because the choice is made here
 but runs inside the workers:
@@ -122,11 +242,12 @@ gives the CLI's exit code.
 | Error | When | Exit |
 |---|---|---|
 | `FilmFailure` | the module is missing, throws, isn't a `<Film>`, or its timeline doesn't plan | 2 |
-| `AssetFailure` | an asset's file is missing or unreadable | 2 |
+| `AssetFailure` | an asset's file is missing or unreadable, or a video's original file isn't there to render from | 2 |
 | `InvalidRequest` | a frame outside the film, a bad range or scale | 2 |
 | `ToolFailure` | ffmpeg or ffprobe is missing or failed | 3 |
 | `BackendUnavailable` | the raster or encoder asked for doesn't work here | 3 |
-| `RenderFailure` | a worker died or a frame failed | 3 |
+| `RenderFailure` | a worker died, a frame failed, or a video frame couldn't be decoded | 3 |
+| `ProcessorFailure` | a sound processor failed, or returned audio that would break sync (rate, channels, length) or isn't audio | 3 |
 | `LayoutError`, `CompileError`, `LoadError`, `TimelineError`, `DocError`, `TemplateError` | a film project doesn't build (from `@tongue-core/project`: each names its file, line or path) | 2 |
 
 ## Environment
@@ -147,10 +268,14 @@ src/
   init.ts                 init from templates
   check.ts, backends.ts   checkFilm, listBackends
   import/                 asset import: fonts, images, audio, video (ffprobe, posters)
-  render/                 stills, the video pipeline, its worker and soundtrack processes, video decoding
+  render/                 stills, the video pipeline and its events, its worker and soundtrack processes, video decoding and inputs
+  sound/                  sound processing: Sound (rules), AudioProcessor (the contract), the soundtrack around them
+  points.ts               points and ranges in a film, as people write them
+  TongueServices.ts       the layer the SDK runs on
   encode/encoders.ts      the ffmpeg encoders and how each is tried
   raster/                 the native and GPU raster bindings (index.ts) and the registry (rasters.ts)
   studio/server.ts        the studio's server: the app bundled, a project's build served and rebuilt
-test/                     unit tests, end-to-end ones on fixtures/tiny (a film with text, video and sound), and
+test/                     unit tests, end-to-end ones on fixtures/tiny (a film with text, video and sound; sound
+                          processing and footage that can't be decoded on copies of it), builds rendered with `sources`, and
                           projects from every template (project.test.ts: film.json draws the same frames as film.tsx)
 ```

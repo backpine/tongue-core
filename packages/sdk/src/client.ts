@@ -1,4 +1,3 @@
-import { BunServices } from "@effect/platform-bun";
 import { Cause, Effect, Exit } from "effect";
 import { listBackends } from "./backends.ts";
 import { checkFilm } from "./check.ts";
@@ -6,12 +5,13 @@ import { initProject, listTemplates, type InitOptions } from "./init.ts";
 import { buildFilm, describeFilm, openFilm, type OpenOptions } from "./project.ts";
 import { renderVideo, type VideoOptions } from "./render/pipeline.ts";
 import { renderSheet, renderStills, type StillsOptions } from "./render/stills.ts";
+import * as TongueServices from "./TongueServices.ts";
 
 // The SDK as plain Promises, for applications that don't use Effect. Each call runs the same Effect
 // program the CLI runs; a failure rejects with the SDK's tagged error (FilmFailure, ToolFailure…).
 
-const run = async <A, E>(effect: Effect.Effect<A, E, BunServices.BunServices>): Promise<A> => {
-  const exit = await Effect.runPromiseExit(effect.pipe(Effect.provide(BunServices.layer)));
+const run = async <A, E>(effect: Effect.Effect<A, E, TongueServices.TongueServices>): Promise<A> => {
+  const exit = await Effect.runPromiseExit(effect.pipe(Effect.provide(TongueServices.layer)));
   if (Exit.isSuccess(exit)) return exit.value;
   throw Cause.squash(exit.cause);
 };

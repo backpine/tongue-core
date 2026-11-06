@@ -14,7 +14,8 @@ export type FilmSource =
 
 export interface WorkerJob {
   readonly source: FilmSource;
-  readonly root: string;
+  /** Where each video is decoded from, by asset name (absolute paths). */
+  readonly videos: Readonly<Record<string, string>>;
   readonly assetsDir: string;
   readonly scale: number;
   readonly raster: RasterName;
@@ -73,6 +74,30 @@ function parseSettings(v: unknown): EncoderSettings {
   };
 }
 
+/** An object of strings, such as the videos' paths by name. */
+const strings = (r: Readonly<Record<string, unknown>>, key: string, what: string): Readonly<Record<string, string>> => {
+  const v = r[key];
+  if (!isRecord(v)) throw new ProtocolError(`${what}: "${key}" must be an object`);
+  const out: Record<string, string> = {};
+  for (const [k, value] of Object.entries(v)) {
+    if (typeof value !== "string") throw new ProtocolError(`${what}: "${key}.${k}" must be a string`);
+    out[k] = value;
+  }
+  return out;
+};
+
+const list = (r: Readonly<Record<string, unknown>>, key: string, what: string): ReadonlyArray<unknown> => {
+  const v = r[key];
+  if (!Array.isArray(v)) throw new ProtocolError(`${what}: "${key}" must be an array`);
+  return v;
+};
+
+const stringList = (r: Readonly<Record<string, unknown>>, key: string, what: string): ReadonlyArray<string> =>
+  list(r, key, what).map((v, i) => {
+    if (typeof v !== "string") throw new ProtocolError(`${what}: "${key}[${i}]" must be a string`);
+    return v;
+  });
+
 /** A film source from parsed JSON. */
 export function parseSource(v: unknown, what: string): FilmSource {
   if (!isRecord(v)) throw new ProtocolError(`${what}: "source" must be an object`);
@@ -87,9 +112,79 @@ export function parseJob(text: string): WorkerJob {
   if (!isRasterName(raster)) throw new ProtocolError(`job: unknown raster "${raster}"`);
   if (!isEncoderName(encoder)) throw new ProtocolError(`job: unknown encoder "${encoder}"`);
   return {
-    source: parseSource(r["source"], "job"), root: str(r, "root", "job"), assetsDir: str(r, "assetsDir", "job"), scale: num(r, "scale", "job"),
+    source: parseSource(r["source"], "job"), videos: strings(r, "videos", "job"), assetsDir: str(r, "assetsDir", "job"), scale: num(r, "scale", "job"),
     raster, encoder, settings: parseSettings(r["settings"]), ffmpeg: str(r, "ffmpeg", "job"), ffprobe: str(r, "ffprobe", "job"),
   };
+}
+
+/** What the soundtrack process is asked to do (its argv, as JSON). Without sound processing it
+ *  mixes the film and encodes it in one go ("mix"); with it, the coordinator has it write the
+ *  film's stems ("stems"), add audio files together ("sum"), and limit and encode the result
+ *  ("finish"), running the processors between those steps itself. Every WAV it writes between
+ *  steps is 32-bit float and covers the whole film; only "mix" and "finish" cut [from, to). */
+export type SoundJob =
+  | {
+      readonly mode: "mix";
+      readonly source: FilmSource;
+      readonly assetsDir: string;
+      readonly from: number;
+      readonly to: number;
+      /** The 16-bit WAV encoded from, and the AAC written. */
+      readonly wav: string;
+      readonly out: string;
+      readonly bitrate: string;
+      readonly ffmpeg: string;
+    }
+  | {
+      readonly mode: "stems";
+      readonly source: FilmSource;
+      readonly assetsDir: string;
+      /** Each stem: the clips (by id) mixed into it, and its WAV. */
+      readonly stems: ReadonlyArray<{ readonly clips: ReadonlyArray<string>; readonly out: string }>;
+      /** Everything no stem takes: the other clips, and the sounds scenes make. */
+      readonly bed: string;
+    }
+  | { readonly mode: "sum"; readonly inputs: ReadonlyArray<string>; readonly out: string }
+  | {
+      readonly mode: "finish";
+      readonly inputs: ReadonlyArray<string>;
+      readonly fps: number;
+      readonly from: number;
+      readonly to: number;
+      readonly wav: string;
+      readonly out: string;
+      readonly bitrate: string;
+      readonly ffmpeg: string;
+    };
+
+export function parseSoundJob(text: string): SoundJob {
+  const what = "soundtrack";
+  const r = record(text, what);
+  const mode = r["mode"];
+  switch (mode) {
+    case "mix":
+      return {
+        mode, source: parseSource(r["source"], what), assetsDir: str(r, "assetsDir", what), from: num(r, "from", what), to: num(r, "to", what),
+        wav: str(r, "wav", what), out: str(r, "out", what), bitrate: str(r, "bitrate", what), ffmpeg: str(r, "ffmpeg", what),
+      };
+    case "stems":
+      return {
+        mode, source: parseSource(r["source"], what), assetsDir: str(r, "assetsDir", what), bed: str(r, "bed", what),
+        stems: list(r, "stems", what).map((v, i) => {
+          if (!isRecord(v)) throw new ProtocolError(`${what}: "stems[${i}]" must be an object`);
+          return { clips: stringList(v, "clips", `${what} stems[${i}]`), out: str(v, "out", `${what} stems[${i}]`) };
+        }),
+      };
+    case "sum":
+      return { mode, inputs: stringList(r, "inputs", what), out: str(r, "out", what) };
+    case "finish":
+      return {
+        mode, inputs: stringList(r, "inputs", what), fps: num(r, "fps", what), from: num(r, "from", what), to: num(r, "to", what),
+        wav: str(r, "wav", what), out: str(r, "out", what), bitrate: str(r, "bitrate", what), ffmpeg: str(r, "ffmpeg", what),
+      };
+    default:
+      throw new ProtocolError(`${what}: "mode" must be "mix", "stems", "sum" or "finish"`);
+  }
 }
 
 export function parseSegment(text: string): Segment {

@@ -258,7 +258,19 @@ const STRETCH_PAD = 4 * WINDOW;
 /** The part of the soundtrack between two frames: what a player mixes a few seconds at a time, so
  *  an hour-long film never needs its whole soundtrack in memory. Exactly that part of `mix`, except
  *  where a clip changes speed (time-stretching is padded, not continued from the window before). */
-export function mixWindow({ fps, clips, sounds, from, to }: WindowInput): PcmAudio {
+export function mixWindow(input: WindowInput): PcmAudio {
+  return limitAudio(busWindow(input));
+}
+
+/** The peak limiter the soundtrack ends with, on audio summed some other way (stems mixed
+ *  separately, then added together). Per sample, so `limitAudio(busWindow(x))` is `mixWindow(x)`. */
+export function limitAudio(audio: PcmAudio): PcmAudio {
+  return { sampleRate: audio.sampleRate, channels: audio.channels.map(limit) };
+}
+
+/** What `mixWindow` sums before it limits: the clips and sounds between two frames, stereo at
+ *  48 kHz, unlimited. A stem (some of a film's clips, mixed on their own) is this over those clips. */
+export function busWindow({ fps, clips, sounds, from, to }: WindowInput): PcmAudio {
   const start = Math.round((from / fps) * SAMPLE_RATE);
   const length = Math.max(0, Math.ceil((to / fps) * SAMPLE_RATE) - start);
   const left = new Float32Array(length), right = new Float32Array(length);
@@ -280,5 +292,5 @@ export function mixWindow({ fps, clips, sounds, from, to }: WindowInput): PcmAud
     add(left, sound, at, gain);
     add(right, sound, at, gain);
   }
-  return { sampleRate: SAMPLE_RATE, channels: [limit(left), limit(right)] };
+  return { sampleRate: SAMPLE_RATE, channels: [left, right] };
 }

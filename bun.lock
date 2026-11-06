@@ -38,7 +38,7 @@
     },
     "packages/cli": {
       "name": "@tongue-core/cli",
-      "version": "0.1.1",
+      "version": "0.1.0-rc.5",
       "bin": {
         "tongue": "./src/bin.ts",
       },
@@ -51,18 +51,18 @@
     },
     "packages/engine": {
       "name": "@tongue-core/engine",
-      "version": "0.1.1",
+      "version": "0.1.0-rc.5",
       "dependencies": {
         "@tongue-core/film": "workspace:*",
       },
     },
     "packages/film": {
       "name": "@tongue-core/film",
-      "version": "0.1.1",
+      "version": "0.1.0-rc.5",
     },
     "packages/project": {
       "name": "@tongue-core/project",
-      "version": "0.1.1",
+      "version": "0.1.0-rc.5",
       "dependencies": {
         "@tongue-core/film": "workspace:*",
         "sucrase": "3.35.1",
@@ -76,11 +76,11 @@
     },
     "packages/raster-linux-x64": {
       "name": "@tongue-core/raster-linux-x64",
-      "version": "0.1.1",
+      "version": "0.1.0-rc.5",
     },
     "packages/sdk": {
       "name": "@tongue-core/sdk",
-      "version": "0.1.1",
+      "version": "0.1.0-rc.5",
       "dependencies": {
         "@effect/platform-bun": "4.0.6",
         "@effect/platform-node-shared": "4.0.6",
@@ -90,15 +90,20 @@
         "@tongue-core/studio": "workspace:*",
         "@tongue-core/templates": "workspace:*",
         "@tongue-core/ui": "workspace:*",
+      },
+      "devDependencies": {
         "effect": "4.0.6",
       },
       "optionalDependencies": {
         "@tongue-core/raster-linux-x64": "workspace:*",
       },
+      "peerDependencies": {
+        "effect": "^4.0.6",
+      },
     },
     "packages/studio": {
       "name": "@tongue-core/studio",
-      "version": "0.1.1",
+      "version": "0.1.0-rc.5",
       "dependencies": {
         "@effect/atom-react": "4.0.6",
         "@tongue-core/project": "workspace:*",
@@ -114,18 +119,21 @@
     },
     "packages/templates": {
       "name": "@tongue-core/templates",
-      "version": "0.1.1",
+      "version": "0.1.0-rc.5",
       "dependencies": {
         "@tongue-core/project": "workspace:*",
-        "effect": "4.0.6",
       },
       "devDependencies": {
         "@tongue-core/film": "workspace:*",
+        "effect": "4.0.6",
+      },
+      "peerDependencies": {
+        "effect": "^4.0.6",
       },
     },
     "packages/ui": {
       "name": "@tongue-core/ui",
-      "version": "0.1.1",
+      "version": "0.1.0-rc.5",
       "dependencies": {
         "@tongue-core/engine": "workspace:*",
         "@tongue-core/film": "workspace:*",

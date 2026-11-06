@@ -1,6 +1,6 @@
 {
   "name": "@tongue-core/sdk",
-  "version": "0.1.0-rc.5",
+  "version": "0.1.0-rc.6",
   "description": "Everything you do with a Tongue film, as a library: start a project from a template, build it into film.json, import, plan, check, render frames and video. Built with Effect.",
   "type": "module",
   "license": "MIT",
@@ -30,11 +30,16 @@
     "@tongue-core/project": "workspace:*",
     "@tongue-core/studio": "workspace:*",
     "@tongue-core/templates": "workspace:*",
-    "@tongue-core/ui": "workspace:*",
-    "effect": "4.0.6"
+    "@tongue-core/ui": "workspace:*"
   },
   "optionalDependencies": {
     "@tongue-core/raster-linux-x64": "workspace:*"
+  },
+  "peerDependencies": {
+    "effect": "^4.0.6"
+  },
+  "devDependencies": {
+    "effect": "4.0.6"
   },
   "publishConfig": {
     "access": "public"
