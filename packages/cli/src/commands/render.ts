@@ -1,15 +1,38 @@
-import { basename, extname, join } from "node:path";
-import { ENCODER_NAMES, openFilm, RASTER_NAMES, renderVideo, type EncoderName, type RasterName } from "@tongue-core/sdk";
-import { Config, Effect, Option, Schema } from "effect";
+import { ENCODER_NAMES, openFilm, outputName, parseRange, RASTER_NAMES, renderVideoEvents, type EncoderName, type RasterName, type RenderEvent } from "@tongue-core/sdk";
+import { Config, Console, Effect, Option, Schema, Stream } from "effect";
 import { Command, Flag } from "effect/cli";
-import { filmArgument, propsFlag, sceneFlag } from "../arguments.ts";
-import { clipRange, parsePoint } from "../points.ts";
+import { filmArgument, openOptions, propsFlag, sceneFlag, sourceFlag } from "../arguments.ts";
 import { report, wantsJson } from "../root.ts";
-import { invalidArgument } from "../invalid.ts";
-import { sceneOptions } from "../scene.ts";
 
 const rasters: ReadonlyArray<"auto" | RasterName> = ["auto", ...RASTER_NAMES];
 const encoders: ReadonlyArray<"auto" | EncoderName> = ["auto", ...ENCODER_NAMES];
+
+/** How a render is going, for people (silent with --json): what it renders, frames as they're
+ *  drawn (one line rewritten in a terminal), and sound processing as it runs. */
+const progress = (label: string, tty: boolean) => {
+  // In a terminal, straight to stderr (Console.error would style it as an error), the frame count
+  // rewriting one line; elsewhere, a line per report through Console.
+  const say = (text: string) => (tty ? Effect.sync(() => { process.stderr.write(`${text}\n`); }) : Console.error(text));
+  const frames = (text: string) => (tty ? Effect.sync(() => { process.stderr.write(`\r${text}   `); }) : Console.error(text));
+  let drawing = false;
+  const endLine = Effect.sync(() => {
+    if (tty && drawing) process.stderr.write("\n");
+    drawing = false;
+  });
+  return (event: RenderEvent): Effect.Effect<void> => {
+    switch (event._tag) {
+      case "Started":
+        return say(`Rendering ${event.start.frames} frames of ${label}…`);
+      case "Frames":
+        return frames(`  ${event.frames}/${event.total} frames · ${event.fps.toFixed(1)} fps`).pipe(Effect.andThen(Effect.sync(() => { drawing = true; })));
+      case "Sound":
+        return endLine.pipe(Effect.andThen(say(`  sound: ${event.stem} through ${event.processor}, ${event.phase === "progress" ? `${Math.round(event.progress * 100)}%` : event.phase}`)));
+      case "Joining":
+      case "Done":
+        return endLine;
+    }
+  };
+};
 
 export const render = Command.make("render", {
   film: filmArgument,
@@ -18,6 +41,7 @@ export const render = Command.make("render", {
   clip: Flag.String("clip").pipe(Flag.withDescription("Render one clip's frames, by id"), Flag.optional),
   scene: sceneFlag,
   props: propsFlag,
+  source: sourceFlag,
   from: Flag.String("from").pipe(Flag.withDescription("Start: a frame, 3s, 50% or a clip (site, site+30)"), Flag.optional),
   to: Flag.String("to").pipe(Flag.withDescription("End (exclusive): a frame, 3s, 50%, a clip or end"), Flag.optional),
   raster: Flag.Literals("raster", rasters).pipe(
@@ -31,42 +55,34 @@ export const render = Command.make("render", {
   preset: Flag.String("preset").pipe(Flag.withDescription("x264 preset (default veryfast)"), Flag.optional),
   qp: Flag.Int("qp").pipe(Flag.withDescription("Hardware encoders' constant QP (default 18 HEVC, 16 H.264)"), Flag.optional),
 }, Effect.fn("render")(function* (flags) {
-  const opened = yield* openFilm(flags.film, yield* sceneOptions(flags.scene, flags.props));
-  const { plan, project } = opened;
-  const point = (v: Option.Option<string>, fallback: number) =>
-    Option.isSome(v) ? Effect.try({ try: () => parsePoint(v.value, plan), catch: invalidArgument }) : Effect.succeed(fallback);
-  const clip = yield* Option.match(flags.clip, {
-    onNone: () => Effect.succeed({ from: 0, to: plan.length }),
-    onSome: (id) => Effect.try({ try: () => clipRange(id, plan), catch: invalidArgument }),
+  const film = yield* openFilm(flags.film, yield* openOptions(flags));
+  const range = yield* parseRange(film.plan, {
+    ...Option.match(flags.clip, { onNone: () => ({}), onSome: (clip) => ({ clip }) }),
+    ...Option.match(flags.from, { onNone: () => ({}), onSome: (from) => ({ from }) }),
+    ...Option.match(flags.to, { onNone: () => ({}), onSome: (to) => ({ to }) }),
   });
-  const from = yield* point(flags.from, clip.from);
-  const to = yield* point(flags.to, clip.to);
-  const name = project.kind === "project" ? basename(project.root) : basename(project.film, extname(project.film));
-  const out = Option.getOrElse(flags.out, () => join(project.outDir, `${Option.match(flags.scene, { onNone: () => name, onSome: (id) => `${name}-${id}` })}.mp4`));
   const json = yield* wantsJson;
-  const tty = process.stderr.isTTY === true;
-  const label = Option.match(flags.scene, { onNone: () => name, onSome: (id) => `${name} (scene ${id})` });
-  const result = yield* renderVideo(opened, {
-    out, scale: flags.scale, from, to, raster: flags.raster, encoder: flags.encoder,
-    workers: Option.getOrUndefined(flags.workers),
+  const say = json ? () => Effect.void : progress(outputName(film), process.stderr.isTTY === true);
+  const last = yield* renderVideoEvents(film, {
+    ...range,
+    ...Option.match(flags.out, { onNone: () => ({}), onSome: (out) => ({ out }) }),
+    ...Option.match(flags.workers, { onNone: () => ({}), onSome: (workers) => ({ workers }) }),
+    scale: flags.scale, raster: flags.raster, encoder: flags.encoder,
     settings: {
       ...Option.match(flags.crf, { onNone: () => ({}), onSome: (crf) => ({ crf }) }),
       ...Option.match(flags.preset, { onNone: () => ({}), onSome: (preset) => ({ preset }) }),
       ...Option.match(flags.qp, { onNone: () => ({}), onSome: (qp) => ({ qp }) }),
     },
-    // Printed once the request is checked and the raster and encoder are chosen.
-    onStart: json ? undefined : ({ frames }) => process.stderr.write(`Rendering ${frames} frames of ${label}…\n`),
-    onProgress: json ? undefined : ({ frames, total, fps }) => {
-      const line = `  ${frames}/${total} frames · ${fps.toFixed(1)} fps`;
-      process.stderr.write(tty ? `\r${line}   ` : `${line}\n`);
-    },
-  });
-  if (!json && tty) process.stderr.write("\n");
+  }).pipe(Stream.tap(say), Stream.runLast);
+  // The stream always ends with Done when the render succeeds.
+  if (Option.isNone(last) || last.value._tag !== "Done") return;
+  const result = last.value.result;
   yield* report(result, [
     `${result.out}`,
     `  ${result.width}×${result.height} · ${result.frames} frames · ${result.duration.toFixed(2)} s`,
     `  ${result.seconds.toFixed(1)} s to render (${result.fps.toFixed(1)} fps) · ${result.raster} raster · ${result.encoder} · ${result.workers} worker${result.workers === 1 ? "" : "s"}`,
+    ...result.sound.map((s) => `  sound: ${s.stem} through ${s.processor}${s.cached ? " (reused)" : ` (${s.seconds.toFixed(1)} s)`}`),
   ].join("\n"));
 })).pipe(
-  Command.withDescription("Render the film (or a range of it, or one scene of a project) to an MP4 with its sound."),
+  Command.withDescription("Render the film (or a range of it, or one scene of a project) to an MP4 with its sound. A build folder renders too; --source says where its footage is."),
 );

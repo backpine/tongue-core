@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { VideoAsset } from "@tongue-core/film";
 import { Effect } from "effect";
 import { initProject } from "../src/init.ts";
 import { buildFilm, openFilm, videoInputs, type OpenFilm } from "../src/project.ts";
@@ -52,7 +53,7 @@ describe("footage in a render", () => {
     const out = join(film.project.root, "out/missing.mp4");
     const error = await failure(renderVideo(film, { ...fast, out }));
     expect(error).toMatchObject({ _tag: "AssetFailure", asset: "video:tiny-pattern" });
-    expect(error.message).toBe(`A render decodes each video from its original file, and video "tiny-pattern" at ${video} isn't there. Put it there, or say where it is with openFilm's sources option ({ "tiny-pattern": "/path/to/tiny-pattern.mp4" }).`);
+    expect(error.message).toBe(`A render decodes each video from its original file, and video "tiny-pattern" at ${video} isn't there. Put it there, or say where it is: openFilm's sources option ({ "tiny-pattern": "/path/to/tiny-pattern.mp4" }), or --source tiny-pattern=/path/to/tiny-pattern.mp4 with the tongue command.`);
     expect(await failure(renderStills(film, { frames: [5], outDir: join(film.project.root, "out/stills") }))).toMatchObject({ _tag: "AssetFailure" });
   }, 60_000);
 
@@ -132,6 +133,13 @@ describe("builds", () => {
     expect(videoInputs(film)).toEqual({ aurora });
     const stills = await run(renderStills(film, { frames: [100, 101], scale: 0.1 }));
     expect(stills.map((s) => s.path)).toEqual([join(project, "out/stills/f00100.png"), join(project, "out/stills/f00101.png")]);
+  }, 60_000);
+
+  test("a video's input is its own: names that objects already have (constructor) are just names", async () => {
+    const film = await run(openFilm(copy, { sources: { aurora } }));
+    const constructor: VideoAsset = { kind: "video", name: "constructor", source: "media/constructor.mp4", maxSize: 1920 };
+    const named = { ...film, assets: [...film.assets, constructor] };
+    expect(videoInputs(named)).toEqual({ aurora, constructor: join(copy, "media/constructor.mp4") });
   }, 60_000);
 
   test("sources must name the film's videos, and a build has no scenes to open alone", async () => {

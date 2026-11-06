@@ -18,8 +18,9 @@ export const checkVideoInputs = Effect.fn("checkVideoInputs")(function* (film: O
   if (missing.length === 0) return inputs;
   const listed = missing.map((m) => `"${m.name}" at ${m.path}`).join(", ");
   const example = missing.map((m) => `"${m.name}": "/path/to/${m.name}.mp4"`).join(", ");
+  const flags = missing.map((m) => `--source ${m.name}=/path/to/${m.name}.mp4`).join(" ");
   return yield* new AssetFailure({
     asset: missing.map((m) => `video:${m.name}`).join(", "),
-    message: `A render decodes each video from its original file, and ${missing.length === 1 ? `video ${listed} isn't there` : `these aren't there: ${listed}`}. Put ${missing.length === 1 ? "it" : "them"} there, or say where ${missing.length === 1 ? "it is" : "they are"} with openFilm's sources option ({ ${example} }).`,
+    message: `A render decodes each video from its original file, and ${missing.length === 1 ? `video ${listed} isn't there` : `these aren't there: ${listed}`}. Put ${missing.length === 1 ? "it" : "them"} there, or say where ${missing.length === 1 ? "it is" : "they are"}: openFilm's sources option ({ ${example} }), or ${flags} with the tongue command.`,
   });
 });

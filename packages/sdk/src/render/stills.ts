@@ -21,7 +21,7 @@ export function videoFramesFor(film: OpenFilm, assets: LoadedAssets, ffmpeg: str
   const inputs = videoInputs(film);
   return new FfmpegVideoFrames(ffmpeg, (asset: VideoAsset) => {
     const info = assets.videos.get(asset.name)?.info;
-    const path = inputs[asset.name];
+    const path = Object.hasOwn(inputs, asset.name) ? inputs[asset.name] : undefined;
     return info && path !== undefined ? { path, info } : null;
   });
 }

@@ -21,21 +21,30 @@ tongue stills src/film.tsx 90 3s 50% site+30 --sheet --scale 0.5
 tongue render src/film.tsx                 # out/film.mp4, with sound
 tongue render src/film.tsx --clip site     # one clip's frames
 tongue render src/film.tsx --from 3s --to 10s --scale 0.5 --encoder x264
+tongue render my-film/dist                 # a build renders too, with the project's footage
+tongue render build/ --source screen=/media/screen.mp4 --source camera=/media/camera.mp4   # a build on its own
 tongue studio my-film                      # the studio at 127.0.0.1:4420: player, timeline, inspector; rebuilt on every edit
 tongue studio --remote https://cdn.example/films/promo/   # a build served anywhere
 ```
 
-`info`, `check`, `stills` and `render` take a project folder (with `tongue.json`) or a film module
-(`film.tsx`); `build` and `studio` take a project. A project is built first and everything renders
-from its build. `studio` listens on 127.0.0.1 (this machine only) unless `--host` says otherwise.
+`info`, `check`, `stills` and `render` take a project folder (with `tongue.json`), a build folder
+(with `build.json`, what `tongue build` writes) or a film module (`film.tsx`); `build` and `studio`
+take a project. A project is built first and everything renders from its build. `studio` listens on
+127.0.0.1 (this machine only) unless `--host` says otherwise.
+
+Renders and stills decode every video from its original file. A video whose file isn't there fails
+before anything is drawn (exit 2, naming the video and where it looked); a frame ffmpeg can't
+decode fails the render (exit 3, `Frame <n>: Video "<name>": …`). A build inside a project
+(`my-film/dist`) finds its footage in the project; a build on its own needs `--source <video>=<path>`
+for each video that isn't beside it.
 
 Points in the film (frames for `stills`, `--from`/`--to`) are a frame (`90`), seconds (`3s`,
 `2.5s`), a share (`50%`), a clip by id (`site`: its first frame), a point inside a clip (`site+30`,
 `site+1.5s`, `site+50%`) or `end`. As a frame to draw, the film's end (`end`, `100%`) is its last
 frame; as the end of a range it is the film's length.
 
-`render` flags: `--out`, `--scale`, `--clip`, `--scene` and `--props` (one scene of a project),
-`--from`, `--to`, `--raster auto|native|wasm|gpu` (or
+`render` flags: `--out` (default `out/<film>.mp4`), `--scale`, `--clip`, `--scene` and `--props`
+(one scene of a project), `--source` (a build's footage), `--from`, `--to`, `--raster auto|native|wasm|gpu` (or
 `TONGUE_RASTER`), `--encoder auto|x264|vaapi-hevc|…`, `--workers`, `--crf`, `--preset` (x264),
 `--qp` (hardware). `auto` takes the fastest exact raster here and the first encoder that works at
 the render's size; naming one that can't run says what it needs.
@@ -57,6 +66,9 @@ parse.
 ## Layout
 
 `src/bin.ts` (the executable), `src/main.ts` (the command tree and error handling; `cli(args)`
-runs it and resolves to the exit code), `src/root.ts` (`--json` and printing), `src/commands/`
-(one file per command), `src/points.ts` (frame / seconds / share parsing). Tests run the command
-line end to end on the SDK's fixture films.
+runs it and resolves to the exit code), `src/root.ts` (`--json` and printing), `src/arguments.ts`
+(the film argument and the flags commands share, and how they become `openFilm`'s options),
+`src/commands/` (one file per command). Everything else is the SDK's: points and ranges
+(`parsePoint`, `parseRange`), default outputs, and progress (`renderVideoEvents`), so a command line
+of your own on `@tongue-core/sdk` behaves the same. Tests run the command line end to end on the
+SDK's fixture films and on template projects and their builds.

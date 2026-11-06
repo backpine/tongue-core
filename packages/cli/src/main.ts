@@ -1,5 +1,4 @@
-import { BunServices } from "@effect/platform-bun";
-import { exitCodeOf, isSdkError } from "@tongue-core/sdk";
+import { exitCodeOf, isSdkError, TongueServices } from "@tongue-core/sdk";
 import { Console, Effect, Layer } from "effect";
 import { CliError, CliOutput, Command } from "effect/cli";
 import { build } from "./commands/build.ts";
@@ -37,6 +36,6 @@ export const cli = (args: ReadonlyArray<string>, version: string): Effect.Effect
       return failed("Unexpected", error instanceof Error ? error.message : String(error), 3);
     }),
     Effect.catchDefect((defect) => failed("Defect", defect instanceof Error ? (defect.stack ?? defect.message) : String(defect), 3)),
-    Effect.provide(json ? Layer.merge(BunServices.layer, quietHelp) : BunServices.layer),
+    Effect.provide(json ? Layer.merge(TongueServices.layer, quietHelp) : TongueServices.layer),
   );
 };

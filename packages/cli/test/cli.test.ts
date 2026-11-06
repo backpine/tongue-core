@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
@@ -71,8 +71,124 @@ describe("--json", () => {
     const out = join(scratch, "part.mp4");
     const run = await tongue("--json", "render", tiny, "--from", "10", "--to", "end", "--raster", "wasm", "--encoder", "x264", "--workers", "1", "--out", out);
     expect(run.code).toBe(0);
-    expect(json(run.out)).toMatchObject({ ok: true, out, frames: 40, raster: "wasm" });
+    expect(json(run.out)).toMatchObject({ ok: true, out, frames: 40, raster: "wasm", sound: [] });
+    // --json prints nothing but the result.
+    expect(run.err).toEqual([]);
   }, 60_000);
+
+  test("render without --out writes out/<film>.mp4 beside the film; --clip renders one clip's frames", async () => {
+    const run = await tongue("--json", "render", tiny, "--clip", "pattern", "--scale", "0.25", "--raster", "wasm", "--encoder", "x264", "--workers", "1");
+    expect(run.code).toBe(0);
+    const out = join(fixtures, "tiny/out/film.mp4");
+    expect(json(run.out)).toMatchObject({ ok: true, out, frames: 30 });
+    expect(existsSync(out)).toBe(true);
+  }, 60_000);
+});
+
+describe("progress, for people", () => {
+  test("render says what it renders and how far it has got, on stderr", async () => {
+    const run = await tongue("render", tiny, "--to", "20", "--scale", "0.25", "--raster", "wasm", "--encoder", "x264", "--workers", "1", "--out", join(scratch, "progress.mp4"));
+    expect(run.code).toBe(0);
+    expect(run.err[0]).toBe("Rendering 20 frames of film…");
+    expect(run.err.at(-1)).toStartWith("  20/20 frames · ");
+    expect(run.out[0]).toStartWith(`${join(scratch, "progress.mp4")}\n  80×46 · 20 frames · 0.67 s\n`);
+  }, 60_000);
+});
+
+/** A copy of the tiny fixture, to break its footage in. */
+const tinyCopy = (): { readonly film: string; readonly video: string } => {
+  const dir = mkdtempSync(join(scratch, "tiny-"));
+  cpSync(join(fixtures, "tiny"), dir, { recursive: true, filter: (src) => !/[/\\](\.tongue|out)$/.test(src) });
+  return { film: join(dir, "film.tsx"), video: join(dir, "media/pattern.mp4") };
+};
+const wasm = ["--scale", "0.25", "--raster", "wasm", "--encoder", "x264", "--workers", "1"];
+
+describe("footage", () => {
+  // Each command opens the film again, and opening imports what changed: a film's footage that is
+  // gone or broken is caught there, before anything renders. (A build's isn't imported again: see
+  // "builds" for what its renders check.)
+  test("a film whose video is gone or unreadable fails as it opens, never as a frozen render", async () => {
+    const { film, video } = tinyCopy();
+    await tongue("--json", "info", film);
+    const original = readFileSync(video);
+    rmSync(video);
+    const gone = await tongue("--json", "render", film, ...wasm, "--out", join(scratch, "gone.mp4"));
+    expect(gone.code).toBe(2);
+    expect(json(gone.err)).toMatchObject({ error: { tag: "AssetFailure" } });
+    expect(String(field(field(json(gone.err), "error"), "message"))).toContain('video "tiny-pattern": no file at media/pattern.mp4');
+    writeFileSync(video, new Uint8Array(2048).fill(1));
+    const broken = await tongue("--json", "render", film, ...wasm, "--out", join(scratch, "garbage.mp4"));
+    expect(broken.code).toBe(3);
+    expect(String(field(field(json(broken.err), "error"), "message"))).toContain("Invalid data found when processing input");
+    writeFileSync(video, original);
+    expect((await tongue("--json", "render", film, ...wasm, "--out", join(scratch, "restored.mp4"))).code).toBe(0);
+  }, 60_000);
+});
+
+describe("builds", () => {
+  const promo = join(scratch, "promo");
+  const standalone = join(scratch, "promo-build");
+  const aurora = join(promo, "assets/video/aurora.mp4");
+  beforeAll(async () => {
+    await tongue("init", promo, "--template", "promo");
+    await tongue("build", promo);
+    cpSync(join(promo, "dist"), standalone, { recursive: true });
+  }, 120_000);
+
+  test("info and check take a build folder", async () => {
+    expect(json((await tongue("--json", "info", standalone)).out)).toMatchObject({ ok: true, film: join(standalone, "build.json"), summary: { length: 375 } });
+    expect(json((await tongue("--json", "check", standalone)).out)).toMatchObject({ ok: true, problems: [] });
+  });
+
+  test("a project's dist renders with the project's footage, to the project's out/", async () => {
+    const run = await tongue("--json", "render", join(promo, "dist"), "--from", "aurora", "--to", "aurora+4", ...wasm);
+    expect(run.code).toBe(0);
+    expect(json(run.out)).toMatchObject({ ok: true, out: join(promo, "out/promo.mp4"), frames: 4 });
+  }, 60_000);
+
+  test("a build on its own needs --source for its footage", async () => {
+    const missing = await tongue("--json", "stills", standalone, "aurora+10", "--scale", "0.1");
+    expect(missing.code).toBe(2);
+    expect(json(missing.err)).toMatchObject({ error: { tag: "AssetFailure" } });
+    expect(String(field(field(json(missing.err), "error"), "message"))).toContain(`video "aurora" at ${join(standalone, "assets/video/aurora.mp4")} isn't there`);
+    expect(String(field(field(json(missing.err), "error"), "message"))).toContain("--source aurora=/path/to/aurora.mp4 with the tongue command");
+    const placed = await tongue("--json", "stills", standalone, "aurora+10", "aurora+20", "--scale", "0.1", "--source", `aurora=${aurora}`, "--out", join(scratch, "aurora"));
+    expect(placed.code).toBe(0);
+    const stills = field(json(placed.out), "stills");
+    const paths = Array.isArray(stills) ? stills.map((s) => String(field(s, "path"))) : [];
+    expect(paths).toHaveLength(2);
+    // Footage, not a poster: the two frames differ.
+    expect(Bun.hash(readFileSync(paths[0] ?? ""))).not.toBe(Bun.hash(readFileSync(paths[1] ?? "")));
+    const rendered = await tongue("--json", "render", standalone, "--from", "aurora", "--to", "aurora+3", ...wasm, "--source", `aurora=${aurora}`);
+    expect(json(rendered.out)).toMatchObject({ ok: true, out: join(standalone, "out/promo-build.mp4"), frames: 3 });
+  }, 60_000);
+
+  test("footage --source points at that ffmpeg can't decode fails the render (exit 3), naming the frame", async () => {
+    const bad = join(scratch, "not-a-video.mp4");
+    writeFileSync(bad, new Uint8Array(2048).fill(1));
+    const run = await tongue("--json", "render", standalone, "--from", "aurora", "--to", "aurora+3", ...wasm, "--source", `aurora=${bad}`, "--out", join(scratch, "bad.mp4"));
+    expect(run.code).toBe(3);
+    expect(json(run.err)).toMatchObject({ error: { tag: "RenderFailure" } });
+    expect(String(field(field(json(run.err), "error"), "message"))).toMatch(/^Frame \d+: Video "aurora": ffmpeg couldn't decode .*not-a-video\.mp4 \(exit \d+\): .*Invalid data found/);
+  }, 60_000);
+
+  test("--source is <video>=<path>, once per video, naming the film's videos", async () => {
+    const malformed = await tongue("--json", "stills", standalone, "0", "--source", "aurora");
+    expect(malformed.code).toBe(64);
+    expect(JSON.stringify(json(malformed.err))).toContain("<video>=<path>");
+    const unknown = await tongue("--json", "stills", standalone, "0", "--source", "screen=/x.mp4");
+    expect(unknown.code).toBe(2);
+    expect(json(unknown.err)).toMatchObject({ error: { tag: "InvalidRequest", message: 'sources names "screen", which isn\'t a video of this film (its videos: aurora).' } });
+    const twice = await tongue("--json", "stills", standalone, "0", "--source", `aurora=${aurora}`, "--source", "aurora=/y.mp4");
+    expect(twice.code).toBe(2);
+    expect(json(twice.err)).toMatchObject({ error: { message: '--source names the video "aurora" twice.' } });
+  });
+
+  test("a build has no scenes to open on their own", async () => {
+    const run = await tongue("--json", "stills", standalone, "--scene", "intro");
+    expect(run.code).toBe(2);
+    expect(json(run.err)).toMatchObject({ error: { tag: "InvalidRequest", message: "One scene on its own needs a film project (a folder with tongue.json); this is a build." } });
+  });
 });
 
 describe("failures", () => {
@@ -88,10 +204,15 @@ describe("failures", () => {
     expect(JSON.stringify(json(run.err))).toContain("--raster");
   });
 
-  test("a bad point is the input's fault, exit 2", async () => {
+  test("a bad point is the input's fault, exit 2, saying how to write one", async () => {
     const run = await tongue("--json", "stills", tiny, "soon");
     expect(run.code).toBe(2);
-    expect(json(run.err)).toMatchObject({ error: { tag: "InvalidRequest" } });
+    expect(json(run.err)).toMatchObject({ error: { tag: "InvalidRequest", message: 'There is no clip "soon" in the film (clips: title, pattern, tone).' } });
+    const range = await tongue("--json", "render", tiny, "--from", "1.5");
+    expect(range.code).toBe(2);
+    expect(json(range.err)).toMatchObject({ error: { tag: "InvalidRequest", message: '"1.5" isn\'t a whole frame; write seconds as "1.5s".' } });
+    const past = await tongue("--json", "stills", tiny, "400");
+    expect(json(past.err)).toMatchObject({ error: { message: "Frame 400 is past the film's last frame (49)." } });
   });
 });
 

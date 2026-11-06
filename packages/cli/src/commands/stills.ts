@@ -1,12 +1,8 @@
-import { join } from "node:path";
-import { openFilm, renderSheet, renderStills } from "@tongue-core/sdk";
+import { everyFrames, openFilm, parseFrame, renderSheet, renderStills, spreadFrames } from "@tongue-core/sdk";
 import { Effect, Option, Schema } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
-import { filmArgument, propsFlag, sceneFlag } from "../arguments.ts";
-import { every, parseFrame, spread } from "../points.ts";
+import { filmArgument, openOptions, propsFlag, sceneFlag, sourceFlag } from "../arguments.ts";
 import { report } from "../root.ts";
-import { invalidArgument } from "../invalid.ts";
-import { sceneOptions } from "../scene.ts";
 
 export const stills = Command.make("stills", {
   film: filmArgument,
@@ -18,24 +14,26 @@ export const stills = Command.make("stills", {
   columns: Flag.Int("columns").pipe(Flag.withDescription("Sheet columns"), Flag.withDefault(4)),
   scene: sceneFlag,
   props: propsFlag,
-}, Effect.fn("stills")(function* ({ film, at, every: step, scale, out, sheet, columns, scene, props }) {
-  const opened = yield* openFilm(film, yield* sceneOptions(scene, props));
+  source: sourceFlag,
+}, Effect.fn("stills")(function* (flags) {
+  const opened = yield* openFilm(flags.film, yield* openOptions(flags));
   const { plan } = opened;
-  const asked = Option.isSome(step)
-    ? every(plan.length, step.value)
-    : at.length > 0
-      ? yield* Effect.try({ try: () => at.map((a) => parseFrame(a, plan)), catch: invalidArgument })
-      : spread(plan.length, 8);
-  const frames = [...new Set(asked)];
-  const outDir = Option.getOrElse(out, () => join(opened.project.outDir, Option.match(scene, { onNone: () => "stills", onSome: (id) => `stills-${id}` })));
-  const options = { frames, scale, outDir };
-  if (sheet || (at.length === 0 && Option.isNone(step))) {
-    const result = yield* renderSheet(opened, { ...options, columns });
+  const asked = Option.isSome(flags.every)
+    ? everyFrames(plan.length, flags.every.value)
+    : flags.at.length > 0
+      ? yield* Effect.forEach(flags.at, (at) => parseFrame(plan, at))
+      : spreadFrames(plan.length, 8);
+  const options = {
+    frames: [...new Set(asked)], scale: flags.scale,
+    ...Option.match(flags.out, { onNone: () => ({}), onSome: (outDir) => ({ outDir }) }),
+  };
+  if (flags.sheet || (flags.at.length === 0 && Option.isNone(flags.every))) {
+    const result = yield* renderSheet(opened, { ...options, columns: flags.columns });
     yield* report({ stills: result.stills, sheet: result.sheet }, `${result.stills.length} frame(s) → ${result.sheet}`);
   } else {
     const result = yield* renderStills(opened, options);
     yield* report({ stills: result }, result.map((s) => `${s.frame} → ${s.path}`).join("\n"));
   }
 })).pipe(
-  Command.withDescription("Draw frames as PNGs: to look at a film (or one scene of a project) without rendering it. With no frames, a sheet of 8."),
+  Command.withDescription("Draw frames as PNGs: to look at a film (or one scene of a project, or a build) without rendering it. With no frames, a sheet of 8."),
 );

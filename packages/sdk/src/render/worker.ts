@@ -35,7 +35,7 @@ try {
   const renderer = await FilmRenderer.create(plan, loaded, backend);
   const video = new FfmpegVideoFrames(job.ffmpeg, (asset: VideoAsset) => {
     const info = loaded.videos.get(asset.name)?.info;
-    const path = job.videos[asset.name];
+    const path = Object.hasOwn(job.videos, asset.name) ? job.videos[asset.name] : undefined;
     return info && path !== undefined ? { path, info } : null;
   });
   const spec = encoderSpec(job.encoder, job.settings, plan.fps);

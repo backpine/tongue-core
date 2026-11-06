@@ -183,7 +183,12 @@ export const openFilm = Effect.fn("openFilm")(function* (path: string, options: 
  *  entry, else its source path under the root. */
 export const videoInputs = (film: OpenFilm): Readonly<Record<string, string>> => {
   const out: Record<string, string> = {};
-  for (const asset of film.assets) if (asset.kind === "video") out[asset.name] = film.sources?.[asset.name] ?? resolve(film.project.root, asset.source);
+  for (const asset of film.assets) {
+    if (asset.kind !== "video") continue;
+    // Own keys only: a video called "constructor" mustn't find Object's.
+    const given = film.sources && Object.hasOwn(film.sources, asset.name) ? film.sources[asset.name] : undefined;
+    out[asset.name] = given ?? resolve(film.project.root, asset.source);
+  }
   return out;
 };
 

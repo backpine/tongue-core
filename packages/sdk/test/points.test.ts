@@ -33,6 +33,12 @@ describe("points", () => {
     expect(message(parseFrame(plan, "20s"))).toBe('"20s" is frame 600, past the film\'s last frame (299).');
   });
 
+  test("a clip that starts between frames starts on the next whole one", () => {
+    const between: Planned = { ...plan, tracks: [{ ...plan.tracks[0], id: "main", index: 0, kind: "visual", transitions: [], clips: (plan.tracks[0]?.clips ?? []).map((c) => ({ ...c, start: 99.5, end: 180 })) }] };
+    expect(value(clipRange(between, "site"))).toEqual({ from: 100, to: 180 });
+    expect(value(parsePoint(between, "site+30"))).toBe(130);
+  });
+
   test("a range: the film, a clip, or either end moved", () => {
     expect(value(parseRange(plan, {}))).toEqual({ from: 0, to: 300 });
     expect(value(parseRange(plan, { clip: "site" }))).toEqual({ from: 90, to: 180 });
