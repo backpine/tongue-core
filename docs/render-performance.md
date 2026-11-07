@@ -206,3 +206,53 @@ matches the native raster byte for byte.
 
 What is left is the raster: 155 ms of a walkthrough frame with one worker, and more than twice that
 with eight.
+
+## Phase G: the raster
+
+Profiled op by op on real frames of each section (`tools/render-bench/dump.ts` records frames as a
+worker hands them to its raster; `crates/raster/src/bin/bench.rs` times them, by op and step). A
+walkthrough frame took 185 ms drawn whole (147 in cache-sized bands, as renders draw): 151 of them
+popping layers, which is compositing the four big blurred lights onto the frame (92 ms), blurring
+them (44) and zeroing their buffers for reuse (15).
+
+1. **Upsampling a row at a time (exact).** A blurred layer is drawn at reduced resolution and
+   read back with bilinear interpolation at each frame pixel. Now each of its rows is interpolated
+   across once, at every frame column, and each frame row interpolated down between two of those:
+   the same arithmetic in the same order at every pixel, so the same bits, with a layer row's work
+   shared by the four frame rows that read it. Every dumped frame is byte-identical.
+2. **A quarter resolution for big blurs (approximate).** A layer blurred by σ ≥ 16 of its parent's
+   pixels is drawn at a quarter of its parent's resolution instead of a half: drawing, blurring and
+   zeroing it cost a sixteenth instead of a quarter, and the blur applied makes up for the extra
+   softening the smaller layer brings (its variance is subtracted, as it was at half resolution).
+   Smaller blurs are unchanged, bit for bit.
+
+Raster time per frame, one renderer in cache-sized bands (`bench.rs`):
+
+| Section | Before | 1 (exact) | 1 + 2 |
+|---|---|---|---|
+| walkthrough | 133.7 ms | 108.6 ms | **62.4 ms** |
+| scenes | 65.5 | 58.2 | 57.7 |
+| footage | 36.4 | 31.4 | 31.3 |
+| tail | 39.4 | 33.6 | 27.9 |
+
+The lossless render changes only frames with a blur of σ ≥ 16, all far past visible: against phase F,
+effects 65.5 dB at worst (69.8 on average, 80 of 150 frames), motion 68.7 dB (6 frames), the
+walkthrough 79.3 dB (81.1 on average), the morph out of it 79.5 dB. On the dumped frames no value
+moves by more than 2 levels, and at most 1.5% of values move at all. Every other frame and the
+soundtrack are identical, and the wasm raster still matches the native one byte for byte (the
+player and the Cloudflare frames Worker draw the same blurs).
+
+| | Workers | fps | Time | ms per frame: decode, raster |
+|---|---|---|---|---|
+| whole film, phase F | 1 / 4 / 8 | 11.2 / 31.4 / 35.3 | 200 / 72 / 64 s | 4.7, 78.5 at 1 |
+| whole film, phase G | 1 / 4 / 8 | **14.8** / 39.6 / **46.3** | 151 / 57 / **49 s** | 4.6, **56.9** at 1 |
+| walkthrough, phase F | 1 / 8 | 5.5 / 14.4 | 110 / 42 s | 12.5, 155 at 1 |
+| walkthrough, phase G | 1 / 8 | **9.0** / **23.4** | 68 / **26 s** | 12.9, **83.7** at 1; 83.6, 172 at 8 |
+
+The lossless 8-worker render of the whole film now takes 37.5 s (179 s with 2 workers at the
+baseline, which couldn't run more).
+
+Still expensive, and left alone: the two noise dissolves (a fractal noise evaluated per pixel,
+140–155 ms a frame for their 40 frames), rotated cards' shadows in the motion scene (up to 110 ms
+a frame), and a full-frame overlay layer (the grain: a radial gradient and an overlay blend,
+about 18 ms on every frame).
