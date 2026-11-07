@@ -13,7 +13,7 @@ import { plan as planSound, type SoundRule } from "../sound/Sound.ts";
 import { renderSoundtrack } from "../sound/soundtrack.ts";
 import { ffmpegPath, ffprobePath, runTool } from "../tools.ts";
 import { entry } from "./entries.ts";
-import { availableMemory, budget, logicalCores, videoSize } from "./budget.ts";
+import { availableMemory, budget, encoderFrames, logicalCores, videoSize } from "./budget.ts";
 import { STAGES, type RenderEvent, type RenderProfile, type RenderStart, type VideoResult } from "./events.ts";
 import { checkVideoInputs } from "./inputs.ts";
 import { parseReport, planSegments, type Segment, type WorkerJob, type WorkerStats } from "./protocol.ts";
@@ -197,7 +197,7 @@ const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: Vide
   const most = raster.maxWorkers ?? Infinity;
   const segmentSize = options.segment ?? { min: Math.max(1, Math.round(plan.fps / 4)), max: Math.max(1, Math.round(plan.fps / 2)) };
   const segments: ReadonlyArray<Segment> = planSegments(from, to, Math.min(options.workers ?? defaultWorkers(), most), segmentSize).map((s, id) => ({ id, ...s }));
-  const planned = budget({ requested: options.workers, most, segments: segments.length, frame: size, videos: yield* videoSizes(film), available: availableMemory(), cores: logicalCores() });
+  const planned = budget({ requested: options.workers, most, segments: segments.length, frame: size, videos: yield* videoSizes(film), encoder: encoderFrames(encoder.name, settings.preset), available: availableMemory(), cores: logicalCores() });
   const workers = planned.workers;
   yield* emit({ _tag: "Started", start: { frames: to - from, width: size.width, height: size.height, raster: raster.name, encoder: encoder.spec.name, workers, budget: { limit: planned.limit, perWorker: planned.perWorker, available: planned.available } } });
   const job: WorkerJob = {

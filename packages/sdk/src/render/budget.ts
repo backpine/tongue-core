@@ -5,7 +5,7 @@ import { isRecord } from "../guards.ts";
 // How many workers a render runs. One per physical core, as long as the machine has the memory for
 // them: a worker's memory is mostly frames, its raster's (the frame in floats, its layers), its
 // video decoders' (ffmpeg holds a few dozen decoded frames of a video) and its encoder's, so it is
-// estimated from the frame size and the film's largest videos. The constants are fitted to the
+// estimated from the frame size, the film's largest videos and the encoder. The constants are fitted to the
 // render bench's peaks (docs/render-performance.md); they are meant to be a little high. Plain
 // TypeScript: the coordinator calls it once.
 
@@ -18,8 +18,14 @@ const RASTER_FRAMES = 4;
 /** Decoded frames an ffmpeg decoder holds (its references and threads' frames), and its own size. */
 const DECODER_FRAMES = 40;
 const DECODER_BASE = 30;
-/** Frames an encoder holds (x264's lookahead and references; hardware encoders hold fewer). */
-const ENCODER_FRAMES = 80;
+/** Frames an encoder holds: x264's lookahead and references, which grow with its preset (fitted to
+ *  its peaks at 1080p: 250 MB an encoder at veryfast, 445 at medium, 935 at veryslow); a GPU
+ *  encoder's, which are few. A preset not listed counts as the slowest. */
+const X264_FRAMES: Readonly<Record<string, number>> = { ultrafast: 60, superfast: 60, veryfast: 80, faster: 100, fast: 120, medium: 145, slow: 180, slower: 300, veryslow: 300 };
+const GPU_ENCODER_FRAMES = 50;
+
+/** Frames the encoder `name` holds with x264 `preset`. */
+export const encoderFrames = (name: string, preset: string): number => (name === "x264" ? (X264_FRAMES[preset] ?? 300) : GPU_ENCODER_FRAMES);
 /** Videos a worker decodes at once: the two clips of a transition, or a scene's two videos. */
 const VIDEOS_AT_ONCE = 2;
 /** Of the memory available when the render starts, the share its workers may use. */
@@ -44,16 +50,18 @@ export interface BudgetInput {
   /** The frames drawn, and every video's decoded size. */
   readonly frame: { readonly width: number; readonly height: number };
   readonly videos: ReadonlyArray<{ readonly width: number; readonly height: number }>;
+  /** Frames the encoder holds (`encoderFrames`). */
+  readonly encoder: number;
   /** MiB available now; null where unknown. */
   readonly available: number | null;
   readonly cores: number;
 }
 
 /** MiB a worker is expected to use at its peak. */
-export function perWorker(frame: BudgetInput["frame"], videos: BudgetInput["videos"]): number {
+export function perWorker(frame: BudgetInput["frame"], videos: BudgetInput["videos"], encoderFrames: number): number {
   const pixels = frame.width * frame.height;
   const raster = (pixels * 16 * RASTER_FRAMES) / MiB;
-  const encoder = (pixels * 1.5 * ENCODER_FRAMES) / MiB;
+  const encoder = (pixels * 1.5 * encoderFrames) / MiB;
   const decoders = [...videos]
     .map((v) => (v.width * v.height * 1.5 * DECODER_FRAMES) / MiB + DECODER_BASE)
     .sort((a, b) => b - a)
@@ -64,7 +72,7 @@ export function perWorker(frame: BudgetInput["frame"], videos: BudgetInput["vide
 
 /** The workers for a render: as asked, else one per physical core, fewer if memory is short. */
 export function budget(input: BudgetInput): WorkerBudget {
-  const each = perWorker(input.frame, input.videos);
+  const each = perWorker(input.frame, input.videos, input.encoder);
   const cap = (workers: number, limit: WorkerBudget["limit"]): WorkerBudget => {
     const most = Math.max(1, Math.min(input.most, input.segments));
     if (workers <= most) return { workers: Math.max(1, workers), perWorker: each, available: input.available, limit };

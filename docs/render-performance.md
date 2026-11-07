@@ -13,6 +13,44 @@ visible change to any pixel. The case that started it: a 2:07 product walkthroug
 rounded cards over a blurred backdrop) took 26 minutes to render
 ([the handoff](../todo/product-walkthrough-render-performance-handoff.md)).
 
+## Where it stands
+
+The real product walkthrough from the handoff (3,826 frames, 2:07 at 1080p30, a 3024 × 1964 screen
+recording and a 1080p camera over four big blurred lights), on this laptop:
+
+| | Time | |
+|---|---|---|
+| 0.1.0-rc.7, x264 veryslow CRF 1, 1 worker (more ran out of memory or hung) | 1,563 s | |
+| now, x264 veryslow CRF 1 (the same settings), 8 workers | 259 s | 6.0× faster |
+| now, x264 medium CRF 1 (within 0.3 dB of veryslow) | 138 s | 11.3× |
+| now, x264 veryfast CRF 1 (visually lossless) | 121 s | 12.9×, about real time |
+| now, VAAPI HEVC on the GPU (a lower quality tier) | 100 s | 15.6× |
+
+Every frame of the new renders is within 47 dB of rc.6's own render (52 dB on average), most of
+that difference being rc.6's color conversion (phase C). Nothing freezes and nothing is shifted.
+The render's processes peak at about 9 GiB with veryfast, 11 with medium and 16 with veryslow,
+whose eight encoders hold 7.5 GiB between them.
+
+The goal of three times faster than real time is **not** met on this machine. The render is now
+CPU-bound across all eight cores of a 15 W laptop: the raster alone draws the walkthrough at 83
+frames a second on eight cores (and 17 on one), and with eight encoders and sixteen decoders on
+the same cores it gets 32. Going further means less CPU per frame (most of what is left is
+compositing the four big blurred full-frame layers, about 45 ms of a frame's 60), a GPU encoder
+(38 fps here), or a machine with more cores and memory bandwidth. The GPU raster is not a way out
+here: at four workers it took about 20 GiB of system memory through the GPU driver and was stopped
+(see phase H).
+
+| | Before | After |
+|---|---|---|
+| the bench film, 8 workers (x264 veryfast CRF 1) | ran out of memory | **46.3 fps**: 74.5 s of film in 48.7 s |
+| the bench film, 1 worker | ran out of memory | 14.8 fps |
+| the bench film, lossless golden | 179 s (2 workers; more ran out of memory) | 37.5 s (8 workers) |
+| a video frame's upload (3K) | 38.7 ms | 8.8 ms |
+| a walkthrough frame's raster | 133.7 ms | 62.4 ms |
+
+What changed, phase by phase, is below; each phase's frames were checked against the one before
+(identical, or by how much and where they changed on purpose).
+
 ## How it is measured
 
 - **The film.** `tools/render-bench/films/everything`: every feature Tongue has in 2,234 frames,
@@ -273,10 +311,11 @@ encoder hardly matter now that each worker encodes long pieces (all within run-t
 stays the default.
 
 **Memory.** A render now runs fewer workers than cores when the machine hasn't the memory for
-them (`packages/sdk/src/render/budget.ts`): each worker's peak is estimated from the frame size and
-the film's two largest videos (fitted to these runs: 1,383 MiB for 1080p with the 3K screen and the
-camera, against about 1,340 measured), and the workers may use 80% of what Linux reports
-available when the render starts. Workers asked for are used as asked. `RenderStart.budget` says
+them (`packages/sdk/src/render/budget.ts`): each worker's peak is estimated from the frame size,
+the film's two largest videos and the encoder (fitted to these runs: 1,383 MiB for 1080p with the
+3K screen and the camera at x264 veryfast, against about 1,340 measured; x264's encoders grow with
+the preset, from 250 MB each at veryfast to 935 at veryslow), and the workers may use 80% of what
+Linux reports available when the render starts. Workers asked for are used as asked. `RenderStart.budget` says
 which limit applied, and the tongue command says so when memory was the limit.
 
 **Encoders.** The walkthrough section at 8 workers, against the lossless golden:
@@ -301,3 +340,37 @@ worst), so it isn't a "maximum" setting.
 
 (PSNR here pairs frames by index: the GPU encoder's MP4 has a different timebase from x264's, and
 pairing by timestamp compared neighbouring frames.)
+
+## Phase H: the real walkthrough
+
+The handoff's own film and media, rendered with every change in (`bench.ts perf --film walkthrough`),
+8 workers, then each output compared frame by frame with rc.6's render of it (x264 veryslow CRF 1):
+
+| Encoder | fps | Time | ms per frame: decode, upload, raster, encode + finish | PSNR against rc.6: min, mean |
+|---|---|---|---|---|
+| x264 veryslow, CRF 1 | 14.8 | 259 s | 60, 33, 234, 180 | 47.0, 52.0 dB |
+| x264 medium, CRF 1 | 27.8 | 138 s | 74, 24, 171, 9 | 47.0, 51.9 dB |
+| x264 veryfast, CRF 1 | 31.7 | 121 s | 61, 21, 153, 3 | 46.9, 51.7 dB |
+| VAAPI HEVC, QP 18 | 38.4 | 100 s | 45, 20, 130, 3 | |
+
+Its raster costs what the bench film's walkthrough section does: 62.5 ms a frame in bands with one
+renderer, most of it compositing the four lights and the layer holding them (45 ms drawn whole).
+Drawn on its own, without decoders or encoders, the raster scales to 83 fps at 8 renderers (59 ms
+a frame each at one, 97 at eight) and no further (78 at 12, 71 at 16).
+
+Decoding is not the limit in itself: the screen decodes at 205 fps and the camera at 330 on two
+threads each, and a larger FIFO buffer changes nothing (the frames come at the decoder's speed).
+Each worker starts its decoders once per run, decoding on average 80 frames from the keyframe
+before (both recordings have one every 160 frames). What the workers wait for beyond that is CPU:
+every core is busy.
+
+**Stress.** The finished code rendered the whole bench film ten times over at 8 workers: all ten
+finished, and nothing was left running (with phase C's 50 renders under both Bun versions).
+
+**The GPU raster.** With `--raster gpu` (at most 4 workers, never chosen by `auto`), the bench
+stopped both attempts after a minute because the machine was down to 3 GiB free, while the render's
+own processes held 4 GiB: the GPU driver had taken about 20 GiB of system memory (an integrated
+GPU's memory is the system's). About 16 GiB of it stayed taken after the processes ended
+(`GPUActive` in /proc/meminfo). That raster predates this work and nothing here uses it; it needs
+its own look before it is used for video.
+

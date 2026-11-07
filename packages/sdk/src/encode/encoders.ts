@@ -2,7 +2,7 @@
 // (VAAPI on AMD and Intel under Linux, NVENC on NVIDIA, Quick Sync on Intel) differ only in the
 // arguments around the input. `available()` runs a short encode through the exact same arguments,
 // so it proves the ffmpeg build, the device and the driver all work. Plain TypeScript: encoders run
-// in the render loop. The settings are the ones measured in docs/render-pipeline.md.
+// in the render loop. The settings are the ones measured in docs/render-performance.md.
 
 export type VideoCodec = "h264" | "hevc";
 
@@ -150,7 +150,7 @@ export const DEFAULT_SETTINGS: EncoderSettings = { preset: "veryfast", crf: 14, 
 
 export const X264_PRESETS: ReadonlyArray<string> = ["ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow", "slower", "veryslow"];
 
-/** Constant QP that clears the master-quality bar on our films (see docs/render-pipeline.md). */
+/** Constant QP that clears the master-quality bar on our films. */
 const HARDWARE_QP: Readonly<Record<VideoCodec, number>> = { h264: 16, hevc: 18 };
 const profile = (codec: VideoCodec) => (codec === "hevc" ? "main" : "high");
 const vaapiDevice = () => process.env["TONGUE_VAAPI_DEVICE"] ?? "/dev/dri/renderD128";

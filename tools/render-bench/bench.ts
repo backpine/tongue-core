@@ -5,7 +5,7 @@
 //   bun tools/render-bench/bench.ts golden  [--film everything] [--range all] [--workers 4] [--label now] [--baseline]
 //   bun tools/render-bench/bench.ts compare <labelA> <labelB> [--film everything]
 //   bun tools/render-bench/bench.ts perf    [--film everything] [--range all] [--workers 1,4,8] [--preset veryfast] [--crf 1]
-//                                           [--threads 2] [--encoder x264] [--repeat 1] [--bun <path>] [--label now]
+//                                           [--threads 2] [--encoder x264] [--raster native] [--repeat 1] [--bun <path>] [--label now]
 //                                           [--quality <golden label>]
 //   bun tools/render-bench/bench.ts stress  [--film everything] [--range all] [--workers 8] [--runs 25] [--bun <path>]
 
@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { Effect } from "effect";
 import { openFilm } from "../../packages/sdk/src/project.ts";
 import * as TongueServices from "../../packages/sdk/src/TongueServices.ts";
+import { isRasterName } from "../../packages/sdk/src/index.ts";
 import { benchFilm, REPO, type BenchFilm } from "./films.ts";
 import { audioHash, changedBySection, framePsnr, frameHashes, parseGolden, type Golden, type Section } from "./golden.ts";
 import { mediaHashes } from "./media.ts";
@@ -161,6 +162,8 @@ async function perf(): Promise<void> {
   const bun = option("bun", process.execPath);
   const repeat = Number(option("repeat", "1"));
   const encoder = option("encoder", "x264") === "vaapi-hevc" ? "vaapi-hevc" : "x264";
+  const rasterName = option("raster", "native");
+  const raster = isRasterName(rasterName) ? rasterName : "native";
   const settings = { preset: option("preset", "veryfast"), crf: Number(option("crf", "1")), threads: Number(option("threads", "2")) };
   // With --quality, each render is measured against a lossless golden of the same film: what the
   // encoder settings cost in fidelity.
@@ -168,12 +171,12 @@ async function perf(): Promise<void> {
   if (golden && !existsSync(golden)) throw new Error(`No golden at ${golden} (make one with: bench.ts golden --label <label>).`);
   const dir = join(OUT, "results");
   mkdirSync(dir, { recursive: true });
-  log(`perf ${film.name} ${rangeName} [${from}, ${to}) as "${label}" at ${commit()}: ${encoder} ${settings.preset} crf ${settings.crf} threads ${settings.threads}, ${bun}`);
+  log(`perf ${film.name} ${rangeName} [${from}, ${to}) as "${label}" at ${commit()}: ${raster} raster, ${encoder === "x264" ? `x264 ${settings.preset} crf ${settings.crf} threads ${settings.threads}` : encoder}, ${bun}`);
   log(`  ${"workers".padEnd(8)}${"fps".padStart(7)}${"seconds".padStart(9)}   peak MiB: ${"workers (one)".padEnd(16)}${"decoders (one)".padEnd(16)}${"encoders".padEnd(10)}machine   notes`);
   for (const workers of option("workers", "1,4,8").split(",").map(Number)) {
     const runs: Array<{ readonly fps: number; readonly watched: Watched; readonly result: unknown }> = [];
     for (let i = 0; i < repeat; i++) {
-      const { watched, result } = await render(film, { out: join(dir, `${film.name}-${rangeName}-${workers}w.mp4`), from, to, scale: 1, workers, raster: "native", encoder, settings }, bun);
+      const { watched, result } = await render(film, { out: join(dir, `${film.name}-${rangeName}-${workers}w.mp4`), from, to, scale: 1, workers, raster, encoder, settings }, bun);
       runs.push({ fps: numberIn(result, "fps") ?? 0, watched, result });
     }
     const sorted = [...runs].sort((x, y) => x.fps - y.fps);

@@ -1,21 +1,31 @@
 import { describe, expect, test } from "bun:test";
-import { availableMemory, budget, perWorker, videoSize, type BudgetInput } from "../src/render/budget.ts";
+import { availableMemory, budget, encoderFrames, perWorker, videoSize, type BudgetInput } from "../src/render/budget.ts";
 
 // How many workers a render runs: one per physical core, fewer when memory is short.
 
 const hd = { width: 1920, height: 1080 };
 const screen = { width: 3024, height: 1964 };
-const base: BudgetInput = { requested: undefined, most: Infinity, segments: 200, frame: hd, videos: [screen, hd], available: 24_000, cores: 16 };
+const veryfast = encoderFrames("x264", "veryfast");
+const base: BudgetInput = { requested: undefined, most: Infinity, segments: 200, frame: hd, videos: [screen, hd], encoder: veryfast, available: 24_000, cores: 16 };
 
 describe("budget", () => {
   test("a worker's estimate covers what the bench measured at 1080p with a 3K screen and a camera", () => {
     // Peaks per worker at 8 workers (docs/render-performance.md): about 550 MB of worker, 530 of
     // decoders and 250 of encoder.
-    expect(perWorker(hd, [screen, hd])).toBeGreaterThan(1330);
-    expect(perWorker(hd, [screen, hd])).toBeLessThan(2000);
+    expect(perWorker(hd, [screen, hd], veryfast)).toBeGreaterThan(1330);
+    expect(perWorker(hd, [screen, hd], veryfast)).toBeLessThan(2000);
     // Only the two largest videos count: a worker decodes at most two at once.
-    expect(perWorker(hd, [screen, hd, hd, hd])).toBe(perWorker(hd, [screen, hd]));
-    expect(perWorker(hd, [])).toBeLessThan(perWorker(hd, [hd]));
+    expect(perWorker(hd, [screen, hd, hd, hd], veryfast)).toBe(perWorker(hd, [screen, hd], veryfast));
+    expect(perWorker(hd, [], veryfast)).toBeLessThan(perWorker(hd, [hd], veryfast));
+  });
+
+  test("slower x264 presets hold more frames; a GPU encoder few", () => {
+    // veryslow's encoders measured 935 MB each at 1080p, veryfast's 250.
+    const slow = perWorker(hd, [screen, hd], encoderFrames("x264", "veryslow")) - perWorker(hd, [screen, hd], veryfast);
+    expect(slow).toBeGreaterThan(935 - 250 - 50);
+    expect(encoderFrames("x264", "medium")).toBeLessThan(encoderFrames("x264", "veryslow"));
+    expect(encoderFrames("x264", "made-up")).toBe(encoderFrames("x264", "veryslow"));
+    expect(encoderFrames("vaapi-hevc", "veryfast")).toBeLessThan(veryfast);
   });
 
   test("one worker per physical core when there is memory for them", () => {
