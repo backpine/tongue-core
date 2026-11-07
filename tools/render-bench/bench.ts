@@ -5,7 +5,8 @@
 //   bun tools/render-bench/bench.ts golden  [--film everything] [--range all] [--workers 4] [--label now] [--baseline]
 //   bun tools/render-bench/bench.ts compare <labelA> <labelB> [--film everything]
 //   bun tools/render-bench/bench.ts perf    [--film everything] [--range all] [--workers 1,4,8] [--preset veryfast] [--crf 1]
-//                                           [--encoder x264] [--repeat 1] [--bun <path>] [--label now]
+//                                           [--threads 2] [--encoder x264] [--repeat 1] [--bun <path>] [--label now]
+//                                           [--quality <golden label>]
 //   bun tools/render-bench/bench.ts stress  [--film everything] [--range all] [--workers 8] [--runs 25] [--bun <path>]
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -149,7 +150,8 @@ function describeProfile(profile: unknown, frames: number): string | null {
   if (stages === undefined || decoders === undefined || wall === undefined) return null;
   const perFrame = ["decode", "compose", "upload", "raster", "encode", "finish"].map((s) => `${s} ${((numberIn(stages, s) ?? 0) / frames).toFixed(1)}`).join(", ");
   const seconds = ["setup", "drawing", "soundtrack", "join"].map((s) => `${s} ${(numberIn(wall, s) ?? 0).toFixed(1)}`).join(", ");
-  return `ms/frame: ${perFrame} | decoders ${numberIn(decoders, "starts") ?? 0} starts, ${numberIn(decoders, "skipped") ?? 0} frames skipped | s: ${seconds}`;
+  const pieces = numberIn(profile, "pieces");
+  return `ms/frame: ${perFrame} | decoders ${numberIn(decoders, "starts") ?? 0} starts, ${numberIn(decoders, "skipped") ?? 0} frames skipped${pieces === null ? "" : ` | ${pieces} pieces`} | s: ${seconds}`;
 }
 
 async function perf(): Promise<void> {
@@ -159,10 +161,14 @@ async function perf(): Promise<void> {
   const bun = option("bun", process.execPath);
   const repeat = Number(option("repeat", "1"));
   const encoder = option("encoder", "x264") === "vaapi-hevc" ? "vaapi-hevc" : "x264";
-  const settings = { preset: option("preset", "veryfast"), crf: Number(option("crf", "1")) };
+  const settings = { preset: option("preset", "veryfast"), crf: Number(option("crf", "1")), threads: Number(option("threads", "2")) };
+  // With --quality, each render is measured against a lossless golden of the same film: what the
+  // encoder settings cost in fidelity.
+  const golden = flag("quality") ? join(OUT, "golden", `${film.name}-${option("quality", "")}.mp4`) : null;
+  if (golden && !existsSync(golden)) throw new Error(`No golden at ${golden} (make one with: bench.ts golden --label <label>).`);
   const dir = join(OUT, "results");
   mkdirSync(dir, { recursive: true });
-  log(`perf ${film.name} ${rangeName} [${from}, ${to}) as "${label}" at ${commit()}: ${encoder} ${settings.preset} crf ${settings.crf}, ${bun}`);
+  log(`perf ${film.name} ${rangeName} [${from}, ${to}) as "${label}" at ${commit()}: ${encoder} ${settings.preset} crf ${settings.crf} threads ${settings.threads}, ${bun}`);
   log(`  ${"workers".padEnd(8)}${"fps".padStart(7)}${"seconds".padStart(9)}   peak MiB: ${"workers (one)".padEnd(16)}${"decoders (one)".padEnd(16)}${"encoders".padEnd(10)}machine   notes`);
   for (const workers of option("workers", "1,4,8").split(",").map(Number)) {
     const runs: Array<{ readonly fps: number; readonly watched: Watched; readonly result: unknown }> = [];
@@ -179,6 +185,12 @@ async function perf(): Promise<void> {
     log(`  ${String(workers).padEnd(8)}${median.fps.toFixed(2).padStart(7)}${watched.seconds.toFixed(1).padStart(9)}   ${`${p.worker.total} (${p.worker.largest})`.padEnd(26)}${`${p.decoder.total} (${p.decoder.largest})`.padEnd(16)}${String(p.encoder.total).padEnd(10)}${String(watched.machinePeak).padEnd(10)}${notes}`);
     const profile = describeProfile(valueIn(median.result, "profile"), to - from);
     if (profile) log(`           ${profile}`);
+    if (golden && watched.code === 0) {
+      const out = join(dir, `${film.name}-${rangeName}-${workers}w.mp4`);
+      const psnr = framePsnr(out, golden, from).filter((v) => Number.isFinite(v));
+      const mean = psnr.reduce((a, b) => a + b, 0) / Math.max(1, psnr.length);
+      log(`           against the lossless golden: PSNR min ${Math.min(...psnr).toFixed(2)} dB, mean ${mean.toFixed(2)} dB; ${(Bun.file(out).size / 1048576).toFixed(0)} MiB`);
+    }
     writeFileSync(join(dir, `${label}-${film.name}-${rangeName}-${workers}w.json`), `${JSON.stringify({ label, commit: commit(), film: film.name, range: rangeName, workers, encoder, settings, bun, runs: runs.map((r) => ({ fps: r.fps, seconds: r.watched.seconds, peaks: r.watched.peaks, machinePeak: r.watched.machinePeak, aborted: r.watched.aborted, leftovers: r.watched.leftovers, result: r.result })) }, null, 2)}\n`);
   }
 }

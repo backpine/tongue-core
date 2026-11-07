@@ -25,8 +25,10 @@ export function audioHash(mp4: string): string {
 }
 
 /** PSNR (dB) of each frame of `b` against `a`; Infinity where they are identical. */
-export function framePsnr(a: string, b: string): ReadonlyArray<number> {
-  const run = Bun.spawnSync(["ffmpeg", "-hide_banner", "-v", "error", "-i", a, "-i", b, "-lavfi", "[0:v][1:v]psnr=stats_file=-", "-f", "null", "-"], { stdout: "pipe", stderr: "pipe" });
+export function framePsnr(a: string, b: string, skip = 0): ReadonlyArray<number> {
+  // `b` from its frame `skip` on: a render of part of a film against a golden of all of it.
+  const later = skip > 0 ? `[1:v]trim=start_frame=${skip},setpts=PTS-STARTPTS[b];[0:v][b]` : "[0:v][1:v]";
+  const run = Bun.spawnSync(["ffmpeg", "-hide_banner", "-v", "error", "-i", a, "-i", b, "-lavfi", `${later}psnr=stats_file=-:shortest=1`, "-f", "null", "-"], { stdout: "pipe", stderr: "pipe" });
   return new TextDecoder().decode(run.stdout)
     .split("\n")
     .flatMap((line) => {

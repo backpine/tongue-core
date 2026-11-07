@@ -1,6 +1,6 @@
 import type { Stage } from "./events.ts";
 
-// A render worker's clock: milliseconds by stage, added up as it draws and reported per segment.
+// A render worker's clock: milliseconds by stage, added up as it draws and reported when it is done.
 // Plain TypeScript and two performance.now() calls a stage: cheap enough for the frame loop.
 
 export type StageTimes = Record<Stage, number>;

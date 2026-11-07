@@ -128,3 +128,45 @@ the decoding: it works in 8.8 fixed point, which rounds a level away from ffmpeg
 there (on one decoded frame, converted both ways: luma 47.8 dB, chroma 51–52 dB, green worst). Phase F makes that
 conversion exact enough to pass, and faster.
 
+
+## Phase D: sharing out the work
+
+Before, segments of one to two seconds went to whichever worker was free next, so consecutive
+segments landed on different workers: each worker's video decoders jumped ahead by a few segments
+at a time and seeked again, and each segment was its own encode, which the worker waited to finish
+before drawing the next.
+
+What changed (`packages/sdk/src/render/runs.ts`, `worker.ts`, `pipeline.ts`):
+
+1. **Contiguous runs.** Segments are now a quarter to half a second, and each worker starts on its
+   own contiguous run of them (an equal share of the frames). A worker that finishes early takes
+   over the later half of the longest run left: every worker stays busy to the end, and still
+   draws long contiguous stretches.
+2. **Pieces.** Each contiguous stretch a worker draws goes to one encoder, as one closed-GOP piece,
+   instead of an encoder per segment; when a worker jumps (it took over another run), its last
+   piece finishes while it draws the next. The coordinator joins the pieces in frame order and
+   checks they cover the range exactly.
+
+A render's frames don't depend on how the work was shared out: the lossless render is identical to
+phase C's frame for frame, and a test renders the tiny film with one worker and with three and
+compares every frame. Which pieces the encoder makes does depend on it, so a lossy render's bytes
+can differ from one run to the next (by a GOP boundary here and there), as they could between
+worker counts before.
+
+| | Workers | fps | Time | Decoder starts | Peak memory: workers, decoders |
+|---|---|---|---|---|---|
+| whole film, phase C | 1 / 4 / 8 | 9.5 / 25.2 / 29.1 | 237 / 89 / 77 s | 15 / 37 / 46 | 4.7 GiB, 6.0 GiB at 8 |
+| whole film, phase D | 1 / 4 / 8 | 10.1 / 28.1 / **31.6** | 221 / 80 / **71 s** | 15 / 24 / 36 | 4.4 GiB, **4.3 GiB** at 8 |
+| walkthrough, phase C | 1 / 8 | 4.0 / 10.5 | 150 / 58 s | 2 / 36 (180 frames skipped) | |
+| walkthrough, phase D | 1 / 8 | 4.3 / **13.7** | 139 / **44 s** | 2 / 18 (none skipped) | 3.6 GiB, 3.7 GiB at 8 |
+
+With one worker the gain is the encoder no longer stopping every segment to finish (finish time 3.8 →
+0.1 ms a frame); with eight it is mostly the decoders: half as many starts, none of them reading
+forward to reach a frame. What remains of the decode wait at eight (89 ms a frame on the
+walkthrough) is each worker's first frame of the 3K screen: ffmpeg seeks to the keyframe before it
+and decodes up to 250 frames to get there, with every core busy.
+
+At eight workers the raster takes 2.2 times as long per frame as with one (76 → 163 ms on the whole
+film, 151 → 329 on the walkthrough), and uploading video frames 2 to 3 times as long. Workers draw
+independently, so that is the machine: eight cores sharing one memory bus, and a laptop CPU that
+clocks lower with every core busy. Drawing less per frame is the way past it (phases F and G).

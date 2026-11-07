@@ -16,25 +16,36 @@ import { ffmpegPath, ffprobePath, runTool } from "../tools.ts";
 import { entry } from "./entries.ts";
 import { STAGES, type RenderEvent, type RenderProfile, type RenderStart, type VideoResult } from "./events.ts";
 import { checkVideoInputs } from "./inputs.ts";
-import { parseReport, planSegments, type Segment, type SegmentStats, type WorkerJob } from "./protocol.ts";
+import { parseReport, planSegments, type Segment, type WorkerJob, type WorkerStats } from "./protocol.ts";
+import { Runs } from "./runs.ts";
 import { noTimes } from "./stopwatch.ts";
 
 export type { RenderEvent, RenderProfile, RenderStart, SoundReport, Stage, VideoResult } from "./events.ts";
 
-/** What the coordinator hears from a worker as it goes: frames drawn of a segment, and a segment's
- *  stats when it is done. */
+/** What the coordinator hears from a worker as it goes: frames drawn of a segment, each piece it
+ *  encoded, and its stats when it is done. */
 interface WorkerHooks {
   readonly frames: (segment: number, frames: number) => Effect.Effect<void>;
-  readonly stats: (stats: SegmentStats) => void;
+  readonly piece: (piece: Piece) => void;
+  readonly stats: (stats: WorkerStats) => void;
 }
 
-// Rendering a film to video. A pool of warm worker processes (one per physical core) pulls short
-// segments of frames from a queue, each segment its own closed-GOP encode; a separate process mixes
-// and encodes the soundtrack meanwhile; then the segments are joined and the audio added without
-// re-encoding. The measurements behind every default are in docs/render-pipeline.md.
+/** Frames [from, to) of the video, encoded on their own (closed GOP) into `out`. */
+interface Piece {
+  readonly from: number;
+  readonly to: number;
+  readonly out: string;
+}
+
+// Rendering a film to video. A pool of warm worker processes (one per physical core) draws the
+// film in short segments: each worker starts on its own contiguous run of them and, when it is done,
+// takes over half of what is left of the longest run (runs.ts). Each contiguous stretch a worker
+// draws goes to one encoder as one closed-GOP piece. A separate process mixes and encodes the
+// soundtrack meanwhile; then the pieces are joined and the audio added without re-encoding. The
+// measurements behind the defaults are in docs/render-performance.md.
 //
-//   coordinator ──segments──▶ worker 1: frames ─▶ raster ─▶ encoder ─▶ seg-0000.mp4
-//               ◀─progress──  worker 2 …                              seg-0001.mp4
+//   coordinator ──segments──▶ worker 1: frames ─▶ raster ─▶ encoder ─▶ piece-000000.mp4
+//               ◀─progress──  worker 2 …                              piece-000280.mp4
 //               soundtrack:   sounds + audio clips ─▶ mix ─▶ AAC        audio.m4a
 //               join:         concat + audio ─(stream copy)─▶ film.mp4
 
@@ -51,7 +62,8 @@ export interface VideoOptions {
   readonly settings?: Partial<EncoderSettings>;
   /** Render processes (default: one per physical core). */
   readonly workers?: number;
-  /** Segment length bounds in frames (default one to two seconds). */
+  /** Segment length bounds in frames: how much a worker is given to draw at a time (default a
+   *  quarter to half a second). Smaller segments share the work out more evenly at the end. */
   readonly segment?: { readonly min: number; readonly max: number };
   readonly audioBitrate?: string;
   /** Sound processing: stems of selected clips, and the whole mix, through processors, in order
@@ -81,8 +93,8 @@ const resolveEncoder = Effect.fn("resolveEncoder")(function* (choice: "auto" | E
   return yield* new BackendUnavailable({ backend: "encoder", message: "No video encoder works on this machine: is ffmpeg installed with libx264?" });
 });
 
-/** Runs one worker process: it pulls segments from `queue` until the queue is done. */
-const runWorker = Effect.fn("runWorker")(function* (index: number, job: WorkerJob, cwd: string, queue: Queue.Dequeue<Segment, Cause.Done>, hooks: WorkerHooks, segments: ReadonlyArray<Segment>) {
+/** Runs one worker process: it draws the segments `runs` gives it until there are none left. */
+const runWorker = Effect.fn("runWorker")(function* (index: number, job: WorkerJob, cwd: string, runs: Runs, hooks: WorkerHooks, segments: ReadonlyArray<Segment>) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const mine = yield* Queue.unbounded<Segment, Cause.Done>();
   const fail = (message: string) => new RenderFailure({ message: `Render worker ${index + 1}: ${message}` });
@@ -92,10 +104,9 @@ const runWorker = Effect.fn("runWorker")(function* (index: number, job: WorkerJo
     forceKillAfter: "2 seconds",
   })).pipe(Effect.mapError((e) => fail(e.message)));
   const stderr = yield* handle.stderr.pipe(Stream.decodeText(), Stream.mkString, Effect.forkScoped);
-  const next = Effect.gen(function* () {
-    const segment = yield* Queue.take(queue).pipe(Effect.option);
-    if (segment._tag === "None") return yield* Queue.end(mine);
-    return yield* Queue.offer(mine, segment.value);
+  const next = Effect.suspend(() => {
+    const segment = runs.next(index);
+    return segment ? Queue.offer(mine, segment) : Queue.end(mine);
   });
   const ready = yield* Deferred.make<void>();
   const reported: { last: { readonly frame: number | null; readonly message: string } | null } = { last: null };
@@ -108,8 +119,9 @@ const runWorker = Effect.fn("runWorker")(function* (index: number, job: WorkerJo
       if (report.kind === "failed") return Effect.sync(() => { reported.last = report; });
       if (report.kind === "ready") return Deferred.succeed(ready, undefined).pipe(Effect.andThen(next));
       if (report.kind === "stats") return Effect.sync(() => hooks.stats(report.stats));
-      const segment = segments[report.id];
+      if (report.kind === "piece") return Effect.sync(() => hooks.piece(report));
       if (report.kind === "progress") return hooks.frames(report.id, report.frames);
+      const segment = segments[report.id];
       return hooks.frames(report.id, segment ? segment.to - segment.from : 0).pipe(Effect.andThen(next));
     }),
     Effect.mapError((e) => fail(e.message)),
@@ -123,6 +135,18 @@ const runWorker = Effect.fn("runWorker")(function* (index: number, job: WorkerJo
     return yield* fail(`exited with ${code}: ${errors.trim().split("\n").slice(-12).join("\n")}`);
   }
 }, Effect.scoped);
+
+/** The pieces in order, if they cover [from, to) exactly; a gap or an overlap is a worker's bug. */
+const inOrder = (pieces: ReadonlyArray<Piece>, from: number, to: number): Effect.Effect<ReadonlyArray<Piece>, RenderFailure> => {
+  const ordered = [...pieces].sort((a, b) => a.from - b.from);
+  let at = from;
+  for (const piece of ordered) {
+    if (piece.from !== at) return Effect.fail(new RenderFailure({ message: `The encoded pieces don't fit together: one starts at frame ${piece.from}, where frame ${at} was expected.` }));
+    at = piece.to;
+  }
+  if (at !== to) return Effect.fail(new RenderFailure({ message: `The encoded pieces end at frame ${at}, not ${to}.` }));
+  return Effect.succeed(ordered);
+};
 
 /** Renders a film to video, telling `emit` how it goes. */
 const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: VideoOptions, emit: (event: RenderEvent) => Effect.Effect<void>) {
@@ -157,8 +181,8 @@ const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: Vide
   yield* fs.makeDirectory(dirname(out), { recursive: true });
 
   const wanted = Math.max(1, Math.min(options.workers ?? defaultWorkers(), raster.maxWorkers ?? Infinity));
-  const segmentSize = options.segment ?? { min: Math.round(plan.fps), max: Math.round(plan.fps * 2) };
-  const segments: ReadonlyArray<Segment> = planSegments(from, to, wanted, segmentSize).map((s, id) => ({ id, ...s, out: join(work, `seg-${String(id).padStart(4, "0")}.mp4`) }));
+  const segmentSize = options.segment ?? { min: Math.max(1, Math.round(plan.fps / 4)), max: Math.max(1, Math.round(plan.fps / 2)) };
+  const segments: ReadonlyArray<Segment> = planSegments(from, to, wanted, segmentSize).map((s, id) => ({ id, ...s }));
   const workers = Math.min(wanted, segments.length);
   yield* emit({ _tag: "Started", start: { frames: to - from, width: size.width, height: size.height, raster: raster.name, encoder: encoder.spec.name, workers } });
   const job: WorkerJob = {
@@ -182,14 +206,14 @@ const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: Vide
     lastReport = now;
     return emit(progress(frames()));
   });
-  const queue = yield* Queue.unbounded<Segment, Cause.Done>();
-  yield* Queue.offerAll(queue, segments);
-  yield* Queue.end(queue);
-  // What every worker reported, added up: the render's profile.
+  const runs = new Runs(segments, workers);
+  // What every worker reported, added up: the render's profile, and the pieces to join.
   const stages = noTimes();
   const decoders = { starts: 0, skipped: 0 };
+  const pieces: Array<Piece> = [];
   const hooks: WorkerHooks = {
     frames: onFrames,
+    piece: (piece) => pieces.push(piece),
     stats: (stats) => {
       for (const stage of STAGES) stages[stage] += stats.times[stage];
       decoders.starts += stats.decoderStarts;
@@ -197,7 +221,7 @@ const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: Vide
     },
   };
   const drawingFrom = performance.now();
-  yield* Effect.forEach(Array.from({ length: workers }, (_, i) => i), (i) => runWorker(i, job, film.project.root, queue, hooks, segments), { concurrency: "unbounded" });
+  yield* Effect.forEach(Array.from({ length: workers }, (_, i) => i), (i) => runWorker(i, job, film.project.root, runs, hooks, segments), { concurrency: "unbounded" });
   yield* emit(progress(total));
   const drawn = performance.now();
   const { audio, sound: processed } = yield* Fiber.join(soundtrack);
@@ -205,8 +229,9 @@ const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: Vide
 
   // Join without re-encoding, then check what came out.
   yield* emit({ _tag: "Joining" });
-  const list = join(work, "segments.txt");
-  yield* fs.writeFileString(list, segments.map((s) => `file '${s.out}'`).join("\n") + "\n");
+  const ordered = yield* inOrder(pieces, from, to);
+  const list = join(work, "pieces.txt");
+  yield* fs.writeFileString(list, ordered.map((p) => `file '${p.out}'`).join("\n") + "\n");
   yield* runTool(ffmpeg, ["-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", list, "-i", audio, "-map", "0:v", "-map", "1:a", "-c", "copy", "-movflags", "+faststart", out]);
   const { stdout } = yield* runTool(ffprobe, ["-v", "error", "-count_packets", "-select_streams", "v", "-show_entries", "stream=width,height,nb_read_packets", "-of", "csv=p=0", out]);
   const [width = 0, height = 0, count = 0] = stdout.trim().split(",").map(Number);
@@ -214,7 +239,7 @@ const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: Vide
   if (width !== size.width || height !== size.height) return yield* new RenderFailure({ message: `${out} came out ${width}×${height}, not ${size.width}×${size.height} (the ${encoder.spec.name} encoder).` });
   const seconds = (performance.now() - started) / 1000;
   const profile: RenderProfile = {
-    stages, decoders,
+    stages, decoders, pieces: ordered.length,
     wall: { setup: (drawingFrom - started) / 1000, drawing: (drawn - drawingFrom) / 1000, soundtrack: (soundReady - drawn) / 1000, join: (performance.now() - soundReady) / 1000 },
   };
   const result: VideoResult = { out, width, height, frames: count, duration: total / plan.fps, raster: raster.name, encoder: encoder.spec.name, workers, seconds, fps: total / seconds, sound: processed, profile };

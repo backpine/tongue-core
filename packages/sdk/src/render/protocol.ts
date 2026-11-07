@@ -29,16 +29,15 @@ export interface WorkerJob {
   readonly ffprobe: string;
 }
 
-/** Frames [from, to) encoded on their own into `out`: a closed-GOP piece of the video. */
+/** Frames [from, to): what a worker is given to draw at a time (see runs.ts). */
 export interface Segment {
   readonly id: number;
   readonly from: number;
   readonly to: number;
-  readonly out: string;
 }
 
-/** What a worker did on one segment: its frames, its milliseconds by stage, and its decoders' work. */
-export interface SegmentStats {
+/** What a worker did over the render: its frames, its milliseconds by stage, and its decoders' work. */
+export interface WorkerStats {
   readonly frames: number;
   readonly times: StageTimes;
   readonly decoderStarts: number;
@@ -47,10 +46,14 @@ export interface SegmentStats {
 
 export type WorkerReport =
   | { readonly kind: "ready"; readonly ms: number }
-  /** Sent just before `done`. */
-  | { readonly kind: "stats"; readonly id: number; readonly stats: SegmentStats }
   | { readonly kind: "progress"; readonly id: number; readonly frames: number }
-  | { readonly kind: "done"; readonly id: number; readonly ms: number }
+  /** Every frame of segment `id` is drawn and with its encoder: the worker wants the next one. */
+  | { readonly kind: "drawn"; readonly id: number; readonly ms: number }
+  /** Frames [from, to), each contiguous run of segments the worker drew, encoded into `out`: a
+   *  closed-GOP piece of the video, finished. */
+  | { readonly kind: "piece"; readonly from: number; readonly to: number; readonly out: string }
+  /** Sent once, after the last piece, just before the worker exits. */
+  | { readonly kind: "stats"; readonly stats: WorkerStats }
   /** The worker is about to exit: a frame failed to draw, or (no frame) loading or encoding failed. */
   | { readonly kind: "failed"; readonly frame: number | null; readonly message: string };
 
@@ -203,21 +206,32 @@ export function parseSoundJob(text: string): SoundJob {
 
 export function parseSegment(text: string): Segment {
   const r = record(text, "segment");
-  return { id: num(r, "id", "segment"), from: num(r, "from", "segment"), to: num(r, "to", "segment"), out: str(r, "out", "segment") };
+  return { id: num(r, "id", "segment"), from: num(r, "from", "segment"), to: num(r, "to", "segment") };
 }
 
 export function formatReport(r: WorkerReport): string {
   switch (r.kind) {
     case "ready": return `ready ${r.ms.toFixed(0)}`;
     case "progress": return `progress ${r.id} ${r.frames}`;
-    case "stats": return `stats ${r.id} ${JSON.stringify(r.stats)}`;
-    case "done": return `done ${r.id} ${r.ms.toFixed(0)}`;
-    // The message as a JSON string, so it stays on one line.
+    case "drawn": return `drawn ${r.id} ${r.ms.toFixed(0)}`;
+    // Paths and messages as JSON strings, so they stay on one line.
+    case "piece": return `piece ${r.from} ${r.to} ${JSON.stringify(r.out)}`;
+    case "stats": return `stats ${JSON.stringify(r.stats)}`;
     case "failed": return `failed ${r.frame ?? "-"} ${JSON.stringify(r.message)}`;
   }
 }
 
-function parseStats(text: string): SegmentStats | null {
+/** A JSON string, or null. */
+function jsonString(text: string): string | null {
+  try {
+    const value: unknown = JSON.parse(text);
+    return typeof value === "string" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function parseStats(text: string): WorkerStats | null {
   let value: unknown = null;
   try {
     value = JSON.parse(text);
@@ -240,27 +254,27 @@ function parseStats(text: string): SegmentStats | null {
 
 /** A report line; anything else a worker prints (logs) is not a report. */
 export function parseReport(line: string): WorkerReport | null {
-  const stats = /^stats (\d+) (\{.*\})$/.exec(line.trim());
+  const stats = /^stats (\{.*\})$/.exec(line.trim());
   if (stats) {
-    const parsed = parseStats(stats[2] ?? "");
-    return parsed ? { kind: "stats", id: Number(stats[1]), stats: parsed } : null;
+    const parsed = parseStats(stats[1] ?? "");
+    return parsed ? { kind: "stats", stats: parsed } : null;
+  }
+  const piece = /^piece (\d+) (\d+) (".*")$/.exec(line.trim());
+  if (piece) {
+    const out = jsonString(piece[3] ?? "");
+    return out === null ? null : { kind: "piece", from: Number(piece[1]), to: Number(piece[2]), out };
   }
   const failed = /^failed (-|\d+) (".*")$/.exec(line.trim());
   if (failed) {
-    let message: unknown = null;
-    try {
-      message = JSON.parse(failed[2] ?? "");
-    } catch {
-      return null;
-    }
-    return typeof message === "string" ? { kind: "failed", frame: failed[1] === "-" ? null : Number(failed[1]), message } : null;
+    const message = jsonString(failed[2] ?? "");
+    return message === null ? null : { kind: "failed", frame: failed[1] === "-" ? null : Number(failed[1]), message };
   }
   const [kind, ...rest] = line.trim().split(" ");
   const n = rest.map(Number);
   if (n.some((v) => !Number.isFinite(v))) return null;
   if (kind === "ready" && n.length === 1) return { kind, ms: n[0] ?? 0 };
   if (kind === "progress" && n.length === 2) return { kind, id: n[0] ?? 0, frames: n[1] ?? 0 };
-  if (kind === "done" && n.length === 2) return { kind, id: n[0] ?? 0, ms: n[1] ?? 0 };
+  if (kind === "drawn" && n.length === 2) return { kind, id: n[0] ?? 0, ms: n[1] ?? 0 };
   return null;
 }
 

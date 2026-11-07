@@ -99,6 +99,20 @@ describe("rendering", () => {
     expect(stdout.trim().split("\n").sort()).toEqual(["audio", "video"]);
   }, 60_000);
 
+  test("the frames don't depend on how many workers drew them, or in what pieces", async () => {
+    const film = await run(openFilm(join(tiny, "film.tsx")));
+    // Lossless, so the decoded frames are exactly what was drawn.
+    const options = { raster: "wasm", encoder: "x264", settings: { preset: "ultrafast", crf: 0 }, segment: { min: 3, max: 5 } } satisfies Partial<Parameters<typeof renderVideo>[1]>;
+    const frames = async (out: string) => (await run(runTool("ffmpeg", ["-v", "error", "-i", out, "-map", "0:v", "-f", "framemd5", "-"]).pipe(Effect.scoped))).stdout.split("\n").filter((l) => l !== "" && !l.startsWith("#"));
+    const one = await run(renderVideo(film, { ...options, out: join(tiny, "out/one.mp4"), workers: 1 }));
+    const three = await run(renderVideo(film, { ...options, out: join(tiny, "out/three.mp4"), workers: 3 }));
+    expect(one.profile.pieces).toBe(1);
+    expect(three.profile.pieces).toBeGreaterThanOrEqual(3);
+    const [a, b] = [await frames(one.out), await frames(three.out)];
+    expect(a.length).toBe(50);
+    expect(b).toEqual(a);
+  }, 60_000);
+
   test("renders running side by side don't share their work, and clean up after themselves", async () => {
     const film = await run(openFilm(join(tiny, "film.tsx")));
     const options = { raster: "wasm", encoder: "x264", workers: 2, segment: { min: 6, max: 8 } } satisfies Partial<Parameters<typeof renderVideo>[1]>;
