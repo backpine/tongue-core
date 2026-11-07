@@ -29,6 +29,25 @@ export interface SoundReport {
   readonly report: Json | null;
 }
 
+/** The stages of drawing a frame in a render worker, in order: waiting for its video frames, building
+ *  its display list (evaluating the scenes), handing images, glyphs and video frames to the raster,
+ *  drawing (and converting to YUV), handing the frame to the encoder (waiting when it is behind), and
+ *  the encoder finishing a segment. */
+export type Stage = "decode" | "compose" | "upload" | "raster" | "encode" | "finish";
+export const STAGES: ReadonlyArray<Stage> = ["decode", "compose", "upload", "raster", "encode", "finish"];
+
+/** Where a render's time went. */
+export interface RenderProfile {
+  /** Milliseconds by stage, summed over every worker and frame (workers run side by side, so these
+   *  add up to more than the render took). */
+  readonly stages: Readonly<Record<Stage, number>>;
+  /** Video decoders started (once per video per seek), and frames decoded only to reach another. */
+  readonly decoders: { readonly starts: number; readonly skipped: number };
+  /** Seconds of the render's own time: getting ready (checks, choosing backends), drawing (until the
+   *  last worker is done), then waiting for the soundtrack, then joining the pieces. */
+  readonly wall: { readonly setup: number; readonly drawing: number; readonly soundtrack: number; readonly join: number };
+}
+
 export interface VideoResult {
   readonly out: string;
   readonly width: number;
@@ -44,6 +63,7 @@ export interface VideoResult {
   readonly fps: number;
   /** The sound processing that ran, in order (empty without any). */
   readonly sound: ReadonlyArray<SoundReport>;
+  readonly profile: RenderProfile;
 }
 
 export type RenderEvent =

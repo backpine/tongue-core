@@ -87,6 +87,14 @@ describe("rendering", () => {
     const out = join(tiny, "out/tiny.mp4");
     const result = await run(renderVideo(film, { out, raster: "wasm", encoder: "x264", workers: 2, segment: { min: 8, max: 12 } }));
     expect(result).toMatchObject({ frames: 50, width: 320, height: 180, raster: "wasm", workers: 2 });
+    // Where the time went: every stage measured, the clip's video decoded from at least one start,
+    // and the render's own phases adding up to no more than it took.
+    const { stages, decoders, wall } = result.profile;
+    expect(stages.raster).toBeGreaterThan(0);
+    expect(stages.compose).toBeGreaterThan(0);
+    expect(stages.decode).toBeGreaterThan(0);
+    expect(decoders.starts).toBeGreaterThanOrEqual(1);
+    expect(wall.setup + wall.drawing + wall.soundtrack + wall.join).toBeLessThanOrEqual(result.seconds + 0.01);
     const { stdout } = await run(runTool("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", out]).pipe(Effect.scoped));
     expect(stdout.trim().split("\n").sort()).toEqual(["audio", "video"]);
   }, 60_000);

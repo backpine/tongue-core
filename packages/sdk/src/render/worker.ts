@@ -7,6 +7,7 @@ import { rasterPlugin } from "../raster/rasters.ts";
 import { loadPlan } from "./film-loader.ts";
 import { frameWithVideo } from "./frame.ts";
 import { formatReport, parseJob, parseSegment, type WorkerReport } from "./protocol.ts";
+import { Stopwatch } from "./stopwatch.ts";
 import { FfmpegVideoFrames } from "./video-frames.ts";
 
 // A render worker: a process that loads the film and its raster once, then renders every segment the
@@ -33,7 +34,7 @@ try {
   const loaded = await loadAssets(plan.assets, (path) => Bun.file(join(job.assetsDir, path)).bytes(), { audio: false });
   const backend = await rasterPlugin(job.raster).create();
   const renderer = await FilmRenderer.create(plan, loaded, backend);
-  const video = new FfmpegVideoFrames(job.ffmpeg, (asset: VideoAsset) => {
+  const video = new FfmpegVideoFrames(job.ffmpeg, job.work, (asset: VideoAsset) => {
     const info = loaded.videos.get(asset.name)?.info;
     const path = Object.hasOwn(job.videos, asset.name) ? job.videos[asset.name] : undefined;
     return info && path !== undefined ? { path, info } : null;
@@ -44,29 +45,44 @@ try {
   const pool = [0, 1, 2].map(() => new Uint8Array(frameBytes(width, height, "yuv420p")));
   say({ kind: "ready", ms: performance.now() - started });
 
+  // Where each segment's time goes, reported with it (the render's profile adds them up).
+  const clock = new Stopwatch();
   for await (const line of console) {
     if (!line.trim()) continue;
     const segment = parseSegment(line);
     const t0 = performance.now();
+    const counted = { ...video.counts };
     const encoder = openEncoder({ ffmpeg: job.ffmpeg, ffprobe: job.ffprobe }, spec, { width, height, fps: plan.fps, out: segment.out });
     for (let f = segment.from; f < segment.to; f++) {
       drawing = f;
-      const drawn = await frameWithVideo(renderer, f, job.scale, video);
+      const drawn = await frameWithVideo(renderer, f, job.scale, video, clock);
       const frame = pool[f % pool.length] ?? new Uint8Array(0);
-      if (rendersInto(backend)) backend.renderInto(renderer.upload(drawn), "yuv420p", frame);
-      else {
+      let at = performance.now();
+      if (rendersInto(backend)) {
+        const list = renderer.upload(drawn);
+        at = clock.lap("upload", at);
+        backend.renderInto(list, "yuv420p", frame);
+      } else {
         renderer.draw(drawn);
         frame.set(renderer.yuv420());
       }
+      at = clock.lap("raster", at);
       drawing = null;
       await encoder.write(frame);
+      clock.lap("encode", at);
       const done = f - segment.from + 1;
       if (done % 4 === 0 && f < segment.to - 1) say({ kind: "progress", id: segment.id, frames: done });
     }
+    const finishing = performance.now();
     await encoder.finish();
+    clock.lap("finish", finishing);
+    say({
+      kind: "stats", id: segment.id,
+      stats: { frames: segment.to - segment.from, times: clock.take(), decoderStarts: video.counts.starts - counted.starts, framesSkipped: video.counts.skipped - counted.skipped },
+    });
     say({ kind: "done", id: segment.id, ms: performance.now() - t0 });
   }
-  video.close();
+  await video.close();
   backend.dispose();
 } catch (e) {
   failed(e);

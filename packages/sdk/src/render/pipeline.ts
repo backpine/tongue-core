@@ -14,11 +14,19 @@ import { plan as planSound, type SoundRule } from "../sound/Sound.ts";
 import { renderSoundtrack } from "../sound/soundtrack.ts";
 import { ffmpegPath, ffprobePath, runTool } from "../tools.ts";
 import { entry } from "./entries.ts";
-import type { RenderEvent, RenderStart, VideoResult } from "./events.ts";
+import { STAGES, type RenderEvent, type RenderProfile, type RenderStart, type VideoResult } from "./events.ts";
 import { checkVideoInputs } from "./inputs.ts";
-import { parseReport, planSegments, type Segment, type WorkerJob } from "./protocol.ts";
+import { parseReport, planSegments, type Segment, type SegmentStats, type WorkerJob } from "./protocol.ts";
+import { noTimes } from "./stopwatch.ts";
 
-export type { RenderEvent, RenderStart, SoundReport, VideoResult } from "./events.ts";
+export type { RenderEvent, RenderProfile, RenderStart, SoundReport, Stage, VideoResult } from "./events.ts";
+
+/** What the coordinator hears from a worker as it goes: frames drawn of a segment, and a segment's
+ *  stats when it is done. */
+interface WorkerHooks {
+  readonly frames: (segment: number, frames: number) => Effect.Effect<void>;
+  readonly stats: (stats: SegmentStats) => void;
+}
 
 // Rendering a film to video. A pool of warm worker processes (one per physical core) pulls short
 // segments of frames from a queue, each segment its own closed-GOP encode; a separate process mixes
@@ -74,7 +82,7 @@ const resolveEncoder = Effect.fn("resolveEncoder")(function* (choice: "auto" | E
 });
 
 /** Runs one worker process: it pulls segments from `queue` until the queue is done. */
-const runWorker = Effect.fn("runWorker")(function* (index: number, job: WorkerJob, cwd: string, queue: Queue.Dequeue<Segment, Cause.Done>, onFrames: (segment: number, frames: number) => Effect.Effect<void>, segments: ReadonlyArray<Segment>) {
+const runWorker = Effect.fn("runWorker")(function* (index: number, job: WorkerJob, cwd: string, queue: Queue.Dequeue<Segment, Cause.Done>, hooks: WorkerHooks, segments: ReadonlyArray<Segment>) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const mine = yield* Queue.unbounded<Segment, Cause.Done>();
   const fail = (message: string) => new RenderFailure({ message: `Render worker ${index + 1}: ${message}` });
@@ -99,9 +107,10 @@ const runWorker = Effect.fn("runWorker")(function* (index: number, job: WorkerJo
       if (!report) return Effect.void;
       if (report.kind === "failed") return Effect.sync(() => { reported.last = report; });
       if (report.kind === "ready") return Deferred.succeed(ready, undefined).pipe(Effect.andThen(next));
+      if (report.kind === "stats") return Effect.sync(() => hooks.stats(report.stats));
       const segment = segments[report.id];
-      if (report.kind === "progress") return onFrames(report.id, report.frames);
-      return onFrames(report.id, segment ? segment.to - segment.from : 0).pipe(Effect.andThen(next));
+      if (report.kind === "progress") return hooks.frames(report.id, report.frames);
+      return hooks.frames(report.id, segment ? segment.to - segment.from : 0).pipe(Effect.andThen(next));
     }),
     Effect.mapError((e) => fail(e.message)),
   );
@@ -153,7 +162,7 @@ const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: Vide
   const workers = Math.min(wanted, segments.length);
   yield* emit({ _tag: "Started", start: { frames: to - from, width: size.width, height: size.height, raster: raster.name, encoder: encoder.spec.name, workers } });
   const job: WorkerJob = {
-    source: film.source, videos, assetsDir: film.project.assetsDir, scale,
+    source: film.source, work, videos, assetsDir: film.project.assetsDir, scale,
     raster: raster.name, encoder: encoder.name, settings, ffmpeg, ffprobe,
   };
 
@@ -176,9 +185,23 @@ const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: Vide
   const queue = yield* Queue.unbounded<Segment, Cause.Done>();
   yield* Queue.offerAll(queue, segments);
   yield* Queue.end(queue);
-  yield* Effect.forEach(Array.from({ length: workers }, (_, i) => i), (i) => runWorker(i, job, film.project.root, queue, onFrames, segments), { concurrency: "unbounded" });
+  // What every worker reported, added up: the render's profile.
+  const stages = noTimes();
+  const decoders = { starts: 0, skipped: 0 };
+  const hooks: WorkerHooks = {
+    frames: onFrames,
+    stats: (stats) => {
+      for (const stage of STAGES) stages[stage] += stats.times[stage];
+      decoders.starts += stats.decoderStarts;
+      decoders.skipped += stats.framesSkipped;
+    },
+  };
+  const drawingFrom = performance.now();
+  yield* Effect.forEach(Array.from({ length: workers }, (_, i) => i), (i) => runWorker(i, job, film.project.root, queue, hooks, segments), { concurrency: "unbounded" });
   yield* emit(progress(total));
+  const drawn = performance.now();
   const { audio, sound: processed } = yield* Fiber.join(soundtrack);
+  const soundReady = performance.now();
 
   // Join without re-encoding, then check what came out.
   yield* emit({ _tag: "Joining" });
@@ -190,7 +213,11 @@ const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: Vide
   if (count !== total) return yield* new RenderFailure({ message: `Expected ${total} frames in ${out}, found ${count}.` });
   if (width !== size.width || height !== size.height) return yield* new RenderFailure({ message: `${out} came out ${width}×${height}, not ${size.width}×${size.height} (the ${encoder.spec.name} encoder).` });
   const seconds = (performance.now() - started) / 1000;
-  const result: VideoResult = { out, width, height, frames: count, duration: total / plan.fps, raster: raster.name, encoder: encoder.spec.name, workers, seconds, fps: total / seconds, sound: processed };
+  const profile: RenderProfile = {
+    stages, decoders,
+    wall: { setup: (drawingFrom - started) / 1000, drawing: (drawn - drawingFrom) / 1000, soundtrack: (soundReady - drawn) / 1000, join: (performance.now() - soundReady) / 1000 },
+  };
+  const result: VideoResult = { out, width, height, frames: count, duration: total / plan.fps, raster: raster.name, encoder: encoder.spec.name, workers, seconds, fps: total / seconds, sound: processed, profile };
   return result;
 }, Effect.scoped);
 

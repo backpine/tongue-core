@@ -1,4 +1,6 @@
 import { DEFAULT_SETTINGS, isEncoderName, type EncoderName, type EncoderSettings } from "../encode/encoders.ts";
+import { STAGES } from "./events.ts";
+import type { StageTimes } from "./stopwatch.ts";
 import { isRasterName, type RasterName } from "../raster/rasters.ts";
 import { isRecord } from "../guards.ts";
 
@@ -14,6 +16,8 @@ export type FilmSource =
 
 export interface WorkerJob {
   readonly source: FilmSource;
+  /** The render's own folder (removed when it ends): where the worker's decoders put their FIFOs. */
+  readonly work: string;
   /** Where each video is decoded from, by asset name (absolute paths). */
   readonly videos: Readonly<Record<string, string>>;
   readonly assetsDir: string;
@@ -33,8 +37,18 @@ export interface Segment {
   readonly out: string;
 }
 
+/** What a worker did on one segment: its frames, its milliseconds by stage, and its decoders' work. */
+export interface SegmentStats {
+  readonly frames: number;
+  readonly times: StageTimes;
+  readonly decoderStarts: number;
+  readonly framesSkipped: number;
+}
+
 export type WorkerReport =
   | { readonly kind: "ready"; readonly ms: number }
+  /** Sent just before `done`. */
+  | { readonly kind: "stats"; readonly id: number; readonly stats: SegmentStats }
   | { readonly kind: "progress"; readonly id: number; readonly frames: number }
   | { readonly kind: "done"; readonly id: number; readonly ms: number }
   /** The worker is about to exit: a frame failed to draw, or (no frame) loading or encoding failed. */
@@ -112,7 +126,7 @@ export function parseJob(text: string): WorkerJob {
   if (!isRasterName(raster)) throw new ProtocolError(`job: unknown raster "${raster}"`);
   if (!isEncoderName(encoder)) throw new ProtocolError(`job: unknown encoder "${encoder}"`);
   return {
-    source: parseSource(r["source"], "job"), videos: strings(r, "videos", "job"), assetsDir: str(r, "assetsDir", "job"), scale: num(r, "scale", "job"),
+    source: parseSource(r["source"], "job"), work: str(r, "work", "job"), videos: strings(r, "videos", "job"), assetsDir: str(r, "assetsDir", "job"), scale: num(r, "scale", "job"),
     raster, encoder, settings: parseSettings(r["settings"]), ffmpeg: str(r, "ffmpeg", "job"), ffprobe: str(r, "ffprobe", "job"),
   };
 }
@@ -196,14 +210,41 @@ export function formatReport(r: WorkerReport): string {
   switch (r.kind) {
     case "ready": return `ready ${r.ms.toFixed(0)}`;
     case "progress": return `progress ${r.id} ${r.frames}`;
+    case "stats": return `stats ${r.id} ${JSON.stringify(r.stats)}`;
     case "done": return `done ${r.id} ${r.ms.toFixed(0)}`;
     // The message as a JSON string, so it stays on one line.
     case "failed": return `failed ${r.frame ?? "-"} ${JSON.stringify(r.message)}`;
   }
 }
 
+function parseStats(text: string): SegmentStats | null {
+  let value: unknown = null;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!isRecord(value) || !isRecord(value["times"])) return null;
+  const times = value["times"];
+  const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+  const out: StageTimes = { decode: 0, compose: 0, upload: 0, raster: 0, encode: 0, finish: 0 };
+  for (const stage of STAGES) {
+    const ms = times[stage];
+    if (!finite(ms)) return null;
+    out[stage] = ms;
+  }
+  const frames = value["frames"], decoderStarts = value["decoderStarts"], framesSkipped = value["framesSkipped"];
+  if (!finite(frames) || !finite(decoderStarts) || !finite(framesSkipped)) return null;
+  return { frames, times: out, decoderStarts, framesSkipped };
+}
+
 /** A report line; anything else a worker prints (logs) is not a report. */
 export function parseReport(line: string): WorkerReport | null {
+  const stats = /^stats (\d+) (\{.*\})$/.exec(line.trim());
+  if (stats) {
+    const parsed = parseStats(stats[2] ?? "");
+    return parsed ? { kind: "stats", id: Number(stats[1]), stats: parsed } : null;
+  }
   const failed = /^failed (-|\d+) (".*")$/.exec(line.trim());
   if (failed) {
     let message: unknown = null;

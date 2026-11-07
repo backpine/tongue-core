@@ -40,6 +40,14 @@ describe("reports", () => {
     }
   });
 
+  test("a segment's stats round-trip through text; anything malformed isn't a report", () => {
+    const stats = { frames: 30, times: { decode: 12.5, compose: 3, upload: 40, raster: 210.25, encode: 1, finish: 88 }, decoderStarts: 2, framesSkipped: 14 };
+    expect(parseReport(formatReport({ kind: "stats", id: 7, stats }))).toEqual({ kind: "stats", id: 7, stats });
+    expect(parseReport('stats 7 {"frames":30}')).toBeNull();
+    expect(parseReport("stats 7 {not json}")).toBeNull();
+    expect(parseReport(`stats 7 ${JSON.stringify({ ...stats, times: { ...stats.times, raster: "slow" } })}`)).toBeNull();
+  });
+
   test("ignore anything else a worker prints", () => {
     expect(parseReport("loading fonts…")).toBeNull();
     expect(parseReport("done x 4")).toBeNull();
@@ -48,7 +56,7 @@ describe("reports", () => {
 });
 
 describe("jobs and segments", () => {
-  const job = { source: { kind: "build", dir: "/f/.tongue/build", manifest: "build.json" }, videos: { screen: "/media/screen.mp4" }, assetsDir: "/f/.tongue/assets", scale: 1, raster: "wasm", encoder: "x264", settings: { crf: 18 }, ffmpeg: "ffmpeg", ffprobe: "ffprobe" };
+  const job = { source: { kind: "build", dir: "/f/.tongue/build", manifest: "build.json" }, work: "/f/.tongue/render/render-1", videos: { screen: "/media/screen.mp4" }, assetsDir: "/f/.tongue/assets", scale: 1, raster: "wasm", encoder: "x264", settings: { crf: 18 }, ffmpeg: "ffmpeg", ffprobe: "ffprobe" };
 
   test("a job parses, filling in encoder settings", () => {
     const parsed = parseJob(JSON.stringify(job));

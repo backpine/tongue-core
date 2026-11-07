@@ -45,8 +45,9 @@ waits (for an encoder to finish a segment, or for its next segment), both decode
 memory at about half a gigabyte a second.
 
 Under Bun 1.4.4 (what the walkthrough's successful render used) the stream does apply backpressure,
-but it can stop waking the worker with data waiting, and decoders it stops reading from are never
-killed:
+but it can stop waking the worker with data waiting. And a decoder the worker replaced (after a
+seek) was closed with SIGTERM, which ffmpeg blocked writing to a full pipe doesn't exit on, so
+replaced decoders piled up:
 
 | Workers | Result | Peak memory |
 |---|---|---|
@@ -56,4 +57,74 @@ killed:
 
 Reversed footage makes it worse: every frame of a reversed clip is behind its decoder, so each one
 restarts ffmpeg, which seeks back to the keyframe before it (up to 250 frames) to decode one frame.
+
+## Phase B: where the time goes
+
+A render now reports its own profile (`VideoResult.profile`): milliseconds per frame in each stage
+of a worker's loop, decoder starts and frames decoded only to reach another, and the wall time of
+setup, drawing, the soundtrack and the join. The bench prints it under each run. Measuring changed
+nothing: the lossless render is identical to the baseline, frame for frame.
+
+| Section | Workers | fps | ms per frame: decode, upload, raster | Note |
+|---|---|---|---|---|
+| scenes (no footage) | 1 / 4 / 8 | 14.6 / 32.9 / 42.7 | 0, 0.3–1.7, **60 → 83 → 104** | the raster slows as workers are added |
+| walkthrough | 1 | 3.1 | **93**, 54, 157 | one worker, two decoders, 1.3 GiB each side |
+| footage (fast, reversed, frozen, slow, still) | 1 | 11.0 | 30, 3, 40 | **64 decoder starts** for 330 frames; worker 5 GiB |
+| tail (morphs, narration) | 1 / 8 | stopped (21.8 GiB) / 39.9 | | walkthrough decoders still running after the morph |
+
+Three costs stand out: waiting for decoded video (and the memory decoders build up), converting
+decoded frames for the raster (upload), and the raster itself, which takes longer per frame the
+more workers draw at once.
+
+## Phase C: video decoding
+
+What changed, all in `packages/sdk/src/render/video-frames.ts` and `frame-pipe.ts`:
+
+1. **Frames through a FIFO.** ffmpeg writes raw frames to a named pipe in the render's work folder;
+   the worker reads exact frames with `FileHandle.read` into buffers it owns. The kernel's pipe is
+   the only buffer, so a decoder that gets ahead waits, under any Bun. (`node:child_process` streams
+   buffer without bound under Bun 1.3.14 just as Bun's do.)
+2. **A few frames ahead.** Each decoder reads three frames ahead while one is drawn, and each video
+   has two decoders, so a transition between two clips of one file doesn't restart one decoder back
+   and forth. Decoders are closed with SIGKILL, and closed when no frame has used them for 30.
+3. **Reversed clips a window at a time.** A clip playing backwards decodes the 30 frames ending at
+   the one asked for and keeps them, instead of seeking back to a keyframe for every frame.
+4. **Two decoder threads.** ffmpeg's default (a thread per core, each holding frames) made a 3K
+   screen recording's decoder a gigabyte; two keep it at about 300 MB and still decode ahead.
+5. **Frames stay YUV.** Decoders hand the raster the 4:2:0 planes ffmpeg decodes (behind the
+   raster's I420 header) instead of converting each frame to RGBA in ffmpeg: 1.5 bytes a pixel
+   through the pipe instead of 4, and no conversion in ffmpeg. The raster converts with the BT.709
+   arithmetic the player uses.
+
+The whole film, x264 veryfast at CRF 1:
+
+| | Workers | fps | Time | Peak memory: workers, decoders (one) |
+|---|---|---|---|---|
+| baseline | 1 / 4 / 8 | stopped: memory | | up to 22.2 GiB in one worker |
+| 1–4 (RGBA through a FIFO) | 1 / 4 / 8 | 8.7 / 22.7 / 26.8 | 258 / 99 / 84 s | 5.1 GiB, 12.3 GiB (660 MB) at 8 |
+| 1–5 (YUV) | 1 / 4 / 8 | 9.5 / 25.2 / **29.1** | 237 / 89 / **77 s** | 4.7 GiB, **6.0 GiB (300 MB)** at 8 |
+
+With Bun 1.4.4, steps 1–4 at 8 workers ran at 25.6 fps, so the fix doesn't depend on the Bun
+version. Fifty renders of the whole film at 8 workers (25 under each Bun) all finished, and none
+left a process running.
+
+The walkthrough alone went from 3.1 to 4.0 fps with one worker (decode wait 93 → 20 ms a frame) and
+renders at 10.5 fps with eight. At eight its decode wait is back up to 162 ms a frame: every worker's
+segments land all over the section, so each starts its own decoders and seeks (36 starts, 180 frames
+decoded only to reach another). That is phase D's to fix.
+
+**Correctness.** Steps 1–4 are identical to the baseline frame for frame. Step 5 changes the frames
+that show footage and nothing else (the soundtrack is identical too):
+
+| Section | Frames changed | PSNR against the baseline: min, mean |
+|---|---|---|
+| fast, reversed, frozen, slow | 269 of 270 | 48.4, 48.8–49.8 dB |
+| still (a frozen frame between shots) | 12 of 60 | 49.6, 57.0 dB |
+| walkthrough | 599 of 600 | 48.6, 49.7 dB |
+| morph-a (the walkthrough leaving) | 10 of 90 | 49.2, 59.7 dB |
+
+Under 50 dB is a hair more than the plan allowed, and the cause is the raster's YUV conversion, not
+the decoding: it works in 8.8 fixed point, which rounds a level away from ffmpeg's conversion here and
+there (on one decoded frame, converted both ways: luma 47.8 dB, chroma 51–52 dB, green worst). Phase F makes that
+conversion exact enough to pass, and faster.
 

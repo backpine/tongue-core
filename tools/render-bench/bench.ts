@@ -6,6 +6,7 @@
 //   bun tools/render-bench/bench.ts compare <labelA> <labelB> [--film everything]
 //   bun tools/render-bench/bench.ts perf    [--film everything] [--range all] [--workers 1,4,8] [--preset veryfast] [--crf 1]
 //                                           [--encoder x264] [--repeat 1] [--bun <path>] [--label now]
+//   bun tools/render-bench/bench.ts stress  [--film everything] [--range all] [--workers 8] [--runs 25] [--bun <path>]
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -73,11 +74,12 @@ async function sections(film: BenchFilm): Promise<ReadonlyArray<Section>> {
   return (main?.clips ?? []).map((c) => ({ id: c.id, from: Math.round(c.start), to: Math.round(c.end) }));
 }
 
-const rangeOf = (film: BenchFilm): readonly [number, number] => {
+/** The frames `--range` names (the whole film by default), and that name. */
+const rangeOf = (film: BenchFilm): { readonly name: string; readonly from: number; readonly to: number } => {
   const name = option("range", "all");
   const range = film.ranges[name];
   if (!range) throw new Error(`No range "${name}" for ${film.name} (${Object.keys(film.ranges).join(", ")}).`);
-  return range;
+  return { name, from: range[0], to: range[1] };
 };
 
 // ---------------------------------------------------------------- golden
@@ -85,7 +87,7 @@ const rangeOf = (film: BenchFilm): readonly [number, number] => {
 /** A lossless render of the film, hashed; compared with the committed baseline when there is one. */
 async function golden(): Promise<void> {
   const film = benchFilm(option("film", "everything"), log);
-  const [from, to] = rangeOf(film);
+  const { from, to } = rangeOf(film);
   const label = option("label", "now");
   const dir = join(OUT, "golden");
   mkdirSync(dir, { recursive: true });
@@ -138,10 +140,21 @@ async function compare(): Promise<void> {
 
 // ---------------------------------------------------------------- performance
 
+/** A render's profile on one line: milliseconds per frame by stage (summed over workers), decoder
+ *  starts and frames decoded only to seek, and where the wall time went. */
+function describeProfile(profile: unknown, frames: number): string | null {
+  const stages = valueIn(profile, "stages");
+  const decoders = valueIn(profile, "decoders");
+  const wall = valueIn(profile, "wall");
+  if (stages === undefined || decoders === undefined || wall === undefined) return null;
+  const perFrame = ["decode", "compose", "upload", "raster", "encode", "finish"].map((s) => `${s} ${((numberIn(stages, s) ?? 0) / frames).toFixed(1)}`).join(", ");
+  const seconds = ["setup", "drawing", "soundtrack", "join"].map((s) => `${s} ${(numberIn(wall, s) ?? 0).toFixed(1)}`).join(", ");
+  return `ms/frame: ${perFrame} | decoders ${numberIn(decoders, "starts") ?? 0} starts, ${numberIn(decoders, "skipped") ?? 0} frames skipped | s: ${seconds}`;
+}
+
 async function perf(): Promise<void> {
   const film = benchFilm(option("film", "everything"), log);
-  const rangeName = option("range", "all");
-  const [from, to] = rangeOf(film);
+  const { name: rangeName, from, to } = rangeOf(film);
   const label = option("label", "now");
   const bun = option("bun", process.execPath);
   const repeat = Number(option("repeat", "1"));
@@ -164,10 +177,33 @@ async function perf(): Promise<void> {
     const p = watched.peaks;
     const notes = [watched.aborted ? `STOPPED (${watched.aborted})` : watched.code !== 0 ? `FAILED: ${watched.stderr.trim().split("\n").at(-1) ?? ""}` : "", watched.leftovers.length > 0 ? `${watched.leftovers.length} LEFTOVER` : ""].filter(Boolean).join("; ");
     log(`  ${String(workers).padEnd(8)}${median.fps.toFixed(2).padStart(7)}${watched.seconds.toFixed(1).padStart(9)}   ${`${p.worker.total} (${p.worker.largest})`.padEnd(26)}${`${p.decoder.total} (${p.decoder.largest})`.padEnd(16)}${String(p.encoder.total).padEnd(10)}${String(watched.machinePeak).padEnd(10)}${notes}`);
-    const profile = valueIn(median.result, "profile");
-    if (profile !== undefined) log(`           profile ${JSON.stringify(profile)}`);
+    const profile = describeProfile(valueIn(median.result, "profile"), to - from);
+    if (profile) log(`           ${profile}`);
     writeFileSync(join(dir, `${label}-${film.name}-${rangeName}-${workers}w.json`), `${JSON.stringify({ label, commit: commit(), film: film.name, range: rangeName, workers, encoder, settings, bun, runs: runs.map((r) => ({ fps: r.fps, seconds: r.watched.seconds, peaks: r.watched.peaks, machinePeak: r.watched.machinePeak, aborted: r.watched.aborted, leftovers: r.watched.leftovers, result: r.result })) }, null, 2)}\n`);
   }
+}
+
+/** The same render many times: every run must finish, with nothing left running. A render that
+ *  hangs is stopped by the time guard and counted. */
+async function stress(): Promise<void> {
+  const film = benchFilm(option("film", "everything"), log);
+  const { name: rangeName, from, to } = rangeOf(film);
+  const bun = option("bun", process.execPath);
+  const runs = Number(option("runs", "25"));
+  const workers = Number(option("workers", "8"));
+  const tally = { finished: 0, failed: 0, stopped: 0, leftovers: 0 };
+  const dir = join(OUT, "stress");
+  mkdirSync(dir, { recursive: true });
+  log(`stress ${film.name} ${rangeName} [${from}, ${to}) × ${runs} at ${workers} workers, ${bun}`);
+  for (let i = 0; i < runs; i++) {
+    const { watched } = await render(film, { out: join(dir, "out.mp4"), from, to, scale: 1, workers, raster: "native", encoder: "x264", settings: { preset: "veryfast", crf: 14 } }, bun);
+    if (watched.aborted) tally.stopped++;
+    else if (watched.code === 0) tally.finished++;
+    else tally.failed++;
+    tally.leftovers += watched.leftovers.length;
+    if (watched.aborted || watched.code !== 0 || watched.leftovers.length > 0) log(`  run ${i + 1}: ${watched.aborted ?? (watched.code !== 0 ? `failed: ${watched.stderr.trim().split("\n").at(-1) ?? ""}` : "")} ${watched.leftovers.length} leftover`);
+  }
+  log(`  ${tally.finished}/${runs} finished, ${tally.failed} failed, ${tally.stopped} stopped (hung or out of memory), ${tally.leftovers} leftover processes`);
 }
 
 switch (command) {
@@ -182,6 +218,9 @@ switch (command) {
     break;
   case "perf":
     await perf();
+    break;
+  case "stress":
+    await stress();
     break;
   default:
     log("usage: bun tools/render-bench/bench.ts media | golden | compare <a> <b> | perf  (see the top of bench.ts)");

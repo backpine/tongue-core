@@ -3,6 +3,8 @@
 // morphs, gradients, text). The GPU raster, when there is one, must stay within a few levels.
 // Usage (after the demo's assets are imported, e.g. by `tongue check`):
 //   bun tools/demo-parity.ts [frames…]
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FilmRenderer, loadAssets, Raster } from "@tongue-core/engine";
 import { GpuRaster, gpuRasterAvailable } from "../packages/sdk/src/raster/gpu.ts";
@@ -19,7 +21,8 @@ const GPU_TOLERANCE = 12;
 
 const plan = await loadPlan({ kind: "module", film: join(demo, "src/film.tsx") }, assetsDir);
 const assets = await loadAssets(plan.assets, (path) => Bun.file(join(assetsDir, path)).bytes(), { audio: false });
-const video = new FfmpegVideoFrames(process.env["TONGUE_FFMPEG"] ?? "ffmpeg", (asset) => {
+const fifos = mkdtempSync(join(tmpdir(), "tongue-parity-"));
+const video = new FfmpegVideoFrames(process.env["TONGUE_FFMPEG"] ?? "ffmpeg", fifos, (asset) => {
   const info = assets.videos.get(asset.name)?.info;
   return info ? { path: join(demo, asset.source), info } : null;
 });
@@ -48,5 +51,6 @@ for (const frame of frames) {
     console.log(`  ${worst <= GPU_TOLERANCE ? "ok  " : "FAIL"}  frame ${frame}: gpu within ${worst} level${worst === 1 ? "" : "s"}`);
   }
 }
-video.close();
+await video.close();
+rmSync(fifos, { recursive: true, force: true });
 process.exit(failures === 0 ? 0 : 1);
