@@ -17,7 +17,7 @@ export { importAssets, type ImportReport } from "./import/importer.ts";
 export { checkFilm, type CheckReport, type CheckProblem } from "./check.ts";
 export { renderStills, renderSheet, type StillsOptions, type Still } from "./render/stills.ts";
 export { renderVideo, renderVideoEvents, defaultWorkers, type VideoOptions } from "./render/pipeline.ts";
-export type { RenderEvent, RenderStart, SoundReport, VideoResult } from "./render/events.ts";
+export { STAGES, type RenderEvent, type RenderProfile, type RenderStart, type SoundReport, type Stage, type VideoResult } from "./render/events.ts";
 export { checkVideoInputs } from "./render/inputs.ts";
 export { parsePoint, parseFrame, parseRange, clipRange, spreadFrames, everyFrames, type Planned } from "./points.ts";
 export { listBackends, type BackendsReport } from "./backends.ts";

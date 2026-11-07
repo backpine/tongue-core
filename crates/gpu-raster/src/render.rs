@@ -478,15 +478,15 @@ impl GpuRaster {
         unsafe {
             glGenTextures(1, &mut tex);
             glBindTexture(TEXTURE_2D, tex);
-            glTexStorage2D(TEXTURE_2D, image.levels.len() as i32, RGBA8UI, image.width() as i32, image.height() as i32);
-            for (i, l) in image.levels.iter().enumerate() {
+            glTexStorage2D(TEXTURE_2D, image.level_count() as i32, RGBA8UI, image.width() as i32, image.height() as i32);
+            for (i, l) in (0..image.level_count()).filter_map(|i| Some((i, image.level(i)?))) {
                 glTexSubImage2D(TEXTURE_2D, i as i32, 0, 0, l.w as i32, l.h as i32, RGBA_INTEGER, UNSIGNED_BYTE, l.data.as_ptr().cast());
             }
             glTexParameteri(TEXTURE_2D, TEXTURE_MIN_FILTER, NEAREST);
             glTexParameteri(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
-            glTexParameteri(TEXTURE_2D, TEXTURE_MAX_LEVEL, image.levels.len() as i32 - 1);
+            glTexParameteri(TEXTURE_2D, TEXTURE_MAX_LEVEL, image.level_count() as i32 - 1);
         }
-        self.images.insert(id, GpuImage { tex, levels: image.levels.iter().map(|l| (l.w, l.h)).collect() });
+        self.images.insert(id, GpuImage { tex, levels: (0..image.level_count()).filter_map(|i| image.level(i)).map(|l| (l.w, l.h)).collect() });
         Ok(())
     }
 

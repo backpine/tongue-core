@@ -1,6 +1,6 @@
 //! Renders the frames dumped under bench/frames (display list + glyphs + images per frame),
 //! prints ms per frame with a per-op breakdown, and writes each frame to bench/out/<name>.png.
-//! Usage: cargo run --release --bin bench [frames dir] [iterations]
+//! Usage: cargo run --release --bin bench [frames dir] [iterations]   (BAND_ROWS=-1: bands as renders use)
 
 use raster::render::op_name;
 use raster::{render::Profile, Renderer};
@@ -24,6 +24,10 @@ fn main() {
         let (w, h) = (word(8), word(12));
         let mut r = Renderer::new();
         r.init(w, h).expect("init");
+        // BAND_ROWS as the native raster's `bands` option: -1 is "auto", what renders use.
+        if let Some(rows) = std::env::var("BAND_ROWS").ok().and_then(|v| v.parse::<i64>().ok()) {
+            r.set_bands(rows);
+        }
         if let Ok(entries) = fs::read_dir(dir.join("glyphs")) {
             for e in entries.filter_map(|e| e.ok()) {
                 let file = e.file_name().to_string_lossy().to_string();

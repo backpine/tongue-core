@@ -56,7 +56,7 @@ processes, from Bun): provide it once, where your application runs its Effects.
 | `describeFilm(film)` | the plan as text (for agents to read) and as a JSON summary |
 | `checkFilm(path)` | problems and warnings as data |
 | `renderStills(film, { frames, scale, outDir })` / `renderSheet(…)` | PNGs drawn by the wasm raster (the player's), or tiled into one labelled sheet |
-| `renderVideo(film, options)` | an MP4 with sound: the whole film or `[from, to)`, at any scale (`out` defaults to `out/<name>.mp4`); `sound` runs [sound processing](#sound-processing-extensions); `onStart` once the request is checked and the raster and encoder are chosen, `onProgress` while it draws. A frame that throws fails the render with `Frame <n>: <message>` |
+| `renderVideo(film, options)` | an MP4 with sound: the whole film or `[from, to)`, at any scale (`out` defaults to `out/<name>.mp4`); `sound` runs [sound processing](#sound-processing-extensions); `onStart` once the request is checked and the raster, encoder and workers are chosen (`budget` says why that many workers: one per physical core, fewer when memory is short), `onProgress` while it draws. A frame that throws fails the render with `Frame <n>: <message>`. The result's `profile` says where the time went: milliseconds per stage of drawing, decoder starts, pieces encoded, and the wall time of each phase |
 | `renderVideoEvents(film, options)` | the same render as a `Stream` of `RenderEvent`s: `Started`, `Frames`, `Sound` (each processor's progress), `Joining`, then `Done` with the result |
 | `parsePoint`, `parseFrame`, `parseRange`, `clipRange`, `spreadFrames`, `everyFrames` | points in a film as people write them (`90`, `3s`, `50%`, `end`, `site`, `site+30`), for a command line or form of your own; bad ones fail with `InvalidRequest` saying how to write them |
 | `videoInputs(film)`, `checkVideoInputs(film)` | where each video is decoded from, and a check that every one is there |
@@ -200,20 +200,28 @@ child process), or it slows the hand-off of frames to the workers.
 ## How a video renders
 
 ```
-coordinator ──segments──▶ worker 1: frames ─▶ raster ─▶ encoder ─▶ seg-0000.mp4
-            ◀─progress──  worker 2 …                              seg-0001.mp4
+coordinator ──segments──▶ worker 1: frames ─▶ raster ─▶ encoder ─▶ piece-000000.mp4
+            ◀─progress──  worker 2 …                              piece-000280.mp4
             soundtrack:   sounds + audio clips ─▶ mix ─▶ AAC        audio.m4a
               with sound processing: stems ─▶ processors (here, cached) ─▶ sum ─▶ master ─▶ limiter ─▶ AAC
             join:         concat + audio ─(stream copy)─▶ film.mp4, frame count probed
 ```
 
-- **Workers** are processes (`src/render/worker.ts`), one per physical core by default. Each loads
-  the film and its raster once and renders every segment it is sent into that segment's own
-  encoder, so the JIT stays warm and glyphs and images stay uploaded.
-- **Segments** are one to two seconds of frames, shrinking towards the end so the last ones finish
-  together. Each is a closed-GOP encode; the join copies streams without re-encoding.
-- **Video clips** are decoded by ffmpeg from their original files, in order, frame after frame,
-  and restarted on jumps; a frame that can't be decoded fails the render ([Footage](#footage)).
+- **Workers** are processes (`src/render/worker.ts`), one per physical core by default, fewer when
+  the memory available wouldn't hold that many (`src/render/budget.ts`). Each loads
+  the film and its raster once and draws every segment it is sent, so the JIT stays warm and glyphs
+  and images stay uploaded.
+- **Segments** are a quarter to half a second of frames: what a worker is given at a time. Each
+  worker starts on its own contiguous run of them; one that finishes early takes over the later
+  half of the longest run left (`src/render/runs.ts`). So every worker draws long contiguous
+  stretches, and its video decoders read straight through instead of seeking.
+- **Pieces** are what is encoded: each contiguous stretch a worker draws goes to one encoder, as one
+  closed-GOP file; the join copies streams without re-encoding. Which pieces a render makes depends
+  on how the work was shared out; the frames don't.
+- **Video clips** are decoded by ffmpeg from their original files, in order, frame after frame, a
+  few frames ahead, through a FIFO that holds ffmpeg back when it gets ahead; restarted on jumps,
+  a window at a time for clips playing backwards, and closed when unused. A frame that can't be
+  decoded fails the render ([Footage](#footage)).
 - **The soundtrack** is mixed in its own process while the workers draw (`soundtrack-process.ts`);
   with sound processing, it writes the stems, the processors run in the coordinator, and it adds
   them back, limits and encodes (`sound/soundtrack.ts`).

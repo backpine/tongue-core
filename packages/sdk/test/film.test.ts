@@ -5,7 +5,7 @@ import { BunServices } from "@effect/platform-bun";
 import { Effect, Exit } from "effect";
 import { checkFilm } from "../src/check.ts";
 import { describeFilm, openFilm } from "../src/project.ts";
-import { renderVideo } from "../src/render/pipeline.ts";
+import { renderVideo, type RenderStart } from "../src/render/pipeline.ts";
 import { renderStills } from "../src/render/stills.ts";
 import { runTool } from "../src/tools.ts";
 
@@ -85,10 +85,36 @@ describe("rendering", () => {
   test("renders a video with sound, from several workers' segments", async () => {
     const film = await run(openFilm(join(tiny, "film.tsx")));
     const out = join(tiny, "out/tiny.mp4");
-    const result = await run(renderVideo(film, { out, raster: "wasm", encoder: "x264", workers: 2, segment: { min: 8, max: 12 } }));
+    const starts: Array<RenderStart> = [];
+    const result = await run(renderVideo(film, { out, raster: "wasm", encoder: "x264", workers: 2, segment: { min: 8, max: 12 }, onStart: (start) => starts.push(start) }));
     expect(result).toMatchObject({ frames: 50, width: 320, height: 180, raster: "wasm", workers: 2 });
+    // Workers asked for are used; the memory budget is still worked out, from the video's size.
+    expect(starts[0]?.budget.limit).toBe("requested");
+    expect(starts[0]?.budget.perWorker).toBeGreaterThan(500);
+    // Where the time went: every stage measured, the clip's video decoded from at least one start,
+    // and the render's own phases adding up to no more than it took.
+    const { stages, decoders, wall } = result.profile;
+    expect(stages.raster).toBeGreaterThan(0);
+    expect(stages.compose).toBeGreaterThan(0);
+    expect(stages.decode).toBeGreaterThan(0);
+    expect(decoders.starts).toBeGreaterThanOrEqual(1);
+    expect(wall.setup + wall.drawing + wall.soundtrack + wall.join).toBeLessThanOrEqual(result.seconds + 0.01);
     const { stdout } = await run(runTool("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", out]).pipe(Effect.scoped));
     expect(stdout.trim().split("\n").sort()).toEqual(["audio", "video"]);
+  }, 60_000);
+
+  test("the frames don't depend on how many workers drew them, or in what pieces", async () => {
+    const film = await run(openFilm(join(tiny, "film.tsx")));
+    // Lossless, so the decoded frames are exactly what was drawn.
+    const options = { raster: "wasm", encoder: "x264", settings: { preset: "ultrafast", crf: 0 }, segment: { min: 3, max: 5 } } satisfies Partial<Parameters<typeof renderVideo>[1]>;
+    const frames = async (out: string) => (await run(runTool("ffmpeg", ["-v", "error", "-i", out, "-map", "0:v", "-f", "framemd5", "-"]).pipe(Effect.scoped))).stdout.split("\n").filter((l) => l !== "" && !l.startsWith("#"));
+    const one = await run(renderVideo(film, { ...options, out: join(tiny, "out/one.mp4"), workers: 1 }));
+    const three = await run(renderVideo(film, { ...options, out: join(tiny, "out/three.mp4"), workers: 3 }));
+    expect(one.profile.pieces).toBe(1);
+    expect(three.profile.pieces).toBeGreaterThanOrEqual(3);
+    const [a, b] = [await frames(one.out), await frames(three.out)];
+    expect(a.length).toBe(50);
+    expect(b).toEqual(a);
   }, 60_000);
 
   test("renders running side by side don't share their work, and clean up after themselves", async () => {

@@ -30,13 +30,16 @@ const crates = dirsIn("crates").filter((d) => existsSync(join(root, d, "Cargo.to
 /** Code that runs while frames are drawn must give the same bytes in every JavaScript engine, so it
  *  uses the film package's deterministic math, never Math.sin/exp/pow… (JSC and V8 differ in the
  *  last bit). The math module itself and import-time code are exempt. */
-const DETERMINISTIC = ["packages/film/src", "packages/engine/src", "packages/templates/templates", "apps/demo/src"];
+const DETERMINISTIC = ["packages/film/src", "packages/engine/src", "packages/templates/templates", "apps/demo/src", "tools/render-bench/films"];
 const DETERMINISM_EXEMPT = [/\/math\.ts$/, /\/codecs\//, /\/import\//];
 
+/** The TypeScript under `dir`, leaving out what a build made (dot folders such as a project's
+ *  .tongue, node_modules). */
 function sourceFiles(dir: string): ReadonlyArray<string> {
   const abs = join(root, dir);
   if (!existsSync(abs)) return [];
   return readdirSync(abs).flatMap((name) => {
+    if (name.startsWith(".") || name === "node_modules") return [];
     const path = join(dir, name);
     if (statSync(join(root, path)).isDirectory()) return sourceFiles(path);
     return /\.tsx?$/.test(name) ? [path] : [];

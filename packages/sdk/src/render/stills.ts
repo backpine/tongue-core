@@ -16,10 +16,10 @@ import { FfmpegVideoFrames } from "./video-frames.ts";
 export const loadFilmAssets = (film: OpenFilm, options: { readonly audio?: boolean } = {}): Promise<LoadedAssets> =>
   loadAssets(film.assets, (path) => Bun.file(join(film.project.assetsDir, path)).bytes(), options);
 
-/** Decodes a film's video clips from their original files (`videoInputs`). */
-export function videoFramesFor(film: OpenFilm, assets: LoadedAssets, ffmpeg: string): FfmpegVideoFrames {
+/** Decodes a film's video clips from their original files (`videoInputs`), with its FIFOs in `dir`. */
+export function videoFramesFor(film: OpenFilm, assets: LoadedAssets, ffmpeg: string, dir: string): FfmpegVideoFrames {
   const inputs = videoInputs(film);
-  return new FfmpegVideoFrames(ffmpeg, (asset: VideoAsset) => {
+  return new FfmpegVideoFrames(ffmpeg, dir, (asset: VideoAsset) => {
     const info = assets.videos.get(asset.name)?.info;
     const path = Object.hasOwn(inputs, asset.name) ? inputs[asset.name] : undefined;
     return info && path !== undefined ? { path, info } : null;
@@ -53,7 +53,8 @@ export const renderStills = Effect.fn("renderStills")(function* (film: OpenFilm,
   const fail = (e: unknown) => new RenderFailure({ message: messageOf(e) });
   const assets = yield* Effect.tryPromise({ try: () => loadFilmAssets(film, { audio: false }), catch: fail });
   const renderer = yield* Effect.tryPromise({ try: () => FilmRenderer.create(film.plan, assets), catch: fail });
-  const video = yield* Effect.acquireRelease(Effect.sync(() => videoFramesFor(film, assets, ffmpeg)), (v) => Effect.sync(() => v.close()));
+  const frames = yield* fs.makeTempDirectoryScoped({ prefix: "tongue-stills-" });
+  const video = yield* Effect.acquireRelease(Effect.sync(() => videoFramesFor(film, assets, ffmpeg, frames)), (v) => Effect.promise(() => v.close()));
   const stills: Array<Still> = [];
   for (const frame of options.frames) {
     const png = yield* Effect.tryPromise({

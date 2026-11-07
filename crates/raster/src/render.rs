@@ -1443,11 +1443,11 @@ impl Renderer {
         // The mip level whose pixels are closest to (but not smaller than) a surface pixel.
         let mut minify = (sw / dw).max(sh / dh) / scale;
         let mut level = 0;
-        while minify >= 2.0 && level + 1 < img.levels.len() {
+        while minify >= 2.0 && level + 1 < img.level_count() {
             minify *= 0.5;
             level += 1;
         }
-        let lv = match img.levels.get(level) {
+        let lv = match img.level(level) {
             Some(l) => l,
             None => return Ok(()),
         };
@@ -1488,11 +1488,19 @@ impl Renderer {
     }
 
     fn push_layer(&mut self, rect: [f32; 4], effects: Effects) {
+        const QUARTER_BLUR: f32 = 16.0;
         let [x, y, w, h] = rect;
-        // A layer blurred by σ ≥ 1 is drawn at half resolution from the start: the blur hides
-        // the difference, and everything inside costs a quarter.
-        let half = effects.blur >= 1.0 && effects.opacity > 0.0;
-        let s = self.scale_of() * if half { 0.5 } else { 1.0 };
+        // A blurred layer is drawn smaller from the start: the blur hides the difference, and
+        // everything inside costs a quarter (half resolution, σ ≥ 1) or a sixteenth (a quarter, for
+        // a blur of σ ≥ QUARTER_BLUR of its parent's pixels).
+        let shrink = if !(effects.blur >= 1.0 && effects.opacity > 0.0) {
+            1.0
+        } else if effects.blur * self.scale_of() >= QUARTER_BLUR {
+            0.25
+        } else {
+            0.5
+        };
+        let s = self.scale_of() * shrink;
         let (fw, fh) = (self.width as f32, self.height as f32);
         // Layers may reach past the frame (a card drawn flat before it is turned), but not
         // without limit.
@@ -1585,11 +1593,12 @@ impl Renderer {
     /// The first half of popping a layer: work out what it touched and blur it.
     fn finish_layer(&mut self, mut layer: Layer, parent_scale: f32) -> Finished {
         let fx = layer.effects;
-        // Blur sigma in this layer's pixels. A half-resolution layer already carries some blur
-        // (its anti-aliasing is a 2-pixel box, variance 1/3, and the upsampling bilinear adds 1/6,
-        // in parent pixels), so only the rest is applied.
+        // Blur sigma in this layer's pixels. A smaller layer already carries some blur (its
+        // anti-aliasing is a box a layer pixel wide, variance 1/12, and the bilinear upsampling adds
+        // 1/24, both in layer pixels: 1/3 and 1/6 of a parent pixel at half resolution), so only
+        // the rest is applied.
         let ratio = layer.scale / parent_scale;
-        let sigma = if ratio < 1.0 { ((fx.blur * parent_scale).powi(2) - 0.5).max(0.0).sqrt() * ratio } else { fx.blur * layer.scale };
+        let sigma = if ratio < 1.0 { ((fx.blur * parent_scale).powi(2) - 0.125 / (ratio * ratio)).max(0.0).sqrt() * ratio } else { fx.blur * layer.scale };
         let touched = layer.dirty.grow(layer::reach(sigma)).intersect(&layer.surface.rect);
         let opacity = clampf(fx.opacity, 0.0, 1.0);
         if !touched.is_empty() && opacity > 0.0 {
@@ -1795,18 +1804,6 @@ struct Source<'a> {
     scale: f32,
 }
 
-impl Source<'_> {
-    /// The source at a continuous layer position.
-    #[inline(always)]
-    fn sample(&self, x: f32, y: f32) -> F4 {
-        if self.scale == 1.0 {
-            self.surface.sample(x, y)
-        } else {
-            self.surface.sample(x * self.scale, y * self.scale)
-        }
-    }
-}
-
 /// The second half of popping a layer: composite it into its parent.
 fn composite_finished(parent: &mut Layer, fin: &Finished, projective: Option<Homography>, hole: &IRect, parent_scale: f32) {
     let (touched, ratio) = (fin.touched, fin.ratio);
@@ -1832,6 +1829,67 @@ fn composite_finished(parent: &mut Layer, fin: &Finished, projective: Option<Hom
     }
 }
 
+/// A smaller layer read back at its parent's resolution, a row at a time: each source row is
+/// interpolated across once, at every parent column, and each parent row is then interpolated
+/// down between two of those. At every pixel that is `Source::sample`'s arithmetic in the same
+/// order (the same bits), but a source row's work is shared by every parent row that reads it
+/// (four, for a half-resolution layer).
+struct Upsampler<'a> {
+    src: &'a Surface,
+    scale: f32,
+    x0: i32,
+    /// Each parent column's left texel and its right neighbour's weight.
+    cols: Vec<(i32, f32)>,
+    /// Two source rows interpolated across, and which rows they are.
+    rows: [(i32, Vec<f32>); 2],
+}
+
+impl<'a> Upsampler<'a> {
+    /// For parent columns `x0..x1`.
+    fn new(src: &'a Surface, scale: f32, x0: i32, x1: i32) -> Upsampler<'a> {
+        let cols: Vec<(i32, f32)> = (x0..x1)
+            .map(|x| {
+                let fx = (x as f32 + 0.5) * scale - 0.5;
+                let ix = crate::image::floor(fx);
+                (ix, fx - ix as f32)
+            })
+            .collect();
+        let n = cols.len() * 4;
+        Upsampler { src, scale, x0, cols, rows: [(i32::MIN, vec![0.0; n]), (i32::MIN, vec![0.0; n])] }
+    }
+
+    /// Source row `j` interpolated across into `out` (transparent outside the source).
+    fn across(src: &Surface, cols: &[(i32, f32)], j: i32, out: &mut [f32]) {
+        let row = src.row_ref(j, src.rect.x0, src.rect.x1);
+        let texel = |x: i32| if x >= src.rect.x0 && x < src.rect.x1 { F4::load(row.get(((x - src.rect.x0) as usize) * 4..).unwrap_or(&[])) } else { F4::splat(0.0) };
+        for (o, &(ix, tx)) in out.chunks_exact_mut(4).zip(cols) {
+            texel(ix).lerp(texel(ix + 1), tx).store(o);
+        }
+    }
+
+    /// Parent row `y`: the rows above and below it, interpolated across, and the weight of the one
+    /// below.
+    fn row(&mut self, y: i32) -> (&[f32], &[f32], f32) {
+        let fy = (y as f32 + 0.5) * self.scale - 0.5;
+        let iy = crate::image::floor(fy);
+        let ty = fy - iy as f32;
+        // Keep a row already worked out: moving down, the lower one becomes the upper.
+        if self.rows[0].0 != iy {
+            if self.rows[1].0 == iy {
+                self.rows.swap(0, 1);
+            } else {
+                Upsampler::across(self.src, &self.cols, iy, &mut self.rows[0].1);
+                self.rows[0].0 = iy;
+            }
+        }
+        if self.rows[1].0 != iy + 1 {
+            Upsampler::across(self.src, &self.cols, iy + 1, &mut self.rows[1].1);
+            self.rows[1].0 = iy + 1;
+        }
+        (&self.rows[0].1, &self.rows[1].1, ty)
+    }
+}
+
 fn composite_in_place(parent: &mut Layer, source: &Source, region: IRect, fx: &Effects, opacity: f32, hole: &IRect) {
     let src = source.surface;
     let direct = source.scale == 1.0;
@@ -1843,12 +1901,14 @@ fn composite_in_place(parent: &mut Layer, source: &Source, region: IRect, fx: &E
     let bright = F4::new([fx.brightness, fx.brightness, fx.brightness, 1.0]);
     let clips = &parent.clips;
     let dst = &mut parent.surface;
+    let mut up = if direct { None } else { Some(Upsampler::new(src, source.scale, bbox.x0, bbox.x1)) };
     for y in bbox.y0..bbox.y1 {
         let fy = y as f32 + 0.5;
         let c = span::clip_row(clips, fy, bbox.x0, bbox.x1);
         if c.is_empty() {
             continue;
         }
+        let scaled = up.as_mut().map(|u| (u.x0, u.row(y)));
         for (lo, hi) in outside(hole, y, c.lo, c.hi) {
             if lo >= hi {
                 continue;
@@ -1856,7 +1916,13 @@ fn composite_in_place(parent: &mut Layer, source: &Source, region: IRect, fx: &E
             let from = if direct { src.row_ref(y, lo, hi) } else { &[] };
             let to = dst.row(y, lo, hi);
             for (i, p) in to.chunks_exact_mut(4).enumerate() {
-                let mut s = if direct { F4::load(from.get(i * 4..).unwrap_or(&[])) } else { source.sample((lo + i as i32) as f32 + 0.5, fy) };
+                let mut s = match scaled {
+                    None => F4::load(from.get(i * 4..).unwrap_or(&[])),
+                    Some((x0, (above, below, ty))) => {
+                        let k = ((lo - x0) as usize + i) * 4;
+                        F4::load(above.get(k..).unwrap_or(&[])).lerp(F4::load(below.get(k..).unwrap_or(&[])), ty)
+                    }
+                };
                 if s.is_clear() {
                     continue;
                 }
