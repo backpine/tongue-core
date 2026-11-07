@@ -123,11 +123,20 @@ that show footage and nothing else (the soundtrack is identical too):
 | walkthrough | 599 of 600 | 48.6, 49.7 dB |
 | morph-a (the walkthrough leaving) | 10 of 90 | 49.2, 59.7 dB |
 
-Under 50 dB is a hair more than the plan allowed, and the cause is the raster's YUV conversion, not
-the decoding: it works in 8.8 fixed point, which rounds a level away from ffmpeg's conversion here and
-there (on one decoded frame, converted both ways: luma 47.8 dB, chroma 51–52 dB, green worst). Phase F makes that
-conversion exact enough to pass, and faster.
+Those numbers measure the baseline as much as the change. Against BT.709 worked out exactly (in
+floating point, rounded once), on one frame of each video:
 
+| Conversion | screen 3024 × 1964 | camera 1920 × 1080 | clip 1280 × 720 | Off by |
+|---|---|---|---|---|
+| ffmpeg's `-pix_fmt rgba` (the baseline) | 48.3 dB | 49.2 dB | 48.8 dB | up to 3 levels, 36–42% of values |
+| the raster's (8.8 fixed point) | **63.2 dB** | **59.1 dB** | **70.4 dB** | at most 1 level, 1–8% of values |
+
+ffmpeg's fast converter is the less exact of the two (green worst), so the footage frames moved
+*towards* the right colors, and an exact conversion would score 48 dB against the baseline too. The
+raster's conversion is also what the browser player uses, so render and player now show the same
+pixels for a video frame. It stays as it is: 16-bit coefficients would be exact (93 dB and up) but
+change every video frame in the player, for a difference no one can see. (Measured with
+`tools/render-bench/yuv-precision.ts`.)
 
 ## Phase D: sharing out the work
 
@@ -170,3 +179,30 @@ At eight workers the raster takes 2.2 times as long per frame as with one (76 �
 film, 151 → 329 on the walkthrough), and uploading video frames 2 to 3 times as long. Workers draw
 independently, so that is the machine: eight cores sharing one memory bus, and a laptop CPU that
 clocks lower with every core busy. Drawing less per frame is the way past it (phases F and G).
+
+## Phase F: uploading video frames
+
+Every video frame a worker draws is converted from YUV to RGBA by the raster, and its mip chain
+built, before it is drawn: 61 ms of a walkthrough frame's 230 with one worker. What changed, in
+`crates/raster/src/image.rs`, all of it giving the same bytes:
+
+1. **The conversion vectorizes.** What each chroma sample adds to red, green and blue is worked out
+   once per chroma row; the per-pixel loop is then the same integer arithmetic on every lane.
+2. **Mip levels are made when first sampled.** A video frame drawn near its own size (the screen
+   in its card) never builds the other eleven levels.
+3. **The mip filter adds row pairs first**, so its loops vectorize too.
+
+A 3024 × 1964 frame: conversion 25.4 → 5.7 ms, with the level a half-size card samples 38.7 →
+8.8 ms (the whole chain 9.9). The lossless render is identical to phase D's; the wasm raster
+(browsers, the Cloudflare frames Worker) gets the same code, holds fewer levels in memory, and still
+matches the native raster byte for byte.
+
+| | Workers | fps | Time | ms per frame: upload, raster |
+|---|---|---|---|---|
+| whole film, phase D | 1 / 4 / 8 | 10.1 / 28.1 / 31.6 | 221 / 80 / 71 s | 15.2, 75.8 at 1 |
+| whole film, phase F | 1 / 4 / 8 | 11.2 / 31.4 / **35.3** | 200 / 72 / **64 s** | **2.7**, 78.5 at 1 |
+| walkthrough, phase D | 1 / 8 | 4.3 / 13.7 | 139 / 44 s | 61.2, 151 at 1 |
+| walkthrough, phase F | 1 / 8 | **5.5** / 14.4 | 110 / 42 s | **9.6**, 155 at 1; 24, 366 at 8 |
+
+What is left is the raster: 155 ms of a walkthrough frame with one worker, and more than twice that
+with eight.

@@ -1,6 +1,7 @@
 //! Images: QOI and raw YUV frames decoded, premultiplied mip chains, and bilinear sampling.
 
 use crate::simd::F4;
+use std::sync::OnceLock;
 
 /// One level of a mip chain: premultiplied RGBA8.
 pub struct Level {
@@ -9,8 +10,11 @@ pub struct Level {
     pub data: Vec<u8>,
 }
 
+/// An image and its mip chain: level 0 is the image, each next level half the size of the one
+/// before (a 2×2 box filter) down to 1×1. A level is made the first time something samples it, so
+/// a video frame drawn near its own size never pays for the rest of the chain.
 pub struct Image {
-    pub levels: Vec<Level>,
+    levels: Vec<OnceLock<Level>>,
 }
 
 const MAX_PIXELS: usize = 1 << 26;
@@ -120,18 +124,27 @@ pub fn decode_yuv(bytes: &[u8]) -> Result<(usize, usize, Vec<u8>), String> {
     }
     let (ys, chroma) = luma.split_at(w * h);
     let mut out = vec![0u8; w * h * 4];
-    for y in 0..h {
-        let row = (y / 2) * cw;
-        for x in 0..w {
-            let c = row + x / 2;
+    // What each chroma sample adds to red, green and blue (with the rounding), spread over the
+    // pixels it covers: worked out once per chroma row for its two luma rows, so the per-pixel loop
+    // is the same arithmetic on every lane (and vectorizes).
+    let (mut red, mut green, mut blue) = (vec![0i32; 2 * cw], vec![0i32; 2 * cw], vec![0i32; 2 * cw]);
+    for cy in 0..ch {
+        for cx in 0..cw {
+            let c = cy * cw + cx;
             let (u, v) = if nv12 { (chroma[2 * c], chroma[2 * c + 1]) } else { (chroma[c], chroma[cw * ch + c]) };
             let (d, e) = (u as i32 - 128, v as i32 - 128);
-            let l = 298 * (ys[y * w + x] as i32 - 16) + 128;
-            let i = (y * w + x) * 4;
-            out[i] = clamp8((l + 459 * e) >> 8);
-            out[i + 1] = clamp8((l - 55 * d - 136 * e) >> 8);
-            out[i + 2] = clamp8((l + 541 * d) >> 8);
-            out[i + 3] = 255;
+            let terms = [(459 * e + 128), (128 - 55 * d - 136 * e), (541 * d + 128)];
+            for k in [2 * cx, 2 * cx + 1] {
+                (red[k], green[k], blue[k]) = (terms[0], terms[1], terms[2]);
+            }
+        }
+        for y in 2 * cy..(2 * cy + 2).min(h) {
+            let row = &ys[y * w..(y + 1) * w];
+            let px = &mut out[y * w * 4..(y + 1) * w * 4];
+            for ((((p, &l), &r), &g), &b) in px.chunks_exact_mut(4).zip(row).zip(&red).zip(&green).zip(&blue) {
+                let l = 298 * (l as i32 - 16);
+                p.copy_from_slice(&[clamp8((l + r) >> 8), clamp8((l + g) >> 8), clamp8((l + b) >> 8), 255]);
+            }
         }
     }
     Ok((w, h, out))
@@ -160,38 +173,72 @@ impl Image {
         Ok(Image::with_levels(w, h, data))
     }
 
-    /// The mip chain of premultiplied RGBA8 pixels (2×2 box filter down to 1×1).
+    /// An image of premultiplied RGBA8 pixels, its smaller levels still to be made.
     fn with_levels(w: usize, h: usize, data: Vec<u8>) -> Image {
-        let mut levels = vec![Level { w, h, data }];
-        loop {
-            let prev = match levels.last() {
-                Some(l) if l.w > 1 || l.h > 1 => l,
-                _ => break,
-            };
-            let (nw, nh) = ((prev.w / 2).max(1), (prev.h / 2).max(1));
-            let mut next = vec![0u8; nw * nh * 4];
-            for y in 0..nh {
-                let (y0, y1) = ((2 * y).min(prev.h - 1), (2 * y + 1).min(prev.h - 1));
-                for x in 0..nw {
-                    let (x0, x1) = ((2 * x).min(prev.w - 1), (2 * x + 1).min(prev.w - 1));
-                    for c in 0..4 {
-                        let s = prev.data[(y0 * prev.w + x0) * 4 + c] as u32 + prev.data[(y0 * prev.w + x1) * 4 + c] as u32 + prev.data[(y1 * prev.w + x0) * 4 + c] as u32 + prev.data[(y1 * prev.w + x1) * 4 + c] as u32;
-                        next[(y * nw + x) * 4 + c] = ((s + 2) / 4) as u8;
-                    }
-                }
-            }
-            levels.push(Level { w: nw, h: nh, data: next });
+        let mut count = 1;
+        let (mut lw, mut lh) = (w, h);
+        while lw > 1 || lh > 1 {
+            (lw, lh) = ((lw / 2).max(1), (lh / 2).max(1));
+            count += 1;
+        }
+        let levels: Vec<OnceLock<Level>> = (0..count).map(|_| OnceLock::new()).collect();
+        if let Some(first) = levels.first() {
+            let _ = first.set(Level { w, h, data });
         }
         Image { levels }
     }
 
+    /// Levels in the chain, made or not.
+    pub fn level_count(&self) -> usize {
+        self.levels.len()
+    }
+
+    /// Level `k` of the chain, made from level `k - 1` (and so on up) the first time it is asked for.
+    pub fn level(&self, k: usize) -> Option<&Level> {
+        let cell = self.levels.get(k)?;
+        if let Some(level) = cell.get() {
+            return Some(level);
+        }
+        let above = self.level(k.checked_sub(1)?)?;
+        Some(cell.get_or_init(|| half(above)))
+    }
+
     pub fn width(&self) -> usize {
-        self.levels.first().map_or(0, |l| l.w)
+        self.level(0).map_or(0, |l| l.w)
     }
 
     pub fn height(&self) -> usize {
-        self.levels.first().map_or(0, |l| l.h)
+        self.level(0).map_or(0, |l| l.h)
     }
+}
+
+/// The next level down: each pixel the rounded mean of a 2×2 block of `above` (a last odd row or
+/// column is left out; a level one pixel across or down repeats it). Each pair of rows is added
+/// first, so both loops are the same arithmetic on every lane.
+fn half(above: &Level) -> Level {
+    let (w, h) = ((above.w / 2).max(1), (above.h / 2).max(1));
+    let row = above.w * 4;
+    let mut data = vec![0u8; w * h * 4];
+    let mut sums = vec![0u16; row];
+    for (y, out) in data.chunks_exact_mut(w * 4).enumerate() {
+        let (y0, y1) = ((2 * y).min(above.h - 1), (2 * y + 1).min(above.h - 1));
+        let (a, b) = (&above.data[y0 * row..y0 * row + row], &above.data[y1 * row..y1 * row + row]);
+        for (s, (&p, &q)) in sums.iter_mut().zip(a.iter().zip(b)) {
+            *s = p as u16 + q as u16;
+        }
+        if above.w == 1 {
+            for c in 0..4 {
+                out[c] = ((2 * sums[c] + 2) >> 2) as u8;
+            }
+            continue;
+        }
+        for (o, s) in out.chunks_exact_mut(4).zip(sums.chunks_exact(8)) {
+            for c in 0..4 {
+                o[c] = ((s[c] + s[c + 4] + 2) >> 2) as u8;
+            }
+        }
+    }
+    Level { w, h, data }
 }
 
 impl Level {
@@ -273,9 +320,9 @@ mod tests {
     fn decodes_and_builds_mips() {
         let px: Vec<u8> = (0..16).flat_map(|i| [i as u8 * 10, 0, 0, 255]).collect();
         let img = Image::from_qoi(&qoi(4, 4, &px)).unwrap();
-        assert_eq!(img.levels.len(), 3);
-        assert_eq!(img.levels[2].w, 1);
-        assert_eq!(img.levels[0].data[4], 10);
+        assert_eq!(img.level_count(), 3);
+        assert_eq!(img.level(2).unwrap().w, 1);
+        assert_eq!(img.level(0).unwrap().data[4], 10);
     }
 
     fn yuv(tag: &[u8; 4], w: u32, h: u32, planes: &[u8]) -> Vec<u8> {
@@ -298,8 +345,59 @@ mod tests {
         let gray = yuv(b"i420", 2, 2, &[16, 235, 126, 126, 128, 128]);
         let (_, _, g) = decode_yuv(&gray).unwrap();
         assert_eq!(&g[0..8], &[0, 0, 0, 255, 255, 255, 255, 255]);
-        assert_eq!(Image::from_bytes(&gray).unwrap().levels[0].data[4], 255);
+        assert_eq!(Image::from_bytes(&gray).unwrap().level(0).unwrap().data[4], 255);
         assert!(decode_yuv(&yuv(b"i420", 4, 4, &[0; 10])).is_err());
+    }
+
+    /// Pixels that change every which way: a hash of the position.
+    fn noise(n: usize, seed: u32) -> Vec<u8> {
+        (0..n as u32).map(|i| (i.wrapping_mul(2654435761).wrapping_add(seed) >> 13) as u8).collect()
+    }
+
+    #[test]
+    fn levels_are_the_box_filter_of_the_level_above_at_every_size() {
+        for (w, h) in [(1, 1), (1, 7), (6, 1), (5, 3), (64, 33), (127, 64)] {
+            let mut px = noise(w * h * 4, 7);
+            for p in px.chunks_exact_mut(4) {
+                p[3] = 255;
+            }
+            let img = Image::with_levels(w, h, px);
+            for k in 1..img.level_count() {
+                let (above, level) = (img.level(k - 1).unwrap(), img.level(k).unwrap());
+                assert_eq!((level.w, level.h), ((above.w / 2).max(1), (above.h / 2).max(1)));
+                for y in 0..level.h {
+                    for x in 0..level.w {
+                        let (y0, y1) = ((2 * y).min(above.h - 1), (2 * y + 1).min(above.h - 1));
+                        let (x0, x1) = ((2 * x).min(above.w - 1), (2 * x + 1).min(above.w - 1));
+                        for c in 0..4 {
+                            let at = |x: usize, y: usize| above.data[(y * above.w + x) * 4 + c] as u32;
+                            let mean = ((at(x0, y0) + at(x1, y0) + at(x0, y1) + at(x1, y1) + 2) / 4) as u8;
+                            assert_eq!(level.data[(y * level.w + x) * 4 + c], mean, "{w}×{h} level {k} at {x},{y}");
+                        }
+                    }
+                }
+            }
+            assert_eq!(img.level(img.level_count() - 1).map(|l| (l.w, l.h)), Some((1, 1)));
+            assert!(img.level(img.level_count()).is_none());
+        }
+    }
+
+    #[test]
+    fn yuv_conversion_is_the_formula_at_every_pixel_of_odd_sizes() {
+        for (w, h) in [(1, 1), (3, 5), (17, 9), (64, 36)] {
+            let (cw, ch) = ((w + 1) / 2, (h + 1) / 2);
+            let planes = noise(w * h + 2 * cw * ch, 11);
+            let (_, _, out) = decode_yuv(&yuv(b"i420", w as u32, h as u32, &planes)).unwrap();
+            for y in 0..h {
+                for x in 0..w {
+                    let c = (y / 2) * cw + x / 2;
+                    let (d, e) = (planes[w * h + c] as i32 - 128, planes[w * h + cw * ch + c] as i32 - 128);
+                    let l = 298 * (planes[y * w + x] as i32 - 16) + 128;
+                    let want = [clamp8((l + 459 * e) >> 8), clamp8((l - 55 * d - 136 * e) >> 8), clamp8((l + 541 * d) >> 8), 255];
+                    assert_eq!(&out[(y * w + x) * 4..(y * w + x) * 4 + 4], &want, "{w}×{h} at {x},{y}");
+                }
+            }
+        }
     }
 
     #[test]

@@ -1443,11 +1443,11 @@ impl Renderer {
         // The mip level whose pixels are closest to (but not smaller than) a surface pixel.
         let mut minify = (sw / dw).max(sh / dh) / scale;
         let mut level = 0;
-        while minify >= 2.0 && level + 1 < img.levels.len() {
+        while minify >= 2.0 && level + 1 < img.level_count() {
             minify *= 0.5;
             level += 1;
         }
-        let lv = match img.levels.get(level) {
+        let lv = match img.level(level) {
             Some(l) => l,
             None => return Ok(()),
         };
