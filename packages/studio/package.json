@@ -1,6 +1,6 @@
 {
   "name": "@tongue-core/studio",
-  "version": "0.1.0-rc.7",
+  "version": "0.1.0-rc.8",
   "description": "Tongue's studio: a film's player, timeline and inspector in the browser, built only from @tongue-core/ui. Served by `tongue studio`, for a project on this machine or a build anywhere.",
   "type": "module",
   "license": "MIT",
