@@ -21,8 +21,13 @@ const progress = (label: string, tty: boolean) => {
   });
   return (event: RenderEvent): Effect.Effect<void> => {
     switch (event._tag) {
-      case "Started":
-        return say(`Rendering ${event.start.frames} frames of ${label}…`);
+      case "Started": {
+        const { frames, workers, budget } = event.start;
+        const gib = (mib: number) => `${(mib / 1024).toFixed(1)} GiB`;
+        // Fewer workers than cores only because memory is short: say so, it is why this is slower.
+        const memory = budget.limit === "memory" && budget.available !== null ? `\n  ${workers} worker${workers === 1 ? "" : "s"}: ${gib(budget.available)} of memory is free, and each needs about ${gib(budget.perWorker)}` : "";
+        return say(`Rendering ${frames} frames of ${label}…${memory}`);
+      }
       case "Frames":
         return frames(`  ${event.frames}/${event.total} frames · ${event.fps.toFixed(1)} fps`).pipe(Effect.andThen(Effect.sync(() => { drawing = true; })));
       case "Sound":

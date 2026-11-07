@@ -5,7 +5,7 @@ import { BunServices } from "@effect/platform-bun";
 import { Effect, Exit } from "effect";
 import { checkFilm } from "../src/check.ts";
 import { describeFilm, openFilm } from "../src/project.ts";
-import { renderVideo } from "../src/render/pipeline.ts";
+import { renderVideo, type RenderStart } from "../src/render/pipeline.ts";
 import { renderStills } from "../src/render/stills.ts";
 import { runTool } from "../src/tools.ts";
 
@@ -85,8 +85,12 @@ describe("rendering", () => {
   test("renders a video with sound, from several workers' segments", async () => {
     const film = await run(openFilm(join(tiny, "film.tsx")));
     const out = join(tiny, "out/tiny.mp4");
-    const result = await run(renderVideo(film, { out, raster: "wasm", encoder: "x264", workers: 2, segment: { min: 8, max: 12 } }));
+    const starts: Array<RenderStart> = [];
+    const result = await run(renderVideo(film, { out, raster: "wasm", encoder: "x264", workers: 2, segment: { min: 8, max: 12 }, onStart: (start) => starts.push(start) }));
     expect(result).toMatchObject({ frames: 50, width: 320, height: 180, raster: "wasm", workers: 2 });
+    // Workers asked for are used; the memory budget is still worked out, from the video's size.
+    expect(starts[0]?.budget.limit).toBe("requested");
+    expect(starts[0]?.budget.perWorker).toBeGreaterThan(500);
     // Where the time went: every stage measured, the clip's video decoded from at least one start,
     // and the render's own phases adding up to no more than it took.
     const { stages, decoders, wall } = result.profile;

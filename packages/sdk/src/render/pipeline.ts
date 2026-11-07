@@ -1,4 +1,3 @@
-import { availableParallelism } from "node:os";
 import { dirname, join } from "node:path";
 import { sizeAtScale, type FrameSize } from "@tongue-core/engine";
 import { Cause, Deferred, Effect, Fiber, FileSystem, Queue, Stream } from "effect";
@@ -14,6 +13,7 @@ import { plan as planSound, type SoundRule } from "../sound/Sound.ts";
 import { renderSoundtrack } from "../sound/soundtrack.ts";
 import { ffmpegPath, ffprobePath, runTool } from "../tools.ts";
 import { entry } from "./entries.ts";
+import { availableMemory, budget, logicalCores, videoSize } from "./budget.ts";
 import { STAGES, type RenderEvent, type RenderProfile, type RenderStart, type VideoResult } from "./events.ts";
 import { checkVideoInputs } from "./inputs.ts";
 import { parseReport, planSegments, type Segment, type WorkerJob, type WorkerStats } from "./protocol.ts";
@@ -74,8 +74,22 @@ export interface VideoOptions {
   readonly onProgress?: (progress: { readonly frames: number; readonly total: number; readonly fps: number }) => void;
 }
 
-/** One worker per physical core: each draws on one thread while its encoder uses the other. */
-export const defaultWorkers = (): number => Math.max(1, Math.round(availableParallelism() / 2));
+/** One worker per physical core: each draws on one thread while its encoder uses the other. (A
+ *  render runs fewer when the machine hasn't the memory for them; see budget.ts.) */
+export const defaultWorkers = (): number => Math.max(1, Math.round(logicalCores() / 2));
+
+/** Each video's decoded size, from its imported facts; its longest side square where they can't
+ *  be read (an overestimate, which is what a memory budget wants). */
+const videoSizes = Effect.fn("videoSizes")(function* (film: OpenFilm) {
+  const fs = yield* FileSystem.FileSystem;
+  const sizes: Array<{ readonly width: number; readonly height: number }> = [];
+  for (const asset of film.assets) {
+    if (asset.kind !== "video") continue;
+    const text = yield* fs.readFileString(join(film.project.assetsDir, "video", asset.name, "info.json")).pipe(Effect.orElseSucceed(() => ""));
+    sizes.push(videoSize(text) ?? { width: asset.maxSize, height: asset.maxSize });
+  }
+  return sizes;
+});
 
 const resolveRaster = (choice: "auto" | RasterName): Effect.Effect<RasterPlugin, BackendUnavailable> => {
   if (choice === "auto") return Effect.succeed(autoRaster());
@@ -180,11 +194,12 @@ const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: Vide
   const work = yield* fs.makeTempDirectoryScoped({ directory: renders, prefix: "render-" });
   yield* fs.makeDirectory(dirname(out), { recursive: true });
 
-  const wanted = Math.max(1, Math.min(options.workers ?? defaultWorkers(), raster.maxWorkers ?? Infinity));
+  const most = raster.maxWorkers ?? Infinity;
   const segmentSize = options.segment ?? { min: Math.max(1, Math.round(plan.fps / 4)), max: Math.max(1, Math.round(plan.fps / 2)) };
-  const segments: ReadonlyArray<Segment> = planSegments(from, to, wanted, segmentSize).map((s, id) => ({ id, ...s }));
-  const workers = Math.min(wanted, segments.length);
-  yield* emit({ _tag: "Started", start: { frames: to - from, width: size.width, height: size.height, raster: raster.name, encoder: encoder.spec.name, workers } });
+  const segments: ReadonlyArray<Segment> = planSegments(from, to, Math.min(options.workers ?? defaultWorkers(), most), segmentSize).map((s, id) => ({ id, ...s }));
+  const planned = budget({ requested: options.workers, most, segments: segments.length, frame: size, videos: yield* videoSizes(film), available: availableMemory(), cores: logicalCores() });
+  const workers = planned.workers;
+  yield* emit({ _tag: "Started", start: { frames: to - from, width: size.width, height: size.height, raster: raster.name, encoder: encoder.spec.name, workers, budget: { limit: planned.limit, perWorker: planned.perWorker, available: planned.available } } });
   const job: WorkerJob = {
     source: film.source, work, videos, assetsDir: film.project.assetsDir, scale,
     raster: raster.name, encoder: encoder.name, settings, ffmpeg, ffprobe,

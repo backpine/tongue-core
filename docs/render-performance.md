@@ -256,3 +256,48 @@ Still expensive, and left alone: the two noise dissolves (a fractal noise evalua
 140–155 ms a frame for their 40 frames), rotated cards' shadows in the motion scene (up to 110 ms
 a frame), and a full-frame overlay layer (the grain: a radial gradient and an overlay blend,
 about 18 ms on every frame).
+
+## Phase E: how many workers, how many threads, which encoder
+
+Measured after phase G, so the raster is as cheap as it gets here.
+
+**Workers and threads.** The whole film, x264 veryfast at CRF 1:
+
+| Workers (x264 threads) | 6 (2) | 8 (1) | **8 (2)** | 8 (4) | 10 (2) | 12 (2) |
+|---|---|---|---|---|---|---|
+| fps | 44.4 | 47.8 | **46.3** | 47.2 | 44.1 | 42.8 |
+
+One worker per physical core stays the default: more workers share the same cores and memory
+bus, and each frame takes longer (raster 117 ms a frame at 8, 172 at 12). x264's threads per
+encoder hardly matter now that each worker encodes long pieces (all within run-to-run noise), so two
+stays the default.
+
+**Memory.** A render now runs fewer workers than cores when the machine hasn't the memory for
+them (`packages/sdk/src/render/budget.ts`): each worker's peak is estimated from the frame size and
+the film's two largest videos (fitted to these runs: 1,383 MiB for 1080p with the 3K screen and the
+camera, against about 1,340 measured), and the workers may use 80% of what Linux reports
+available when the render starts. Workers asked for are used as asked. `RenderStart.budget` says
+which limit applied, and the tongue command says so when memory was the limit.
+
+**Encoders.** The walkthrough section at 8 workers, against the lossless golden:
+
+| Encoder | fps | PSNR mean | PSNR min | Size |
+|---|---|---|---|---|
+| x264 veryfast, CRF 1 | **23.0** | 58.8 dB | 49.7 dB | 97 MiB |
+| x264 faster, CRF 1 | 21.1 | 60.2 dB | 49.9 dB | 92 MiB |
+| x264 medium, CRF 1 | 18.5 | 60.6 dB | 50.2 dB | 94 MiB |
+| x264 slow, CRF 1 | 14.4 | 60.9 dB | 50.2 dB | 92 MiB |
+| x264 veryslow, CRF 1 | 8.7 | 60.9 dB | 50.1 dB | 86 MiB |
+| VAAPI HEVC, QP 18 (GPU) | 26.2 | 50.1 dB | 43.5 dB | 34 MiB |
+
+Every x264 preset at CRF 1 is far past what an eye can tell from the original (the worst frame of
+each is 50 dB). Beyond medium, a slower preset buys nothing measurable and costs a lot: veryslow
+takes 2.6 times veryfast's time for 2 dB on frames already at 59, and with eight workers its
+encoders, not the drawing, set the pace. The walkthrough's 26-minute render used veryslow
+(TongueDev's "maximum" quality); medium at CRF 1 gives the same fidelity to within 0.3 dB in 2.1
+times less time, and veryfast is the fastest x264 that stays visually lossless. The GPU encoder is
+faster still and a third of the size, but at its default QP it is a visibly lower tier (43 dB at
+worst), so it isn't a "maximum" setting.
+
+(PSNR here pairs frames by index: the GPU encoder's MP4 has a different timebase from x264's, and
+pairing by timestamp compared neighbouring frames.)

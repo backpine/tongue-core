@@ -36,9 +36,19 @@ bun tools/render-bench/bench.ts media                       # make the film's me
 bun tools/render-bench/bench.ts golden --label now           # lossless render, hashed, against the baseline
 bun tools/render-bench/bench.ts golden --baseline            # … and make it the baseline
 bun tools/render-bench/bench.ts compare base-1 now           # two goldens: frames changed by section, and PSNR
-bun tools/render-bench/bench.ts perf --workers 1,4,8         # fps and peak memory by process kind
+bun tools/render-bench/bench.ts perf --workers 1,4,8         # fps, peak memory by process kind, where the time went
 bun tools/render-bench/bench.ts perf --range walkthrough --preset veryslow --bun /path/to/bun
+bun tools/render-bench/bench.ts perf --range walkthrough --quality now   # … and PSNR against the golden "now"
+bun tools/render-bench/bench.ts stress --runs 25             # the same render many times: none may hang or leak
+bun tools/render-bench/dump.ts --range walkthrough           # real frames for the raster's own benches:
+(cd crates/raster && BAND_ROWS=-1 cargo run --release --bin bench ../../tools/.bench/render/frames/everything-walkthrough)
+bun tools/render-bench/yuv-precision.ts <video> <w> <h>      # YUV→RGB conversions against exact BT.709
 ```
+
+`perf` prints, under each render, its profile (`VideoResult.profile`): milliseconds per frame in
+each stage of the workers' loop, summed over workers (decode is time spent waiting for video
+frames), decoder starts and frames decoded only to reach another, the pieces encoded, and the wall
+time of each phase. `--threads` sets x264's threads per encoder; `--encoder vaapi-hevc` uses the GPU.
 
 `--film walkthrough` renders the real walkthrough when it is on this machine
 (`TONGUE_WALKTHROUGH`, `TONGUE_WALKTHROUGH_MEDIA`). Results go to `tools/.bench/render/`.

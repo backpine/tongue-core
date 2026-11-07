@@ -11,6 +11,10 @@ export interface RenderStart {
   readonly raster: RasterName;
   readonly encoder: string;
   readonly workers: number;
+  /** Why that many workers: as asked, one per physical core, as many as the memory available
+   *  holds, or as many as there are segments; and the memory each is expected to use at its
+   *  peak, against what was available when the render started (MiB; null where unknown). */
+  readonly budget: { readonly limit: "requested" | "cores" | "memory" | "segments"; readonly perWorker: number; readonly available: number | null };
 }
 
 /** One sound processor's run on one stem (or on the whole mix, "master"). */
