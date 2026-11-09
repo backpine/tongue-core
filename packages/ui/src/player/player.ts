@@ -1,7 +1,7 @@
 import type { PlanSummary } from "@tongue-core/film";
 import type { BuildDoc, FilmDoc } from "@tongue-core/project/doc";
 import { BUDGETS } from "../budgets.ts";
-import { AssetLoader, type AssetProgress } from "./assets.ts";
+import { AssetLoader, type AssetFailureInfo, type AssetProgress } from "./assets.ts";
 import { Soundtrack } from "./audio.ts";
 import { FrameCache } from "./frames.ts";
 import { FilmNeeds, type Range } from "./needs.ts";
@@ -9,6 +9,7 @@ import { Cancelled, WorkerPool, type FileFor } from "./pool.ts";
 import { bufferedAhead, clampFrame, startBuffer, wantedFrames, type Scales } from "./schedule.ts";
 import { openFilm, type FilmSource, type OpenedBuild } from "./source.ts";
 import { Transport, type PlayState } from "./transport.ts";
+import { CANCELLED_PREVIEW } from "./protocol.ts";
 
 // The player: a build, played on a canvas. What it does, in the order it matters:
 //   - every frame on screen is exact: a frame is drawn only once every file it needs is loaded,
@@ -20,6 +21,10 @@ import { Transport, type PlayState } from "./transport.ts";
 // around the canvas is its own.
 
 export interface PlayerOptions {
+  /** Compressed media retained by the page; workers discard evicted segments too. Default 64 MiB. */
+  readonly mediaCacheBytes?: number;
+  /** Seconds of preview media to fetch ahead. Default 15. */
+  readonly mediaAhead?: number;
   /** Where frames are drawn. Its pixel size follows the film's size at the still scale. */
   readonly canvas: HTMLCanvasElement;
   /** The worker script: @tongue-core/ui/player/worker, bundled. */
@@ -35,11 +40,12 @@ export interface PlayerOptions {
 }
 
 export interface Readiness {
+  readonly mediaBytes?: number;
   /** Stretches of the film whose frames can all be drawn now. */
   readonly ranges: ReadonlyArray<Range>;
   readonly progress: AssetProgress;
   /** Files that couldn't be loaded, and why. */
-  readonly failed: ReadonlyArray<{ readonly path: string; readonly message: string }>;
+  readonly failed: ReadonlyArray<{ readonly path: string } & AssetFailureInfo>;
 }
 
 /** What is on the canvas: which frame, how sharp, and whether it is the playhead's, sharp. */
@@ -88,6 +94,8 @@ export interface Player {
   load(source: FilmSource): Promise<LoadedFilm>;
   /** Loads the current build again. */
   reload(): Promise<LoadedFilm>;
+  /** Retries failed media after the host has restored access. */
+  retry(): void;
   seek(frame: number): void;
   play(): void;
   pause(): void;
@@ -117,6 +125,11 @@ export interface Player {
 }
 
 interface Session {
+  readonly bounded: boolean;
+  readonly demand: Map<string, number>;
+  readonly requested: Map<string, number>;
+  readonly dynamicVideo: boolean;
+  readonly blocked: Set<number>;
   readonly generation: number;
   readonly source: OpenedBuild;
   readonly needs: FilmNeeds;
@@ -201,8 +214,19 @@ export function createPlayer(options: PlayerOptions): Player {
   }
 
   const bounds = (s: Session) => ({ first: range?.from ?? 0, last: Math.min(s.length - 1, range?.to ?? s.length - 1) });
-  const frameReady = (s: Session) => (frame: number) => s.needs.pathsAt(frame).every(s.loader.isReady);
-  const audioReady = (s: Session) => s.needs.audio.every(s.loader.isReady);
+  const frameReady = (s: Session) => (frame: number) => !s.blocked.has(frame) && s.needs.pathsAt(frame).every(s.loader.isReady);
+  const audioReady = (s: Session) => s.needs.audioPathsIn(transport.playhead, transport.playhead + s.fps * 5).every(s.loader.isReady);
+  pool.onMediaNeed = (paths) => {
+    const s = session;
+    if (!s) return;
+    for (const path of paths) {
+      s.demand.set(path, transport.playhead);
+      if (s.loader.status(path) === null) s.loader.failMissing(path);
+      if (s.loader.status(path) === "failed") pool.mediaFailed(path, s.loader.error(path) ?? "Media failed");
+      if (s.loader.isReady(path)) deliverTo(s, path);
+    }
+    s.loader.want(paths, 0);
+  };
 
   function requestTick(): void {
     if (tickQueued || disposed) return;
@@ -251,7 +275,7 @@ export function createPlayer(options: PlayerOptions): Player {
     const playing = transport.state !== "paused";
     const wants = wantedFrames({
       playhead: transport.playhead, playing, moving: !playing && moving(), first, last, fps: s.fps, scales, ahead,
-      cachedScale: (f) => cache.scaleOf(f),
+      cachedScale: (f) => { const value = cache.get(f); return value && (value.exact || !s.bounded) ? value.scale : null; },
       rendering: (f, scale) => pool.wants(f, scale),
       ready: frameReady(s),
     });
@@ -264,23 +288,33 @@ export function createPlayer(options: PlayerOptions): Player {
           if (result.pixels.kind !== "bitmap") return;
           if (session !== s) return result.pixels.bitmap.close();
           cache.put(result.frame, result.pixels.bitmap, result.scale, result.width * result.height * 4, !result.standIn);
+          if (s.bounded) readinessDirty = true;
           requestTick();
         },
         (e: unknown) => {
-          if (!(e instanceof Cancelled) && session === s) report(message(e));
+          if (!(e instanceof Cancelled) && session === s) { s.blocked.add(want.frame); report(message(e)); }
         },
       );
     });
     // Files: what the next few seconds need, now; the rest of the film was asked for at load.
-    const window = Math.round(s.fps * Math.max(2, ahead * 2));
-    s.loader.want(s.needs.pathsIn(Math.max(0, transport.playhead - s.fps), transport.playhead + window), 0);
+    const window = Math.round(s.fps * Math.max(2, s.bounded ? options.mediaAhead ?? 15 : ahead * 2));
+    const paths = [...s.needs.pathsIn(Math.max(0, transport.playhead - s.fps), transport.playhead + window), ...s.needs.audioPathsIn(transport.playhead, transport.playhead + window + s.fps * 5)];
+    if (s.bounded) {
+      for (const [path, frame] of s.demand) if (Math.abs(frame - transport.playhead) > s.fps * 5) s.demand.delete(path);
+      paths.push(...s.demand.keys());
+      paths.push(...s.requested.keys());
+      s.loader.retain(paths);
+    }
+    s.loader.want(paths, 0);
     if (playing) soundtrack?.prepare(transport.playhead);
   }
 
   /** What is ready now (cheap: one pass over the spans). */
   function readinessOf(s: Session): Readiness {
-    const failed = s.source.assets.flatMap((a) => (s.loader.status(a.path) === "failed" ? [{ path: a.path, message: s.loader.error(a.path) ?? "failed" }] : []));
-    return { ranges: s.needs.readyRanges(s.loader.isReady), progress: s.loader.progress(), failed };
+    const failed = s.loader.failures();
+    // Dynamic scene video can choose arbitrary source times. Report cached exact frames
+    // conservatively until those dependencies have actually been evaluated.
+    return { ranges: s.dynamicVideo ? cache.exactRanges() : s.needs.readyRanges(s.loader.isReady), progress: s.loader.progress(s.bounded), failed, mediaBytes: s.loader.heldBytes };
   }
 
   /** Reports readiness while files arrive, a few times a second at most. */
@@ -302,8 +336,8 @@ export function createPlayer(options: PlayerOptions): Player {
     const audible = clockKind === "audio";
     const result = transport.tick({
       now: now(), first, last,
-      showable: (f) => cache.has(f, scales.play),
-      canStart: (f) => bufferedAhead((g) => cache.scaleOf(g), f, last, scales.play) >= startBuffer(f, last, s.fps) && (!audible || (audioReady(s) && (soundtrack?.ready(f) ?? true))),
+      showable: (f) => cache.has(f, scales.play) && (!s.bounded || cache.get(f)?.exact === true),
+      canStart: (f) => bufferedAhead((g) => { const value = cache.get(g); return value && (value.exact || !s.bounded) ? value.scale : null; }, f, last, scales.play) >= startBuffer(f, last, s.fps) && (!audible || (audioReady(s) && (soundtrack?.ready(f) ?? true))),
     });
     if (result.started && audible) soundtrack?.start(result.frame, now());
     if (result.stopped) soundtrack?.stop();
@@ -332,8 +366,11 @@ export function createPlayer(options: PlayerOptions): Player {
     const opened = await openFilm(source, typeof location !== "undefined" ? location.href : "http://localhost/");
     if (mine !== generation) throw new Cancelled();
     const doc = opened.doc;
-    const needs = FilmNeeds.of(doc, opened.assets.map((a) => a.path));
-    const loader = new AssetLoader(opened.assets, opened.fetchAsset);
+    const bounded = opened.assets.some((file) => file.url !== undefined);
+    const needs = FilmNeeds.of(doc, opened.assets.map((a) => a.path), { demandVideo: bounded });
+    const loader = new AssetLoader(opened.assets, opened.fetchAsset, 6, bounded ? options.mediaCacheBytes ?? 64 * 1024 * 1024 : Infinity);
+    loader.onEvict = (path) => pool.forget(path);
+    loader.onCancel = (path) => pool.mediaFailed(path, CANCELLED_PREVIEW);
     const previous = session;
     const carried = previous ? loader.carryOver(previous.loader) : [];
     const info = await pool.open(opened.manifest, opened.files).catch(async (e: unknown) => {
@@ -353,19 +390,27 @@ export function createPlayer(options: PlayerOptions): Player {
     transport.pause();
     transport = new Transport(doc.film.fps);
     soundtrack?.dispose();
-    soundtrack = new Soundtrack({ fps: doc.film.fps, length: doc.film.length, mix: (from, to) => pool.mix(from, to, 5) });
+    soundtrack = new Soundtrack({ fps: doc.film.fps, length: doc.film.length, ahead: bounded ? Math.max(1, Math.ceil((options.mediaAhead ?? 15) / 5)) : 3, mix: async (from, to, signal) => {
+      const s = session;
+      if (!s) throw new Cancelled();
+      await filesFor(s, s.needs.audioPathsIn(from, to), 1, signal);
+      return pool.mix(from, to, 5);
+    } });
     cache.clear();
     shownKey = "";
     shown = null;
     if (range && (range.from >= doc.film.length || range.to >= doc.film.length)) range = null;
 
-    const s: Session = { generation: mine, source: opened, needs, loader, film: { doc, build: opened.build, info }, fps: doc.film.fps, length: doc.film.length };
+    const videoScenes = new Set(doc.scenes.filter((scene) => scene.assets.some((asset) => asset.kind === "video")).map((scene) => scene.id));
+    const dynamicVideo = bounded && doc.tracks.some((track) => track.clips.some((clip) => clip.kind === "scene" && videoScenes.has(clip.scene)));
+    const s: Session = { generation: mine, source: opened, needs, loader, bounded, dynamicVideo, blocked: new Set(), demand: new Map(), requested: new Map(), film: { doc, build: opened.build, info }, fps: doc.film.fps, length: doc.film.length };
     session = s;
     const deliver = (path: string) => deliverTo(s, path);
     for (const path of carried) deliver(path);
     loader.onChange((path) => {
       if (session !== s) return;
-      if (loader.isReady(path)) deliver(path);
+      if (loader.isReady(path)) { s.blocked.clear(); deliver(path); }
+      if (loader.status(path) === "failed") pool.mediaFailed(path, loader.error(path) ?? "Media failed");
       readinessDirty = true;
       requestTick();
     });
@@ -375,7 +420,7 @@ export function createPlayer(options: PlayerOptions): Player {
     if (wasPlaying) transport.play(0, s.length - 1);
     // The playhead's files first, then the rest of the film in the order it needs them.
     loader.want(needs.pathsAt(transport.playhead), 0);
-    for (const [path, at] of needs.firstNeeded()) loader.want([path], 10 + at / s.fps);
+    if (!bounded) for (const [path, at] of needs.firstNeeded()) loader.want([path], 10 + at / s.fps);
     reportReadiness(s, true);
     emit("load", s.film);
     requestTick();
@@ -394,7 +439,7 @@ export function createPlayer(options: PlayerOptions): Player {
     const audio = new Set(s.needs.audio);
     if (data) pool.file(path, data, fileFor(path, audio));
     // Chunks mixed before an audio file arrived are silent where it plays: mix them again.
-    if (audio.has(path)) soundtrack?.reset();
+    if (audio.has(path) && !s.bounded) soundtrack?.reset();
   }
 
   function resize(s: Session): void {
@@ -410,6 +455,7 @@ export function createPlayer(options: PlayerOptions): Player {
   /** Resolves once every file of `paths` is loaded; rejects with the first that failed, or with
    *  Cancelled when `signal` aborts first. */
   function filesFor(s: Session, paths: ReadonlyArray<string>, priority: number, signal?: AbortSignal): Promise<void> {
+    for (const path of paths) s.requested.set(path, (s.requested.get(path) ?? 0) + 1);
     s.loader.want(paths, priority);
     const failed = () => paths.find((p) => s.loader.status(p) === "failed");
     const done = () => failed() !== undefined || paths.every(s.loader.isReady);
@@ -418,7 +464,7 @@ export function createPlayer(options: PlayerOptions): Player {
       if (bad) reject(new Error(`${bad} couldn't be loaded: ${s.loader.error(bad) ?? "failed"}`));
       else resolve();
     };
-    return new Promise((resolve, reject) => {
+    return new Promise<void>((resolve, reject) => {
       if (signal?.aborted) return reject(new Cancelled());
       if (done()) return settle(resolve, reject);
       const finish = () => {
@@ -432,10 +478,13 @@ export function createPlayer(options: PlayerOptions): Player {
         settle(resolve, reject);
       });
       signal?.addEventListener("abort", abort, { once: true });
+    }).finally(() => {
+      for (const path of paths) { const count = s.requested.get(path) ?? 0; if (count <= 1) s.requested.delete(path); else s.requested.set(path, count - 1); }
     });
   }
 
   const player: Player = {
+    retry() { reportedErrors.clear(); session?.blocked.clear(); session?.loader.retry(); requestTick(); },
     load,
     reload: () => {
       if (!lastSource) return Promise.reject(new Error("Nothing is loaded yet."));
@@ -448,7 +497,8 @@ export function createPlayer(options: PlayerOptions): Player {
         return;
       }
       const { first, last } = bounds(s);
-      soundtrack?.stop();
+      if (s.bounded && Math.round(frame) !== transport.playhead) soundtrack?.reset();
+      else soundtrack?.stop();
       if (Math.round(frame) !== transport.playhead) {
         movedBefore = movedAt;
         movedAt = performance.now();
@@ -500,6 +550,7 @@ export function createPlayer(options: PlayerOptions): Player {
       await filesFor(s, s.needs.pathsAt(f), 20, signal);
       const result = await pool.frame(f, Math.min(1, width / s.film.doc.film.width), { output: "bitmap", priority: 1000, signal });
       if (result.pixels.kind !== "bitmap") throw new Error("The worker sent bytes for a preview.");
+      if (result.standIn) { result.pixels.bitmap.close(); throw new Error("The requested video preview is unavailable."); }
       return result.pixels.bitmap;
     },
     async pixels(frame, scale = 1) {
@@ -509,6 +560,7 @@ export function createPlayer(options: PlayerOptions): Player {
       await filesFor(s, s.needs.pathsAt(f), 1);
       const result = await pool.frame(f, scale, { output: "rgba", priority: 100 });
       if (result.pixels.kind !== "rgba") throw new Error("The worker sent a bitmap for pixels.");
+      if (result.standIn) throw new Error("The requested frame contains unavailable video.");
       return { width: result.width, height: result.height, rgba: result.pixels.rgba };
     },
     async mix(from, to) {
@@ -516,7 +568,7 @@ export function createPlayer(options: PlayerOptions): Player {
       if (!s) throw new Error("Nothing is loaded yet.");
       const a = clampFrame(Math.min(from, to), 0, s.length), b = clampFrame(Math.max(from, to), 0, s.length);
       if (b <= a) return { sampleRate: 48000, left: new Float32Array(0), right: new Float32Array(0) };
-      await filesFor(s, s.needs.audio, 1);
+      await filesFor(s, s.needs.audioPathsIn(from, to), 1);
       return pool.mix(a, b, 50);
     },
     on(event, listener) {

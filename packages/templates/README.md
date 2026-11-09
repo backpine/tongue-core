@@ -27,6 +27,10 @@ Reading templates uses the file system (Bun or Node). The format itself (`templa
 `TemplateSource`, `projectFromTemplate`) is `@tongue-core/project/template`'s, so other sources (an app's
 own catalog, a URL) implement the same interface.
 
+Templates ship local, generated media for offline use. Applications should normally declare
+hosted footage by URL in `assets.ts`, with an immutable SHA-256 when available. The SDK's media
+store prepares and hosts previews outside the project; builds retain only their references.
+
 ## A template
 
 ```

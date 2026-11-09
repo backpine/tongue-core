@@ -1,6 +1,6 @@
 import type { PlanSummary } from "@tongue-core/film";
 import { Effect } from "effect";
-import { describeFilm, openFilm } from "./project.ts";
+import { describeFilm, openFilm, type OpenOptions } from "./project.ts";
 
 // Checking a film without rendering it: does it build (a project) or load (a module), import and
 // plan, and what should an agent look at? Problems come back as data, not failures, so a check
@@ -25,8 +25,8 @@ export interface CheckReport {
 
 const failed = (problems: ReadonlyArray<CheckProblem>): CheckReport => ({ ok: false, problems, warnings: [], summary: null, text: null });
 
-export const checkFilm = Effect.fn("checkFilm")(function* (path: string) {
-  return yield* openFilm(path).pipe(
+export const checkFilm = Effect.fn("checkFilm")(function* (path: string, options: OpenOptions = {}) {
+  return yield* openFilm(path, options).pipe(
     Effect.map((film): CheckReport => {
       const { text, summary } = describeFilm(film);
       return { ok: true, problems: [], warnings: film.plan.warnings, summary, text };
@@ -34,6 +34,7 @@ export const checkFilm = Effect.fn("checkFilm")(function* (path: string) {
     Effect.catchTags({
       FilmFailure: (e) => Effect.succeed(failed([{ kind: e.phase === "load" ? "load" : "timeline", file: e.film, message: e.message }])),
       AssetFailure: (e) => Effect.succeed(failed([{ kind: "asset", file: null, message: e.message }])),
+      MediaFailure: (e) => Effect.succeed(failed([{ kind: "asset", file: null, message: e.message }])),
       LayoutError: (e) => Effect.succeed(failed(e.problems.map((p) => ({ kind: "layout", file: p.file, message: p.message })))),
       CompileError: (e) => Effect.succeed(failed([{ kind: "compile", file: e.line === null ? e.file : `${e.file}:${e.line}`, message: e.message }])),
       LoadError: (e) => Effect.succeed(failed([{ kind: "load", file: e.file, message: e.message }])),

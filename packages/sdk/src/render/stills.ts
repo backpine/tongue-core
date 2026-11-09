@@ -46,7 +46,7 @@ export const renderStills = Effect.fn("renderStills")(function* (film: OpenFilm,
   if (!(scale > 0 && scale <= 4)) return yield* new InvalidRequest({ message: `scale must be above 0 and at most 4, not ${scale}.` });
   const outside = options.frames.filter((f) => !(Number.isInteger(f) && f >= 0 && f < film.plan.length));
   if (outside.length) return yield* new InvalidRequest({ message: `${outside.length === 1 ? `Frame ${outside.join("")} is` : `Frames ${outside.join(", ")} are`} outside the film (0–${film.plan.length - 1}).` });
-  yield* checkVideoInputs(film);
+  const sources = Object.fromEntries(yield* checkVideoInputs(film));
   const ffmpeg = yield* ffmpegPath;
   const outDir = options.outDir ?? defaultStillsDir(film);
   yield* fs.makeDirectory(outDir, { recursive: true });
@@ -54,7 +54,7 @@ export const renderStills = Effect.fn("renderStills")(function* (film: OpenFilm,
   const assets = yield* Effect.tryPromise({ try: () => loadFilmAssets(film, { audio: false }), catch: fail });
   const renderer = yield* Effect.tryPromise({ try: () => FilmRenderer.create(film.plan, assets), catch: fail });
   const frames = yield* fs.makeTempDirectoryScoped({ prefix: "tongue-stills-" });
-  const video = yield* Effect.acquireRelease(Effect.sync(() => videoFramesFor(film, assets, ffmpeg, frames)), (v) => Effect.promise(() => v.close()));
+  const video = yield* Effect.acquireRelease(Effect.sync(() => videoFramesFor({ ...film, sources }, assets, ffmpeg, frames)), (v) => Effect.promise(() => v.close()));
   const stills: Array<Still> = [];
   for (const frame of options.frames) {
     const png = yield* Effect.tryPromise({

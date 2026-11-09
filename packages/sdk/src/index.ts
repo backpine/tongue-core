@@ -3,6 +3,9 @@
 // of truth (the CLI is built on it); `createTongue()` offers the same as Promises.
 
 export { createTongue, type Tongue } from "./client.ts";
+export { acquireMedia, mediaCacheDir, type MediaOptions, type MediaUpload, type AcquiredMedia } from "./media/cache.ts";
+export { mediaRecipe, publishMediaFile, prepareMedia } from "./media/prepare.ts";
+export { MediaFailure, PreparedMedia, type MediaOriginal } from "@tongue-core/project/media";
 
 // Effect API
 export * as TongueServices from "./TongueServices.ts";

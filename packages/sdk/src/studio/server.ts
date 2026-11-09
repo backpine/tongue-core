@@ -3,11 +3,13 @@ import { tmpdir } from "node:os";
 import { basename, dirname, extname, join, normalize, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { studioPage } from "@tongue-core/studio/page";
+import { formatBuildDoc, parseBuildDoc } from "@tongue-core/project/doc";
 import { Cause, Effect, FileSystem, Path } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { buildForWork } from "../build/build.ts";
 import { FilmFailure, messageOf } from "../errors.ts";
 import { openFilm } from "../project.ts";
+import { mediaCacheDir, mediaOptions, type MediaOptions } from "../media/cache.ts";
 
 // `tongue studio`: the studio app in the browser, for a project on this machine (built, served as
 // a build, rebuilt on every edit and reloaded in place) or for a build served anywhere (--remote).
@@ -16,6 +18,7 @@ import { openFilm } from "../project.ts";
 // and the player's worker are bundled by Bun.build when the server starts.
 
 export interface StudioOptions {
+  readonly media?: MediaOptions;
   readonly port?: number;
   /** The interface to listen on (default 127.0.0.1: this machine only). */
   readonly hostname?: string;
@@ -70,12 +73,15 @@ async function bundleStudio(outdir: string): Promise<string | null> {
 }
 
 export const studioServer = Effect.fn("studioServer")(function* (filmPath: string | null, options: StudioOptions = {}) {
+  const configured = mediaOptions(options.media);
+  const localStore = configured.store === undefined && configured.publish === undefined;
+  let media: MediaOptions = localStore ? { ...configured, store: { directory: join(mediaCacheDir(configured), "studio"), baseUrl: `http://127.0.0.1:${options.port ?? 4420}/media/` } } : configured;
   const log = options.log ?? (() => {});
   const assets = join(dirname(resolve("@tongue-core/studio/package.json")), "assets");
   const run = Effect.runPromiseExitWith(yield* Effect.context<ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path>());
 
   // What it opens: a project (built now, and on every change) or a remote build.
-  const film = filmPath !== null && options.remote === undefined ? yield* openFilm(filmPath) : null;
+  const film = filmPath !== null && options.remote === undefined ? yield* openFilm(filmPath, { media }) : null;
   if (film && film.project.kind !== "project") {
     return yield* new FilmFailure({ film: film.project.film, phase: "load", message: "tongue studio opens a film project (a folder with tongue.json; `tongue init` makes one), or a build with --remote <url>." });
   }
@@ -99,7 +105,7 @@ export const studioServer = Effect.fn("studioServer")(function* (filmPath: strin
     if (!project) return;
     const started = performance.now();
     tell({ kind: "building" });
-    const built = await run(buildForWork(project));
+    const built = await run(buildForWork(project, media));
     if (built._tag === "Failure") {
       failure = messageOf(Cause.squash(built.cause));
       log(`build failed: ${failure}`);
@@ -128,7 +134,7 @@ export const studioServer = Effect.fn("studioServer")(function* (filmPath: strin
       port: options.port ?? 4420,
       hostname,
       idleTimeout: 0,
-      fetch(request) {
+      async fetch(request) {
         const path = new URL(request.url).pathname;
         if (path === "/" || path === "/index.html") return new Response(page, { headers: { "cache-control": "no-store", "content-type": "text/html; charset=utf-8" } });
         if (path === "/favicon.ico") return new Response(null, { status: 204 });
@@ -139,7 +145,17 @@ export const studioServer = Effect.fn("studioServer")(function* (filmPath: strin
           });
           return new Response(stream, { headers: { "cache-control": "no-store", "content-type": "text/event-stream" } });
         }
-        if (path.startsWith("/build/")) return fileResponse(current ? within(current, path.slice("/build/".length)) : null, request);
+        if (path.startsWith("/build/")) {
+          const file = current ? within(current, path.slice("/build/".length)) : null;
+          if (localStore && media.store && file && path === "/build/build.json") {
+            const manifest = await Effect.runPromise(parseBuildDoc(await Bun.file(file).text()));
+            const from = media.store.baseUrl, to = new URL("/media/", request.url).href;
+            const served = { ...manifest, assets: { ...manifest.assets, files: manifest.assets.files.map((entry) => entry.url?.startsWith(from) ? { ...entry, url: `${to}${entry.url.slice(from.length)}` } : entry) } };
+            return new Response(formatBuildDoc(served), { headers: { "cache-control": "no-cache", "content-type": "application/json" } });
+          }
+          return fileResponse(file, request);
+        }
+        if (path.startsWith("/media/") && media.store) return fileResponse(within(media.store.directory, path.slice("/media/".length)), request);
         if (path === "/studio.css") return fileResponse(join(assets, "studio.css"), request);
         if (path.startsWith("/fonts/")) return fileResponse(within(join(assets, "fonts"), path.slice("/fonts/".length)), request);
         return fileResponse(within(outdir, path.slice(1)), request);
@@ -148,6 +164,10 @@ export const studioServer = Effect.fn("studioServer")(function* (filmPath: strin
     (s) => Effect.sync(() => s.stop(true)),
   );
   const url = `http://${hostname === "0.0.0.0" || hostname === "::" ? "localhost" : hostname}:${server.port}`;
+  if (localStore && media.store && media.store.baseUrl !== `${url}/media/`) {
+    media = { ...media, store: { directory: media.store.directory, baseUrl: `${url}/media/` } };
+    if (project) yield* Effect.promise(rebuild);
+  }
   log(project ? `studio for ${title} at ${url}` : `studio for ${options.remote ?? ""} at ${url}`);
   options.ready?.(url);
 

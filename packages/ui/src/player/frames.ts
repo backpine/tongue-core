@@ -78,6 +78,17 @@ export class FrameCache<T extends Closable> {
     return this.frames.size;
   }
 
+  exactRanges(): ReadonlyArray<{ readonly from: number; readonly to: number }> {
+    const frames = [...this.frames].filter(([, value]) => value.exact).map(([frame]) => frame).sort((a, b) => a - b);
+    const ranges: Array<{ from: number; to: number }> = [];
+    for (const frame of frames) {
+      const last = ranges[ranges.length - 1];
+      if (last?.to === frame) last.to++;
+      else ranges.push({ from: frame, to: frame + 1 });
+    }
+    return ranges;
+  }
+
   private remove(frame: number, entry: Cached<T>): void {
     entry.value.close();
     this.frames.delete(frame);

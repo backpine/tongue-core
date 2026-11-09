@@ -7,6 +7,7 @@ import { extractFilm, type ExtractOptions } from "./extract.ts";
 import type { ProjectFiles } from "./layout.ts";
 import { loadProject } from "./load-project.ts";
 import { byText } from "../order.ts";
+import type { MediaOriginal } from "../media/media.ts";
 
 // A build: what a host writes out (to dist/, R2, wherever it keeps things). build.json first,
 // film.json, and one bundle per scene. The timeline's own bundle isn't part of it: film.json is
@@ -36,6 +37,7 @@ export interface WriteOptions {
   readonly tongue: string;
   /** The imported asset files the film loads, as the host found them. */
   readonly assets: ReadonlyArray<AssetFile>;
+  readonly originals?: ReadonlyArray<MediaOriginal>;
 }
 
 /** The files of a build of `compiled`, whose timeline is `doc`. */
@@ -44,6 +46,7 @@ export function writeBuild(compiled: CompiledProject, doc: FilmDoc, options: Wri
   const manifest: BuildDoc = {
     format: BUILD_FORMAT, version: BUILD_VERSION, tongue: options.tongue, project: compiled.manifest.name, source: compiled.source,
     film: FILM_DOC_FILE, assets: { dir: ASSETS_DIR, files },
+    ...(options.originals && options.originals.length > 0 ? { originals: options.originals } : {}),
   };
   return {
     manifest,

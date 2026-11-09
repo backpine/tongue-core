@@ -169,7 +169,7 @@ describe("AssetLoader", () => {
 
   test("fetches the most urgent first (ties in build order), one at a time when asked to", async () => {
     const order: Array<string> = [];
-    const loader = new AssetLoader(files, async (path) => { order.push(path); return new Uint8Array([1]); }, 1);
+    const loader = new AssetLoader(files, async (path) => { order.push(path); return new Uint8Array(files.find((file) => file.path === path)?.bytes ?? 0); }, 1);
     // b starts at once; then a, asked for sooner, goes before c.
     loader.want(["images/c.qoi", "images/b.qoi"], 100);
     loader.want(["fonts/a.ttf"], 1);
@@ -181,7 +181,7 @@ describe("AssetLoader", () => {
   test("a file whose contents don't match its hash fails, and says why; retry tries again", async () => {
     const good = "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81"; // sha-256 of [1, 2, 3]
     let attempt = 0;
-    const loader = new AssetLoader([{ path: "x.bin", bytes: 3, hash: good }], async () => (attempt++ === 0 ? new Uint8Array([9]) : new Uint8Array([1, 2, 3])));
+    const loader = new AssetLoader([{ path: "x.bin", bytes: 3, hash: good }], async () => (attempt++ === 0 ? new Uint8Array([9, 9, 9]) : new Uint8Array([1, 2, 3])));
     const seen: Array<string> = [];
     loader.onChange((p) => seen.push(`${p}:${loader.status(p)}`));
     loader.want(["x.bin"], 0);

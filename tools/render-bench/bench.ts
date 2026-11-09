@@ -131,6 +131,7 @@ async function compare(): Promise<void> {
   const gb = parseGolden(readFileSync(join(dir, `${film.name}-${b}.json`), "utf8"));
   const list = await sections(film);
   report(ga, gb, list);
+  if (flag("strict") && (JSON.stringify(ga.media) !== JSON.stringify(gb.media) || JSON.stringify(ga.frames) !== JSON.stringify(gb.frames) || ga.audio !== gb.audio)) throw new Error("Strict golden comparison failed: media, frames or soundtrack differ.");
   const psnr = framePsnr(join(dir, `${film.name}-${a}.mp4`), join(dir, `${film.name}-${b}.mp4`));
   const [from] = ga.range;
   for (const s of list) {
@@ -219,6 +220,7 @@ async function stress(): Promise<void> {
     if (watched.aborted || watched.code !== 0 || watched.leftovers.length > 0) log(`  run ${i + 1}: ${watched.aborted ?? (watched.code !== 0 ? `failed: ${watched.stderr.trim().split("\n").at(-1) ?? ""}` : "")} ${watched.leftovers.length} leftover`);
   }
   log(`  ${tally.finished}/${runs} finished, ${tally.failed} failed, ${tally.stopped} stopped (hung or out of memory), ${tally.leftovers} leftover processes`);
+  if (tally.finished !== runs || tally.failed > 0 || tally.stopped > 0 || tally.leftovers > 0) throw new Error("Render stress check failed.");
 }
 
 switch (command) {

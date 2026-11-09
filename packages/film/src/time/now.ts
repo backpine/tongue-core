@@ -21,6 +21,7 @@ export interface Now {
 }
 
 let current: Now | null = null;
+export const isDrawing = (): boolean => current !== null;
 
 export function timeAt(frame: number, fps: number): Now {
   return {

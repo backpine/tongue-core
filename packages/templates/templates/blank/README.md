@@ -2,7 +2,12 @@
 
 - `film.tsx` is the timeline: which scenes play, for how long, and how they join.
 - `scenes/` has one scene per file, named for its id (`scenes/title.tsx` is scene `title`).
-- `assets.ts` declares the files the film uses; they live in `assets/`.
+- `assets.ts` declares media at module scope. Application footage normally uses hosted URLs;
+  the template's local fonts live in `assets/` so it also works offline.
+
+For hosted footage, declare `video("https://…/screen.mp4", { name: "screen", sha256: "<64 hex digits>" })`.
+Set `TONGUE_MEDIA_DIR` and `TONGUE_MEDIA_URL` to the host's prepared-media store for portable builds,
+or supply a hosted `prepared` manifest on the asset. Studio serves a local media store automatically.
 
 ```bash
 tongue check .              # does it build? (layout, code, timeline)

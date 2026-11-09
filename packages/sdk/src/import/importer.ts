@@ -1,110 +1,32 @@
 import type { Asset } from "@tongue-core/film";
-import { importedPath, videoPosterPath, videoProxyDir } from "@tongue-core/engine";
-import { Effect, FileSystem, Path, Schema } from "effect";
-import { AssetFailure, messageOf } from "../errors.ts";
+import { isRemoteSource } from "@tongue-core/project/media";
+import { Effect, FileSystem, Path } from "effect";
 import type { Project } from "../project.ts";
-import { decodeImage, fontToTtf, imageToQoi } from "./convert.ts";
-import { audioToWav, imageViaFfmpeg, importVideo, makeProxy, probeMedia, proxyInfo } from "./media.ts";
+import { importRemoteAsset } from "../media/prepare.ts";
+import { mediaOptions, type MediaOptions } from "../media/cache.ts";
+import { decodeImportManifest, importLocalAssets } from "./local.ts";
+import type { ImportReport } from "./types.ts";
+export type { ImportReport } from "./types.ts";
 
-// Importing: every asset a film declares, turned into what the engine reads (TrueType fonts, QOI
-// images, WAV audio, video facts, posters and proxies) under .tongue/assets. A manifest remembers each
-// source's size, modified time and options, so unchanged assets are skipped.
-
-const Entry = Schema.Struct({
-  fingerprint: Schema.String,
-  /** Seconds, for audio and video. */
-  duration: Schema.optional(Schema.Number),
-});
-const Manifest = Schema.Struct({ version: Schema.Literal(1), assets: Schema.Record(Schema.String, Entry) });
-type Manifest = typeof Manifest.Type;
-const decodeManifest = Schema.decodeUnknownEffect(Schema.fromJsonString(Manifest));
-
-export interface ImportReport {
-  readonly imported: ReadonlyArray<string>;
-  readonly skipped: ReadonlyArray<string>;
-  /** Media lengths in seconds, by `kind:name`. */
-  readonly durations: ReadonlyMap<string, number>;
-}
-
-const keyOf = (asset: Asset) => `${asset.kind}:${asset.name}`;
-/** What else an import depends on: a different size, or proxies made a new way, imports again. */
-const PROXY_VERSION = 2;
-const optionsOf = (asset: Asset) => (asset.kind === "image" ? `max${asset.maxSize}` : asset.kind === "video" ? `max${asset.maxSize};proxy${PROXY_VERSION}` : "");
-
-export const importAssets = Effect.fn("importAssets")(function* (project: Project, assets: ReadonlyArray<Asset>) {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const manifestPath = path.join(project.assetsDir, "manifest.json");
-  const empty: Manifest = { version: 1, assets: {} };
-  const previous = yield* fs.readFileString(manifestPath).pipe(Effect.flatMap(decodeManifest), Effect.orElseSucceed(() => empty));
-  const write = Effect.fn("write")(function* (relative: string, bytes: Uint8Array) {
-    const target = path.join(project.assetsDir, relative);
-    yield* fs.makeDirectory(path.dirname(target), { recursive: true });
-    yield* fs.writeFile(target, bytes);
-  });
-
-  const results = yield* Effect.forEach(assets, (asset) => Effect.gen(function* () {
-    const key = keyOf(asset);
-    const source = path.resolve(project.root, asset.source);
-    const stat = yield* fs.stat(source).pipe(Effect.mapError(() => new AssetFailure({ asset: key, message: `${asset.kind} "${asset.name}": no file at ${asset.source} (relative to ${project.root}).` })));
-    const modified = stat.mtime._tag === "Some" ? stat.mtime.value.getTime() : 0;
-    const fingerprint = `${Number(stat.size)}:${modified}:${optionsOf(asset)}`;
-    const known = previous.assets[key];
-    const output = path.join(project.assetsDir, importedPath(asset));
-    if (known?.fingerprint === fingerprint && (yield* fs.exists(output).pipe(Effect.orElseSucceed(() => false)))) {
-      return { key, entry: known, imported: false };
-    }
-    const read = fs.readFile(source).pipe(Effect.mapError((e) => new AssetFailure({ asset: key, message: `Could not read ${source}: ${e.message}` })));
-    const convert = (run: () => Uint8Array) => Effect.try({ try: run, catch: (e) => new AssetFailure({ asset: key, message: `${asset.kind} "${asset.name}" (${asset.source}): ${messageOf(e)}` }) });
-    let duration: number | undefined;
-    switch (asset.kind) {
-      case "font": {
-        const bytes = yield* read;
-        yield* write(importedPath(asset), yield* convert(() => fontToTtf(bytes)));
-        break;
-      }
-      case "image": {
-        const bytes = yield* read;
-        const decoded = yield* Effect.try({ try: () => decodeImage(bytes, path.extname(source).toLowerCase()), catch: (e) => new AssetFailure({ asset: key, message: `${asset.source}: ${messageOf(e)}` }) });
-        const image = decoded ?? (yield* imageViaFfmpeg(key, source));
-        yield* write(importedPath(asset), yield* convert(() => imageToQoi(image, asset.maxSize)));
-        break;
-      }
-      case "audio": {
-        duration = (yield* probeMedia(key, source)).duration;
-        yield* write(importedPath(asset), yield* audioToWav(source));
-        break;
-      }
-      case "video": {
-        const video = yield* importVideo(key, source, asset.maxSize);
-        duration = video.duration;
-        // The proxy, made fresh into its folder; its segments' facts go into info.json.
-        const proxyDir = path.join(project.assetsDir, videoProxyDir(asset));
-        yield* fs.remove(proxyDir, { recursive: true, force: true });
-        yield* fs.makeDirectory(proxyDir, { recursive: true });
-        yield* makeProxy(source, video.info, proxyDir).pipe(Effect.mapError((e) => new AssetFailure({ asset: key, message: `video "${asset.name}": its proxy couldn't be made: ${e.message}` })));
-        const names = (yield* fs.readDirectory(proxyDir)).filter((n) => n.endsWith(".mp4")).sort();
-        const segments = yield* Effect.forEach(names, (n) => fs.readFile(path.join(proxyDir, n)));
-        const proxy = yield* proxyInfo(asset.name, segments);
-        // The facts and the proxy only: never the source's absolute path, which names this
-        // machine and is wrong on any other (renders find the source themselves, see videoInputs).
-        yield* write(importedPath(asset), new TextEncoder().encode(JSON.stringify({ ...video.info, proxy })));
-        yield* write(videoPosterPath(asset), video.poster);
-        break;
-      }
-    }
-    return { key, entry: duration === undefined ? { fingerprint } : { fingerprint, duration }, imported: true };
-  }), { concurrency: 4 });
-
-  const manifest: Manifest = { version: 1, assets: Object.fromEntries(results.map((r) => [r.key, r.entry])) };
-  yield* fs.makeDirectory(project.assetsDir, { recursive: true });
-  yield* fs.writeFileString(manifestPath, JSON.stringify(manifest, null, 2));
-  const durations = new Map<string, number>();
-  for (const r of results) if (r.entry.duration !== undefined) durations.set(r.key, r.entry.duration);
-  const report: ImportReport = {
-    imported: results.filter((r) => r.imported).map((r) => r.key),
-    skipped: results.filter((r) => !r.imported).map((r) => r.key),
-    durations,
-  };
-  return report;
+/** Both source kinds converge on the engine's virtual asset paths. */
+export const importAssets = Effect.fn("importAssets")(function* (project: Project, assets: ReadonlyArray<Asset>, configuration: MediaOptions & { readonly portable?: boolean } = {}) {
+  const options = mediaOptions(configuration);
+  const local = yield* importLocalAssets(project, assets.filter((asset) => !isRemoteSource(asset.source)));
+  const remote = yield* Effect.forEach(assets.filter((asset) => isRemoteSource(asset.source)), (asset) => importRemoteAsset(project, asset, options, configuration.portable ?? false), { concurrency: options.concurrency ?? 4 });
+  const durations = new Map(local.durations);
+  for (const item of remote) if (item.duration !== undefined) durations.set(item.key, item.duration);
+  if (remote.length > 0) {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const file = path.join(project.assetsDir, "manifest.json");
+    const manifest = yield* fs.readFileString(file).pipe(Effect.flatMap(decodeImportManifest));
+    const entries = { ...manifest.assets };
+    for (const item of remote) entries[item.key] = { fingerprint: `remote:${item.original.hash}`, ...(item.duration === undefined ? {} : { duration: item.duration }) };
+    yield* fs.writeFileString(file, JSON.stringify({ version: 1, assets: entries }, null, 2));
+  }
+  return {
+    imported: [...local.imported, ...remote.filter((item) => !item.cached).map((item) => item.key)],
+    skipped: [...local.skipped, ...remote.filter((item) => item.cached).map((item) => item.key)],
+    durations, remoteFiles: remote.flatMap((item) => item.files), originals: remote.map((item) => item.original),
+  } satisfies ImportReport;
 });

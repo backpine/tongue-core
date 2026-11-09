@@ -209,6 +209,12 @@ export class FilmRenderer {
     this.loaded.set(id, "image");
   }
 
+  /** Releases the raster's decoded copy when a host evicts a remote image. */
+  forgetImage(name: string): void {
+    const id = this.imageIds.get(`${IMAGE_KEY}${name}`);
+    if (id !== undefined && this.loaded.delete(id)) this.backend.loadImage(id, NOTHING);
+  }
+
   /** Keeps only the images `out` draws in the raster and returns their names. Decoded images are
    *  the raster's biggest cost, so a host with little memory (a Worker) calls this before drawing,
    *  and drops the files of everything else. A later frame that shows one loads it again. */

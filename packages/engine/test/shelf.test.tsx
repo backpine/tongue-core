@@ -90,12 +90,11 @@ describe("AssetShelf", () => {
     renderer.render(5);
     expect(px(10, 10)).toEqual([0, 200, 0]);
 
-    // A video is its info and then its poster.
+    // Independently hosted files can arrive in either order.
     const [info, poster] = importedFiles(clipAsset);
     if (!info || !poster) throw new Error("a video is two files");
-    expect(() => shelf.add(clipAsset, poster, yellow)).toThrow(/before its info/);
-    shelf.add(clipAsset, info, new TextEncoder().encode(JSON.stringify({ width: 64, height: 36, fps: 30, frames: 30, duration: 1 })));
     shelf.add(clipAsset, poster, yellow);
+    shelf.add(clipAsset, info, new TextEncoder().encode(JSON.stringify({ width: 64, height: 36, fps: 30, frames: 30, duration: 1 })));
     renderer.render(40);
     expect(px(10, 10)).toEqual([250, 250, 0]);
   });

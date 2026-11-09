@@ -50,8 +50,8 @@ Rules (`tongue check` reports a broken one with its file, and what to change):
 | Only `film.tsx` imports scenes; scenes import `kit/`, `lib/` and `assets.ts`, not each other | each scene bundles on its own |
 | Every clip comes from `scenes/`, or is a video, image or audio clip | film.json names scenes by id |
 
-One more rule isn't checked yet: declare assets at the top level of a module (`assets.ts`), never
-inside `render`, so the build sees every asset a scene can draw. Files in hidden folders
+Declare assets at the top level of a module (`assets.ts`), never inside `render`, so the build
+sees every asset a scene can draw. Constructors reject declarations made while drawing. Files in hidden folders
 (`.vscode/`), `tsconfig.json`, `package.json` and what tools write (`.tongue/`, `dist/`, `out/`) are
 never part of the film.
 ## Ids
@@ -140,7 +140,8 @@ state at their top level.
 - **Scenes** lists every scene in the project, used or not, with its bundle, its props as JSON
   Schema (what a timeline UI builds a form from) and the assets its bundle declares.
 - **Assets** are every file the film loads, each once per kind and name. Clips and props refer to
-  assets by name; `source` is relative to the project. A font's italic file is its own asset, and the
+  assets by name; `source` is an HTTP(S) URL or a path relative to the project. Optional `sha256`
+  pins immutable content, and `prepared` names a hosted `tongue.media` manifest. A font's italic file is its own asset, and the
   font names it in `italic`.
 - **The kit** is written with the kit schema the film's scenes declare (they must all declare the
   same one), or `null` when none does; `kitSchema` is that schema as JSON Schema, so the kit can be
@@ -177,7 +178,7 @@ build: the build names the clip and what to change.
 
 ```json
 {
-  "format": "tongue.build", "version": 1, "tongue": "0.1.0", "project": "my-film",
+  "format": "tongue.build", "version": 2, "tongue": "0.1.0", "project": "my-film",
   "source": "<sha-256 of the project's code>",
   "film": "film.json",
   "assets": { "dir": "assets", "files": [{ "path": "fonts/inter.ttf", "bytes": 233140, "hash": "<sha-256>" }, …] }
@@ -193,6 +194,19 @@ A player shows loading progress from the sizes and can cache by the hashes. A va
 a build names another film.json next to the same bundles: `--scene hook` writes
 `scene-hook.<hash>.build.json` and `scene-hook.<hash>.film.json`, a one-clip film of that scene
 (named by its content, so variants with other props sit side by side).
+
+Version 2 adds an optional absolute HTTP(S) `url` to each asset-file entry. The path remains the
+engine's virtual path, for example `video/screen/proxy/00000.mp4`; the URL identifies where its
+bytes live. Files with URLs are excluded from `dist/assets`. The optional `originals` array pins
+remote sources as `{ kind, name, source, hash, bytes }`, allowing a standalone build to render
+without the author's machine or manually supplied video paths. Each remote declaration must have
+a matching original. Version 1 builds remain supported; remote fields require version 2.
+
+For a Git-backed studio, Git can hold the manifests and scene bundles while hosted storage
+holds originals and all derived remote media. The browser's `read(path)` hook reads build files;
+the player fetches each external asset directly from its URL. Builds and previews reuse prepared
+media by source hash and import recipe, independent of the project's asset names. Private storage
+can supply runtime request hooks; credentials are not part of the manifest.
 
 ## Where builds run
 

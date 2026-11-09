@@ -8,6 +8,10 @@ import { FilmFailure, InvalidRequest, messageOf } from "./errors.ts";
 import { importAssets, type ImportReport } from "./import/importer.ts";
 import { buildHost, importFilm } from "./render/film-loader.ts";
 import type { FilmSource } from "./render/protocol.ts";
+import { isRemoteSource, type MediaOriginal } from "@tongue-core/project/media";
+import { acquireMedia, mediaCacheDir, type MediaOptions } from "./media/cache.ts";
+import { createHash } from "node:crypto";
+import { assetSnapshot } from "./media/snapshot.ts";
 
 // What a film lives in. A film project is a folder with a tongue.json: it is built (film.json and a
 // bundle per scene) and planned from the build. A build folder (what `tongue build` writes: a
@@ -69,6 +73,8 @@ export const openProject = Effect.fn("openProject")(function* (path: string) {
 
 /** A film ready to render: its project, its planned timeline, and its imported assets. */
 export interface OpenFilm {
+  readonly originals?: ReadonlyArray<MediaOriginal>;
+  readonly media?: MediaOptions;
   readonly project: Project;
   readonly plan: FilmPlan;
   readonly assets: ReadonlyArray<Asset>;
@@ -83,6 +89,7 @@ export interface OpenFilm {
 }
 
 export interface OpenOptions {
+  readonly media?: MediaOptions;
   /** One scene of a film project on its own, with these props (default: those of the first clip
    *  that plays it). */
   readonly scene?: { readonly id: string; readonly props?: Json };
@@ -94,7 +101,8 @@ export interface OpenOptions {
 }
 
 /** A film module: imported, its assets imported, planned. */
-const openModule = Effect.fn("openModule")(function* (project: Project) {
+const openModule = Effect.fn("openModule")(function* (input: Project, options: OpenOptions) {
+  let project = input;
   const { value, declared } = yield* Effect.tryPromise({
     try: () => importFilm(project.film, project.workDir),
     catch: (e) => new FilmFailure({ film: project.film, phase: "load", message: `The film module failed to load: ${messageOf(e)}` }),
@@ -103,19 +111,20 @@ const openModule = Effect.fn("openModule")(function* (project: Project) {
     try: () => filmAssets(value, declared),
     catch: (e) => new FilmFailure({ film: project.film, phase: "film", message: messageOf(e) }),
   });
-  const imported = yield* importAssets(project, assets);
+  if (assets.some((asset) => isRemoteSource(asset.source))) project = { ...project, assetsDir: join(mediaCacheDir(options.media), "projects", createHash("sha256").update(project.root).digest("hex"), "assets") };
+  const imported = yield* importAssets(project, assets, options.media);
   const plan = yield* Effect.try({
     try: () => planFilm(value, { assets: declared, media: { duration: (asset) => imported.durations.get(`${asset.kind}:${asset.name}`) ?? null } }),
     catch: (e) => new FilmFailure({ film: project.film, phase: "film", message: messageOf(e) }),
   });
-  const film: OpenFilm = { project, plan, assets, imported, source: { kind: "module", film: project.film } };
+  const film: OpenFilm = { project, plan, assets, imported, originals: imported.originals, media: options.media, source: { kind: "module", film: project.film } };
   return film;
 });
 
 /** A film project: built into .tongue/builds, then planned from film.json (or one scene of it). */
 const openBuilt = Effect.fn("openBuilt")(function* (project: Project, options: OpenOptions) {
   const fs = yield* FileSystem.FileSystem;
-  const built = yield* buildForWork(project);
+  const built = yield* buildForWork(project, options.media);
   let doc = built.build.doc;
   let manifest = "build.json";
   if (options.scene) {
@@ -133,7 +142,7 @@ const openBuilt = Effect.fn("openBuilt")(function* (project: Project, options: O
     }
   }
   const plan = yield* planFilmDoc(doc, built.scenes, built.media);
-  const film: OpenFilm = { project, plan, assets: plan.assets, imported: built.imported, source: { kind: "build", dir: built.dir, manifest }, ...(options.scene ? { scene: options.scene.id } : {}) };
+  const film: OpenFilm = { project: { ...project, assetsDir: built.assetsDir }, plan, assets: plan.assets, imported: built.imported, originals: built.build.manifest.originals, media: options.media, source: { kind: "build", dir: built.dir, manifest }, ...(options.scene ? { scene: options.scene.id } : {}) };
   return film;
 });
 
@@ -147,7 +156,27 @@ const openBuildFolder = Effect.fn("openBuildFolder")(function* (project: Project
   const opened = yield* openBuild((file) => readFile(join(dir, file), "utf8"), buildHost(dir), BUILD_FILE);
   const plan = yield* planFilmDoc(opened.doc, opened.scenes, { duration: () => null });
   const imported: ImportReport = { imported: [], skipped: [], durations: new Map() };
-  const film: OpenFilm = { project: { ...project, assetsDir: join(dir, opened.manifest.assets.dir) }, plan, assets: plan.assets, imported, source: { kind: "build", dir, manifest: BUILD_FILE } };
+  let assetsDir = join(dir, opened.manifest.assets.dir);
+  const external = opened.manifest.assets.files.filter((file) => file.url !== undefined);
+  if (external.length > 0) {
+    const fs = yield* FileSystem.FileSystem;
+    const { importedFiles } = yield* Effect.promise(() => import("@tongue-core/engine"));
+    const needed = new Set(plan.assets.flatMap(importedFiles));
+    const parent = join(mediaCacheDir(options.media), "builds", "v1");
+    const snapshot = join(parent, createHash("sha256").update(JSON.stringify(opened.manifest)).digest("hex"));
+    assetsDir = join(snapshot, "assets");
+    const resources = yield* Effect.forEach(opened.manifest.assets.files.filter((file) => needed.has(file.path)), (file) => Effect.gen(function* () {
+      const source = file.url === undefined ? join(dir, opened.manifest.assets.dir, file.path) : (yield* acquireMedia(file.path, file.url, file.hash, { ...options.media, timeoutMs: options.media?.timeoutMs ?? 120_000 })).file;
+      return { file, source };
+    }), { concurrency: options.media?.concurrency ?? 4 });
+    yield* assetSnapshot(snapshot, (temporary) => Effect.forEach(resources, ({ file, source }) => Effect.gen(function* () {
+      const target = join(temporary, "assets", file.path);
+      yield* fs.makeDirectory(paths.dirname(target), { recursive: true });
+      if (file.url === undefined) yield* fs.copyFile(source, target);
+      else yield* fs.symlink(source, target);
+    }), { concurrency: options.media?.concurrency ?? 4, discard: true }));
+  }
+  const film: OpenFilm = { project: { ...project, assetsDir }, plan, assets: plan.assets, imported, originals: opened.manifest.originals, media: options.media, source: { kind: "build", dir, manifest: BUILD_FILE } };
   return film;
 });
 
@@ -175,7 +204,7 @@ export const openFilm = Effect.fn("openFilm")(function* (path: string, options: 
       return yield* withSources(yield* openBuildFolder(project, options), options.sources);
     case "module":
       if (options.scene) return yield* new InvalidRequest({ message: "One scene on its own needs a film project (a folder with tongue.json); this is a film module." });
-      return yield* withSources(yield* openModule(project), options.sources);
+      return yield* withSources(yield* openModule(project, options), options.sources);
   }
 });
 
@@ -187,7 +216,7 @@ export const videoInputs = (film: OpenFilm): Readonly<Record<string, string>> =>
     if (asset.kind !== "video") continue;
     // Own keys only: a video called "constructor" mustn't find Object's.
     const given = film.sources && Object.hasOwn(film.sources, asset.name) ? film.sources[asset.name] : undefined;
-    out[asset.name] = given ?? resolve(film.project.root, asset.source);
+    out[asset.name] = given ?? (isRemoteSource(asset.source) ? asset.source : resolve(film.project.root, asset.source));
   }
   return out;
 };
@@ -207,11 +236,11 @@ export const defaultStillsDir = (film: OpenFilm): string => join(film.project.ou
 
 /** Builds a film project into `out` (default: its dist folder): build.json, film.json and a bundle
  *  per scene. */
-export const buildFilm = Effect.fn("buildFilm")(function* (path: string, options: { readonly out?: string } = {}) {
+export const buildFilm = Effect.fn("buildFilm")(function* (path: string, options: { readonly out?: string; readonly media?: MediaOptions } = {}) {
   const paths = yield* Path.Path;
   const project = yield* openProject(path);
   if (project.kind !== "project") return yield* new InvalidRequest({ message: `${project.film} is a ${project.kind === "build" ? "build" : "film module"}; tongue build builds a film project (a folder with tongue.json).` });
-  return yield* buildFilmProject(project, options.out ? paths.resolve(options.out) : join(project.root, "dist"));
+  return yield* buildFilmProject(project, options.out ? paths.resolve(options.out) : join(project.root, "dist"), options.media);
 });
 
 /** What an agent reads before anything renders: the timeline as text and as JSON. */

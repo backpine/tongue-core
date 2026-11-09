@@ -11,8 +11,8 @@ with the same pieces and get the same performance, because the performance lives
    film with a thousand clips and ten minutes of footage. Measured, with budgets that fail the build.
 2. **Exact or honest.** A frame is drawn exactly or not drawn: never with an asset missing. What
    is loaded, loading and missing is always visible (readiness).
-3. **Local and remote alike.** A build is a folder of static files. Served by the CLI from disk or
-   by any static host, it loads through the same code and draws the same pixels.
+3. **Local and remote alike.** A build's manifests locate its assets, packaged or hosted separately.
+   Served by the CLI, a static host, or read from Git, it loads through the same code.
 4. **Build your own.** Small, separate concepts (transport, document, view, readiness, previews,
    player) with React as one binding over them, never the only way in.
 
@@ -47,6 +47,14 @@ assets/             imported assets: fonts/*.ttf, images/*.qoi, audio/*.wav,
 `tongue build` writes it (assets copied in); `tongue studio` serves a project's latest build (assets
 linked). A player is pointed at a build's URL and nothing else. Static hosts need CORS when the
 studio is on another origin; Range requests aren't needed (proxies come in segments).
+
+Build format 2 also supports media outside that folder: each asset entry can give an absolute
+URL and hash. With a Git-style reader, manifests and bundles pass through `read`; media goes
+directly to its host. URL-based builds fetch a bounded window of video proxies and sample-indexed
+audio segments, with stale transfers cancelled and old data evicted from the loader and workers.
+Scenes request their actual video segments when drawing. Packaged local builds retain background
+preloading. `mediaAhead` and `mediaCacheBytes` configure remote playback, and `readiness.mediaBytes`
+reports retained compressed data. Active requests pin their dependencies until completion.
 
 ## Units and budgets
 
@@ -133,7 +141,7 @@ Bun's from the same build, locally and cross-origin; the soundtrack sample-ident
 - Editing from the timeline (moving, trimming, splitting clips); annotations on clips and tracks.
 - The studio opens projects and builds, not single film modules (`tongue check`, `stills` and
   `render` still take those).
-- Very long audio is decoded whole in the soundtrack worker (an hour of WAV is about 1.4 GB of
-  samples); windowed decoding would fix it.
+- Packaged local audio is decoded whole in the soundtrack worker. Remote audio uses segmented,
+  windowed loading; final rendering continues to use full-quality decoded audio.
 - Hardware video decoding is not used (software decoding is bit-exact and what the checks compare).
-- A raster keeps every image it has drawn; films with hundreds of large images need eviction.
+- Packaged local builds retain their images. Remote builds evict image data with their fetch window.

@@ -127,9 +127,10 @@ function channelAt(pcm: PcmAudio, channel: number, fromSeconds: number, length: 
   if (!src) return out;
   const ratio = pcm.sampleRate / SAMPLE_RATE;
   const offset = fromSeconds * pcm.sampleRate;
+  const windowOffset = pcm.offset ?? 0;
   for (let i = 0; i < length; i++) {
     const pos = offset + i * ratio;
-    const j = Math.floor(pos), f = pos - j;
+    const index = Math.floor(pos), j = index - windowOffset, f = pos - index;
     out[i] = (src[j] ?? 0) * (1 - f) + (src[j + 1] ?? 0) * f;
   }
   return out;

@@ -75,6 +75,13 @@ generators, editors.
 - **One version.** All packages release together under one version number, so a version identifies
   exactly what rendered a frame.
 
+Hosted media is a first-class source: declare `video("https://…", { name: "screen", sha256: "…" })`
+or `audio("https://…")` in `assets.ts`. The build records identities and hosted preview locations;
+Git-backed studios can read code and manifests without carrying footage. The SDK prepares and
+caches media outside the project, and the player fetches a bounded window of previews. Hosts supply
+their storage through the [SDK's media options](packages/sdk/README.md#footage). Local files remain
+supported, including the offline examples in the templates.
+
 ## Install
 
 Tongue runs on [Bun](https://bun.sh) 1.3 or later and needs `ffmpeg` and `ffprobe` (with libx264)

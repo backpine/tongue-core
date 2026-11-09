@@ -39,6 +39,7 @@ export interface Shown {
 
 /** What is loaded: the stretches whose frames can all be drawn, and how far along loading is. */
 export interface TimelineReadiness {
+  readonly streaming?: boolean;
   readonly ranges: ReadonlyArray<{ readonly from: number; readonly to: number }>;
   readonly files: number;
   readonly ready: number;

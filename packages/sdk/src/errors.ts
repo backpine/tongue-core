@@ -1,5 +1,6 @@
 import { CompileError, DocError, LayoutError, LoadError, TemplateError, TimelineError } from "@tongue-core/project";
 import { Schema } from "effect";
+import { MediaFailure } from "@tongue-core/project/media";
 
 // Every way the SDK can fail, as tagged errors with a message an agent (or a person) can act on.
 // `exitCodeOf` maps each to the CLI's exit code: 2 when the input is wrong (fix the film or the
@@ -54,7 +55,7 @@ export class ProcessorFailure extends Schema.TaggedError<ProcessorFailure>()("Pr
 }) {}
 
 export const SdkError = Schema.Union([
-  FilmFailure, AssetFailure, InvalidRequest, ToolFailure, BackendUnavailable, RenderFailure, ProcessorFailure,
+  FilmFailure, AssetFailure, InvalidRequest, ToolFailure, BackendUnavailable, RenderFailure, ProcessorFailure, MediaFailure,
   LayoutError, CompileError, LoadError, TimelineError, DocError, TemplateError,
 ]);
 export type SdkError = typeof SdkError.Type;
@@ -64,6 +65,7 @@ export const isSdkError = Schema.is(SdkError);
 export function exitCodeOf(error: SdkError): number {
   switch (error._tag) {
     case "FilmFailure":
+    case "MediaFailure":
     case "AssetFailure":
     case "InvalidRequest":
     case "LayoutError":

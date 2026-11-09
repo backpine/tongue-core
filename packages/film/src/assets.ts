@@ -2,8 +2,16 @@
 // FontAsset, a clip a VideoAsset. A missing or misspelled asset is a type error, and the renderer
 // knows exactly which files a film needs. How a source file becomes something the renderer reads
 // (TTF, QOI, WAV, video frames) is the SDK's import step, not this package's concern.
+import { isDrawing } from "./time/now.ts";
 
-export interface FontAsset {
+export interface AssetSourceOptions {
+  /** SHA-256 of an immutable source. Allows offline reuse and verifies every first download. */
+  readonly sha256?: string;
+  /** A prepared-media manifest hosted by the application. */
+  readonly prepared?: string;
+}
+
+export interface FontAsset extends AssetSourceOptions {
   readonly kind: "font";
   readonly name: string;
   readonly source: string;
@@ -11,7 +19,7 @@ export interface FontAsset {
   readonly italic?: FontAsset;
 }
 
-export interface ImageAsset {
+export interface ImageAsset extends AssetSourceOptions {
   readonly kind: "image";
   readonly name: string;
   readonly source: string;
@@ -19,13 +27,13 @@ export interface ImageAsset {
   readonly maxSize: number;
 }
 
-export interface AudioAsset {
+export interface AudioAsset extends AssetSourceOptions {
   readonly kind: "audio";
   readonly name: string;
   readonly source: string;
 }
 
-export interface VideoAsset {
+export interface VideoAsset extends AssetSourceOptions {
   readonly kind: "video";
   readonly name: string;
   readonly source: string;
@@ -46,11 +54,14 @@ export class AssetError extends Error {
 const made = new WeakSet<object>();
 const declared: Array<Asset> = [];
 const collectors = new Set<Array<Asset>>();
+const synchronousCollectors: Array<Array<Asset>> = [];
 
 function register<T extends Asset>(asset: T): T {
+  if (isDrawing()) throw new AssetError(`Declare ${asset.kind} "${asset.name}" at module scope, before rendering, so the build can index every asset.`);
   made.add(asset);
-  declared.push(asset);
-  for (const c of collectors) c.push(asset);
+  if (synchronousCollectors.length > 0) for (const collector of synchronousCollectors) collector.push(asset);
+  else if (collectors.size > 0) for (const collector of collectors) collector.push(asset);
+  else declared.push(asset);
   return asset;
 }
 
@@ -60,7 +71,7 @@ export function uniqueAssets(assets: ReadonlyArray<Asset>): ReadonlyArray<Asset>
   for (const asset of assets) {
     const key = `${asset.kind}:${asset.name}`;
     const existing = out.get(key);
-    if (existing && existing.source !== asset.source) {
+    if (existing && (existing.source !== asset.source || existing.sha256 !== asset.sha256 || existing.prepared !== asset.prepared || ("maxSize" in existing && "maxSize" in asset && existing.maxSize !== asset.maxSize))) {
       throw new AssetError(`Two ${asset.kind} assets are both named "${asset.name}" (${existing.source} and ${asset.source}); give one a { name }.`);
     }
     if (!existing) out.set(key, asset);
@@ -70,9 +81,9 @@ export function uniqueAssets(assets: ReadonlyArray<Asset>): ReadonlyArray<Asset>
 
 /** A name from a file path: `assets/Inter.woff2` → `inter`. */
 export const nameOf = (source: string): string =>
-  (source.split("/").pop() ?? source).replace(/\.[^.]+$/, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  (source.split(/[?#]/)[0]?.split("/").pop() ?? source).replace(/\.[^.]+$/, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-export interface AssetOptions {
+export interface AssetOptions extends AssetSourceOptions {
   /** Overrides the name taken from the file name. */
   readonly name?: string;
 }
@@ -87,19 +98,45 @@ export interface FontOptions extends AssetOptions {
 }
 
 export const font = (source: string, options: FontOptions = {}): FontAsset => {
+  validateSource(source, options);
   const name = options.name ?? nameOf(source);
-  if (options.italic === undefined) return register({ kind: "font", name, source });
-  return register({ kind: "font", name, source, italic: register({ kind: "font", name: `${name}-italic`, source: options.italic }) });
+  if (options.italic === undefined) return register({ kind: "font", name, source, ...sourceOptions(options) });
+  validateSource(options.italic, { name: `${name}-italic` });
+  return register({ kind: "font", name, source, ...sourceOptions(options), italic: register({ kind: "font", name: `${name}-italic`, source: options.italic }) });
 };
 
-export const image = (source: string, options: SizedAssetOptions = {}): ImageAsset =>
-  register({ kind: "image", name: options.name ?? nameOf(source), source, maxSize: options.maxSize ?? 1600 });
+export const image = (source: string, options: SizedAssetOptions = {}): ImageAsset => {
+  validateSource(source, options);
+  return register({ kind: "image", name: options.name ?? nameOf(source), source, maxSize: options.maxSize ?? 1600, ...sourceOptions(options) });
+};
 
-export const audio = (source: string, options: AssetOptions = {}): AudioAsset =>
-  register({ kind: "audio", name: options.name ?? nameOf(source), source });
+export const audio = (source: string, options: AssetOptions = {}): AudioAsset => {
+  validateSource(source, options);
+  return register({ kind: "audio", name: options.name ?? nameOf(source), source, ...sourceOptions(options) });
+};
 
-export const video = (source: string, options: SizedAssetOptions = {}): VideoAsset =>
-  register({ kind: "video", name: options.name ?? nameOf(source), source, maxSize: options.maxSize ?? 1920 });
+export const video = (source: string, options: SizedAssetOptions = {}): VideoAsset => {
+  validateSource(source, options);
+  return register({ kind: "video", name: options.name ?? nameOf(source), source, maxSize: options.maxSize ?? 1920, ...sourceOptions(options) });
+};
+
+function sourceOptions(options: AssetSourceOptions): AssetSourceOptions {
+  return { ...(options.sha256 === undefined ? {} : { sha256: options.sha256 }), ...(options.prepared === undefined ? {} : { prepared: options.prepared }) };
+}
+
+function validateSource(source: string, options: AssetOptions): void {
+  const name = options.name ?? nameOf(source);
+  if (!/^[a-z0-9][a-z0-9_-]*$/i.test(name)) throw new AssetError("An asset name uses letters, digits, hyphens or underscores; pass { name } for a URL without a file name.");
+  if (source.length === 0) throw new AssetError("An asset needs a file path or an HTTP(S) URL.");
+  if (options.sha256 !== undefined && !/^[0-9a-f]{64}$/.test(options.sha256)) throw new AssetError("An asset's sha256 must be 64 lowercase hexadecimal digits.");
+  if (/^[a-z][a-z0-9+.-]*:/i.test(source) && !/^https?:\/\//i.test(source)) throw new AssetError("Remote assets use HTTP(S) URLs.");
+  if (/^https?:\/\//i.test(source)) {
+    let url: URL;
+    try { url = new URL(source); }
+    catch { throw new AssetError("An asset needs a valid HTTP(S) URL."); }
+    if (url.username || url.password) throw new AssetError("Use the host's media request hook for authentication, rather than embedded URL credentials.");
+  }
+}
 
 /** Every asset declared in this process so far, in order (one per kind and name). */
 export const declaredAssets = (): ReadonlyArray<Asset> => uniqueAssets(declared);
@@ -118,6 +155,14 @@ export async function collectAssets<T>(load: () => Promise<T>): Promise<{ readon
   } finally {
     collectors.delete(seen);
   }
+}
+
+/** Synchronous bundle linking and document assembly never overlap another host's declarations. */
+export function collectAssetsSync<T>(load: () => T): { readonly value: T; readonly assets: ReadonlyArray<Asset> } {
+  const seen: Array<Asset> = [];
+  synchronousCollectors.push(seen);
+  try { return { value: load(), assets: uniqueAssets(seen) }; }
+  finally { synchronousCollectors.pop(); }
 }
 
 const kindIs = <K extends Asset["kind"]>(v: unknown, kind: K): v is Extract<Asset, { readonly kind: K }> =>

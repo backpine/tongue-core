@@ -11,7 +11,7 @@ export interface SoundtrackOptions {
   /** The film's length in frames. */
   readonly length: number;
   /** Mixes frames [from, to). */
-  readonly mix: (from: number, to: number) => Promise<MixResult>;
+  readonly mix: (from: number, to: number, signal: AbortSignal) => Promise<MixResult>;
   /** Frames per chunk (default 5 seconds). */
   readonly chunk?: number;
   /** Chunks kept mixed ahead of the playhead (default 3). */
@@ -27,6 +27,7 @@ export class Soundtrack {
   private context: AudioContext | null = null;
   private readonly chunks = new Map<number, AudioBuffer>();
   private readonly mixing = new Map<number, Promise<AudioBuffer | null>>();
+  private readonly controllers = new Map<number, AbortController>();
   private playing: { readonly frame: number; readonly time: number; readonly sources: Array<AudioBufferSourceNode>; next: number } | null = null;
   private readonly size: number;
   private readonly ahead: number;
@@ -120,6 +121,8 @@ export class Soundtrack {
     this.stop();
     this.chunks.clear();
     this.mixing.clear();
+    for (const controller of this.controllers.values()) controller.abort();
+    this.controllers.clear();
     this.generation++;
   }
 
@@ -145,10 +148,12 @@ export class Soundtrack {
     if (pending) return pending;
     const generation = this.generation;
     const from = k * this.size, to = Math.min(this.options.length, from + this.size);
-    const job = this.options.mix(from, to).then(
+    const controller = new AbortController();
+    this.controllers.set(k, controller);
+    const job = this.options.mix(from, to, controller.signal).then(
       (mixed) => {
-        this.mixing.delete(k);
         if (generation !== this.generation) return null;
+        this.mixing.delete(k); this.controllers.delete(k);
         const buffer = new AudioBuffer({ numberOfChannels: 2, length: Math.max(1, mixed.left.length), sampleRate: mixed.sampleRate });
         buffer.copyToChannel(own(mixed.left), 0);
         buffer.copyToChannel(own(mixed.right), 1);
@@ -161,7 +166,7 @@ export class Soundtrack {
         return buffer;
       },
       () => {
-        this.mixing.delete(k);
+        if (generation === this.generation) { this.mixing.delete(k); this.controllers.delete(k); }
         return null;
       },
     );

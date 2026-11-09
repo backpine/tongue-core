@@ -36,10 +36,13 @@ bun tools/render-bench/bench.ts media                       # make the film's me
 bun tools/render-bench/bench.ts golden --label now           # lossless render, hashed, against the baseline
 bun tools/render-bench/bench.ts golden --baseline            # … and make it the baseline
 bun tools/render-bench/bench.ts compare base-1 now           # two goldens: frames changed by section, and PSNR
+bun tools/render-bench/bench.ts compare rc8 rc9 --strict     # fail unless media, every frame and audio are identical
 bun tools/render-bench/bench.ts perf --workers 1,4,8         # fps, peak memory by process kind, where the time went
 bun tools/render-bench/bench.ts perf --range walkthrough --preset veryslow --bun /path/to/bun
 bun tools/render-bench/bench.ts perf --range walkthrough --quality now   # … and PSNR against the golden "now"
 bun tools/render-bench/bench.ts stress --runs 25             # the same render many times: none may hang or leak
+bun tools/render-bench/regression.ts /baseline/results tools/.bench/render/results rc8-baseline rc9
+bun tools/render-bench/paired.ts /path/to/baseline-checkout  # alternate baseline/candidate runs
 bun tools/render-bench/dump.ts --range walkthrough           # real frames for the raster's own benches:
 (cd crates/raster && BAND_ROWS=-1 cargo run --release --bin bench ../../tools/.bench/render/frames/everything-walkthrough)
 bun tools/render-bench/yuv-precision.ts <video> <w> <h>      # YUV→RGB conversions against exact BT.709
@@ -52,6 +55,21 @@ time of each phase. `--threads` sets x264's threads per encoder; `--encoder vaap
 
 `--film walkthrough` renders the real walkthrough when it is on this machine
 (`TONGUE_WALKTHROUGH`, `TONGUE_WALKTHROUGH_MEDIA`). Results go to `tools/.bench/render/`.
+
+`regression.ts` compares at least three runs at each of 1, 4 and 8 workers, checks matching
+settings, and fails on aborted runs, leftover processes, over 5% median throughput loss or over
+10% median process-memory growth. Run baseline and candidate sequentially on the same machine
+with identical media and no competing test workload. Keep preparation/download time separate
+from rendering throughput, and preserve the watched process wall time as well.
+`paired.ts` alternates the two checkouts three times at every worker count, checks media hashes,
+and writes `paired-baseline` / `paired-candidate` results under `tools/.bench/render/paired`.
+
+`bun tools/remote-media/check.ts` checks a two-minute URL-based film through a Git-style browser
+reader, an independent media origin, controlled transient failure, bounded transfers and memory,
+frame/audio parity, distant seeks, playback, and local/cold/cached rendering. It is included in
+`verify:full`. `--cut <id>` uses an existing TongueDev cut read-only; live storage is an additional
+integration check, while the deterministic fixture keeps the default suite account-independent.
+Results go to `tools/.bench/remote-media/<fixture>/result.json`.
 
 ## What it checks
 

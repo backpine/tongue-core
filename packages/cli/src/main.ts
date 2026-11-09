@@ -20,13 +20,13 @@ export const command = tongue.pipe(Command.withSubcommands([init, templates, bui
 /** Runs the command line `args` (without the program name); resolves to the exit code. */
 export const cli = (args: ReadonlyArray<string>, version: string): Effect.Effect<number> => {
   const json = args.includes("--json");
-  const failed = (tag: string, message: string, code: number) =>
-    (json ? Console.error(JSON.stringify({ ok: false, error: { tag, message } })) : Console.error(`error: ${message}`)).pipe(Effect.as(code));
+  const failed = (tag: string, message: string, code: number, details: object = {}) =>
+    (json ? Console.error(JSON.stringify({ ok: false, error: { tag, message, ...details } })) : Console.error(`error: ${message}`)).pipe(Effect.as(code));
   const quietHelp = CliOutput.layer({ ...CliOutput.defaultFormatter(), formatHelpDoc: () => "" });
   return Command.runWith(command, { version, renderErrors: !json })(args).pipe(
     Effect.as(0),
     Effect.catch((error) => {
-      if (isSdkError(error)) return failed(error._tag, error.message, exitCodeOf(error));
+      if (isSdkError(error)) return failed(error._tag, error.message, exitCodeOf(error), error._tag === "MediaFailure" ? { asset: error.asset, source: error.source, reason: error.reason, retryable: error.retryable, ...(error.status === undefined ? {} : { status: error.status }) } : {});
       if (CliError.isCliError(error)) {
         const problems = error._tag === "ShowHelp" ? error.errors : [error];
         if (problems.length === 0) return Effect.succeed(0);

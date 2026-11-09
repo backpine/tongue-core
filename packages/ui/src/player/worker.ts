@@ -5,6 +5,7 @@ import { openBuild, type ModuleHost } from "@tongue-core/project/load";
 import { Effect } from "effect";
 import {
   parseRole, parseToVideo, parseToWorker, parseVideoReply, parseVideoRequest,
+  CANCELLED_PREVIEW, MediaCancelled,
   type FramePixels, type FrameOutput, type FromWorker, type VideoFrameGot, type VideoFrameWant, type VideoReply, type VideoRequest,
 } from "./protocol.ts";
 import { ProxyVideos } from "./video.ts";
@@ -24,6 +25,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 // ---------------------------------------------------------------- frames
 
 interface Session {
+  readonly strictVideo: boolean;
   readonly plan: FilmPlan;
   readonly shelf: AssetShelf;
   readonly renderer: FilmRenderer;
@@ -55,14 +57,19 @@ async function open(manifest: string, files: Readonly<Record<string, string>>): 
   const shelf = new AssetShelf();
   const byPath = new Map<string, Asset>();
   for (const asset of plan.assets) for (const path of importedFiles(asset)) byPath.set(path, asset);
-  return { plan, shelf, renderer: await FilmRenderer.create(plan, shelf), files: byPath };
+  for (const file of opened.manifest.assets.files) {
+    const name = /^audio\/([^/]+)\//.exec(file.path)?.[1];
+    const asset = name === undefined ? undefined : plan.assets.find((item) => item.kind === "audio" && item.name === name);
+    if (asset) byPath.set(file.path, asset);
+  }
+  return { plan, shelf, renderer: await FilmRenderer.create(plan, shelf), files: byPath, strictVideo: opened.manifest.assets.files.some((file) => file.url !== undefined) };
 }
 
 /** The soundtrack between two frames, with the keys and clicks that start a little before them. */
 function soundtrack(s: Session, from: number, to: number) {
   const pad = Math.ceil(SOUND_SECONDS * s.plan.fps) + 1;
   const sounds = collectSounds(s.plan, { from: Math.max(0, from - pad), to });
-  return mixWindow({ fps: s.plan.fps, clips: audioClips(s.plan, s.shelf), sounds, from, to });
+  return mixWindow({ fps: s.plan.fps, clips: audioClips(s.plan, s.shelf, { from, to }), sounds, from, to });
 }
 
 const owned = (data: Float32Array) => {
@@ -106,8 +113,14 @@ class VideoFrames implements VideoFrameSource {
     return this.frames.has(`${r.asset.name}:${r.frame}`);
   }
 
+  reset(): void {
+    this.frames.clear();
+    for (const [id, resolve] of this.waiting) resolve({ kind: "frames", id, frames: [] });
+    this.waiting.clear();
+  }
+
   /** Asks the video worker for frames this worker doesn't have; those it can't decode stay missing. */
-  async fetch(wants: ReadonlyArray<VideoFrameRequest>): Promise<void> {
+  async fetch(wants: ReadonlyArray<VideoFrameRequest>, strict: boolean): Promise<void> {
     const port = this.port;
     if (!port || wants.length === 0) return;
     const id = this.nextId++;
@@ -117,6 +130,8 @@ class VideoFrames implements VideoFrameSource {
       port.postMessage(request);
     });
     for (const got of reply.frames) {
+      if (got.error === CANCELLED_PREVIEW) throw new MediaCancelled(CANCELLED_PREVIEW);
+      if (got.error && strict) throw new Error(got.error);
       if (!got.image) continue;
       const key = `${got.video}:${got.frame}`;
       this.frames.delete(key);
@@ -143,6 +158,7 @@ function frames(port: MessagePort, videoPort: MessagePort | null): void {
     const msg = parseToWorker(e.data);
     if (!msg) return;
     if (msg.kind === "open") {
+      video.reset();
       session = open(msg.manifest, msg.files);
       preloaded.clear();
       session.then(
@@ -152,12 +168,17 @@ function frames(port: MessagePort, videoPort: MessagePort | null): void {
       return;
     }
     if (!session) {
-      send({ kind: "error", id: msg.kind === "file" ? null : msg.id, message: "The worker has no build yet (send open first)." });
+      send({ kind: "error", id: msg.kind === "file" || msg.kind === "forget" ? null : msg.id, message: "The worker has no build yet (send open first)." });
       return;
     }
     try {
       const s = await session;
       switch (msg.kind) {
+        case "forget": {
+          const asset = s.files.get(msg.path);
+          if (asset?.kind === "image") s.renderer.forgetImage(asset.name);
+          s.shelf.remove(msg.path); return;
+        }
         case "file": {
           const asset = s.files.get(msg.path);
           if (!asset) return;
@@ -183,7 +204,7 @@ function frames(port: MessagePort, videoPort: MessagePort | null): void {
           let drawn = s.renderer.displayList(msg.frame, { scale: msg.scale, video });
           const missing = drawn.videoFrames.filter((r) => !video.has(r));
           if (missing.length > 0) {
-            await video.fetch(missing);
+            await video.fetch(missing, s.strictVideo);
             drawn = s.renderer.displayList(msg.frame, { scale: msg.scale, video });
           }
           const standIn = drawn.videoFrames.some((r) => !video.has(r));
@@ -194,7 +215,7 @@ function frames(port: MessagePort, videoPort: MessagePort | null): void {
         }
       }
     } catch (err: unknown) {
-      send({ kind: "error", id: msg.kind === "file" ? null : msg.id, message: message(err) });
+      send({ kind: "error", id: msg.kind === "file" || msg.kind === "forget" ? null : msg.id, message: message(err), ...(err instanceof MediaCancelled ? { cancelled: true } : {}) });
     }
   };
 }
@@ -214,7 +235,7 @@ async function answer(videos: ProxyVideos, request: VideoRequest): Promise<Video
 }
 
 function videoRole(port: MessagePort): void {
-  const videos = new ProxyVideos();
+  const videos = new ProxyVideos((path) => port.postMessage({ kind: "need", paths: [path] }));
   const proxyOf = (bytes: Uint8Array) => {
     try {
       return parseProxyInfo(bytes);
@@ -226,6 +247,8 @@ function videoRole(port: MessagePort): void {
     const msg = parseToVideo(e.data);
     if (!msg) return;
     if (msg.kind === "reset") return videos.reset();
+    if (msg.kind === "failure") return videos.fail(msg.path, msg.message);
+    if (msg.kind === "forget") return videos.forget(msg.path);
     if (msg.kind === "file") return videos.file(msg.path, msg.bytes, proxyOf);
     const client = e.ports[0];
     if (!client) return;

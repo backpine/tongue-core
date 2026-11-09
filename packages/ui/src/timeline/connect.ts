@@ -18,6 +18,7 @@ const readinessOf = (r: NonNullable<Player["readiness"]>): TimelineReadiness => 
   failed: r.progress.failed,
   bytes: r.progress.bytes,
   bytesReady: r.progress.bytesReady,
+  ...(r.progress.streaming ? { streaming: true } : {}),
 });
 
 /** Joins them; returns a function that parts them. */

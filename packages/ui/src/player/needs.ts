@@ -84,11 +84,14 @@ export class FilmNeeds {
     /** What the soundtrack needs. */
     readonly audio: ReadonlyArray<string>,
     readonly length: number,
+    private readonly audioSegments: ReadonlyMap<string, number> = new Map(),
+    private readonly audioClips: ReadonlyArray<Extract<ClipDoc, { readonly kind: "audio" }>> = [],
+    private readonly fps = 30,
   ) {}
 
   /** A film's needs from its film.json, and the files its build has (which videos have proxies,
    *  and how many segments). */
-  static of(doc: FilmDoc, files: ReadonlyArray<string> = []): FilmNeeds {
+  static of(doc: FilmDoc, files: ReadonlyArray<string> = [], options: { readonly demandVideo?: boolean } = {}): FilmNeeds {
     const assets = clipAssets(doc);
     // Proxy segments by video, from the build's files: video/<name>/proxy/<k>.mp4.
     const segmentsOf = new Map<string, number>();
@@ -100,9 +103,22 @@ export class FilmNeeds {
     const allSegments = (name: string) => Array.from({ length: segmentsOf.get(name) ?? 0 }, (_, k) => videoProxyPath({ name }, k));
     const lanes: Array<Lane> = [];
     const audio = new Set<string>();
+    const audioSegments = new Map<string, number>();
+    const audioClips: Array<Extract<ClipDoc, { readonly kind: "audio" }>> = [];
+    for (const path of files) {
+      const name = /^audio\/([^/]+)\/\d+\.wav$/.exec(path)?.[1];
+      if (name !== undefined) audioSegments.set(name, (audioSegments.get(name) ?? 0) + 1);
+    }
     for (const track of doc.tracks) {
       if (track.kind !== "visual") {
-        for (const clip of track.clips) for (const a of assets.get(clip.id) ?? []) if (a.kind === "audio") for (const path of importedFiles(a)) audio.add(path);
+        for (const clip of track.clips) {
+          if (clip.kind === "audio") audioClips.push(clip);
+          for (const a of assets.get(clip.id) ?? []) if (a.kind === "audio") {
+            const count = audioSegments.get(a.name) ?? 0;
+            if (count > 0) { audio.add(`audio/${a.name}/info.json`); for (let k = 0; k < count; k++) audio.add(`audio/${a.name}/${String(k).padStart(5, "0")}.wav`); }
+            else for (const path of importedFiles(a)) audio.add(path);
+          }
+        }
         continue;
       }
       const holds = new Map(track.transitions.map((t) => [t.from, t.frames]));
@@ -114,19 +130,34 @@ export class FilmNeeds {
         const segments = clip.kind === "video" ? segmentsOf.get(clip.asset) ?? 0 : 0;
         if (clip.kind === "video" && segments > 0) spans.push(...videoSpans(clip, to, base, segments, doc.film.fps));
         else {
-          const shown = clip.kind === "scene" ? refs.filter((a) => a.kind === "video").flatMap((a) => allSegments(a.name)) : [];
+          const shown = clip.kind === "scene" && !options.demandVideo ? refs.filter((asset) => asset.kind === "video").flatMap((asset) => allSegments(asset.name)) : [];
           spans.push({ clip: clip.id, from: clip.start, to, paths: [...base, ...shown] });
         }
       }
       lanes.push(lane(spans));
     }
     const all = new Set([...lanes.flatMap((l) => l.spans.flatMap((s) => s.paths)), ...audio]);
-    return new FilmNeeds(lanes, [...all].sort(), [...audio].sort(), doc.film.length);
+    return new FilmNeeds(lanes, [...new Set([...all, ...[...segmentsOf.keys()].flatMap(allSegments)])].sort(), [...audio].sort(), doc.film.length, audioSegments, audioClips, doc.film.fps);
   }
 
   /** A film whose needs aren't known per clip: every frame needs every file. */
   static everything(paths: ReadonlyArray<string>, length: number): FilmNeeds {
     return new FilmNeeds([lane([{ clip: "film", from: 0, to: length, paths }])], [...paths].sort(), [], length);
+  }
+
+  audioPathsIn(from: number, to: number): ReadonlyArray<string> {
+    if (this.audioSegments.size === 0) return this.audio;
+    const paths = new Set<string>();
+    for (const clip of this.audioClips) {
+      if (clip.end <= from || clip.start >= to) continue;
+      const count = this.audioSegments.get(clip.asset) ?? 0;
+      if (count === 0) { paths.add(`audio/${clip.asset}.wav`); continue; }
+      paths.add(`audio/${clip.asset}/info.json`);
+      const first = Math.max(0, Math.floor((clip.in + Math.max(0, from - clip.start) / this.fps * clip.speed - 0.5 * clip.speed) / 4));
+      const last = Math.min(count - 1, Math.floor((clip.in + Math.min(clip.duration, to - clip.start) / this.fps * clip.speed + 0.5 * clip.speed) / 4));
+      for (let k = first; k <= last; k++) paths.add(`audio/${clip.asset}/${String(k).padStart(5, "0")}.wav`);
+    }
+    return [...paths];
   }
 
   /** The spans on screen at a frame, over every track. */

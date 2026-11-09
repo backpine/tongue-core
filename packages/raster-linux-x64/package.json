@@ -1,6 +1,6 @@
 {
   "name": "@tongue-core/raster-linux-x64",
-  "version": "0.1.0-rc.8",
+  "version": "0.1.0-rc.9",
   "description": "Prebuilt native (x86-64-v3) and GPU (EGL + GLES 3.1) rasterizers for Tongue on Linux x64.",
   "type": "module",
   "license": "MIT",

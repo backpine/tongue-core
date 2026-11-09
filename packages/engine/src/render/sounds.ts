@@ -36,11 +36,14 @@ export function collectSounds(plan: FilmPlan, range?: { readonly from: number; r
 }
 
 /** The film's audio clips with their decoded audio (clips whose audio isn't loaded are left out). */
-export function audioClips(plan: FilmPlan, assets: LoadedAssets): ReadonlyArray<ClipAudio> {
+export function audioClips(plan: FilmPlan, assets: LoadedAssets, range?: { readonly from: number; readonly to: number }): ReadonlyArray<ClipAudio> {
   return plan.tracks.filter((t) => t.kind === "audio").flatMap((t) => t.clips).flatMap((clip): ReadonlyArray<ClipAudio> => {
     const s = clip.source;
     if (s.kind !== "audio") return [];
-    const pcm = assets.audio.get(s.asset.name);
+    if (range && (clip.end <= range.from || clip.start >= range.to)) return [];
+    const from = range ? s.in + Math.max(0, (range.from - clip.start) / plan.fps) * s.speed : s.in;
+    const to = range ? s.in + Math.min(clip.duration / plan.fps, (range.to - clip.start) / plan.fps) * s.speed : s.out;
+    const pcm = assets.audioWindow?.(s.asset.name, Math.max(s.in, from - 0.2 * s.speed), to + 0.2 * s.speed) ?? assets.audio.get(s.asset.name);
     return pcm ? [{ pcm, start: clip.start, end: clip.end, in: s.in, speed: s.speed, gain: s.gain, fadeIn: s.fadeIn, fadeOut: s.fadeOut }] : [];
   });
 }

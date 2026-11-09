@@ -51,8 +51,8 @@ processes, from Bun): provide it once, where your application runs its Effects.
 |---|---|
 | `initProject(dir, { template, name })` | a film project in a new or empty folder, from a built-in template or a template folder |
 | `listTemplates()` / `readTemplate(nameOrPath)` | the built-in templates, or one by name or path |
-| `buildFilm(project, { out })` | builds a film project into `out` (default `dist/`): build.json, film.json, a bundle per scene |
-| `openFilm(path, { scene, sources })` | a film ready to render: a project is built (into `.tongue/builds/<id>`, named by its content) and planned from film.json, a build folder (what `buildFilm` writes) is opened as it is, a film module is imported and planned; assets imported (cached by size, mtime and options) either way. `scene: { id, props }` opens one scene of a project on its own; `sources` says where videos are decoded from ([Footage](#footage)) |
+| `buildFilm(project, { out, media })` | builds a film project into `out` (default `dist/`): build.json, film.json, a bundle per scene; `media` configures acquisition and hosted previews |
+| `openFilm(path, { scene, sources, media })` | a film ready to render: a project is built (into `.tongue/builds/<id>`, named by its content) and planned from film.json, a build folder (what `buildFilm` writes) is opened as it is, a film module is imported and planned; assets imported either way. `scene: { id, props }` opens one scene of a project on its own; `sources` overrides video originals; `media` configures hosted-media acquisition and caching ([Footage](#footage)) |
 | `describeFilm(film)` | the plan as text (for agents to read) and as a JSON summary |
 | `checkFilm(path)` | problems and warnings as data |
 | `renderStills(film, { frames, scale, outDir })` / `renderSheet(…)` | PNGs drawn by the wasm raster (the player's), or tiled into one labelled sheet |
@@ -81,8 +81,9 @@ it. The folder may install `@tongue-core/film` too, for its editor's types
 (`"jsx": "react-jsx", "jsxImportSource": "@tongue-core/film"` in its tsconfig); that copy isn't the one
 that runs.
 
-Either way, asset paths are relative to the root, Tongue writes `.tongue/` there (imported assets,
-builds, render work) and renders to `out/`.
+Local asset paths are relative to the root. Tongue writes `.tongue/` there for builds and render
+work, and renders to `out/`. Local converted assets use the project's cache; hosted-media
+downloads and preparation use the shared cache outside the project.
 
 A film's assets are what its modules declare (`font()`, `image()`, `audio()`, `video()`) while
 the SDK loads it, plus the media its clips play; `<Film assets={[…]}>` replaces the declared ones.
@@ -91,6 +92,59 @@ and a poster frame.
 
 ## Footage
 
+Hosted URLs are the normal source for application-owned media. Declare them with `video`, `audio`,
+`image` or `font`, with an explicit name and a SHA-256 when the application knows it. The SDK
+streams downloads into a shared cache outside the project, verifies content, and atomically
+promotes completed files. Concurrent requests for the same pinned content share a download.
+Unpinned URLs are revalidated with ETag/Last-Modified when available. Temporary network failures,
+408, 429 and server errors retry twice by default, with bounded backoff and Retry-After support;
+missing files, denied access and integrity failures are reported as `MediaFailure`.
+
+```ts
+const tongue = createTongue({
+  media: {
+    cacheDir: "/var/cache/tongue/media",
+    store: { directory: "/srv/media", baseUrl: "https://media.example/prepared/" },
+  },
+});
+await tongue.build("my-film");
+await tongue.render("my-film/dist", { out: "out/film.mp4" });
+```
+
+A portable build contains manifests and scene bundles, with media locations and hashes in
+`build.json` version 2. Originals and generated remote media are never copied into it. Local
+assets can still be packaged, and version 1 builds remain readable. The host must expose the
+configured store at its `baseUrl` (with CORS for browser clients). The CLI reads the equivalent
+`TONGUE_MEDIA_DIR`, `TONGUE_MEDIA_URL` and `TONGUE_MEDIA_CACHE` environment variables. The default
+cache is `$XDG_CACHE_HOME/tongue/media` or `~/.cache/tongue/media`. `tongue studio` supplies a
+local media store and serves it automatically.
+
+For object storage, provide `media.publish(upload)`, an Effect returning the uploaded file's
+HTTP(S) URL. `upload` holds the local `file`, `hash`, `bytes` and `contentType`. Storage belongs
+to the application. A publish callback must finish storing the bytes before returning its URL.
+Use the hash as an idempotent storage key and return a stable URL, so projects share uploaded
+bytes. The built-in directory store does this automatically. Invalid publisher locations fail
+before a portable build is written.
+
+Applications can prepare media at ingestion: `prepareMedia(asset, mediaOptions)` returns a
+`tongue.media` manifest with a canonical asset name, import recipe, source hash, duration and
+prepared files. Host that JSON and pass its URL as the declaration's `prepared` option. The same
+preparation is shared across projects and asset names. Preparation recipes include sizing and
+format versions, so incompatible results are rebuilt. Audio previews are sample-indexed WAV
+segments; video previews use the existing segmented H.264 format. Full-quality decoded audio
+remains available to final renders.
+
+`media.request(url, signal, headers)` can add authentication or refresh a signed URL without
+serializing credentials into the build. Preserve the supplied signal and conditional headers.
+`retries`, `retryDelayMs`, `timeoutMs`, `concurrency` and `onProgress` control acquisition. Original
+downloads default to a 30-minute timeout; metadata/preview requests default to two minutes.
+Cache contents are shared and host-managed; changing the cache directory isolates a job.
+
+Final rendering acquires and verifies its video originals before starting any frame worker.
+Converted assets are also acquired before use. Workers decode local files, with no networking
+in the per-frame path. A fully cached pinned build can render with networking disabled. Build
+snapshots retain immutable prepared-file bindings when a later version changes its assets.
+
 A render decodes every video from its **original file**: a build holds only a video's facts, a
 poster and a preview-quality proxy (what the studio plays). Before a frame is drawn, `renderVideo`
 and `renderStills` check that each video's file is there and fail with `AssetFailure` naming the
@@ -98,7 +152,7 @@ ones that aren't; a frame ffmpeg can't decode, or a file shorter than its import
 render with `Frame <n>: Video "<name>": …` and ffmpeg's reason. A poster never stands in for
 footage in a render (that is the player's fallback while frames arrive).
 
-A video is decoded from its source path under the film's root, unless `sources` says otherwise:
+A local video is decoded from its source path under the film's root, unless `sources` says otherwise:
 
 ```ts
 const film = yield* openFilm("renders/1234/dist", {   // a build, without the project around it
@@ -106,8 +160,9 @@ const film = yield* openFilm("renders/1234/dist", {   // a build, without the pr
 });
 ```
 
-A build inside a project (`my-film/dist`) finds its footage in the project; a build on its own
-needs `sources` for every video that isn't beside it.
+A build inside a project (`my-film/dist`) finds local footage in the project; a build on its own
+needs `sources` for local videos that aren't beside it. Remote originals are resolved automatically
+from the pinned registry in the manifest.
 
 ## Sound processing (extensions)
 

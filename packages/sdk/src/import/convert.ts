@@ -14,8 +14,10 @@ export function fontToTtf(bytes: Uint8Array): Uint8Array {
 
 /** Decodes the image formats the engine reads itself; null for the rest (ffmpeg decodes those). */
 export function decodeImage(bytes: Uint8Array, extension: string): RgbaImage | null {
-  if (extension === ".png") return decodePng(bytes, (z) => new Uint8Array(inflateSync(z)));
-  if (extension === ".jpg" || extension === ".jpeg") return decodeJpeg(bytes);
+  const png = bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71;
+  const jpeg = bytes[0] === 255 && bytes[1] === 216;
+  if (png || extension === ".png") return decodePng(bytes, (z) => new Uint8Array(inflateSync(z)));
+  if (jpeg || extension === ".jpg" || extension === ".jpeg") return decodeJpeg(bytes);
   return null;
 }
 

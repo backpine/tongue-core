@@ -112,17 +112,19 @@ export const makeProxy = Effect.fn("makeProxy")(function* (file: string, video: 
 
 /** What info.json records about a proxy, from its segments (in order): the codec, the size, and
  *  which frames each segment holds. Every segment must start on a keyframe. */
-export const proxyInfo = (asset: string, segments: ReadonlyArray<Uint8Array>): Effect.Effect<ProxyInfo, AssetFailure> => Effect.try({
-  try: () => {
+export const proxyInfo = (asset: string, segments: Iterable<Uint8Array> | AsyncIterable<Uint8Array>): Effect.Effect<ProxyInfo, AssetFailure> => Effect.tryPromise({
+  try: async (signal) => {
     let first = 0, codec = "", width = 0, height = 0;
     const out: Array<{ readonly first: number; readonly frames: number }> = [];
-    segments.forEach((bytes, k) => {
+    for await (const bytes of segments) {
+      signal.throwIfAborted();
+      const k = out.length;
       const video = demuxMp4(bytes);
       if (!video.samples[0]?.key) throw new Error(`proxy segment ${k} doesn't start on a keyframe`);
       if (k === 0) ({ codec, width, height } = video);
       out.push({ first, frames: video.samples.length });
       first += video.samples.length;
-    });
+    }
     if (out.length === 0) throw new Error("ffmpeg wrote no proxy segments");
     const info: ProxyInfo = { codec, width, height, segments: out };
     return info;

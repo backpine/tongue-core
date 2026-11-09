@@ -1,5 +1,12 @@
 # @tongue-core/cli
 
+For hosted footage, declare HTTP(S) URLs in `assets.ts`, optionally pinned with `sha256`.
+`tongue render` downloads and verifies video originals into a shared cache before drawing.
+`tongue studio` serves locally prepared previews automatically. Portable `tongue build` output
+uses the media store configured by `TONGUE_MEDIA_DIR` and `TONGUE_MEDIA_URL`, or an asset's hosted
+`prepared` manifest; remote media bytes are excluded from `dist`. `TONGUE_MEDIA_CACHE` overrides
+the shared cache directory. Existing local asset paths continue to work.
+
 The `tongue` command: plan, check, preview and render Tongue films. Every command is one call into
 `@tongue-core/sdk`; the CLI only parses arguments and prints. `--json` makes every command print one JSON
 object, so agents can drive it.

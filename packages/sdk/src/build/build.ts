@@ -11,6 +11,9 @@ import { Effect, FileSystem, type PlatformError } from "effect";
 import { importAssets, type ImportReport } from "../import/importer.ts";
 import type { Project } from "../project.ts";
 import { sdkVersion } from "../version.ts";
+import { isRemoteSource } from "@tongue-core/project/media";
+import { mediaCacheDir, mediaLock, type MediaOptions } from "../media/cache.ts";
+import { snapshotAssets } from "../media/snapshot.ts";
 
 // Building a film project on this machine: read its code, compile and bundle it, run the bundles,
 // import the assets they declare (media lengths go into film.json), extract film.json and write
@@ -65,6 +68,7 @@ export const linkFilmTypes = Effect.fn("linkFilmTypes")(function* (root: string)
 });
 
 export interface BuiltProject {
+  readonly assetsDir: string;
   readonly build: Build;
   /** Where the build was written. */
   readonly dir: string;
@@ -115,6 +119,7 @@ export const writeBuildFiles = Effect.fn("writeBuildFiles")(function* (dir: stri
     return;
   }
   for (const file of build.manifest.assets.files) {
+    if (file.url !== undefined) continue;
     const path = join(assetsDir, file.path);
     yield* fs.makeDirectory(dirname(path), { recursive: true });
     yield* fs.copyFile(join(assets.from, file.path), path);
@@ -156,30 +161,36 @@ const pruneBuilds = Effect.fn("pruneBuilds")(function* (builds: string, keep: st
 
 /** A film project built in memory: compiled, its bundles run, its assets imported (their lengths
  *  go into film.json), film.json extracted. */
-const buildInMemory = Effect.fn("buildInMemory")(function* (project: Project) {
-  const files = yield* readProjectFiles(project.root);
-  const compiled = yield* compileProject(files);
-  const loaded = yield* loadProject(compiled, fileModuleHost(join(project.workDir, "modules")));
-  const imported = yield* importAssets(project, loaded.assets);
-  const media: MediaInfo = { duration: (asset) => imported.durations.get(`${asset.kind}:${asset.name}`) ?? null };
-  const doc = yield* extractFilm(loaded, { media });
-  const build = writeBuild(compiled, doc, { tongue: yield* sdkVersion, assets: yield* importedFiles(project, loaded.assets) });
-  yield* linkFilmTypes(project.root);
-  return { build, imported, scenes: new Map(loaded.scenes.map((s) => [s.id, s.scene])), media };
+const buildInMemory = Effect.fn("buildInMemory")(function* (input: Project, options: MediaOptions & { readonly portable?: boolean } = {}) {
+  return yield* mediaLock(`project-build:${input.root}`, Effect.gen(function* () {
+    let project = input;
+    const files = yield* readProjectFiles(project.root);
+    const compiled = yield* compileProject(files);
+    const loaded = yield* loadProject(compiled, fileModuleHost(join(project.workDir, "modules")));
+    if (loaded.assets.some((asset) => isRemoteSource(asset.source))) project = { ...project, assetsDir: join(mediaCacheDir(options), "projects", createHash("sha256").update(project.root).digest("hex"), "assets") };
+    const imported = yield* importAssets(project, loaded.assets, options);
+    const media: MediaInfo = { duration: (asset) => imported.durations.get(`${asset.kind}:${asset.name}`) ?? null };
+    const doc = yield* extractFilm(loaded, { media });
+    const local = yield* importedFiles(project, loaded.assets.filter((asset) => !isRemoteSource(asset.source)));
+    const build = writeBuild(compiled, doc, { tongue: yield* sdkVersion, assets: [...local, ...(imported.remoteFiles ?? [])], originals: imported.originals });
+    if ((imported.originals?.length ?? 0) > 0 && !options.portable) project = { ...project, assetsDir: yield* snapshotAssets(project.assetsDir, build.manifest.assets.files, imported.remoteFiles ?? [], options) };
+    yield* linkFilmTypes(project.root);
+    return { build, imported, scenes: new Map(loaded.scenes.map((s) => [s.id, s.scene])), media, assetsDir: project.assetsDir };
+  }));
 });
 
 /** Builds a film project into `dir` (what `tongue build` does: dist/ by default), replacing what
  *  was there, with copies of its imported assets: a folder any static host can serve. */
-export const buildFilmProject = Effect.fn("buildFilmProject")(function* (project: Project, dir: string) {
-  const built = yield* buildInMemory(project);
-  yield* writeBuildFiles(dir, built.build, { kind: "copy", from: project.assetsDir });
+export const buildFilmProject = Effect.fn("buildFilmProject")(function* (project: Project, dir: string, options: MediaOptions = {}) {
+  const built = yield* buildInMemory(project, { ...options, portable: true });
+  yield* writeBuildFiles(dir, built.build, { kind: "copy", from: built.assetsDir });
   const out: BuiltProject = { ...built, dir };
   return out;
 });
 
 /** Builds a film project for Tongue's own use (stills, renders, dev): kept in .tongue/builds. */
-export const buildForWork = Effect.fn("buildForWork")(function* (project: Project) {
-  const built = yield* buildInMemory(project);
-  const out: BuiltProject = { ...built, dir: yield* keepBuild(project, built.build) };
+export const buildForWork = Effect.fn("buildForWork")(function* (project: Project, options: MediaOptions = {}) {
+  const built = yield* buildInMemory(project, options);
+  const out: BuiltProject = { ...built, dir: yield* keepBuild({ ...project, assetsDir: built.assetsDir }, built.build) };
   return out;
 });

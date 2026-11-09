@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { audio, Clip, collectAssets, Film, filmAssets, font, image, planFilm, Track, video } from "../src/index.ts";
+import { audio, Clip, collectAssets, collectAssetsSync, Film, filmAssets, font, image, planFilm, Track, video } from "../src/index.ts";
+import { timeAt, withTime } from "../src/model.ts";
 
 // A film's asset list: what its modules declared (collected while a host loads them), its own
 // <Film assets> when given, and the media its clips play.
@@ -15,6 +16,14 @@ const film = (assets?: ReadonlyArray<ReturnType<typeof font>>) => (
 );
 
 describe("collectAssets", () => {
+  test("a synchronous project does not leak declarations into an asynchronous module load", async () => {
+    const gate = Promise.withResolvers<void>();
+    const module = collectAssets(async () => { await gate.promise; return font("async/Own.ttf", { name: "async-isolated" }); });
+    const project = collectAssetsSync(() => font("sync/Own.ttf", { name: "sync-isolated" }));
+    gate.resolve();
+    expect(project.assets.map((asset) => asset.name)).toEqual(["sync-isolated"]);
+    expect((await module).assets.map((asset) => asset.name)).toEqual(["async-isolated"]);
+  });
   test("collects what is declared while the load runs, and nothing else", async () => {
     font("before/Collect.ttf", { name: "collect-before" });
     const { value, assets } = await collectAssets(async () => {
@@ -42,6 +51,15 @@ describe("collectAssets", () => {
 });
 
 describe("a film's assets", () => {
+  test("URL names ignore signed query strings and declarations are forbidden during drawing", () => {
+    const source = collectAssetsSync(() => video("https://cdn.example/screen.mp4?signature=private#fragment", { sha256: "a".repeat(64) })).value;
+    expect(source.name).toBe("screen");
+    expect(source.sha256).toBe("a".repeat(64));
+    expect(() => withTime(timeAt(0, 30), () => video("https://cdn.example/dynamic.mp4"))).toThrow("module scope");
+    expect(() => video("ftp://example.com/file.mp4")).toThrow("HTTP(S)");
+    expect(() => video("https://user:secret@example.com/file.mp4")).toThrow("authentication");
+    expect(() => video("https://example.com/a", { sha256: "bad" })).toThrow("sha256");
+  });
   test("<Film assets> replaces what was declared; clip media is always added", () => {
     const own = font("own/Own.ttf", { name: "assets-own" });
     const clip = video("media/clip.mp4", { name: "assets-clip" });

@@ -100,11 +100,12 @@ function kitDoc(kit: unknown, scenes: ReadonlyArray<ProjectScene>): { readonly k
 }
 
 const assetDoc = (a: FilmPlan["assets"][number]): AssetDoc => {
+  const identity = { ...(a.sha256 === undefined ? {} : { sha256: a.sha256 }), ...(a.prepared === undefined ? {} : { prepared: a.prepared }) };
   switch (a.kind) {
-    case "font": return a.italic ? { kind: "font", name: a.name, source: a.source, italic: a.italic.name } : { kind: "font", name: a.name, source: a.source };
-    case "image": return { kind: "image", name: a.name, source: a.source, maxSize: a.maxSize };
-    case "video": return { kind: "video", name: a.name, source: a.source, maxSize: a.maxSize };
-    case "audio": return { kind: "audio", name: a.name, source: a.source };
+    case "font": return { kind: "font", name: a.name, source: a.source, ...identity, ...(a.italic ? { italic: a.italic.name } : {}) };
+    case "image": return { kind: "image", name: a.name, source: a.source, maxSize: a.maxSize, ...identity };
+    case "video": return { kind: "video", name: a.name, source: a.source, maxSize: a.maxSize, ...identity };
+    case "audio": return { kind: "audio", name: a.name, source: a.source, ...identity };
   }
 };
 

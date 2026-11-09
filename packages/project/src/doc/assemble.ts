@@ -1,5 +1,5 @@
 import {
-  audio, Clip, Film, font, fromJson, image, narration, SchemaError, Track, Transition, video,
+  audio, Clip, collectAssetsSync, Film, font, fromJson, image, narration, SchemaError, Track, Transition, video,
   type Asset, type AssetLookup, type Json, type Node, type SceneDefinition, type Schema,
 } from "@tongue-core/film";
 import { setOrigin } from "@tongue-core/film/model";
@@ -18,17 +18,18 @@ export type SceneModules = ReadonlyMap<string, SceneDefinition>;
 
 /** The film's assets, made from the document: each once per kind and name, in its order. */
 export function assetsOf(doc: FilmDoc): ReadonlyArray<Asset> {
-  return doc.assets.map((a): Asset => {
+  return collectAssetsSync(() => doc.assets.map((a): Asset => {
+    const identity = { ...(a.sha256 === undefined ? {} : { sha256: a.sha256 }), ...(a.prepared === undefined ? {} : { prepared: a.prepared }) };
     switch (a.kind) {
       case "font": {
         const italic = a.italic === undefined ? undefined : doc.assets.find((other) => other.kind === "font" && other.name === a.italic);
-        return font(a.source, italic ? { name: a.name, italic: italic.source } : { name: a.name });
+        return font(a.source, { name: a.name, ...identity, ...(italic ? { italic: italic.source } : {}) });
       }
-      case "image": return image(a.source, { name: a.name, maxSize: a.maxSize });
-      case "video": return video(a.source, { name: a.name, maxSize: a.maxSize });
-      case "audio": return audio(a.source, { name: a.name });
+      case "image": return image(a.source, { name: a.name, maxSize: a.maxSize, ...identity });
+      case "video": return video(a.source, { name: a.name, maxSize: a.maxSize, ...identity });
+      case "audio": return audio(a.source, { name: a.name, ...identity });
     }
-  });
+  })).value;
 }
 
 /** Finds the document's assets by kind and name. */

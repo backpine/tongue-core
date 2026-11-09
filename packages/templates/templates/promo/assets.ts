@@ -8,3 +8,7 @@ export const inter = font("assets/fonts/Inter.woff2");
 export const aurora = video("assets/video/aurora.mp4");
 /** A generated dusk landscape. */
 export const dusk = image("assets/images/dusk.jpg", { maxSize: 2000 });
+
+// Application media normally uses hosted URLs, declared here before rendering.
+// Example: video("https://cdn.example/screen.mp4", { name: "screen", sha256: "<64 hex digits>" }).
+// A portable build uses the host media store or an asset's prepared manifest URL.

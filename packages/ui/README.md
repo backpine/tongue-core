@@ -57,6 +57,30 @@ is there**; until then the last frame stays up. Video plays from the proxy segme
 (H.264, decoded with WebCodecs in a worker), sound from the soundtrack mixed a few seconds at a time.
 Frames, video frames and sound are byte-for-byte what Bun makes from the same build.
 
+Version 2 builds can keep their media outside the build. The player reads each remote file from
+the URL in its manifest, verifies its hash, and bypasses `read` for that file. A Git-backed studio
+therefore needs only code and manifests in Git; originals are never fetched by the browser.
+Remote builds fetch a bounded window of proxy video and segmented audio (15 seconds ahead by
+default). Scenes request their actual video segments when drawn. Old compressed data and decoded
+audio segments are evicted, with stale transfers cancelled after seeks. `mediaCacheBytes`
+(default 64 MiB) and `mediaAhead` configure the window; files required by active requests remain
+pinned until those requests finish. Decoded video frames have a separate shared byte budget.
+
+```ts
+await player.load({
+  read: (path, signal) => commit.bytes(path, signal),
+  request: (url, signal, headers) => fetch(url, { signal, headers }),
+});
+```
+
+The optional `request` hook supplies authentication or URL refresh. Transient downloads retry
+through the shared media transport. `readiness.failed` reports permanent failures; `player.retry()`
+retries them after the host restores access. `readiness.mediaBytes` reports retained compressed
+data. Failure records also expose `reason`, `status` and `retryable` when known. For streaming
+builds, progress counts describe the current fetch window. Readiness ranges for dynamic scene
+video conservatively report already rendered exact frames, since a scene can choose arbitrary
+source times. Local packaged builds preserve their existing background preloading behavior.
+
 ## A timeline
 
 ```ts

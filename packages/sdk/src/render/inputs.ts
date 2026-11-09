@@ -1,6 +1,8 @@
 import { Effect, FileSystem, Option } from "effect";
 import { AssetFailure } from "../errors.ts";
 import { videoInputs, type OpenFilm } from "../project.ts";
+import { isRemoteSource } from "@tongue-core/project/media";
+import { acquireMedia } from "../media/cache.ts";
 
 // Before anything is drawn: every video the film declares has a file to decode its frames from.
 // A render reads each video's original file (the build only holds its facts, a poster and a
@@ -9,7 +11,14 @@ import { videoInputs, type OpenFilm } from "../project.ts";
 /** The film's videos and where each is decoded from; fails naming every one whose file isn't there. */
 export const checkVideoInputs = Effect.fn("checkVideoInputs")(function* (film: OpenFilm) {
   const fs = yield* FileSystem.FileSystem;
-  const inputs = Object.entries(videoInputs(film));
+  const resolved = { ...videoInputs(film) };
+  yield* Effect.forEach(film.assets.filter((asset) => asset.kind === "video" && isRemoteSource(asset.source)), (asset) => Effect.gen(function* () {
+    if (film.sources && Object.hasOwn(film.sources, asset.name)) return;
+    const original = film.originals?.find((item) => item.kind === asset.kind && item.name === asset.name);
+    const acquired = yield* acquireMedia(`video:${asset.name}`, asset.source, original?.hash ?? asset.sha256, film.media);
+    resolved[asset.name] = acquired.file;
+  }), { concurrency: film.media?.concurrency ?? 4 });
+  const inputs = Object.entries(resolved);
   const missing: Array<{ readonly name: string; readonly path: string }> = [];
   for (const [name, path] of inputs) {
     const info = yield* fs.stat(path).pipe(Effect.option);

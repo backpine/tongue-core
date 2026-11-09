@@ -374,3 +374,57 @@ GPU's memory is the system's). About 16 GiB of it stayed taken after the process
 (`GPUActive` in /proc/meminfo). That raster predates this work and nothing here uses it; it needs
 its own look before it is used for video.
 
+## Remote media (0.1.0-rc.9)
+
+Measured on 2026-11-09 against an isolated `0.1.0-rc.8` checkout (`9057135`), using identical
+generated media, native libraries, Bun, x264 veryfast CRF 1, two encoder threads and 1080p30 output.
+Three alternating baseline/candidate renders at each worker count control for machine-speed
+variation. Median throughput and the sum of the process-kind memory peaks:
+
+| Workers | rc.8 fps | rc.9 fps | Throughput change | rc.8 / rc.9 memory, MiB |
+|---|---:|---:|---:|---:|
+| 1 | 14.09 | 14.02 | −0.5% | 2142 / 2093 |
+| 4 | 38.08 | 37.91 | −0.4% | 5547 / 5564 |
+| 8 | 44.78 | 44.04 | −1.7% | 8875 / 8771 |
+
+All worker counts pass the 5% throughput and 10% memory regression budgets. Earlier sequential
+measurements varied more, including a slowdown in the unchanged baseline; the paired results
+are the release comparison. Full per-run profiles and process measurements are retained under
+`tools/.bench/render/paired/`. The reproducible commands are:
+
+```bash
+bun tools/render-bench/paired.ts /path/to/rc8-checkout
+bun tools/render-bench/regression.ts tools/.bench/render/paired tools/.bench/render/paired paired-baseline paired-candidate
+bun tools/render-bench/bench.ts compare rc8 rc9 --strict
+bun tools/render-bench/bench.ts stress --runs 10 --workers 8
+```
+
+Remote-media performance is also checked separately by `tools/remote-media/check.ts`, included in
+`verify:full`. It measures opening/preparation and total time independently of rendering, tracks
+downloaded bytes, and compares three cached-remote renders with three local renders. The browser
+uses a Git-style build reader and a separate media origin, with transient metadata/proxy failures,
+limited fetching and caching, distant and rapid seeks, exact preview-frame/audio comparisons,
+and twenty seconds of playback. The synthetic tone must remain audible as new audio segments
+arrive. `--cut <id>` adds an existing TongueDev cut as a read-only live-storage integration check.
+
+Final remote checks, with a five-second preview window and an 8 MiB compressed cache budget:
+
+| Source | Frames | First browser frame | Initial / total preview bytes | Cached / local drawing |
+|---|---:|---:|---:|---:|
+| generated two-minute screen, camera and tone | 3600 | 1.32 s | 2,844,746 / 34,689,847 | 1.008 |
+| TongueDev cut `6dee5h1sj5v8` | 3826 | 1.68 s | 6,589,218 / 71,945,407 | 1.029 |
+
+Both passed frame/audio parity, rapid-seek recovery, and twenty seconds of playback with zero
+skipped frames or stalls. Neither browser fetched original footage. Retained compressed data
+after distant seeks was 7,811,512 and 7,941,212 bytes respectively. Cold render acquisition
+downloaded 54,421,633 and 190,682,536 bytes; all six local/cached runs per source downloaded zero.
+These checks inject temporary metadata and proxy failures. Reports, including separate opening,
+drawing and total timings, are under `tools/.bench/remote-media/<source>/result.json`.
+
+The strict lossless comparison against rc.8 (`9057135`) passed: **all 2,234 frames and the
+soundtrack are byte-identical**, including reversed, frozen and slowed footage and transitions.
+The final eight-worker stress check completed all ten full-film renders: zero failures, zero
+hang/memory stops and zero leftover processes. The complete `verify:full` run also passed,
+including workspace tests, typechecks, no-casts enforcement, raster parity, browser budgets,
+and all nine packages compiled, packed, installed and exercised in a clean directory.
+

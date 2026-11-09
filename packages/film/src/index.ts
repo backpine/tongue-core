@@ -29,7 +29,7 @@ export type { Corners } from "./jsx-runtime.ts";
 export type { Child, Node, Fit, Direction, Origin } from "./markup/node.ts";
 
 // Assets
-export { font, image, audio, video, declaredAssets, collectAssets, AssetError, type Asset, type FontAsset, type ImageAsset, type AudioAsset, type VideoAsset } from "./assets.ts";
+export { font, image, audio, video, declaredAssets, collectAssets, collectAssetsSync, AssetError, type Asset, type FontAsset, type ImageAsset, type AudioAsset, type VideoAsset } from "./assets.ts";
 
 // Planning
 export { planFilm, filmAssets, FilmError, type PlanOptions } from "./timeline/plan.ts";

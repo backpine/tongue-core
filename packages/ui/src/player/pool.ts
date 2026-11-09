@@ -1,5 +1,5 @@
 import type { PlanSummary } from "@tongue-core/film";
-import { parseFromWorker, type FramePixels, type FrameOutput, type FromWorker, type ToWorker } from "./protocol.ts";
+import { parseFromWorker, parseMediaNeed, type FramePixels, type FrameOutput, type FromWorker, type ToWorker } from "./protocol.ts";
 
 // The workers. Frame workers each do one thing at a time, so nothing piles up inside a worker:
 // requests wait here, in one queue ordered by priority (lower is sooner), where requests nobody
@@ -83,12 +83,14 @@ export class WorkerPool {
   private opening: { readonly resolve: (info: PlanSummary) => void; readonly reject: (e: Error) => void; waiting: number; info: PlanSummary | null } | null = null;
   /** Called when a worker reports a failure that isn't a request's (a file it couldn't read). */
   onProblem: (message: string) => void = () => {};
+  onMediaNeed: (paths: ReadonlyArray<string>) => void = () => {};
 
   constructor(options: PoolOptions) {
     const videoWorker = new Worker(options.workerUrl, { type: "module" });
     const videoChannel = new MessageChannel();
     videoWorker.postMessage({ role: "video" }, [videoChannel.port2]);
     this.video = { worker: videoWorker, port: videoChannel.port1 };
+    this.video.port.onmessage = (event: MessageEvent) => { const paths = parseMediaNeed(event.data); if (paths) this.onMediaNeed(paths); };
     this.slots = Array.from({ length: Math.max(1, options.workers) }, () => {
       const worker = new Worker(options.workerUrl, { type: "module" });
       const channel = new MessageChannel();
@@ -138,6 +140,13 @@ export class WorkerPool {
     if (to === "video" || to === "frames+video") this.video.port.postMessage({ kind: "file", path, bytes });
     if (to === "frames" || to === "frames+video") for (const slot of this.slots) this.post(slot, { kind: "file", path, bytes, audio: false });
   }
+
+  forget(path: string): void {
+    this.video.port.postMessage({ kind: "forget", path });
+    for (const slot of this.slots) this.post(slot, { kind: "forget", path });
+  }
+
+  mediaFailed(path: string, message: string): void { this.video.port.postMessage({ kind: "failure", path, message }); }
 
   /** Draws a frame. Rejects with Cancelled if it is dropped (or its signal aborts) before a worker takes it. */
   frame(frame: number, scale: number, request: FrameRequest): Promise<FrameResult> {
@@ -249,7 +258,7 @@ export class WorkerPool {
           break;
         }
         if (slot.current?.id === msg.id) {
-          slot.current.reject(new Error(msg.message));
+          slot.current.reject(msg.cancelled ? new Cancelled() : new Error(msg.message));
           slot.current = null;
         }
         break;

@@ -8,6 +8,7 @@ import type { SceneModules } from "../doc/assemble.ts";
 import { sha256 } from "../hash.ts";
 import type { ModuleHost } from "./host.ts";
 import { loadScene } from "./scene.ts";
+import { isRemoteSource } from "../media/media.ts";
 
 // Opening a build to render it: build.json, then film.json, then every scene bundle film.json
 // lists, each checked against its hash before it runs. What comes back is everything
@@ -30,6 +31,10 @@ const read = (reader: BuildReader, path: string) =>
 export const openBuild = Effect.fn("openBuild")(function* (reader: BuildReader, host: ModuleHost, manifestFile: string = "build.json") {
   const manifest = yield* parseBuildDoc(yield* read(reader, manifestFile));
   const doc = yield* parseFilmDoc(yield* read(reader, manifest.film));
+  for (const asset of doc.assets.filter((asset) => isRemoteSource(asset.source))) {
+    const original = manifest.originals?.find((item) => item.kind === asset.kind && item.name === asset.name);
+    if (!original || original.source !== asset.source || (asset.sha256 !== undefined && asset.sha256 !== original.hash)) return yield* new DocError({ problems: [{ path: `assets.${asset.name}`, message: "missing or mismatched pinned original" }], message: `Remote ${asset.kind} "${asset.name}" needs a matching pinned original in build.json.` });
+  }
   const scenes = new Map<string, SceneDefinition>();
   for (const entry of doc.scenes) {
     const code = yield* read(reader, entry.bundle);

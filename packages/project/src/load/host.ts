@@ -1,5 +1,5 @@
 import * as film from "@tongue-core/film";
-import { collectAssets } from "@tongue-core/film";
+import { collectAssetsSync } from "@tongue-core/film";
 import * as jsxDev from "@tongue-core/film/jsx-dev-runtime";
 import { Effect, Predicate } from "effect";
 import { LoadError } from "../errors.ts";
@@ -48,8 +48,8 @@ export function linkModule(module: unknown, bundle: { readonly path: string; rea
 /** Loads and links a bundle, keeping the assets its modules declare while they run. */
 export const linkBundle = Effect.fn("linkBundle")(function* (host: ModuleHost, bundle: BundleCode, extra: Readonly<Record<string, unknown>> = {}) {
   const module = yield* loadBundle(host, bundle);
-  const { value, assets } = yield* Effect.tryPromise({
-    try: () => collectAssets(async () => linkModule(module, bundle, extra)),
+  const { value, assets } = yield* Effect.try({
+    try: () => collectAssetsSync(() => linkModule(module, bundle, extra)),
     catch: (e) => (e instanceof LoadError ? e : new LoadError({ file: bundle.entry, message: e instanceof Error ? e.message : String(e) })),
   });
   return { exports: value, assets };

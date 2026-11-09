@@ -8,7 +8,7 @@ const canvas = document.createElement("canvas");
 canvas.style.width = "960px";
 document.body.append(canvas);
 const scale = Number(params.get("scale") ?? "0.5");
-const player = createPlayer({ canvas, workerUrl: new URL("./worker.js", location.href), workers: Number(params.get("workers") ?? "4"), scales: { still: scale, play: scale, draft: scale / 4 } });
+const player = createPlayer({ canvas, workerUrl: new URL("./worker.js", location.href), workers: Number(params.get("workers") ?? "4"), mediaAhead: Number(params.get("mediaAhead") ?? "15"), mediaCacheBytes: Number(params.get("mediaCacheBytes") ?? String(64 * 1024 * 1024)), scales: { still: scale, play: scale, draft: scale / 4 } });
 
 const errors: Array<string> = [];
 player.on("error", (e) => errors.push(e.message));

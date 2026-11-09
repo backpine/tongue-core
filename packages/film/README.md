@@ -41,8 +41,13 @@ export default scene({
 </Film>
 ```
 
-Assets are declared where they're used (`font("fonts/Inter.ttf")`, `image(…)`, `audio(…)`,
-`video(…)`), with paths relative to the project. A film loads what its modules declared plus the
+Declare hosted media at module scope, usually in `assets.ts`: `video("https://cdn.example/screen.mp4", { name: "screen", sha256: "<64 lowercase hex digits>" })`,
+`audio("https://cdn.example/voice.flac", { name: "voice" })`, `image(…)` and `font(…)`.
+Local paths relative to the project work too. `sha256` pins immutable content; without it the SDK
+revalidates the URL when building. `prepared` can name an application's hosted `tongue.media`
+manifest, allowing builds to reuse metadata and previews without downloading originals.
+An asset constructor called while drawing throws: every dependency must be declared beforehand.
+A film loads what its modules declared plus the
 media its clips play; `<Film assets={[…]}>` replaces the declared list. Hosts collect the
 declarations with `collectAssets(() => import(film))`, so several films can share a process.
 

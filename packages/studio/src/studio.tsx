@@ -118,7 +118,7 @@ function Status(props: { readonly build: BuildState; readonly loadError: string 
     if (!readiness) return ["Opening…", "busy", "Opening the build."];
     if (readiness.failed > 0) return [`${readiness.failed} file${readiness.failed === 1 ? "" : "s"} failed`, "bad", "Some assets couldn't be loaded; frames that need them aren't drawn."];
     if (readiness.ready < readiness.files) return [`Loading ${Math.floor((readiness.bytesReady / Math.max(1, readiness.bytes)) * 100)}%`, "busy", `${readiness.ready} of ${readiness.files} files`];
-    return ["Ready", "good", `${readiness.files} files, all loaded`];
+    return ["Ready", "good", readiness.streaming ? "The current preview window is ready." : `${readiness.files} files, all loaded`];
   })();
   return <span className="status" data-tone={tone} title={title}><span className="status-dot" />{label}</span>;
 }
@@ -233,7 +233,7 @@ function Inspector(props: { readonly film: LoadedFilm | null; readonly errors: R
       ) : null}
       {readiness ? (
         <section className="panel">
-          <h2>Loading</h2>
+          <h2>{readiness.streaming ? "Preview window" : "Loading"}</h2>
           <div className="meter"><div className="meter-fill" style={{ width: `${(readiness.bytesReady / Math.max(1, readiness.bytes)) * 100}%` }} /></div>
           <dl>
             <Field name="Files">{readiness.ready} of {readiness.files}{readiness.failed ? `, ${readiness.failed} failed` : ""}</Field>

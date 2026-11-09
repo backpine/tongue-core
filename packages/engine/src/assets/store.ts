@@ -32,6 +32,7 @@ export interface LoadedVideo {
 }
 
 export interface LoadedAssets {
+  readonly audioWindow?: (name: string, fromSeconds: number, toSeconds: number) => PcmAudio | null;
   readonly fonts: FontLibrary;
   readonly images: ReadonlyMap<string, LoadedImage>;
   readonly audio: ReadonlyMap<string, PcmAudio>;
@@ -129,6 +130,9 @@ export async function loadAssets(assets: ReadonlyArray<Asset> = declaredAssets()
  *  need): the maps a renderer reads at draw time, filled as files come. Drawing a frame whose
  *  files aren't here yet throws, as with any missing asset; nothing is drawn half loaded. */
 export class AssetShelf implements LoadedAssets {
+  private readonly pendingPosters = new Map<string, LoadedImage>();
+  private readonly audioInfo = new Map<string, { readonly sampleRate: number; readonly segments: ReadonlyArray<{ readonly first: number; readonly samples: number }> }>();
+  private readonly audioParts = new Map<string, Map<number, PcmAudio>>();
   readonly fonts = new FontLibrary();
   readonly images = new Map<string, LoadedImage>();
   readonly audio = new Map<string, PcmAudio>();
@@ -141,12 +145,22 @@ export class AssetShelf implements LoadedAssets {
     switch (asset.kind) {
       case "font": this.fonts.add(asset, parseFont(bytes)); break;
       case "image": this.images.set(asset.name, { qoi: bytes, ...qoiSize(bytes) }); break;
-      case "audio": if (audio) this.audio.set(asset.name, readWav(bytes)); break;
+      case "audio": {
+        if (!audio) break;
+        if (path.endsWith("/info.json")) this.audioInfo.set(asset.name, parseAudioInfo(bytes));
+        else if (path.includes(`/audio/${asset.name}/`) || path.startsWith(`audio/${asset.name}/`)) {
+          const index = Number(/\/(\d+)\.wav$/.exec(path)?.[1]);
+          if (!Number.isInteger(index)) throw new AssetError(`Invalid audio segment ${path}.`);
+          const parts = this.audioParts.get(asset.name) ?? new Map<number, PcmAudio>();
+          parts.set(index, readWav(bytes)); this.audioParts.set(asset.name, parts);
+        } else this.audio.set(asset.name, readWav(bytes));
+        break;
+      }
       case "video": {
         const known = this.videos.get(asset.name);
-        if (path === videoInfoPath(asset)) this.videos.set(asset.name, { info: parseVideoInfo(bytes, asset.name), poster: known?.poster ?? null });
+        if (path === videoInfoPath(asset)) { this.videos.set(asset.name, { info: parseVideoInfo(bytes, asset.name), poster: known?.poster ?? this.pendingPosters.get(asset.name) ?? null }); this.pendingPosters.delete(asset.name); }
         else if (path === videoPosterPath(asset) && known) this.videos.set(asset.name, { info: known.info, poster: { qoi: bytes, ...qoiSize(bytes) } });
-        else if (path === videoPosterPath(asset)) throw new AssetError(`video "${asset.name}": its poster came before its info.json.`);
+        else if (path === videoPosterPath(asset)) this.pendingPosters.set(asset.name, { qoi: bytes, ...qoiSize(bytes) });
         break;
       }
     }
@@ -157,6 +171,47 @@ export class AssetShelf implements LoadedAssets {
   has(path: string): boolean {
     return this.held.has(path);
   }
+
+  remove(path: string): void {
+    this.held.delete(path);
+    const image = /^images\/([^/]+)\.qoi$/.exec(path)?.[1];
+    if (image !== undefined) this.images.delete(image);
+    const poster = /^video\/([^/]+)\/poster\.qoi$/.exec(path)?.[1];
+    const video = poster === undefined ? undefined : this.videos.get(poster);
+    if (poster !== undefined) this.pendingPosters.delete(poster);
+    if (poster !== undefined && video) this.videos.set(poster, { ...video, poster: null });
+    const audio = /^audio\/([^/]+)\/(\d+)\.wav$/.exec(path);
+    if (audio?.[1] !== undefined) this.audioParts.get(audio[1])?.delete(Number(audio[2]));
+  }
+
+  readonly audioWindow = (name: string, fromSeconds: number, toSeconds: number): PcmAudio | null => {
+    const info = this.audioInfo.get(name);
+    if (!info) return this.audio.get(name) ?? null;
+    const first = Math.max(0, Math.floor(fromSeconds * info.sampleRate));
+    const end = Math.ceil(toSeconds * info.sampleRate);
+    const channels = [new Float32Array(Math.max(0, end - first)), new Float32Array(Math.max(0, end - first))];
+    for (let k = 0; k < info.segments.length; k++) {
+      const segment = info.segments[k];
+      if (!segment || segment.first >= end || segment.first + segment.samples <= first) continue;
+      const part = this.audioParts.get(name)?.get(k);
+      if (!part) throw new AssetError(`audio "${name}": segment ${k} is not loaded.`);
+      if (part.sampleRate !== info.sampleRate || part.channels.length !== 2 || part.channels.some((channel) => channel.length !== segment.samples)) throw new AssetError(`audio "${name}": segment ${k} has a different rate, channel count or length from its metadata.`);
+      const a = Math.max(first, segment.first), b = Math.min(end, segment.first + segment.samples);
+      channels.forEach((channel, c) => channel.set(part.channels[c]?.subarray(a - segment.first, b - segment.first) ?? new Float32Array(b - a), a - first));
+    }
+    return { sampleRate: info.sampleRate, channels, offset: first };
+  };
+}
+
+export function parseAudioInfo(bytes: Uint8Array): { readonly sampleRate: number; readonly segments: ReadonlyArray<{ readonly first: number; readonly samples: number }> } {
+  const value: unknown = JSON.parse(new TextDecoder().decode(bytes));
+  if (!isRecord(value) || value["sampleRate"] !== 48000 || value["channels"] !== 2 || !Array.isArray(value["segments"])) throw new AssetError("Invalid segmented audio metadata.");
+  let end = 0;
+  const segments = value["segments"].map((entry: unknown) => {
+    if (!isRecord(entry) || entry["first"] !== end || typeof entry["samples"] !== "number" || !Number.isInteger(entry["samples"]) || entry["samples"] <= 0) throw new AssetError("Audio segments must be contiguous and have a positive sample count.");
+    const segment = { first: end, samples: entry["samples"] }; end += segment.samples; return segment;
+  });
+  return { sampleRate: 48000, segments };
 }
 
 /** A frame needs an image that isn't here: a host loading on demand fetches `asset` and draws again. */

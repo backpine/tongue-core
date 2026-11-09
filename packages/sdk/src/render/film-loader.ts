@@ -4,7 +4,7 @@ import { dirname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { collectAssets, planFilm, type Asset, type FilmPlan, type MediaInfo } from "@tongue-core/film";
 import { openBuild, planFilmDoc, type ModuleHost } from "@tongue-core/project";
-import { Effect } from "effect";
+import { Cause, Effect, Exit, Semaphore } from "effect";
 import { isRecord } from "../guards.ts";
 import type { FilmSource } from "./protocol.ts";
 
@@ -27,6 +27,7 @@ export interface LoadedFilm {
 
 // A module runs once per process, so a film's declarations are kept for when it is opened again.
 const loaded = new Map<string, LoadedFilm>();
+const moduleImports = Semaphore.makeUnsafe(1);
 
 /** An import of @tongue-core/film or one of its entries, in a bundle Bun wrote. */
 const FILM_IMPORT = /(from\s*|import\s*\(\s*|import\s+)"(@tongue-core\/film(?:\/[\w.-]+)?)"/g;
@@ -63,15 +64,17 @@ async function bundleFilm(film: string, workDir: string): Promise<string> {
 export async function importFilm(film: string, workDir: string): Promise<LoadedFilm> {
   const known = loaded.get(film);
   if (known) return known;
-  try {
+  const result = await Effect.runPromiseExit(moduleImports.withPermit(Effect.tryPromise({ try: async () => {
+    const previous = loaded.get(film);
+    if (previous) return previous;
     const bundle = await bundleFilm(film, workDir);
     const { value: mod, assets } = await collectAssets((): Promise<unknown> => import(pathToFileURL(bundle).href));
     const result: LoadedFilm = { value: typeof mod === "object" && mod !== null && "default" in mod ? mod.default : undefined, declared: assets };
     loaded.set(film, result);
     return result;
-  } catch (e) {
-    throw new Error(explainLoadError(e instanceof Error ? e.message : String(e)));
-  }
+  }, catch: (error) => new Error(explainLoadError(error instanceof Error ? error.message : String(error))) })));
+  if (Exit.isSuccess(result)) return result.value;
+  throw Cause.squash(result.cause);
 }
 
 /** Media lengths (seconds) from the import manifest, by `kind:name`. */

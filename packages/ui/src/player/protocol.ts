@@ -27,6 +27,7 @@ export function parseRole(data: unknown): Role | null {
 export type FrameOutput = "bitmap" | "rgba";
 
 export type ToWorker =
+  | { readonly kind: "forget"; readonly path: string }
   | { readonly kind: "open"; readonly manifest: string; readonly files: Readonly<Record<string, string>> }
   | { readonly kind: "file"; readonly path: string; readonly bytes: Uint8Array; readonly audio: boolean }
   | { readonly kind: "frame"; readonly id: number; readonly frame: number; readonly scale: number; readonly output: FrameOutput }
@@ -42,7 +43,10 @@ export type FromWorker =
   | { readonly kind: "frame"; readonly id: number; readonly frame: number; readonly scale: number; readonly width: number; readonly height: number; readonly pixels: FramePixels; readonly ms: number; readonly standIn: boolean }
   | { readonly kind: "mix"; readonly id: number; readonly sampleRate: number; readonly left: Float32Array; readonly right: Float32Array }
   /** `id` is the request that failed; null when opening the build failed. */
-  | { readonly kind: "error"; readonly id: number | null; readonly message: string };
+  | { readonly kind: "error"; readonly id: number | null; readonly message: string; readonly cancelled?: boolean };
+
+export const CANCELLED_PREVIEW = "The preview was superseded by a seek.";
+export class MediaCancelled extends Error {}
 
 const isRecord = (v: unknown): v is Readonly<Record<string, unknown>> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -63,6 +67,7 @@ function textFiles(v: unknown): Readonly<Record<string, string>> | null {
 export function parseToWorker(data: unknown): ToWorker | null {
   if (!isRecord(data)) return null;
   switch (data["kind"]) {
+    case "forget": return isString(data["path"]) ? { kind: "forget", path: data["path"] } : null;
     case "open": {
       const manifest = data["manifest"], files = textFiles(data["files"]);
       return isString(manifest) && files ? { kind: "open", manifest, files } : null;
@@ -167,7 +172,7 @@ export function parseFromWorker(data: unknown): FromWorker | null {
     }
     case "error": {
       const id = data["id"], message = data["message"];
-      return { kind: "error", id: isNumber(id) ? id : null, message: isString(message) ? message : "unknown error" };
+      return { kind: "error", id: isNumber(id) ? id : null, message: isString(message) ? message : "unknown error", ...(data["cancelled"] === true ? { cancelled: true } : {}) };
     }
     default:
       return null;
@@ -177,6 +182,8 @@ export function parseFromWorker(data: unknown): FromWorker | null {
 // ---------------------------------------------------------------- the video worker
 
 export type ToVideo =
+  | { readonly kind: "failure"; readonly path: string; readonly message: string }
+  | { readonly kind: "forget"; readonly path: string }
   | { readonly kind: "file"; readonly path: string; readonly bytes: Uint8Array }
   | { readonly kind: "reset" }
   /** A port to a frame worker comes with it. */
@@ -185,6 +192,8 @@ export type ToVideo =
 export function parseToVideo(data: unknown): ToVideo | null {
   if (!isRecord(data)) return null;
   switch (data["kind"]) {
+    case "failure": return isString(data["path"]) && isString(data["message"]) ? { kind: "failure", path: data["path"], message: data["message"] } : null;
+    case "forget": return isString(data["path"]) ? { kind: "forget", path: data["path"] } : null;
     case "file": {
       const path = data["path"], bytes = data["bytes"];
       return isString(path) && bytes instanceof Uint8Array ? { kind: "file", path, bytes } : null;
@@ -196,6 +205,11 @@ export function parseToVideo(data: unknown): ToVideo | null {
     default:
       return null;
   }
+}
+
+export function parseMediaNeed(data: unknown): ReadonlyArray<string> | null {
+  if (!isRecord(data) || data["kind"] !== "need") return null;
+  return listOf(data["paths"], (value) => isString(value) ? value : null);
 }
 
 /** A frame of a video, by the video's name and its own frame numbering. */

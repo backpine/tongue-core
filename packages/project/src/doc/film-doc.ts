@@ -69,12 +69,15 @@ const FontDoc = Schema.Struct({
   kind: Schema.Literal("font"),
   name: Name,
   source: Schema.String,
+  sha256: Schema.optionalKey(Schema.String),
+  prepared: Schema.optionalKey(Schema.String),
   /** The name of the font asset `fontStyle: "italic"` uses. */
   italic: Schema.optionalKey(Name),
 });
-const ImageDoc = Schema.Struct({ kind: Schema.Literal("image"), name: Name, source: Schema.String, maxSize: Pixels });
-const VideoDoc = Schema.Struct({ kind: Schema.Literal("video"), name: Name, source: Schema.String, maxSize: Pixels });
-const AudioDoc = Schema.Struct({ kind: Schema.Literal("audio"), name: Name, source: Schema.String });
+const SourceOptions = { sha256: Schema.optionalKey(Schema.String), prepared: Schema.optionalKey(Schema.String) };
+const ImageDoc = Schema.Struct({ kind: Schema.Literal("image"), name: Name, source: Schema.String, maxSize: Pixels, ...SourceOptions });
+const VideoDoc = Schema.Struct({ kind: Schema.Literal("video"), name: Name, source: Schema.String, maxSize: Pixels, ...SourceOptions });
+const AudioDoc = Schema.Struct({ kind: Schema.Literal("audio"), name: Name, source: Schema.String, ...SourceOptions });
 /** A file the film loads; `source` is relative to the project. Names are unique per kind. */
 export const AssetDoc = Schema.Union([FontDoc, ImageDoc, VideoDoc, AudioDoc]);
 export type AssetDoc = typeof AssetDoc.Type;

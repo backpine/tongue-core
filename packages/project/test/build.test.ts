@@ -114,7 +114,7 @@ describe("film.json", () => {
     const [a, b] = await Promise.all([build(), build()]);
     expect(a.files.map((f) => f.path)).toEqual(["build.json", "film.json", ...[...(await run(compileProject(basic))).scenes.values()].map((s) => s.path)]);
     expect(a.files.map((f) => f.text)).toEqual(b.files.map((f) => f.text));
-    expect(a.manifest).toMatchObject({ format: "tongue.build", version: 1, tongue: "0.1.0", project: "basic", film: "film.json", assets: { dir: "assets", files: ASSETS } });
+    expect(a.manifest).toMatchObject({ format: "tongue.build", version: 2, tongue: "0.1.0", project: "basic", film: "film.json", assets: { dir: "assets", files: ASSETS } });
     expect(a.files[1]?.text).toBe(formatFilmDoc(a.doc));
   });
 

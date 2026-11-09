@@ -119,8 +119,12 @@ Rules that keep frames right:
 - **Text needs a font.** Set `fontFamily` once on `<Stage style={{ fontFamily: inter }}>` (or on
   any ancestor). Careful with JSX whitespace: spaces between a tag and `{…}` on the same line are
   text too.
-- **Declare every file in `assets.ts`** (paths relative to the project) and import the asset where
-  it's used: `fontFamily: inter`, `<img src={photo} />`, `<Clip video={footage} />`.
+- **Declare every asset at module scope in `assets.ts`.** Prefer hosted URLs for application media:
+  `video("https://…/screen.mp4", { name: "screen", sha256: "<64 hex digits>" })`; local paths relative
+  to the project also work. Import the reference where it's used: `fontFamily: inter`,
+  `<img src={photo} />`, `<Clip video={footage} />`. Never construct assets inside `render`.
+  Portable remote builds need the host's media store (`TONGUE_MEDIA_DIR` and `TONGUE_MEDIA_URL`) or
+  a declaration's hosted `prepared` manifest. `tongue studio` supplies a local store automatically.
 - **Props are typed by `t`** and checked when the film is planned: a wrong or missing prop is an
   error naming the clip and field. Media clips (`image`, inline markup) need `duration` (frames).
 - **Time is the scene's own** everywhere inside it, nested `<Show>`s included: every `from` counts
