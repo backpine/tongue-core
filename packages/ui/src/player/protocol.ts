@@ -30,8 +30,16 @@ export type ToWorker =
   | { readonly kind: "forget"; readonly path: string }
   | { readonly kind: "open"; readonly manifest: string; readonly files: Readonly<Record<string, string>> }
   | { readonly kind: "file"; readonly path: string; readonly bytes: Uint8Array; readonly audio: boolean }
-  | { readonly kind: "frame"; readonly id: number; readonly frame: number; readonly scale: number; readonly output: FrameOutput }
+  /** `epoch`: the seek epoch a playback frame was asked for in (`Epoch`); null for anything else. */
+  | { readonly kind: "frame"; readonly id: number; readonly frame: number; readonly scale: number; readonly output: FrameOutput; readonly epoch: Epoch }
   | { readonly kind: "mix"; readonly id: number; readonly from: number; readonly to: number };
+
+/**
+ * How many times playback's playhead had jumped (a seek, not a drag) when a request was made: a
+ * later jump supersedes it, and the video worker skips its decodes still queued. Null for requests
+ * no jump supersedes (previews, pixels).
+ */
+export type Epoch = number | null;
 
 export type FramePixels =
   | { readonly kind: "bitmap"; readonly bitmap: ImageBitmap }
@@ -53,6 +61,7 @@ const isNumber = (v: unknown): v is number => typeof v === "number" && Number.is
 const isString = (v: unknown): v is string => typeof v === "string";
 const isFrame = (v: unknown): v is number => isNumber(v) && Number.isInteger(v) && v >= 0;
 const isBitmap = (v: unknown): v is ImageBitmap => typeof ImageBitmap !== "undefined" && v instanceof ImageBitmap;
+const isEpoch = (v: unknown): v is Epoch => v === null || isFrame(v);
 
 function textFiles(v: unknown): Readonly<Record<string, string>> | null {
   if (!isRecord(v)) return null;
@@ -77,9 +86,9 @@ export function parseToWorker(data: unknown): ToWorker | null {
       return isString(path) && bytes instanceof Uint8Array && typeof audio === "boolean" ? { kind: "file", path, bytes, audio } : null;
     }
     case "frame": {
-      const id = data["id"], frame = data["frame"], scale = data["scale"], output = data["output"];
-      if (!isNumber(id) || !isFrame(frame) || !isNumber(scale) || scale <= 0) return null;
-      return output === "bitmap" || output === "rgba" ? { kind: "frame", id, frame, scale, output } : null;
+      const id = data["id"], frame = data["frame"], scale = data["scale"], output = data["output"], epoch = data["epoch"];
+      if (!isNumber(id) || !isFrame(frame) || !isNumber(scale) || scale <= 0 || !isEpoch(epoch)) return null;
+      return output === "bitmap" || output === "rgba" ? { kind: "frame", id, frame, scale, output, epoch } : null;
     }
     case "mix": {
       const id = data["id"], from = data["from"], to = data["to"];
@@ -186,6 +195,8 @@ export type ToVideo =
   | { readonly kind: "forget"; readonly path: string }
   | { readonly kind: "file"; readonly path: string; readonly bytes: Uint8Array }
   | { readonly kind: "reset" }
+  /** Playback jumped: playback decodes of earlier epochs still queued are skipped. */
+  | { readonly kind: "epoch"; readonly epoch: number }
   /** A port to a frame worker comes with it. */
   | { readonly kind: "client" };
 
@@ -200,6 +211,10 @@ export function parseToVideo(data: unknown): ToVideo | null {
     }
     case "reset":
       return { kind: "reset" };
+    case "epoch": {
+      const epoch = data["epoch"];
+      return isFrame(epoch) ? { kind: "epoch", epoch } : null;
+    }
     case "client":
       return { kind: "client" };
     default:
@@ -226,7 +241,8 @@ export interface VideoFrameGot extends VideoFrameWant {
   readonly error: string | null;
 }
 
-export type VideoRequest = { readonly kind: "want"; readonly id: number; readonly frames: ReadonlyArray<VideoFrameWant> };
+/** Frames a frame worker wants decoded, for a request made in `epoch`. */
+export type VideoRequest = { readonly kind: "want"; readonly id: number; readonly epoch: Epoch; readonly frames: ReadonlyArray<VideoFrameWant> };
 export type VideoReply = { readonly kind: "frames"; readonly id: number; readonly frames: ReadonlyArray<VideoFrameGot> };
 
 function parseWant(v: unknown): VideoFrameWant | null {
@@ -237,8 +253,8 @@ function parseWant(v: unknown): VideoFrameWant | null {
 
 export function parseVideoRequest(data: unknown): VideoRequest | null {
   if (!isRecord(data) || data["kind"] !== "want") return null;
-  const id = data["id"], frames = listOf(data["frames"], parseWant);
-  return isNumber(id) && frames ? { kind: "want", id, frames } : null;
+  const id = data["id"], epoch = data["epoch"], frames = listOf(data["frames"], parseWant);
+  return isNumber(id) && isEpoch(epoch) && frames ? { kind: "want", id, epoch, frames } : null;
 }
 
 function parseGot(v: unknown): VideoFrameGot | null {

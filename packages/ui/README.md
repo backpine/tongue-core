@@ -62,7 +62,10 @@ the URL in its manifest, verifies its hash, and bypasses `read` for that file. A
 therefore needs only code and manifests in Git; originals are never fetched by the browser.
 Remote builds fetch a bounded window of proxy video and segmented audio (15 seconds ahead by
 default). Scenes request their actual video segments when drawn. Old compressed data and decoded
-audio segments are evicted, with stale transfers cancelled after seeks. `mediaCacheBytes`
+audio segments are evicted, with stale transfers cancelled after seeks; a queued request the window
+leaves behind is cancelled too, so no decoder waits on a segment nobody will fetch. A video's
+decodes wait for their segments before taking their turn (playback is never held up behind a
+thumbnail on its way), and a jump skips playback's decodes still queued for where it was. `mediaCacheBytes`
 (default 64 MiB) and `mediaAhead` configure the window; files required by active requests remain
 pinned until those requests finish. Decoded video frames have a separate shared byte budget.
 

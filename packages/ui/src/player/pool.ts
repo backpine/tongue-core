@@ -1,12 +1,13 @@
 import type { PlanSummary } from "@tongue-core/film";
-import { parseFromWorker, parseMediaNeed, type FramePixels, type FrameOutput, type FromWorker, type ToWorker } from "./protocol.ts";
+import { parseFromWorker, parseMediaNeed, type Epoch, type FramePixels, type FrameOutput, type FromWorker, type ToWorker } from "./protocol.ts";
 
 // The workers. Frame workers each do one thing at a time, so nothing piles up inside a worker:
 // requests wait here, in one queue ordered by priority (lower is sooner), where requests nobody
 // wants any more are dropped before they start. Files go to the workers that use them, in order
 // with the requests, so a frame asked for after its files were sent always finds them. One frame
 // worker also mixes the soundtrack (only it is sent the audio); one video worker decodes proxies
-// for all of them, each frame worker asking it directly over a port of its own.
+// for all of them, each frame worker asking it directly over a port of its own. A jump supersedes
+// what playback asked before it (`supersede`): the video worker skips those decodes still queued.
 
 export interface FrameResult {
   readonly frame: number;
@@ -48,7 +49,7 @@ export interface FrameRequest {
 }
 
 type Job =
-  | { readonly kind: "frame"; readonly frame: number; readonly scale: number; readonly output: FrameOutput; readonly playback: boolean; readonly resolve: (r: FrameResult) => void }
+  | { readonly kind: "frame"; readonly frame: number; readonly scale: number; readonly output: FrameOutput; readonly playback: boolean; readonly epoch: Epoch; readonly resolve: (r: FrameResult) => void }
   | { readonly kind: "mix"; readonly from: number; readonly to: number; readonly resolve: (r: MixResult) => void };
 
 interface Request {
@@ -80,6 +81,8 @@ export class WorkerPool {
   private readonly video: { readonly worker: Worker; readonly port: MessagePort };
   private queue: Array<Request> = [];
   private nextId = 1;
+  /** Seeks so far: playback's requests carry the one they were made in. */
+  private epoch = 0;
   private opening: { readonly resolve: (info: PlanSummary) => void; readonly reject: (e: Error) => void; waiting: number; info: PlanSummary | null } | null = null;
   /** Called when a worker reports a failure that isn't a request's (a file it couldn't read). */
   onProblem: (message: string) => void = () => {};
@@ -150,7 +153,15 @@ export class WorkerPool {
 
   /** Draws a frame. Rejects with Cancelled if it is dropped (or its signal aborts) before a worker takes it. */
   frame(frame: number, scale: number, request: FrameRequest): Promise<FrameResult> {
-    return new Promise((resolve, reject) => this.enqueue({ kind: "frame", frame, scale, output: request.output, playback: request.playback ?? false, resolve }, request.priority, reject, request.signal));
+    const playback = request.playback ?? false;
+    return new Promise((resolve, reject) => this.enqueue({ kind: "frame", frame, scale, output: request.output, playback, epoch: playback ? this.epoch : null, resolve }, request.priority, reject, request.signal));
+  }
+
+  /** The playhead jumped: what playback asked for until now is superseded, and the video worker
+   *  skips its decodes still queued (playback asks again for what it still wants). */
+  supersede(): void {
+    this.epoch++;
+    this.video.port.postMessage({ kind: "epoch", epoch: this.epoch });
   }
 
   /** Mixes the soundtrack between two frames (on the soundtrack's worker). */
@@ -229,7 +240,7 @@ export class WorkerPool {
       slot.current = request;
       if (job.kind === "frame") {
         slot.last = job.frame;
-        this.post(slot, { kind: "frame", id: request.id, frame: job.frame, scale: job.scale, output: job.output });
+        this.post(slot, { kind: "frame", id: request.id, frame: job.frame, scale: job.scale, output: job.output, epoch: job.epoch });
       } else this.post(slot, { kind: "mix", id: request.id, from: job.from, to: job.to });
     }
   }

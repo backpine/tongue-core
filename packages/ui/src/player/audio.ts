@@ -22,6 +22,49 @@ export interface SoundtrackOptions {
 const KEPT = 12;
 /** Seconds between asking to start and the first sample, so the start is never late. */
 const LEAD = 0.05;
+/** How far ahead of the audio clock sound is put on it, in chunks: later chunks wait for later ticks
+ *  (and are mixed only as they near). */
+const HORIZON_CHUNKS = 1.5;
+
+/** A chunk to put on the audio clock: when it starts, and how far into it (the chunk playback started in starts part way). */
+export interface DueChunk {
+  readonly chunk: number;
+  readonly when: number;
+  readonly offset: number;
+}
+
+export interface DueOptions {
+  /** The first chunk not yet on the clock. */
+  readonly next: number;
+  /** Frames per chunk, frames a second, and the film's length in frames. */
+  readonly size: number;
+  readonly fps: number;
+  readonly length: number;
+  /** Playback started at this frame, at this time on the audio clock. */
+  readonly startFrame: number;
+  readonly startTime: number;
+  /** The audio clock now, and how far ahead of it (seconds) sound may be put. */
+  readonly now: number;
+  readonly horizon: number;
+  readonly mixed: (chunk: number) => boolean;
+}
+
+/**
+ * The chunks to put on the audio clock now, in order from `next`: each one mixed, starting no further
+ * than `horizon` seconds ahead of the clock. It stops at the first chunk still being mixed (it is on
+ * its way) or too far ahead (a later tick takes it), and at the end of the film. Pure.
+ */
+export function dueChunks(o: DueOptions): ReadonlyArray<DueChunk> {
+  const due: Array<DueChunk> = [];
+  for (let chunk = o.next; chunk * o.size < o.length && o.mixed(chunk); chunk++) {
+    // Seconds after the start frame this chunk begins (negative for the chunk the start is in).
+    const at = (chunk * o.size - o.startFrame) / o.fps;
+    const when = o.startTime + Math.max(0, at);
+    if (when - o.now > o.horizon) break;
+    due.push({ chunk, when, offset: Math.max(0, -at) });
+  }
+  return due;
+}
 
 export class Soundtrack {
   private context: AudioContext | null = null;
@@ -82,28 +125,24 @@ export class Soundtrack {
     this.schedule();
   }
 
-  /** Schedules the chunks that are mixed and due; call it every tick while playing. */
+  /** Schedules the chunks that are mixed and due (`dueChunks`); call it every tick while playing. */
   schedule(): void {
     const p = this.playing, ctx = this.context, gain = this.gain;
     if (!p || !ctx || !gain) return;
     this.prepare(p.next * this.size);
-    for (;;) {
-      const buffer = this.chunks.get(p.next);
+    const due = dueChunks({
+      next: p.next, size: this.size, fps: this.options.fps, length: this.options.length, startFrame: p.frame, startTime: p.time,
+      now: ctx.currentTime, horizon: (this.size / this.options.fps) * HORIZON_CHUNKS, mixed: (chunk) => this.chunks.has(chunk),
+    });
+    for (const { chunk, when, offset } of due) {
+      const buffer = this.chunks.get(chunk);
       if (!buffer) return;
-      const chunkStart = p.next * this.size;
-      // Seconds after the start frame this chunk begins (negative for the chunk the start is in).
-      const at = (chunkStart - p.frame) / this.options.fps;
       const source = ctx.createBufferSource();
       source.buffer = buffer;
       source.connect(gain);
-      const when = p.time + Math.max(0, at);
-      const offset = Math.max(0, -at);
       if (offset < buffer.duration) source.start(Math.max(when, ctx.currentTime), offset);
       p.sources.push(source);
-      p.next++;
-      if (p.next * this.size >= this.options.length) return;
-      // Far enough ahead: the rest is scheduled on later ticks.
-      if (when - ctx.currentTime > (this.size / this.options.fps) * 1.5) return;
+      p.next = chunk + 1;
     }
   }
 

@@ -1,3 +1,4 @@
+import { sizeAtScale } from "@tongue-core/engine";
 import type { PlanSummary } from "@tongue-core/film";
 import type { BuildDoc, FilmDoc } from "@tongue-core/project/doc";
 import { BUDGETS } from "../budgets.ts";
@@ -6,7 +7,7 @@ import { Soundtrack } from "./audio.ts";
 import { FrameCache } from "./frames.ts";
 import { FilmNeeds, type Range } from "./needs.ts";
 import { Cancelled, WorkerPool, type FileFor } from "./pool.ts";
-import { bufferedAhead, clampFrame, startBuffer, wantedFrames, type Scales } from "./schedule.ts";
+import { bufferedAhead, clampFrame, playbackBuffer, startBuffer, wantedFrames, type PlaybackBuffer, type Scales } from "./schedule.ts";
 import { openFilm, type FilmSource, type OpenedBuild } from "./source.ts";
 import { Transport, type PlayState } from "./transport.ts";
 import { CANCELLED_PREVIEW } from "./protocol.ts";
@@ -15,7 +16,8 @@ import { CANCELLED_PREVIEW } from "./protocol.ts";
 //   - every frame on screen is exact: a frame is drawn only once every file it needs is loaded,
 //     and a frame that isn't there yet leaves the last one up rather than drawing something else
 //   - a jump answers at once: a small draft of the frame first, then the sharp one
-//   - playing keeps the next second drawn ahead; the soundtrack is the clock when it can be
+//   - playing keeps the next second drawn ahead (no more than the frame cache holds at the playback
+//     scale, so it can always start again); the soundtrack is the clock when it can be
 //   - files are fetched in the order frames need them, from wherever the build is served
 // The host owns the playhead (seek, play, pause, ranges) and hears back through events; the UI
 // around the canvas is its own.
@@ -270,11 +272,17 @@ export function createPlayer(options: PlayerOptions): Player {
     }
   }
 
-  function schedule(s: Session): void {
+  /** How playback buffers now: `ahead` seconds of frames, no more than the frame cache keeps at the playback scale. */
+  function bufferOf(s: Session): PlaybackBuffer {
+    const size = sizeAtScale(s.film.doc.film, scales.play);
+    return playbackBuffer(s.fps, ahead, cache.capacity(size.width * size.height * 4));
+  }
+
+  function schedule(s: Session, buffer: PlaybackBuffer): void {
     const { first, last } = bounds(s);
     const playing = transport.state !== "paused";
     const wants = wantedFrames({
-      playhead: transport.playhead, playing, moving: !playing && moving(), first, last, fps: s.fps, scales, ahead,
+      playhead: transport.playhead, playing, moving: !playing && moving(), first, last, fps: s.fps, scales, window: buffer.window,
       cachedScale: (f) => { const value = cache.get(f); return value && (value.exact || !s.bounded) ? value.scale : null; },
       rendering: (f, scale) => pool.wants(f, scale),
       ready: frameReady(s),
@@ -334,17 +342,19 @@ export function createPlayer(options: PlayerOptions): Player {
     // Each stretch of playback keeps one clock: the soundtrack's when it is running.
     if (transport.state === "buffering") clockKind = (soundtrack?.clock() ?? null) !== null ? "audio" : "system";
     const audible = clockKind === "audio";
+    const buffer = bufferOf(s);
     const result = transport.tick({
       now: now(), first, last,
       showable: (f) => cache.has(f, scales.play) && (!s.bounded || cache.get(f)?.exact === true),
-      canStart: (f) => bufferedAhead((g) => { const value = cache.get(g); return value && (value.exact || !s.bounded) ? value.scale : null; }, f, last, scales.play) >= startBuffer(f, last, s.fps) && (!audible || (audioReady(s) && (soundtrack?.ready(f) ?? true))),
+      canStart: (f) => bufferedAhead((g) => { const value = cache.get(g); return value && (value.exact || !s.bounded) ? value.scale : null; }, f, last, scales.play) >= startBuffer(f, last, buffer.start) && (!audible || (audioReady(s) && (soundtrack?.ready(f) ?? true))),
     });
     if (result.started && audible) soundtrack?.start(result.frame, now());
     if (result.stopped) soundtrack?.stop();
     if (transport.state === "playing") soundtrack?.schedule();
-    cache.setFocus(transport.playhead);
+    // Playing, what has been played goes first: the frames to start again with always stay.
+    cache.setFocus(transport.playhead, transport.state === "paused" ? "around" : "ahead");
     show(s);
-    schedule(s);
+    schedule(s, buffer);
     reportReadiness(s);
     if (transport.playhead !== reportedFrame) {
       reportedFrame = transport.playhead;
@@ -502,6 +512,9 @@ export function createPlayer(options: PlayerOptions): Player {
       if (Math.round(frame) !== transport.playhead) {
         movedBefore = movedAt;
         movedAt = performance.now();
+        // A jump supersedes what playback asked of the video worker for where it was: skipped, not
+        // decoded. A drag doesn't: the frames it passes are what shows while the hand moves.
+        if (!moving()) pool.supersede();
       }
       transport.seek(frame, first, last);
       requestTick();

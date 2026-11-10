@@ -6,7 +6,7 @@ import { Effect } from "effect";
 import {
   parseRole, parseToVideo, parseToWorker, parseVideoReply, parseVideoRequest,
   CANCELLED_PREVIEW, MediaCancelled,
-  type FramePixels, type FrameOutput, type FromWorker, type VideoFrameGot, type VideoFrameWant, type VideoReply, type VideoRequest,
+  type Epoch, type FramePixels, type FrameOutput, type FromWorker, type VideoFrameGot, type VideoFrameWant, type VideoReply, type VideoRequest,
 } from "./protocol.ts";
 import { ProxyVideos } from "./video.ts";
 
@@ -119,14 +119,15 @@ class VideoFrames implements VideoFrameSource {
     this.waiting.clear();
   }
 
-  /** Asks the video worker for frames this worker doesn't have; those it can't decode stay missing. */
-  async fetch(wants: ReadonlyArray<VideoFrameRequest>, strict: boolean): Promise<void> {
+  /** Asks the video worker for frames this worker doesn't have, for a request made in `epoch`; those
+   *  it can't decode stay missing. */
+  async fetch(wants: ReadonlyArray<VideoFrameRequest>, strict: boolean, epoch: Epoch): Promise<void> {
     const port = this.port;
     if (!port || wants.length === 0) return;
     const id = this.nextId++;
     const reply = await new Promise<VideoReply>((resolve) => {
       this.waiting.set(id, resolve);
-      const request: VideoRequest = { kind: "want", id, frames: wants.map((w) => ({ video: w.asset.name, frame: w.frame })) };
+      const request: VideoRequest = { kind: "want", id, epoch, frames: wants.map((w) => ({ video: w.asset.name, frame: w.frame })) };
       port.postMessage(request);
     });
     for (const got of reply.frames) {
@@ -204,7 +205,7 @@ function frames(port: MessagePort, videoPort: MessagePort | null): void {
           let drawn = s.renderer.displayList(msg.frame, { scale: msg.scale, video });
           const missing = drawn.videoFrames.filter((r) => !video.has(r));
           if (missing.length > 0) {
-            await video.fetch(missing, s.strictVideo);
+            await video.fetch(missing, s.strictVideo, msg.epoch);
             drawn = s.renderer.displayList(msg.frame, { scale: msg.scale, video });
           }
           const standIn = drawn.videoFrames.some((r) => !video.has(r));
@@ -225,7 +226,7 @@ function frames(port: MessagePort, videoPort: MessagePort | null): void {
 async function answer(videos: ProxyVideos, request: VideoRequest): Promise<VideoReply> {
   const frames = await Promise.all(request.frames.map(async (want: VideoFrameWant): Promise<VideoFrameGot> => {
     try {
-      const decoded = await videos.frame(want.video, want.frame);
+      const decoded = await videos.frame(want.video, want.frame, request.epoch);
       return { ...want, width: decoded.width, height: decoded.height, image: decoded.image, error: null };
     } catch (e) {
       return { ...want, width: 0, height: 0, image: null, error: message(e) };
@@ -247,6 +248,7 @@ function videoRole(port: MessagePort): void {
     const msg = parseToVideo(e.data);
     if (!msg) return;
     if (msg.kind === "reset") return videos.reset();
+    if (msg.kind === "epoch") return videos.supersede(msg.epoch);
     if (msg.kind === "failure") return videos.fail(msg.path, msg.message);
     if (msg.kind === "forget") return videos.forget(msg.path);
     if (msg.kind === "file") return videos.file(msg.path, msg.bytes, proxyOf);

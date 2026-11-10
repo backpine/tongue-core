@@ -124,7 +124,7 @@ describe("FrameCache", () => {
 describe("wantedFrames", () => {
   const scales = { still: 1, play: 0.5, draft: 0.25 };
   const situation = (over: Partial<Situation> = {}): Situation => ({
-    playhead: 100, playing: false, moving: false, first: 0, last: 899, fps: 30, scales, ahead: 1,
+    playhead: 100, playing: false, moving: false, first: 0, last: 899, fps: 30, scales, window: 31,
     cachedScale: () => null, rendering: () => false, ready: () => true, ...over,
   });
 

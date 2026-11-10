@@ -1,6 +1,8 @@
 // Rendered frames kept for showing again, under a budget of bytes. A frame is kept at the best
-// scale it was rendered at; when the budget is exceeded, the frames furthest from the focus (the
-// playhead) go first, and whatever leaves is closed, so an ImageBitmap's memory is released at once.
+// scale it was rendered at; when the budget is exceeded, frames go by how little they are worth to
+// the focus (the playhead): paused, the furthest from it on either side; playing, every frame
+// behind it first (they won't be shown again), then the furthest ahead. Whatever leaves is closed,
+// so an ImageBitmap's memory is released at once.
 
 export interface Closable {
   close(): void;
@@ -14,10 +16,15 @@ export interface Cached<T> {
   readonly exact: boolean;
 }
 
+/** What eviction keeps: the frames around the focus (paused: someone may step either way), or the
+ *  frames ahead of it (playing: what has been played is the first to go). */
+export type Keep = "around" | "ahead";
+
 export class FrameCache<T extends Closable> {
   private readonly frames = new Map<number, Cached<T>>();
   private total = 0;
   private focus = 0;
+  private keep: Keep = "around";
 
   constructor(private readonly budget: number) {}
 
@@ -50,9 +57,15 @@ export class FrameCache<T extends Closable> {
     this.trim();
   }
 
-  /** Where the playhead is: eviction starts furthest from it. */
-  setFocus(frame: number): void {
+  /** Where the playhead is, and what eviction keeps around it. */
+  setFocus(frame: number, keep: Keep = "around"): void {
     this.focus = frame;
+    this.keep = keep;
+  }
+
+  /** How many frames of `bytes` each the budget holds (at least one: the focus is never evicted). */
+  capacity(bytes: number): number {
+    return Math.max(1, Math.floor(this.budget / bytes));
   }
 
   /** The cached frame nearest `frame`, at most `radius` away (the earlier one on a tie). */
@@ -97,8 +110,10 @@ export class FrameCache<T extends Closable> {
 
   private trim(): void {
     if (this.total <= this.budget) return;
-    const byDistance = [...this.frames.keys()].sort((a, b) => Math.abs(b - this.focus) - Math.abs(a - this.focus));
-    for (const frame of byDistance) {
+    const behind = (frame: number) => (this.keep === "ahead" && frame < this.focus ? 1 : 0);
+    // Least worth first: playing, every frame behind the focus before any ahead; then the furthest.
+    const byWorth = [...this.frames.keys()].sort((a, b) => behind(b) - behind(a) || Math.abs(b - this.focus) - Math.abs(a - this.focus));
+    for (const frame of byWorth) {
       if (this.total <= this.budget) break;
       if (frame === this.focus) continue;
       const entry = this.frames.get(frame);

@@ -52,7 +52,12 @@ Build format 2 also supports media outside that folder: each asset entry can giv
 URL and hash. With a Git-style reader, manifests and bundles pass through `read`; media goes
 directly to its host. URL-based builds fetch a bounded window of video proxies and sample-indexed
 audio segments, with stale transfers cancelled and old data evicted from the loader and workers.
-Scenes request their actual video segments when drawing. Packaged local builds retain background
+A request the window leaves behind is withdrawn whether its transfer started or not, and whoever
+waits on it hears so at once (a video's decoder never sits waiting for a segment nobody will fetch).
+Scenes request their actual video segments when drawing. A video's decodes run one at a time, but
+each waits for its segment before it takes its turn, so playback is never held up behind a
+thumbnail waiting on the network; and a jump (a seek, not a drag) supersedes playback's decodes
+still queued for where the playhead was, which are skipped rather than run. Packaged local builds retain background
 preloading. `mediaAhead` and `mediaCacheBytes` configure remote playback, and `readiness.mediaBytes`
 reports retained compressed data. Active requests pin their dependencies until completion.
 
@@ -72,7 +77,13 @@ footage, a short film with sound, and the promo template.
 | Playback: frames dropped per minute | < 30 | 0 (no skips, no stalls; with sound, across proxy segments) |
 | Timeline: work per zoom or pan step, 1,110 clips | p95 < 16.7 ms | zoom 12.3 ms, pan 0.6 ms (frames 16.8 ms apart) |
 | Timeline: React commits per playback frame | 0 | 0 (4 commits in 400 frames with the view paging along) |
-| Memory for cached frames | ≤ 256 MB | by bytes, furthest from the playhead first |
+| Memory for cached frames | ≤ 256 MB | by bytes: paused, furthest from the playhead first; playing, what is behind it first |
+
+Playback keeps a second of frames drawn ahead and waits for one before it starts, but never more
+than the frame cache holds at the playback scale (`playbackBuffer`): at 1920×1080 that is 32
+frames, at 0.75 of it 57. Asking to start with more than fits would evict the last of them as it is
+drawn, and playback would wait forever. The soundtrack puts sound on the audio clock no more than a
+chunk and a half ahead of it (`dueChunks`), and mixes only a few chunks past that.
 
 Pixels and samples are checked too: frames (scenes, images, video from proxies) byte-identical to
 Bun's from the same build, locally and cross-origin; the soundtrack sample-identical to Bun's mix.

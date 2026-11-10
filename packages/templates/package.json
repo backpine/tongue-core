@@ -1,6 +1,6 @@
 {
   "name": "@tongue-core/templates",
-  "version": "0.1.0-rc.9",
+  "version": "0.1.0-rc.10",
   "description": "The film projects `tongue init` starts from: a blank film, a vertical social post, a promo with footage. Each is a complete project that builds as it is.",
   "type": "module",
   "license": "MIT",

@@ -2,7 +2,8 @@
 // layout → paint → rasterize, deterministic and plain TypeScript (plus an embedded WebAssembly
 // raster), so the same frame is byte-identical in Bun, browsers and Workers.
 
-export { FilmRenderer, sizeAtScale, type FrameOptions, type FrameSize, type DrawnFrame, type ImageUpload } from "./render/renderer.ts";
+export { FilmRenderer, type FrameOptions, type DrawnFrame, type ImageUpload } from "./render/renderer.ts";
+export { sizeAtScale, type FrameSize } from "./render/size.ts";
 export { collectSounds, audioClips } from "./render/sounds.ts";
 export { mix, mixWindow, busWindow, limitAudio, SAMPLE_RATE, SOUND_SECONDS, type MixInput, type WindowInput, type ClipAudio } from "./audio/mix.ts";
 export { loadAssets, AssetShelf, ImageNotLoaded, imageOf, videoOf, audioOf, parseVideoInfo, parseProxyInfo, qoiSize, imageSize, AssetError, type LoadedAssets, type LoadedImage, type LoadedVideo, type VideoInfo, type ProxyInfo, type Fetcher, type LoadOptions } from "./assets/store.ts";

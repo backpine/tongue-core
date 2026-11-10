@@ -5,7 +5,8 @@
 //              then the sharp frame, then its neighbours (for stepping a frame at a time)
 //   scrubbing  the playhead is being dragged: drafts only, so workers keep up with the hand; the
 //              sharp frame follows once it settles
-//   playing    the frames ahead of the clock, at the playback scale
+//   playing    the frames ahead of the clock, at the playback scale, as many as the playback
+//              buffer holds (`playbackBuffer`): never more than the frame cache keeps
 
 export interface Want {
   readonly frame: number;
@@ -31,8 +32,8 @@ export interface Situation {
   readonly last: number;
   readonly fps: number;
   readonly scales: Scales;
-  /** Seconds of frames to keep ready ahead of the clock while playing. */
-  readonly ahead: number;
+  /** Frames from the playhead on to keep drawn while playing: the playback buffer's window. */
+  readonly window: number;
   /** The best scale a frame is cached at, or null. */
   readonly cachedScale: (frame: number) => number | null;
   /** Whether a frame is being rendered at a scale (or better). */
@@ -52,7 +53,7 @@ export function wantedFrames(s: Situation): ReadonlyArray<Want> {
     out.push({ frame, scale });
   };
   if (s.playing) {
-    const end = Math.min(s.last, s.playhead + Math.round(s.fps * s.ahead));
+    const end = Math.min(s.last, s.playhead + s.window - 1);
     for (let f = s.playhead; f <= end; f++) want(f, s.scales.play);
     return out;
   }
@@ -74,8 +75,26 @@ export function bufferedAhead(cachedScale: (frame: number) => number | null, pla
   return n;
 }
 
-/** Frames needed before playback starts: about a second, or what is left. */
-export const startBuffer = (playhead: number, last: number, fps: number): number => Math.max(1, Math.min(Math.round(fps), last - playhead + 1));
+/** How playback buffers: the frames kept drawn from the playhead on, and how many of them must be
+ *  there before it starts (or starts again after waiting). */
+export interface PlaybackBuffer {
+  readonly window: number;
+  readonly start: number;
+}
+
+/**
+ * The playback buffer for `seconds` of frames ahead at `fps`, when the frame cache holds `capacity`
+ * frames at the playback scale. Never more than the cache keeps: a window past it would have its last
+ * frames evicted as they are drawn and drawn again, and playback waiting for them would never start.
+ * Starting takes a second of frames, or the whole window when that is less.
+ */
+export function playbackBuffer(fps: number, seconds: number, capacity: number): PlaybackBuffer {
+  const kept = Math.max(1, Math.min(Math.round(fps * seconds) + 1, capacity));
+  return { window: kept, start: Math.min(Math.round(fps), kept) };
+}
+
+/** Frames needed before playback starts from `playhead`: the buffer's `start`, or what is left of the film. */
+export const startBuffer = (playhead: number, last: number, start: number): number => Math.max(1, Math.min(start, last - playhead + 1));
 
 /** The playhead after `elapsed` seconds of playback that started at `from`. */
 export const clockFrame = (from: number, elapsed: number, fps: number): number => from + Math.floor(elapsed * fps + 1e-6);

@@ -1,5 +1,5 @@
 import { demuxMp4, encodeQoi, sampleData, writeYuvHeader, YUV_HEADER, yuvImageLayout, yuvSize, type Mp4Video, type ProxyInfo } from "@tongue-core/engine";
-import { CANCELLED_PREVIEW } from "./protocol.ts";
+import { CANCELLED_PREVIEW, type Epoch } from "./protocol.ts";
 
 // Video frames from proxies, decoded with WebCodecs: one decoder per video, used by every frame
 // worker, so playback decodes each frame once and in order. A frame comes from the keyframe before
@@ -100,9 +100,26 @@ class ProxyVideo {
     }
   }
 
-  /** A frame by the video's own numbering (clamped to the proxy's frames). Requests run one at a time. */
-  frame(index: number): Promise<DecodedFrame> {
-    const job = this.queue.then(() => this.decodeTo(Math.max(0, Math.min(this.total - 1, Math.round(index)))));
+  /**
+   * A frame by the video's own numbering (clamped to the proxy's frames). Its segment is waited for
+   * first, on its own: a request waiting on the network never holds up another whose segment is here
+   * (playback behind a far-away thumbnail). Decoding then runs one request at a time, in the order the
+   * segments came; one `superseded` by its turn is skipped, not decoded.
+   */
+  frame(index: number, superseded: () => boolean = () => false): Promise<DecodedFrame> {
+    if (superseded()) return Promise.reject(new VideoError(CANCELLED_PREVIEW));
+    const target = Math.max(0, Math.min(this.total - 1, Math.round(index)));
+    const k = this.locate(target).segment;
+    const here = this.segments.has(k) ? Promise.resolve() : this.arrival(k);
+    return here.then(() => this.serially(() => {
+      if (superseded()) throw new VideoError(CANCELLED_PREVIEW);
+      return this.decodeTo(target);
+    }));
+  }
+
+  /** Runs decoding work one job at a time, in the order it was handed over. */
+  private serially<A>(work: () => Promise<A>): Promise<A> {
+    const job = this.queue.then(work);
     this.queue = job.catch(() => {});
     return job;
   }
@@ -136,24 +153,28 @@ class ProxyVideo {
     return { segment: lo, sample: index - (segments[lo]?.first ?? 0) };
   }
 
+  /** A segment's bytes once the player sends them (it is asked for them now), or why they won't come. */
+  private async arrival(k: number): Promise<Uint8Array> {
+    await new Promise<void>((resolve, reject) => {
+      const arrived = () => { clearTimeout(timer); resolve(); };
+      const timer = setTimeout(() => {
+        const pending = this.arrivals.get(k)?.filter((listener) => listener !== arrived) ?? [];
+        if (pending.length === 0) this.arrivals.delete(k); else this.arrivals.set(k, pending);
+        reject(new VideoError(`video "${this.name}": proxy segment ${k} never arrived`));
+      }, SEGMENT_WAIT_MS);
+      const list = this.arrivals.get(k) ?? [];
+      list.push(arrived);
+      this.arrivals.set(k, list);
+      this.need(`video/${this.name}/proxy/${String(k).padStart(5, "0")}.mp4`);
+    });
+    const bytes = this.segments.get(k);
+    if (!bytes) throw new VideoError(this.failures.get(k) ?? `video "${this.name}": proxy segment ${k} is missing`);
+    return bytes;
+  }
+
   private async segment(k: number): Promise<{ readonly bytes: Uint8Array; readonly video: Mp4Video }> {
-    let bytes = this.segments.get(k);
-    if (!bytes) {
-      await new Promise<void>((resolve, reject) => {
-        const arrived = () => { clearTimeout(timer); resolve(); };
-        const timer = setTimeout(() => {
-          const pending = this.arrivals.get(k)?.filter((listener) => listener !== arrived) ?? [];
-          if (pending.length === 0) this.arrivals.delete(k); else this.arrivals.set(k, pending);
-          reject(new VideoError(`video "${this.name}": proxy segment ${k} never arrived`));
-        }, SEGMENT_WAIT_MS);
-        const list = this.arrivals.get(k) ?? [];
-        list.push(arrived);
-        this.arrivals.set(k, list);
-        this.need(`video/${this.name}/proxy/${String(k).padStart(5, "0")}.mp4`);
-      });
-      bytes = this.segments.get(k);
-      if (!bytes) throw new VideoError(this.failures.get(k) ?? `video "${this.name}": proxy segment ${k} is missing`);
-    }
+    // Waited for before decoding began (`frame`); asked for again only if it was evicted meanwhile.
+    const bytes = this.segments.get(k) ?? await this.arrival(k);
     let video = this.demuxed.get(k);
     if (!video) {
       video = demuxMp4(bytes);
@@ -259,6 +280,8 @@ export class ProxyVideos {
   constructor(private readonly need: (path: string) => void = () => {}) {}
   private readonly videos = new Map<string, ProxyVideo>();
   private readonly early = new Map<string, Map<number, Uint8Array>>();
+  /** Playback's latest epoch (`Epoch`): queued decodes from earlier ones are skipped. */
+  private epoch = 0;
 
   /** Takes a file the player sent: a video's info.json (with its proxy facts) or a segment. */
   file(path: string, bytes: Uint8Array, proxyOf: (bytes: Uint8Array) => ProxyInfo | null): void {
@@ -299,10 +322,16 @@ export class ProxyVideos {
     if (match?.[1] !== undefined) this.videos.get(match[1])?.fail(Number(match[2]), message);
   }
 
-  async frame(name: string, index: number): Promise<DecodedFrame> {
+  /** Playback jumped to `epoch`: its decodes from earlier epochs still queued won't be run. */
+  supersede(epoch: number): void {
+    this.epoch = Math.max(this.epoch, epoch);
+  }
+
+  /** A video's frame, for a request made in `epoch` (null: no seek supersedes it). */
+  async frame(name: string, index: number, epoch: Epoch = null): Promise<DecodedFrame> {
     const video = this.videos.get(name);
     if (!video) return Promise.reject(new VideoError(`video "${name}" has no proxy here`));
-    const frame = await video.frame(index);
+    const frame = await video.frame(index, () => epoch !== null && epoch < this.epoch);
     let bytes = [...this.videos.values()].reduce((total, item) => total + item.bytes, 0);
     for (const item of this.videos.values()) {
       if (bytes <= 64 * 1024 * 1024) break;

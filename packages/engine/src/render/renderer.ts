@@ -11,6 +11,7 @@ import type { RasterBackend } from "../raster/backend.ts";
 import { Raster, RasterError } from "../raster/raster.ts";
 import { outlineInEm } from "../text/fonts.ts";
 import { composeFrame } from "./compose.ts";
+import { sizeAtScale, type FrameSize } from "./size.ts";
 
 // Renders any frame of a planned film on its own: compose the tracks → display list → raster.
 // Nothing carries over between frames except caches, so frames render in any order, on any number
@@ -46,17 +47,6 @@ interface PictureSlot extends ImageUpload {
   readonly id: number;
   readonly width: number;
   readonly height: number;
-}
-
-export interface FrameSize {
-  readonly width: number;
-  readonly height: number;
-}
-
-/** A film's frame size at a render scale: rounded to even numbers (what video encoders take). */
-export function sizeAtScale(film: FrameSize, scale: number): FrameSize {
-  const even = (v: number) => Math.max(2, Math.round((v * scale) / 2) * 2);
-  return { width: even(film.width), height: even(film.height) };
 }
 
 const IMAGE_KEY = "image:";

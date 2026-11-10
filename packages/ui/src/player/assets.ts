@@ -63,6 +63,8 @@ export class AssetLoader {
   private clock = 0;
   private readonly retained = new Set<string>();
   onEvict: (path: string) => void = () => {};
+  /** A request for `path` was withdrawn before it was answered — its transfer stopped, or it never
+   *  started — so whoever waits for the file hears it won't come (and asks again if it still wants it). */
   onCancel: (path: string) => void = () => {};
 
   constructor(files: ReadonlyArray<AssetFileInfo>, private readonly fetchBytes: FetchBytes, private readonly concurrency = 6, private readonly maxBytes = Infinity) {
@@ -92,13 +94,18 @@ export class AssetLoader {
     return entry?.data ?? null;
   }
 
-  /** Changes the fetch window. Obsolete transfers stop; old data is evicted under the byte budget. */
+  /** Changes the fetch window. Requests outside it are withdrawn, under way or still queued; old data
+   *  is evicted under the byte budget. */
   retain(paths: Iterable<string>): void {
     this.retained.clear();
     for (const path of paths) this.retained.add(path);
-    for (const [path, entry] of this.entries) if (!this.retained.has(path)) {
-      entry.priority = Infinity;
-      if (entry.abort && !entry.abort.signal.aborted) { entry.abort.abort(); this.onCancel(path); }
+    for (const [path, entry] of this.entries) {
+      if (this.retained.has(path)) continue;
+      const queued = entry.status === "waiting" && entry.priority < Number.POSITIVE_INFINITY;
+      const transfer = entry.abort !== null && !entry.abort.signal.aborted ? entry.abort : null;
+      entry.priority = Number.POSITIVE_INFINITY;
+      transfer?.abort();
+      if (queued || transfer) this.onCancel(path);
     }
     this.evict();
   }
