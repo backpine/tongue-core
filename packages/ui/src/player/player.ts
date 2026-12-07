@@ -67,6 +67,7 @@ export interface PlayerEvents {
   /** The playhead moved. */
   readonly frame: { readonly frame: number };
   readonly state: { readonly state: PlayState };
+  readonly playbackRate: { readonly rate: number };
   readonly shown: Shown;
   readonly load: LoadedFilm;
   readonly readiness: Readiness;
@@ -102,6 +103,8 @@ export interface Player {
   play(): void;
   pause(): void;
   toggle(): void;
+  /** Preview speed, rounded to tenths between 0.5× and 4×. */
+  setPlaybackRate(rate: number): void;
   /** Playback stays within frames [from, to] (inclusive). */
   setRange(from: number, to: number): void;
   clearRange(): void;
@@ -119,6 +122,7 @@ export interface Player {
   dispose(): void;
   readonly frame: number;
   readonly state: PlayState;
+  readonly playbackRate: number;
   readonly shown: Shown | null;
   readonly film: LoadedFilm | null;
   readonly readiness: Readiness | null;
@@ -174,7 +178,7 @@ export function createPlayer(options: PlayerOptions): Player {
   let scales: Scales = { still: 1, play: 1, draft: 0.25, ...options.scales };
 
   const listeners: { readonly [E in PlayerEvent]: Set<(payload: PlayerEvents[E]) => void> } = {
-    frame: new Set(), state: new Set(), shown: new Set(), load: new Set(), readiness: new Set(), error: new Set(), ended: new Set(),
+    frame: new Set(), state: new Set(), playbackRate: new Set(), shown: new Set(), load: new Set(), readiness: new Set(), error: new Set(), ended: new Set(),
   };
   const emit = <E extends PlayerEvent>(event: E, payload: PlayerEvents[E]) => {
     for (const listener of listeners[event]) listener(payload);
@@ -217,7 +221,6 @@ export function createPlayer(options: PlayerOptions): Player {
 
   const bounds = (s: Session) => ({ first: range?.from ?? 0, last: Math.min(s.length - 1, range?.to ?? s.length - 1) });
   const frameReady = (s: Session) => (frame: number) => !s.blocked.has(frame) && s.needs.pathsAt(frame).every(s.loader.isReady);
-  const audioReady = (s: Session) => s.needs.audioPathsIn(transport.playhead, transport.playhead + s.fps * 5).every(s.loader.isReady);
   pool.onMediaNeed = (paths) => {
     const s = session;
     if (!s) return;
@@ -275,22 +278,23 @@ export function createPlayer(options: PlayerOptions): Player {
   /** How playback buffers now: `ahead` seconds of frames, no more than the frame cache keeps at the playback scale. */
   function bufferOf(s: Session): PlaybackBuffer {
     const size = sizeAtScale(s.film.doc.film, scales.play);
-    return playbackBuffer(s.fps, ahead, cache.capacity(size.width * size.height * 4));
+    return playbackBuffer(s.fps * transport.playbackRate / transport.step, ahead, cache.capacity(size.width * size.height * 4));
   }
 
   function schedule(s: Session, buffer: PlaybackBuffer): void {
     const { first, last } = bounds(s);
     const playing = transport.state !== "paused";
     const wants = wantedFrames({
-      playhead: transport.playhead, playing, moving: !playing && moving(), first, last, fps: s.fps, scales, window: buffer.window,
+      playhead: transport.playhead, playing, moving: !playing && moving(), first, last, fps: s.fps, scales, window: buffer.window, step: transport.step,
       cachedScale: (f) => { const value = cache.get(f); return value && (value.exact || !s.bounded) ? value.scale : null; },
-      rendering: (f, scale) => pool.wants(f, scale),
+      rendering: () => false,
       ready: frameReady(s),
     });
     const wanted = new Set(wants.map((w) => `${w.frame}@${w.scale}`));
     // Requests nobody wants any more (the playhead moved on) are dropped before they start.
     pool.cancelWhere((frame, scale) => !wanted.has(`${frame}@${scale}`));
     wants.forEach((want, i) => {
+      if (pool.wants(want.frame, want.scale)) return;
       pool.frame(want.frame, want.scale, { output: "bitmap", priority: i, playback: true }).then(
         (result) => {
           if (result.pixels.kind !== "bitmap") return;
@@ -305,16 +309,21 @@ export function createPlayer(options: PlayerOptions): Player {
       );
     });
     // Files: what the next few seconds need, now; the rest of the film was asked for at load.
-    const window = Math.round(s.fps * Math.max(2, s.bounded ? options.mediaAhead ?? 15 : ahead * 2));
-    const paths = [...s.needs.pathsIn(Math.max(0, transport.playhead - s.fps), transport.playhead + window), ...s.needs.audioPathsIn(transport.playhead, transport.playhead + window + s.fps * 5)];
+    const rate = playing ? transport.playbackRate : 1;
+    const seconds = Math.max(2, s.bounded ? options.mediaAhead ?? 15 : ahead * 2);
+    const window = Math.max(buffer.window * transport.step, Math.round(s.fps * Math.min(seconds * Math.max(1, rate), Math.max(30, seconds))));
+    const end = Math.min(last + 1, transport.playhead + window);
+    const headPaths = s.needs.pathsAt(transport.playhead);
+    const paths = [...headPaths, ...s.needs.pathsIn(Math.max(0, transport.playhead - s.fps), end), ...s.needs.audioPathsIn(transport.playhead, end)];
     if (s.bounded) {
       for (const [path, frame] of s.demand) if (Math.abs(frame - transport.playhead) > s.fps * 5) s.demand.delete(path);
       paths.push(...s.demand.keys());
       paths.push(...s.requested.keys());
       s.loader.retain(paths);
     }
-    s.loader.want(paths, 0);
-    if (playing) soundtrack?.prepare(transport.playhead);
+    s.loader.want(headPaths, 0);
+    if (playing) soundtrack?.prepare(transport.playhead, rate);
+    s.loader.want(paths, 10);
   }
 
   /** What is ready now (cheap: one pass over the spans). */
@@ -340,19 +349,29 @@ export function createPlayer(options: PlayerOptions): Player {
     if (!s || disposed) return;
     const { first, last } = bounds(s);
     // Each stretch of playback keeps one clock: the soundtrack's when it is running.
-    if (transport.state === "buffering") clockKind = (soundtrack?.clock() ?? null) !== null ? "audio" : "system";
+    const audioClock = soundtrack?.clock() ?? null;
+    if (transport.state === "playing" && (clockKind === "audio") !== (audioClock !== null)) {
+      soundtrack?.stop();
+      transport.seek(transport.playhead, first, last);
+    }
+    if (transport.state === "buffering") clockKind = audioClock !== null ? "audio" : "system";
     const audible = clockKind === "audio";
+    const tickTime = now();
+    const rate = transport.playbackRate;
+    const step = transport.step;
     const buffer = bufferOf(s);
+    const readAhead = soundtrack?.readAhead(rate) ?? 0;
     const result = transport.tick({
-      now: now(), first, last,
-      showable: (f) => cache.has(f, scales.play) && (!s.bounded || cache.get(f)?.exact === true),
-      canStart: (f) => bufferedAhead((g) => { const value = cache.get(g); return value && (value.exact || !s.bounded) ? value.scale : null; }, f, last, scales.play) >= startBuffer(f, last, buffer.start) && (!audible || (audioReady(s) && (soundtrack?.ready(f) ?? true))),
+      now: tickTime, first, last, startDelay: audible ? soundtrack?.startDelay(rate) ?? 0 : 0,
+      showable: (f) => cache.has(f, scales.play) && (!s.bounded || cache.get(f)?.exact === true) && (!audible || soundtrack?.readyThrough(f, Math.min(last, f + readAhead)) === true),
+      canStart: (f) => bufferedAhead((g) => { const value = cache.get(g); return value && (value.exact || !s.bounded) ? value.scale : null; }, f, last, scales.play, step)
+        >= startBuffer(f, last, buffer.start, step) && (!audible || (soundtrack?.canStart(rate) === true && soundtrack.readyThrough(f, Math.min(last, f + soundtrack.startAhead(rate))))),
     });
-    if (result.started && audible) soundtrack?.start(result.frame, now());
+    if (result.started && audible) soundtrack?.start(result.frame, tickTime, rate);
     if (result.stopped) soundtrack?.stop();
     if (transport.state === "playing") soundtrack?.schedule();
     // Playing, what has been played goes first: the frames to start again with always stay.
-    cache.setFocus(transport.playhead, transport.state === "paused" ? "around" : "ahead");
+    cache.setFocus(transport.playhead, transport.state === "paused" ? "around" : "ahead", step, last);
     show(s);
     schedule(s, buffer);
     reportReadiness(s);
@@ -398,8 +417,9 @@ export function createPlayer(options: PlayerOptions): Player {
     seekOnLoad = null;
     const wasPlaying = previous !== null && transport.state !== "paused";
     transport.pause();
-    transport = new Transport(doc.film.fps);
+    transport = new Transport(doc.film.fps, transport.playbackRate);
     soundtrack?.dispose();
+    // Scenes can synthesize sounds such as keystrokes and clicks without any audio files.
     soundtrack = new Soundtrack({ fps: doc.film.fps, length: doc.film.length, ahead: bounded ? Math.max(1, Math.ceil((options.mediaAhead ?? 15) / 5)) : 3, mix: async (from, to, signal) => {
       const s = session;
       if (!s) throw new Cancelled();
@@ -536,6 +556,14 @@ export function createPlayer(options: PlayerOptions): Player {
       if (transport.state === "paused") player.play();
       else player.pause();
     },
+    setPlaybackRate(rate) {
+      if (!transport.setPlaybackRate(rate)) return;
+      soundtrack?.stop();
+      pool.cancelWhere(() => true);
+      pool.supersede();
+      emit("playbackRate", { rate: transport.playbackRate });
+      requestTick();
+    },
     setRange(from, to) {
       const s = session;
       if (!s) return;
@@ -599,6 +627,7 @@ export function createPlayer(options: PlayerOptions): Player {
     },
     get frame() { return transport.playhead; },
     get state() { return transport.state; },
+    get playbackRate() { return transport.playbackRate; },
     get shown() { return shown; },
     get film() { return session?.film ?? null; },
     get readiness() { return session ? readinessOf(session) : null; },

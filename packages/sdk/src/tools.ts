@@ -53,7 +53,7 @@ export const runToolBytes = (tool: string, args: ReadonlyArray<string>): Effect.
 /** ffprobe's JSON for a media file: format and streams. */
 export const probeJson = Effect.fn("probeJson")(function* (file: string) {
   const ffprobe = yield* ffprobePath;
-  const { stdout } = yield* runTool(ffprobe, ["-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height,r_frame_rate,nb_frames,duration,pix_fmt,sample_rate,channels:format=duration", "-of", "json", file]);
+  const { stdout } = yield* runTool(ffprobe, ["-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height,r_frame_rate,nb_frames,duration,pix_fmt,sample_rate,channels:stream_tags=alpha_mode:format=duration", "-of", "json", file]);
   const value: unknown = JSON.parse(stdout);
   return value;
 });

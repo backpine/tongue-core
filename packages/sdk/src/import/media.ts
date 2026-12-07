@@ -1,4 +1,4 @@
-import { demuxMp4, encodeQoi, PROXY_KEYFRAME_SECONDS, PROXY_SEGMENT_SECONDS, type ProxyInfo, type RgbaImage } from "@tongue-core/engine";
+import { demuxMp4, encodeQoi, PROXY_KEYFRAME_SECONDS, PROXY_SEGMENT_SECONDS, type ProxyInfo, type VideoAlpha, type RgbaImage } from "@tongue-core/engine";
 import { Effect, Schema } from "effect";
 import { AssetFailure, messageOf } from "../errors.ts";
 import { ffmpegPath, probeJson, runTool, runToolBytes } from "../tools.ts";
@@ -8,6 +8,9 @@ import { fitEven } from "./convert.ts";
 // and image formats the engine doesn't read itself (WebP, AVIF, HEIC…).
 
 const Stream = Schema.Struct({
+  codec_name: Schema.optional(Schema.String),
+  pix_fmt: Schema.optional(Schema.String),
+  tags: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   codec_type: Schema.optional(Schema.String),
   width: Schema.optional(Schema.Number),
   height: Schema.optional(Schema.Number),
@@ -24,7 +27,7 @@ const decodeProbe = Schema.decodeUnknownEffect(Probe);
 export interface MediaFacts {
   /** Seconds. */
   readonly duration: number;
-  readonly video: { readonly width: number; readonly height: number; readonly fps: number; readonly frames: number } | null;
+  readonly video: { readonly alpha?: VideoAlpha; readonly width: number; readonly height: number; readonly fps: number; readonly frames: number } | null;
 }
 
 const ratio = (text: string | undefined): number => {
@@ -38,6 +41,17 @@ const readProbe = Effect.fn("readProbe")(function* (asset: string, file: string)
   return yield* decodeProbe(json).pipe(Effect.mapError((e) => new AssetFailure({ asset, message: `ffprobe's answer for ${file} was unexpected: ${e.message}` })));
 });
 
+function alphaEncoding(stream: typeof Stream.Type): VideoAlpha | undefined {
+  const tagged = Object.entries(stream.tags ?? {}).some(([key, v]) => key.toLowerCase() === "alpha_mode" && v === "1");
+  if (!tagged && !/^(?:yuva|gbrap|rgba|bgra|argb|abgr|ya[0-9]|ayuv)/.test(stream.pix_fmt ?? "")) return undefined;
+  return stream.codec_name === "vp8" || stream.codec_name === "vp9" ? stream.codec_name : "native";
+}
+
+/** libavcodec's native VP8/9 decoders discard the WebM auxiliary alpha stream. */
+export function alphaDecoder(alpha?: VideoAlpha): string[] {
+  return alpha === "vp9" ? ["-c:v", "libvpx-vp9"] : alpha === "vp8" ? ["-c:v", "libvpx"] : [];
+}
+
 /** What ffprobe says about a media file. */
 export const probeMedia = Effect.fn("probeMedia")(function* (asset: string, file: string) {
   const probe = yield* readProbe(asset, file);
@@ -50,7 +64,8 @@ export const probeMedia = Effect.fn("probeMedia")(function* (asset: string, file
       ? (() => {
           const fps = ratio(video.r_frame_rate) || 30;
           const frames = Number(video.nb_frames) > 0 ? Number(video.nb_frames) : Math.round(duration * fps);
-          return { width: video.width, height: video.height, fps, frames };
+          const alpha = alphaEncoding(video);
+          return { ...(alpha ? { alpha } : {}), width: video.width, height: video.height, fps, frames };
         })()
       : null,
   };
@@ -64,9 +79,9 @@ export const audioToWav = Effect.fn("audioToWav")(function* (file: string) {
 });
 
 /** One frame of a video at `seconds`, scaled to `width`×`height`, as RGBA. */
-export const videoFrameAt = Effect.fn("videoFrameAt")(function* (file: string, seconds: number, width: number, height: number) {
+export const videoFrameAt = Effect.fn("videoFrameAt")(function* (file: string, seconds: number, width: number, height: number, alpha?: VideoAlpha) {
   const ffmpeg = yield* ffmpegPath;
-  const data = yield* runToolBytes(ffmpeg, ["-v", "error", "-ss", seconds.toFixed(3), "-i", file, "-frames:v", "1", "-vf", `scale=${width}:${height}:flags=lanczos`, "-f", "rawvideo", "-pix_fmt", "rgba", "-"]);
+  const data = yield* runToolBytes(ffmpeg, ["-v", "error", "-ss", seconds.toFixed(3), ...alphaDecoder(alpha), "-i", file, "-map", "0:v:0", "-frames:v", "1", "-vf", `scale=${width}:${height}:flags=lanczos`, "-f", "rawvideo", "-pix_fmt", "rgba", "-"]);
   const image: RgbaImage = { width, height, data };
   return image;
 });
@@ -76,9 +91,9 @@ export const importVideo = Effect.fn("importVideo")(function* (asset: string, fi
   const facts = yield* probeMedia(asset, file);
   if (!facts.video) return yield* new AssetFailure({ asset, message: `${file} has no video stream.` });
   const size = fitEven(facts.video.width, facts.video.height, maxSize);
-  const poster = yield* videoFrameAt(file, facts.duration / 2, size.width, size.height);
+  const poster = yield* videoFrameAt(file, facts.duration / 2, size.width, size.height, facts.video.alpha);
   if (poster.data.length !== size.width * size.height * 4) return yield* new AssetFailure({ asset, message: `ffmpeg returned no poster frame for ${file}.` });
-  const info = { width: size.width, height: size.height, fps: facts.video.fps, frames: facts.video.frames, duration: facts.duration };
+  const info = { ...(facts.video.alpha ? { alpha: facts.video.alpha } : {}), width: size.width, height: size.height, fps: facts.video.fps, frames: facts.video.frames, duration: facts.duration };
   return { info, poster: encodeQoi(poster), duration: facts.duration };
 });
 
@@ -90,13 +105,16 @@ const PROXY_SIZE = 1280;
  *  longer side, a keyframe every half second and no B-frames (so a frame decodes from at most half
  *  a second before it, in order), cut into MP4 segments of four seconds, each starting on a keyframe.
  *  Segments are written into `dir` as 00000.mp4, 00001.mp4… */
-export function proxyArgs(file: string, video: { readonly width: number; readonly height: number; readonly fps: number }, dir: string): ReadonlyArray<string> {
+export function proxyArgs(file: string, video: { readonly width: number; readonly height: number; readonly fps: number; readonly alpha?: VideoAlpha }, dir: string): ReadonlyArray<string> {
   const size = fitEven(video.width, video.height, PROXY_SIZE);
   const gop = Math.max(1, Math.round(video.fps * PROXY_KEYFRAME_SECONDS));
+  const scale = `fps=${video.fps},scale=${size.width}:${size.height}:flags=bicubic:out_color_matrix=bt709:out_range=tv`;
+  const filters = video.alpha
+    ? ["-filter_complex", `[0:v:0]${scale},format=yuva420p,split[c][a];[c]format=yuv420p[color];[a]alphaextract,scale=in_range=pc:out_range=tv,format=yuv420p[mask];[color][mask]vstack[packed]`, "-map", "[packed]"]
+    : ["-map", "0:v:0", "-vf", scale + ",format=yuv420p"];
   return [
-    "-v", "error", "-y", "-i", file, "-map", "0:v:0", "-an", "-sn", "-dn",
-    "-vf", `fps=${video.fps},scale=${size.width}:${size.height}:flags=bicubic:out_color_matrix=bt709:out_range=tv,format=yuv420p`,
-    "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-profile:v", "high", "-bf", "0",
+    "-v", "error", "-y", ...alphaDecoder(video.alpha), "-i", file, ...filters, "-an", "-sn", "-dn",
+    "-c:v", "libx264", "-preset", "veryfast", "-crf", video.alpha ? "18" : "26", "-profile:v", "high", "-bf", "0",
     "-g", String(gop), "-keyint_min", String(gop), "-sc_threshold", "0", "-force_key_frames", `expr:gte(t,n_forced*${PROXY_KEYFRAME_SECONDS})`,
     "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
     "-f", "segment", "-segment_time", String(PROXY_SEGMENT_SECONDS), "-segment_format", "mp4", "-reset_timestamps", "1",
@@ -105,7 +123,7 @@ export function proxyArgs(file: string, video: { readonly width: number; readonl
 }
 
 /** Makes a video's proxy into `dir` (which must be empty). */
-export const makeProxy = Effect.fn("makeProxy")(function* (file: string, video: { readonly width: number; readonly height: number; readonly fps: number }, dir: string) {
+export const makeProxy = Effect.fn("makeProxy")(function* (file: string, video: { readonly width: number; readonly height: number; readonly fps: number; readonly alpha?: VideoAlpha }, dir: string) {
   const ffmpeg = yield* ffmpegPath;
   yield* runTool(ffmpeg, proxyArgs(file, video, dir));
 });

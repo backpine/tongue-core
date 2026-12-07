@@ -2,7 +2,7 @@
   "name": "tongue-core",
   "private": true,
   "type": "module",
-  "version": "0.1.0-rc.10",
+  "version": "0.1.0-rc.11",
   "license": "MIT",
   "description": "Tongue: an agent-first engine for animated and edited video. The version here is the one version every published package shares.",
   "workspaces": [
@@ -15,6 +15,9 @@
     "check:casts": "bun scripts/no-casts.ts packages apps scripts tools",
     "build:rasters": "bun scripts/build-rasters.ts",
     "release": "bun scripts/release.ts"
+  },
+  "patchedDependencies": {
+    "signalsmith-stretch@1.3.2": "patches/signalsmith-stretch-streaming.patch"
   },
   "devDependencies": {
     "@effect/platform-bun": "4.0.6",

@@ -22,7 +22,7 @@ export const decodeImportManifest = Schema.decodeUnknownEffect(Schema.fromJsonSt
 
 const keyOf = (asset: Asset) => `${asset.kind}:${asset.name}`;
 /** What else an import depends on: a different size, or proxies made a new way, imports again. */
-export const PROXY_VERSION = 2;
+export const PROXY_VERSION = 3;
 const optionsOf = (asset: Asset) => (asset.kind === "image" ? `max${asset.maxSize}` : asset.kind === "video" ? `max${asset.maxSize};proxy${PROXY_VERSION}` : "");
 
 export const importLocalAssets = Effect.fn("importLocalAssets")(function* (project: Project, assets: ReadonlyArray<Asset>) {
@@ -82,7 +82,7 @@ export const importLocalAssets = Effect.fn("importLocalAssets")(function* (proje
         const proxy = yield* proxyInfo(asset.name, segments());
         // The facts and the proxy only: never the source's absolute path, which names this
         // machine and is wrong on any other (renders find the source themselves, see videoInputs).
-        yield* write(importedPath(asset), new TextEncoder().encode(JSON.stringify({ ...video.info, proxy })));
+        yield* write(importedPath(asset), new TextEncoder().encode(JSON.stringify({ ...video.info, proxy: video.info.alpha ? { ...proxy, alphaLayout: "below" } : proxy })));
         yield* write(videoPosterPath(asset), video.poster);
         break;
       }

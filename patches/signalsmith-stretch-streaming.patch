@@ -1,0 +1,54 @@
+diff --git a/SignalsmithStretch.js b/SignalsmithStretch.js
+index 7b39b2a..4b4614d 100644
+--- a/SignalsmithStretch.js
++++ b/SignalsmithStretch.js
+@@ -307,7 +307,7 @@ function registerWorkletProcessor(Module, audioNodeKey) {
+ 					buffers.forEach(b => b.fill(0, 0, blockSamples));
+ 					inputSamples = audioSamples;
+ 				}
+-				while (audioBufferIndex < this.audioBuffers.length && audioSamples < inputSamplesEnd) {
++				while (audioBufferIndex < this.audioBuffers.length && inputSamples < inputSamplesEnd) {
+ 					let audioBuffer = this.audioBuffers[audioBufferIndex];
+ 					let startIndex = inputSamples - audioSamples; // start index within the audio buffer
+ 					let bufferEnd = audioSamples + audioBuffer[0].length;
+@@ -318,11 +318,10 @@ function registerWorkletProcessor(Module, audioNodeKey) {
+ 							let channelBuffer = audioBuffer[c%audioBuffer.length];
+ 							buffer.subarray(blockSamples).set(channelBuffer.subarray(startIndex, startIndex + count));
+ 						});
+-						audioSamples += count;
++						inputSamples += count;
+ 						blockSamples += count;
+-					} else { // we're already past this buffer - skip it
+-						audioSamples += audioBuffer[0].length;
+ 					}
++					audioSamples = bufferEnd;
+ 					++audioBufferIndex;
+ 				}
+ 				if (blockSamples < this.bufferLength) {
+diff --git a/SignalsmithStretch.mjs b/SignalsmithStretch.mjs
+index 7d5cae7..0e00a31 100644
+--- a/SignalsmithStretch.mjs
++++ b/SignalsmithStretch.mjs
+@@ -308,7 +308,7 @@ function registerWorkletProcessor(Module, audioNodeKey) {
+ 					buffers.forEach(b => b.fill(0, 0, blockSamples));
+ 					inputSamples = audioSamples;
+ 				}
+-				while (audioBufferIndex < this.audioBuffers.length && audioSamples < inputSamplesEnd) {
++				while (audioBufferIndex < this.audioBuffers.length && inputSamples < inputSamplesEnd) {
+ 					let audioBuffer = this.audioBuffers[audioBufferIndex];
+ 					let startIndex = inputSamples - audioSamples; // start index within the audio buffer
+ 					let bufferEnd = audioSamples + audioBuffer[0].length;
+@@ -319,11 +319,10 @@ function registerWorkletProcessor(Module, audioNodeKey) {
+ 							let channelBuffer = audioBuffer[c%audioBuffer.length];
+ 							buffer.subarray(blockSamples).set(channelBuffer.subarray(startIndex, startIndex + count));
+ 						});
+-						audioSamples += count;
++						inputSamples += count;
+ 						blockSamples += count;
+-					} else { // we're already past this buffer - skip it
+-						audioSamples += audioBuffer[0].length;
+ 					}
++					audioSamples = bufferEnd;
+ 					++audioBufferIndex;
+ 				}
+ 				if (blockSamples < this.bufferLength) {

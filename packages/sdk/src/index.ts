@@ -4,7 +4,7 @@
 
 export { createTongue, type Tongue } from "./client.ts";
 export { acquireMedia, mediaCacheDir, type MediaOptions, type MediaUpload, type AcquiredMedia } from "./media/cache.ts";
-export { mediaRecipe, publishMediaFile, prepareMedia } from "./media/prepare.ts";
+export { acceptsMediaRecipe, mediaRecipe, publishMediaFile, prepareMedia } from "./media/prepare.ts";
 export { MediaFailure, PreparedMedia, type MediaOriginal } from "@tongue-core/project/media";
 
 // Effect API

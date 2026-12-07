@@ -20,7 +20,8 @@ export function useTimelineKeys(target: Window | HTMLElement | null = typeof win
     };
     const fps = () => registry.get(timeline.model)?.fps ?? 30;
     const onKey = (event: Event) => {
-      if (!(event instanceof KeyboardEvent) || typing(event.target) || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (!(event instanceof KeyboardEvent) || event.defaultPrevented || typing(event.target) || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key === " " && event.target instanceof Element && event.target.closest("button")) return;
       let handled = true;
       switch (event.key) {
         case " ": registry.set(timeline.commands, { type: "toggle" }); break;

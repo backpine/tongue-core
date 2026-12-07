@@ -63,13 +63,17 @@ export function yuvToRgba(frame: YuvFrame): Uint8Array {
   return out;
 }
 
-/** Bytes before the planes in a YUV image: the tag ("i420" or "nv12"), then width and height (u32, big-endian). */
+/** Bytes before the planes in a YUV image: the tag ("i420", "nv12" or "i42a" for I420 with an 8-bit alpha plane), then width and height (u32, big-endian). */
 export const YUV_HEADER = 12;
 
 const tagOf = (bytes: Uint8Array) => String.fromCharCode(bytes[0] ?? 0, bytes[1] ?? 0, bytes[2] ?? 0, bytes[3] ?? 0);
 
 /** Whether `bytes` is a YUV image (encodeYuvImage), not a QOI file. */
-export const isYuvImage = (bytes: Uint8Array): boolean => bytes.length >= YUV_HEADER && (tagOf(bytes) === "i420" || tagOf(bytes) === "nv12");
+export const isYuvImage = (bytes: Uint8Array): boolean => {
+  if (bytes.length < YUV_HEADER) return false;
+  const tag = tagOf(bytes);
+  return tag === "i420" || tag === "nv12" || tag === "i42a";
+};
 
 /** A YUV image's size, from its header. */
 export function yuvImageSize(bytes: Uint8Array): { readonly width: number; readonly height: number } {
@@ -78,8 +82,8 @@ export function yuvImageSize(bytes: Uint8Array): { readonly width: number; reado
 }
 
 /** The header of a YUV image, written into the start of `out`. */
-export function writeYuvHeader(out: Uint8Array, format: YuvFormat, width: number, height: number): void {
-  const tag = format === "I420" ? "i420" : "nv12";
+export function writeYuvHeader(out: Uint8Array, format: YuvFormat | "I420A", width: number, height: number): void {
+  const tag = format === "I420A" ? "i42a" : format === "I420" ? "i420" : "nv12";
   for (let i = 0; i < 4; i++) out[i] = tag.charCodeAt(i);
   const view = new DataView(out.buffer, out.byteOffset, out.byteLength);
   view.setUint32(4, width);

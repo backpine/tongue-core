@@ -147,6 +147,11 @@ describe("remote-media workflow", () => {
     const before = requests.length;
     await run(buildFilm(dir, { media: { cacheDir: join(root, "fresh-prepared-cache") } }));
     expect(requests.slice(before)).toEqual(["/prepared-video.json"]);
+    await Bun.write(manifest, JSON.stringify({ ...media, recipe: "tongue-media/1/video/1920/proxy2/audio4" }));
+    expect((await run(buildFilm(dir, { media: options }))).build.manifest.assets.files).toHaveLength(media.files.length);
+    await Bun.write(manifest, JSON.stringify({ ...media, recipe: "tongue-media/1/video/64/proxy2/audio4" }));
+    const invalid = await run(Effect.flip(buildFilm(dir, { media: options })));
+    expect(invalid).toMatchObject({ _tag: "MediaFailure", reason: "integrity" });
   }, 60_000);
 
   test("a failed original download stops before any render worker starts", async () => {

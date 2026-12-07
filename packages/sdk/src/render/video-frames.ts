@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { writeYuvHeader, YUV_HEADER, yuvSize, type VideoFrameRequest, type VideoFrameSource, type VideoInfo } from "@tongue-core/engine";
 import type { VideoAsset } from "@tongue-core/film";
+import { alphaDecoder } from "../import/media.ts";
 import { FramePipe } from "./frame-pipe.ts";
 
 // Video frames on a server: ffmpeg decodes each video in order, frame after frame, the way a render
@@ -81,8 +82,8 @@ class Decoder {
   static async start(ffmpeg: string, file: VideoFile, from: number, fifo: string, now: number): Promise<Decoder> {
     const { width, height, fps } = file.info;
     const { pipe, proc } = await FramePipe.connect(fifo, (path) => Bun.spawn([
-      ffmpeg, "-v", "error", "-threads", String(DECODER_THREADS), "-ss", (from / fps).toFixed(6), "-i", file.path,
-      "-an", "-vf", `scale=${width}:${height}:flags=bicubic,fps=${fps}`, "-f", "rawvideo", "-pix_fmt", "yuv420p", "-y", path,
+      ffmpeg, "-v", "error", "-threads", String(DECODER_THREADS), "-ss", (from / fps).toFixed(6), ...alphaDecoder(file.info.alpha), "-i", file.path,
+      "-map", "0:v:0", "-an", "-vf", `scale=${width}:${height}:flags=bicubic,fps=${fps}`, "-f", "rawvideo", "-pix_fmt", file.info.alpha ? "yuva420p" : "yuv420p", "-y", path,
     ], { stdin: "ignore", stdout: "ignore", stderr: "pipe" }));
     return new Decoder(pipe, proc, file.info, from, now);
   }
@@ -95,8 +96,9 @@ class Decoder {
         continue;
       }
       // The I420 header, then the planes as ffmpeg writes them: the frame the raster takes.
-      const frame = new Uint8Array(YUV_HEADER + yuvSize(this.info.width, this.info.height));
-      writeYuvHeader(frame, "I420", this.info.width, this.info.height);
+      const { width, height, alpha } = this.info;
+      const frame = new Uint8Array(YUV_HEADER + yuvSize(width, height) + (alpha ? width * height : 0));
+      writeYuvHeader(frame, alpha ? "I420A" : "I420", width, height);
       const ok = await this.pipe.read(frame.subarray(YUV_HEADER)).catch(() => false);
       if (!ok || this.closed) break;
       this.ahead.push(frame);

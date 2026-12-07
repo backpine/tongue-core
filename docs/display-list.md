@@ -87,6 +87,11 @@ coverage so it reads like browser text.
 premultiplies it and builds a mip chain. `IMAGE` samples bilinearly from the mip level that
 matches the minification (level `floor(log2(source pixels per surface pixel))`).
 
+Decoded video can use a 12-byte header containing a four-byte tag and big-endian width and
+height, followed by tightly packed BT.709 limited-range planes. `i420` carries Y, U and V,
+`nv12` carries Y and interleaved UV, and `i42a` appends one full-resolution, full-range
+straight alpha plane to I420. The raster premultiplies color before generating mip levels.
+
 ## WebAssembly exports
 
 No bindgen; plain numeric exports. JS must re-read `memory.buffer` after every call because

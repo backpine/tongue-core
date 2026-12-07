@@ -25,6 +25,8 @@ export class FrameCache<T extends Closable> {
   private total = 0;
   private focus = 0;
   private keep: Keep = "around";
+  private step = 1;
+  private last = Infinity;
 
   constructor(private readonly budget: number) {}
 
@@ -58,9 +60,11 @@ export class FrameCache<T extends Closable> {
   }
 
   /** Where the playhead is, and what eviction keeps around it. */
-  setFocus(frame: number, keep: Keep = "around"): void {
+  setFocus(frame: number, keep: Keep = "around", step = 1, last = Infinity): void {
     this.focus = frame;
     this.keep = keep;
+    this.step = step;
+    this.last = last;
   }
 
   /** How many frames of `bytes` each the budget holds (at least one: the focus is never evicted). */
@@ -110,9 +114,11 @@ export class FrameCache<T extends Closable> {
 
   private trim(): void {
     if (this.total <= this.budget) return;
-    const behind = (frame: number) => (this.keep === "ahead" && frame < this.focus ? 1 : 0);
+    const evictFirst = (frame: number) => Number(this.keep === "ahead" && (
+      frame < this.focus || (frame !== this.last && (frame - this.focus) % this.step !== 0)
+    ));
     // Least worth first: playing, every frame behind the focus before any ahead; then the furthest.
-    const byWorth = [...this.frames.keys()].sort((a, b) => behind(b) - behind(a) || Math.abs(b - this.focus) - Math.abs(a - this.focus));
+    const byWorth = [...this.frames.keys()].sort((a, b) => evictFirst(b) - evictFirst(a) || Math.abs(b - this.focus) - Math.abs(a - this.focus));
     for (const frame of byWorth) {
       if (this.total <= this.budget) break;
       if (frame === this.focus) continue;

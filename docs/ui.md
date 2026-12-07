@@ -48,6 +48,13 @@ assets/             imported assets: fonts/*.ttf, images/*.qoi, audio/*.wav,
 linked). A player is pointed at a build's URL and nothing else. Static hosts need CORS when the
 studio is on another origin; Range requests aren't needed (proxies come in segments).
 
+A transparent VP9 WebM uses the usual `video()` declaration and `<Clip video={...} />`.
+Place it on a track above the footage or text it should reveal. Tracks later in the film
+draw over it. Import keeps the source alpha in the poster and records it in the video's
+facts. The Studio proxy stores color above a grayscale matte in one H.264 frame, so a
+seek always decodes the matching color and opacity. The full render reads both from the
+original footage. Reimport an older transparent source to regenerate its proxy.
+
 Build format 2 also supports media outside that folder: each asset entry can give an absolute
 URL and hash. With a Git-style reader, manifests and bundles pass through `read`; media goes
 directly to its host. URL-based builds fetch a bounded window of video proxies and sample-indexed

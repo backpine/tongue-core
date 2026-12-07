@@ -226,6 +226,45 @@ export default (
     }
   }
 
+  // A changing matte distinguishes a decoded frame from the static import poster.
+  const bands = join(work, "alpha-bands");
+  mkdirSync(join(bands, "scenes"), { recursive: true });
+  writeFileSync(join(bands, "tongue.json"), JSON.stringify({ name: "Alpha bands", tongue: "0.1.0" }));
+  writeFileSync(join(bands, "assets.ts"), 'import { video } from "@tongue-core/film"; export const bands = video("bands.webm");');
+  writeFileSync(join(bands, "scenes/blue.tsx"), 'import { scene, Stage, Fill } from "@tongue-core/film"; export default scene({ name: "blue", duration: 20, render: () => <Stage><Fill color="#0000ff" /></Stage> });');
+  writeFileSync(join(bands, "film.tsx"), 'import { Film, Track, Clip } from "@tongue-core/film"; import { bands } from "./assets.ts"; import blue from "./scenes/blue.tsx"; export default <Film width={96} height={64} fps={10}><Track id="back"><Clip scene={blue} /></Track><Track id="front"><Clip video={bands} duration={20} /></Track></Film>;');
+  const encoded = Bun.spawnSync(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+    "nullsrc=s=96x64:r=10:d=2,format=yuva420p,geq=lum=235:cb=128:cr=128:a='if(lt(X,32),255*gte(N,10),if(lt(X,64),128,255*lt(N,10)))'",
+    "-c:v", "libvpx-vp9", "-lossless", "1", join(bands, "bands.webm")]);
+  if (encoded.exitCode !== 0) throw new Error(encoded.stderr.toString());
+  run("build", bands);
+  const matteFrames = [3, 13, 2];
+  const matteHashes = await bunFrameHashes(join(bands, "dist"), matteFrames, 1);
+  const layered = await startStudio([bands]);
+  try {
+    const view = await newPage();
+    await view.goto(layered.url);
+    check(await settle(view), "transparent WebM project opens in Studio");
+    for (const [i, frame] of matteFrames.entries()) {
+      await view.evaluate(f => window.tongueStudio?.seek(f), frame);
+      check(await settle(view), `seek to matte frame ${frame}`);
+      const hash = await view.evaluate(f => window.tongueStudio?.hash(f, 1), frame);
+      check(hash === matteHashes[i], `WebCodecs and FFmpeg proxy decodes match at matte frame ${frame}`);
+      const pixels = await view.evaluate(() => {
+        const canvas = document.querySelector(".stage-canvas");
+        if (!(canvas instanceof HTMLCanvasElement)) return [];
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return [];
+        return [1, 3, 5].map(n => [...ctx.getImageData(Math.floor(canvas.width * n / 6), Math.floor(canvas.height / 2), 1, 1).data]);
+      });
+      const red = frame < 10 ? [0, 128, 255] : [255, 128, 0];
+      check(pixels.length === 3 && pixels.every(([r, g, b], i) => Math.abs((r ?? -1000) - (red[i] ?? 0)) <= 4 && Math.abs((g ?? -1000) - (red[i] ?? 0)) <= 4 && (b ?? 0) >= 251), `Studio canvas composites transparent, fractional and opaque bands at frame ${frame}: ${JSON.stringify(pixels)}`);
+    }
+    await view.close();
+  } finally {
+    layered.stop();
+  }
+
   console.log("tongue studio --remote <url> (another origin, 60 ms a request):");
   remote = await startStudio(["--remote", `${remoteHost.url}/films/promo/`]);
   const far = await newPage();

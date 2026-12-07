@@ -69,4 +69,31 @@ describe("Transport", () => {
     t.tick(input(10));
     expect(t.tick(input(9.5)).frame).toBe(100);
   });
+
+  test("changing speed during playback reanchors after buffering and preserves the exact range end", () => {
+    const t = new Transport(30);
+    t.play(0, 299);
+    t.tick(input(0));
+    expect(t.tick(input(1)).frame).toBe(30);
+    expect(t.setPlaybackRate(4.5)).toBe(true);
+    expect([t.playbackRate, t.step, t.playhead, t.state]).toEqual([4, 4, 30, "buffering"]);
+    expect(t.tick(input(5, { canStart: () => false })).frame).toBe(30);
+    expect(t.tick(input(6, { startDelay: 0.05 })).started).toBe(true);
+    expect(t.tick(input(6.04)).frame).toBe(30);
+    expect(t.tick(input(6.55)).frame).toBe(90);
+    expect(t.tick(input(7.05, { last: 101 }))).toEqual({ frame: 101, started: false, stopped: true, ended: true });
+  });
+
+  test("half speed and tenths keep frame-accurate paused seeks", () => {
+    const t = new Transport(30);
+    t.setPlaybackRate(0.7 - 0.1 - 0.1);
+    expect(t.playbackRate).toBe(0.5);
+    t.seek(11, 0, 299);
+    t.play(0, 299);
+    t.tick(input(0));
+    expect(t.tick(input(1)).frame).toBe(26);
+    t.pause();
+    t.seek(27, 0, 299);
+    expect(t.tick(input(8)).frame).toBe(27);
+  });
 });

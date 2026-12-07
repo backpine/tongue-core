@@ -309,7 +309,7 @@ describe("the atom graph", () => {
 
   test("connectPlayer: reports in, commands out", () => {
     const listeners: { readonly [E in PlayerEvent]: Set<(payload: PlayerEvents[E]) => void> } = {
-      frame: new Set(), state: new Set(), shown: new Set(), load: new Set(), readiness: new Set(), error: new Set(), ended: new Set(),
+      frame: new Set(), state: new Set(), playbackRate: new Set(), shown: new Set(), load: new Set(), readiness: new Set(), error: new Set(), ended: new Set(),
     };
     const emit = <E extends PlayerEvent>(event: E, payload: PlayerEvents[E]) => { for (const l of listeners[event]) l(payload); };
     const calls: Array<string> = [];
@@ -327,6 +327,8 @@ describe("the atom graph", () => {
       seek: (f) => { calls.push(`seek ${f}`); },
       play: () => { calls.push("play"); },
       pause: () => { calls.push("pause"); },
+      setPlaybackRate: (rate) => { calls.push(`rate ${rate}`); emit("playbackRate", { rate }); },
+      playbackRate: 1,
       setRange: (a, b) => { calls.push(`range ${a}-${b}`); range = { from: a, to: b }; },
       clearRange: () => { calls.push("clear"); range = null; },
       film: loaded, frame: 12, state: "paused", get range() { return range; }, readiness: null, shown: null,
@@ -348,6 +350,10 @@ describe("the atom graph", () => {
     registry.set(t.commands, { type: "range", from: 90, to: 30 });
     expect(calls).toEqual(["seek 45", "pause", "range 30-90"]);
     expect(registry.get(t.range)).toEqual({ from: 30, to: 90 });
+    registry.set(t.commands, { type: "playbackRate", rate: 3.7 });
+    expect(calls.at(-1)).toBe("rate 3.7");
+    expect(registry.get(t.playbackRate)).toBe(3.7);
+    expect(registry.get(t.playhead)).toBe(40);
     part();
     emit("frame", { frame: 99 });
     expect(registry.get(t.playhead)).toBe(40);

@@ -1,4 +1,4 @@
-import { clampFrame, clockFrame } from "./schedule.ts";
+import { clampFrame, clockFrame, normalPlaybackRate, playbackStep } from "./schedule.ts";
 
 // The playhead and the one clock that moves it. Pure: the time comes in with every call, so every
 // case is tested without a browser.
@@ -15,6 +15,8 @@ export type PlayState = "paused" | "buffering" | "playing";
 export interface TickInput {
   /** Seconds, from whichever clock the player keeps time with. */
   readonly now: number;
+  /** Clock lead needed to schedule the first audio samples. */
+  readonly startDelay?: number;
   readonly first: number;
   readonly last: number;
   /** Whether a frame can be shown now. */
@@ -36,10 +38,11 @@ export interface TickResult {
 export class Transport {
   private current: PlayState = "paused";
   private head = 0;
+  private rate = 1;
   /** Where the clock started: frame `frame` at time `time`. */
   private anchor: { readonly frame: number; readonly time: number } | null = null;
 
-  constructor(private readonly fps: number) {}
+  constructor(private readonly fps: number, rate = 1) { this.rate = normalPlaybackRate(rate); }
 
   get state(): PlayState {
     return this.current;
@@ -47,6 +50,21 @@ export class Transport {
 
   get playhead(): number {
     return this.head;
+  }
+
+  get playbackRate(): number { return this.rate; }
+  get step(): number { return playbackStep(this.rate); }
+
+  /** Restart from the current frame so a change in rate never advances an old clock. */
+  setPlaybackRate(rate: number): boolean {
+    const next = normalPlaybackRate(rate);
+    if (this.rate === next) return false;
+    this.rate = next;
+    if (this.current === "playing") {
+      this.current = "buffering";
+      this.anchor = null;
+    }
+    return true;
   }
 
   /** Moves the playhead. While playing, the clock restarts from there (after buffering, if need be). */
@@ -76,16 +94,12 @@ export class Transport {
     if (this.current === "buffering") {
       if (!input.canStart(this.head)) return result(false, false, false);
       this.current = "playing";
-      this.anchor = { frame: this.head, time: input.now };
+      this.anchor = { frame: this.head, time: input.now + (input.startDelay ?? 0) };
       return result(true, false, false);
     }
     const anchor = this.anchor ?? { frame: this.head, time: input.now };
-    const frame = Math.max(anchor.frame, clockFrame(anchor.frame, input.now - anchor.time, this.fps));
-    if (frame > input.last) {
-      this.head = input.last;
-      this.pause();
-      return result(false, true, true);
-    }
+    const reached = clockFrame(anchor.frame, Math.max(0, input.now - anchor.time), this.fps * this.rate);
+    const frame = reached >= input.last ? input.last : anchor.frame + Math.floor((reached - anchor.frame) / this.step) * this.step;
     if (!input.showable(frame)) {
       // The frame the clock reached isn't there: wait at it, with the last one still on screen.
       this.head = frame;
@@ -94,6 +108,10 @@ export class Transport {
       return result(false, true, false);
     }
     this.head = frame;
+    if (reached > input.last) {
+      this.pause();
+      return result(false, true, true);
+    }
     return result(false, false, false);
   }
 }

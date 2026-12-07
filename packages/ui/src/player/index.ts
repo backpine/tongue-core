@@ -11,5 +11,5 @@ export { FilmNeeds, type Span, type Range } from "./needs.ts";
 export { AssetLoader, type AssetFileInfo, type AssetStatus, type AssetProgress, type AssetFailureInfo, type FetchBytes } from "./assets.ts";
 export { FrameCache, type Cached, type Closable } from "./frames.ts";
 export { Transport, type PlayState, type TickInput, type TickResult } from "./transport.ts";
-export { wantedFrames, bufferedAhead, startBuffer, clockFrame, clampFrame, type Scales, type Want, type Situation } from "./schedule.ts";
+export { wantedFrames, bufferedAhead, startBuffer, clockFrame, clampFrame, MIN_PLAYBACK_RATE, MAX_PLAYBACK_RATE, type Scales, type Want, type Situation } from "./schedule.ts";
 export { BUDGETS, type Budgets } from "../budgets.ts";

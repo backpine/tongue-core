@@ -9,7 +9,8 @@ import type { Timeline, TimelineReadiness } from "./timeline.ts";
 // (and tested) without the engine.
 
 /** What a timeline needs of a player. */
-export type PlayerPort = Pick<Player, "on" | "seek" | "play" | "pause" | "setRange" | "clearRange" | "film" | "frame" | "state" | "range" | "readiness" | "shown">;
+export type PlayerPort = Pick<Player, "on" | "seek" | "play" | "pause" | "setRange" | "clearRange" | "film" | "frame" | "state" | "range" | "readiness" | "shown">
+  & Partial<Pick<Player, "playbackRate" | "setPlaybackRate">>;
 
 const readinessOf = (r: NonNullable<Player["readiness"]>): TimelineReadiness => ({
   ranges: r.ranges,
@@ -27,6 +28,7 @@ export function connectPlayer(registry: AtomRegistry.AtomRegistry, timeline: Tim
     registry.set(timeline.doc, player.film?.doc ?? null);
     registry.set(timeline.playhead, player.frame);
     registry.set(timeline.playState, player.state);
+    registry.set(timeline.playbackRate, player.playbackRate ?? 1);
     registry.set(timeline.range, player.range);
     const shown = player.shown;
     registry.set(timeline.shown, shown ? { frame: shown.frame, exact: shown.exact } : null);
@@ -47,6 +49,7 @@ export function connectPlayer(registry: AtomRegistry.AtomRegistry, timeline: Tim
         case "seek": return player.seek(command.frame);
         case "play": return player.play();
         case "pause": return player.pause();
+        case "playbackRate": return player.setPlaybackRate?.(command.rate);
         case "range":
           player.setRange(command.from, command.to);
           return registry.set(timeline.range, player.range);
@@ -56,6 +59,7 @@ export function connectPlayer(registry: AtomRegistry.AtomRegistry, timeline: Tim
       }
     }),
   ];
+  if (player.setPlaybackRate) offs.push(player.on("playbackRate", (e) => registry.set(timeline.playbackRate, e.rate)));
   return () => {
     for (const off of offs) off();
   };

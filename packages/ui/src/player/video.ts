@@ -1,4 +1,4 @@
-import { demuxMp4, encodeQoi, sampleData, writeYuvHeader, YUV_HEADER, yuvImageLayout, yuvSize, type Mp4Video, type ProxyInfo } from "@tongue-core/engine";
+import { demuxMp4, encodeQoi, packedPlanes, sampleData, writeYuvHeader, YUV_HEADER, yuvImageLayout, yuvSize, type Mp4Video, type ProxyInfo } from "@tongue-core/engine";
 import { CANCELLED_PREVIEW, type Epoch } from "./protocol.ts";
 
 // Video frames from proxies, decoded with WebCodecs: one decoder per video, used by every frame
@@ -30,12 +30,42 @@ export class VideoError extends Error {
   override readonly name = "VideoError";
 }
 
+// The proxy encodes its grayscale matte as BT.709 limited-range luma.
+const opacity = Uint8Array.from({ length: 256 }, (_, y) => Math.max(0, Math.min(255, Math.round((y - 16) * 255 / 219))));
+
+/** Recover the visible I420 image and its full-range alpha from the two halves of one sample. */
+export function unpackAlphaProxy(format: "I420" | "NV12", width: number, rows: number, packed: Uint8Array): DecodedFrame {
+  const area = rows * width, quarter = area / 4;
+  const image = new Uint8Array(YUV_HEADER + yuvSize(width, rows) + area);
+  writeYuvHeader(image, "I420A", width, rows);
+  const planes = image.subarray(YUV_HEADER);
+  planes.set(packed.subarray(0, area));
+  const chroma = packed.subarray(area * 2);
+  if (format === "I420") {
+    planes.set(chroma.subarray(0, quarter), area);
+    planes.set(chroma.subarray(quarter * 2, quarter * 3), area + quarter);
+  } else {
+    for (let i = 0; i < quarter; i++) {
+      planes[area + i] = chroma[i * 2] ?? 128;
+      planes[area + quarter + i] = chroma[i * 2 + 1] ?? 128;
+    }
+  }
+  const alpha = planes.subarray(area + quarter * 2);
+  for (let i = 0; i < area; i++) alpha[i] = opacity[packed[area + i] ?? 16] ?? 0;
+  return { width, height: rows, image };
+}
+
 /** A decoded frame as an image for the raster: its planes copied straight into a YUV image. */
-async function imageOf(frame: VideoFrame): Promise<DecodedFrame> {
+async function imageOf(frame: VideoFrame, alphaLayout?: "below"): Promise<DecodedFrame> {
   const rect = frame.visibleRect ?? { x: 0, y: 0, width: frame.codedWidth, height: frame.codedHeight };
   const width = rect.width, height = rect.height;
   const box = { x: rect.x, y: rect.y, width, height };
   const format = frame.format;
+  if (alphaLayout && (format === "I420" || format === "NV12")) {
+    const packed = new Uint8Array(yuvSize(width, height));
+    await frame.copyTo(packed, { rect: box, layout: [...packedPlanes(format, width, height)] });
+    return unpackAlphaProxy(format, width, height / 2, packed);
+  }
   if (format === "I420" || format === "NV12") {
     const image = new Uint8Array(YUV_HEADER + yuvSize(width, height));
     writeYuvHeader(image, format, width, height);
@@ -45,7 +75,10 @@ async function imageOf(frame: VideoFrame): Promise<DecodedFrame> {
   // Anything else (a hardware frame): the browser converts it.
   const rgba = new Uint8Array(width * height * 4);
   await frame.copyTo(rgba, { rect: box, format: "RGBA" });
-  return { width, height, image: encodeQoi({ width, height, data: rgba }) };
+  const rows = alphaLayout ? height / 2 : height;
+  const color = rgba.subarray(0, width * rows * 4);
+  if (alphaLayout) for (let i = 0; i < color.length; i += 4) color[i + 3] = rgba[color.length + i] ?? 0;
+  return { width, height: rows, image: encodeQoi({ width, height: rows, data: color }) };
 }
 
 /** One video's proxy and its decoder. */
@@ -206,7 +239,7 @@ class ProxyVideo {
     const wanted = this.keep.has(index) || this.waiting.has(index);
     if (!wanted) return frame.close();
     this.keep.delete(index);
-    void imageOf(frame).then(
+    void imageOf(frame, this.info.alphaLayout).then(
       (decoded) => {
         this.remember(index, decoded);
         for (const w of this.waiting.get(index) ?? []) w(decoded);

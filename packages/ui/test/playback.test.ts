@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { sizeAtScale } from "@tongue-core/engine";
 import { AssetLoader } from "../src/player/assets.ts";
-import { dueChunks } from "../src/player/audio.ts";
+import { dueChunks, Soundtrack } from "../src/player/audio.ts";
 import { FrameCache } from "../src/player/frames.ts";
 import { CANCELLED_PREVIEW, parseToVideo, parseToWorker, parseVideoRequest } from "../src/player/protocol.ts";
 import { bufferedAhead, playbackBuffer, startBuffer, wantedFrames, type Situation } from "../src/player/schedule.ts";
@@ -70,6 +70,18 @@ describe("the playback buffer", () => {
   test("starts with what is left near the end of the film", () => {
     expect(startBuffer(895, 899, 30)).toBe(5);
     expect(startBuffer(100, 899, 30)).toBe(30);
+  });
+
+  test("4× keeps the sampled frames and the exact unsampled range endpoint under the same cache budget", () => {
+    const cache = new FrameCache<Bitmap>(400);
+    cache.setFocus(5, "ahead", 4, 16);
+    for (const f of [6, 7, 8, 10, 5, 9, 13, 16]) cache.put(f, new Bitmap(), 1, 100);
+    expect(cache.size).toBe(4);
+    expect(bufferedAhead((f) => cache.scaleOf(f), 5, 16, 1, 4)).toBe(4);
+    const wants = wantedFrames({ playhead: 5, playing: true, moving: false, first: 5, last: 16, fps: 30,
+      scales: { still: 1, play: 1, draft: 0.25 }, window: 4, step: 4,
+      cachedScale: () => null, rendering: () => false, ready: () => true });
+    expect(wants.map(({ frame }) => frame)).toEqual([5, 9, 13, 16]);
   });
 
   /** Playing from `from` for `played` frames, every frame drawn as soon as it is wanted, then a stall: can playback start again? */
@@ -227,8 +239,26 @@ describe("the soundtrack on the audio clock", () => {
     expect(dueChunks(options({ startFrame: 75 }))[0]).toEqual({ chunk: 0, when: 10, offset: 2.5 });
   });
 
+  test("4× compresses time between chunks while seeking at the unscaled sample offset", () => {
+    const due = dueChunks(options({ startFrame: 75, rate: 4, horizon: 2 }));
+    expect(due).toEqual([{ chunk: 0, when: 10, offset: 2.5 }, { chunk: 1, when: 10.625, offset: 0 }, { chunk: 2, when: 11.875, offset: 0 }]);
+  });
+
   test("waits for a chunk still being mixed, and stops at the end of the film", () => {
     expect(dueChunks(options({ mixed: (chunk) => chunk !== 1 })).map((chunk) => chunk.chunk)).toEqual([0]);
     expect(dueChunks(options({ next: 128, startFrame: 19_200, length: 19_266 })).map((chunk) => chunk.chunk)).toEqual([128]);
   });
+});
+
+test("bounded playback requests the next audio chunk before a seek or clock crosses its boundary", () => {
+  const starts: number[] = [];
+  const sound = new Soundtrack({ fps: 30, length: 300, ahead: 1, mix: async from => {
+    starts.push(from);
+    throw new Error("No audio device in this scheduling test");
+  } });
+  sound.prepare(100);
+  expect(starts).toEqual([0]);
+  sound.prepare(125);
+  expect(starts).toEqual([0, 150]);
+  sound.dispose();
 });

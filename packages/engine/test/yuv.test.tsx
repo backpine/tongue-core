@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { Clip, Film, planFilm, Track, video } from "@tongue-core/film";
+import { Clip, Film, planFilm, scene, Stage, Track, video } from "@tongue-core/film";
 import { AssetShelf } from "../src/assets/store.ts";
 import { importedFiles } from "../src/assets/paths.ts";
-import { encodeYuvImage, packedPlanes, yuvSize, yuvToRgba, type YuvFormat } from "../src/media/yuv.ts";
+import { writeYuvHeader, YUV_HEADER, encodeYuvImage, packedPlanes, yuvSize, yuvToRgba, type YuvFormat } from "../src/media/yuv.ts";
 import { FilmRenderer } from "../src/render/renderer.ts";
 
 // Video frames as YUV: the raster converts them itself, with the same integer arithmetic as
@@ -58,4 +58,33 @@ describe("YUV video frames", () => {
     const b = encodeYuvImage({ format: "I420", width: W, height: H, data: padded, planes: [{ offset: 0, stride: W + 8 }, { offset: uAt, stride: cw + 4 }, { offset: vAt, stride: cw + 4 }] });
     expect(Buffer.from(a).equals(Buffer.from(b))).toBe(true);
   });
+});
+
+test("a video track reveals the lower track through fractional alpha and accepts overlays above it", async () => {
+  const clip = video("bands.webm");
+  const square = scene({ name: "top", duration: 30, render: () => <Stage>
+    <div style={{ position: "absolute", left: 0, top: 0, width: W, height: 8, background: "#00ff00" }} />
+  </Stage> });
+  const plan = planFilm(<Film width={W} height={H} fps={30} background="#0000ff">
+    <Track><Clip video={clip} duration={30} /></Track>
+    <Track><Clip scene={square} /></Track>
+  </Film>);
+  const [info] = importedFiles(clip);
+  if (!info) throw Error("missing video info path");
+  const shelf = new AssetShelf();
+  shelf.add(clip, info, new TextEncoder().encode(JSON.stringify({ width: W, height: H, fps: 30, frames: 30, duration: 1, alpha: "vp9" })));
+  const renderer = await FilmRenderer.create(plan, shelf);
+  const pixels = W * H, alpha = YUV_HEADER + yuvSize(W, H);
+  const bytes = new Uint8Array(alpha + pixels);
+  writeYuvHeader(bytes, "I420A", W, H);
+  bytes.fill(235, YUV_HEADER, YUV_HEADER + pixels);
+  bytes.fill(128, YUV_HEADER + pixels, alpha);
+  for (let i = 0; i < pixels; i++) bytes[alpha + i] = [0, 128, 255, 255][Math.floor((i % W) / 16)] ?? 0;
+  renderer.render(0, { video: { frame: () => bytes } });
+  const rgba = renderer.rgba8();
+  const pixel = (x: number, y: number) => [...rgba.subarray((y * W + x) * 4, (y * W + x + 1) * 4)];
+  expect(pixel(8, 16)).toEqual([0, 0, 255, 255]);
+  expect(pixel(24, 16)).toEqual([128, 128, 255, 255]);
+  expect(pixel(40, 16)).toEqual([255, 255, 255, 255]);
+  expect(pixel(40, 3)).toEqual([0, 255, 0, 255]);
 });

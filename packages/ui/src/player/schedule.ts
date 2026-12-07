@@ -34,6 +34,8 @@ export interface Situation {
   readonly scales: Scales;
   /** Frames from the playhead on to keep drawn while playing: the playback buffer's window. */
   readonly window: number;
+  /** Source-frame interval during playback. */
+  readonly step?: number;
   /** The best scale a frame is cached at, or null. */
   readonly cachedScale: (frame: number) => number | null;
   /** Whether a frame is being rendered at a scale (or better). */
@@ -53,8 +55,9 @@ export function wantedFrames(s: Situation): ReadonlyArray<Want> {
     out.push({ frame, scale });
   };
   if (s.playing) {
-    const end = Math.min(s.last, s.playhead + s.window - 1);
-    for (let f = s.playhead; f <= end; f++) want(f, s.scales.play);
+    const step = s.step ?? 1;
+    const count = startBuffer(s.playhead, s.last, s.window, step);
+    for (let i = 0; i < count; i++) want(Math.min(s.last, s.playhead + i * step), s.scales.play);
     return out;
   }
   if (s.cachedScale(s.playhead) === null && !s.rendering(s.playhead, s.scales.draft)) want(s.playhead, s.scales.draft);
@@ -65,12 +68,13 @@ export function wantedFrames(s: Situation): ReadonlyArray<Want> {
 }
 
 /** How many frames from the playhead on are cached at `scale` or better, without a gap. */
-export function bufferedAhead(cachedScale: (frame: number) => number | null, playhead: number, last: number, scale: number): number {
+export function bufferedAhead(cachedScale: (frame: number) => number | null, playhead: number, last: number, scale: number, step = 1): number {
   let n = 0;
-  for (let f = playhead; f <= last; f++) {
+  for (let f = playhead; f <= last; f = Math.min(last, f + step)) {
     const c = cachedScale(f);
     if (c === null || c < scale) break;
     n++;
+    if (f === last) break;
   }
   return n;
 }
@@ -94,7 +98,15 @@ export function playbackBuffer(fps: number, seconds: number, capacity: number): 
 }
 
 /** Frames needed before playback starts from `playhead`: the buffer's `start`, or what is left of the film. */
-export const startBuffer = (playhead: number, last: number, start: number): number => Math.max(1, Math.min(start, last - playhead + 1));
+export const startBuffer = (playhead: number, last: number, start: number, step = 1): number => Math.max(1, Math.min(start, Math.ceil((last - playhead) / step) + 1));
+
+export const MIN_PLAYBACK_RATE = 0.5;
+export const MAX_PLAYBACK_RATE = 4;
+export const normalPlaybackRate = (rate: number): number => Number.isFinite(rate)
+  ? Math.max(MIN_PLAYBACK_RATE, Math.min(MAX_PLAYBACK_RATE, Math.round(rate * 10) / 10)) : 1;
+
+/** Keep compositor throughput near the film's normal rate as the clock traverses more source frames. */
+export const playbackStep = (rate: number): number => Math.max(1, Math.round(rate));
 
 /** The playhead after `elapsed` seconds of playback that started at `from`. */
 export const clockFrame = (from: number, elapsed: number, fps: number): number => from + Math.floor(elapsed * fps + 1e-6);

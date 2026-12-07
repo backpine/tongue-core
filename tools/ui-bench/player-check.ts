@@ -14,7 +14,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { BUDGETS } from "@tongue-core/ui/player";
 import { chromium, type Page } from "playwright-core";
-import { benchFilms } from "./films.ts";
+import { benchFilms, makeSoundFilm } from "./films.ts";
 import "./lab/lab-api.ts";
 import { bunFrameHashes, bunMixHash } from "./bun-frames.ts";
 import { serve } from "./serve.ts";
@@ -44,6 +44,10 @@ run(["rm", "-rf", promo]);
 run(["bun", cli, "init", promo, "--template", "promo"]);
 run(["bun", cli, "build", promo]);
 const films = benchFilms();
+const sceneSound = join(bench, "player-check/scene-sound");
+run(["rm", "-rf", sceneSound]);
+makeSoundFilm(sceneSound, false);
+run(["bun", cli, "build", sceneSound]);
 run(["bun", cli, "build", films.long]);
 run(["bun", cli, "build", films.sound]);
 run(["bun", cli, "build", films.footage]);
@@ -54,7 +58,7 @@ mkdirSync(labOut, { recursive: true });
 writeFileSync(join(labOut, "index.html"), `<!doctype html><meta charset="utf-8"><title>player lab</title><body style="margin:0;background:#111"><script type="module" src="./player-lab.js"></script>`);
 console.log(`  promo, the hour-long film and the lab page (${(readFileSync(join(labOut, "worker.js")).length / 1024).toFixed(0)} KB worker)`);
 
-const local = serve({ mounts: [{ prefix: "/lab/", dir: labOut }, { prefix: "/promo/", dir: join(promo, "dist") }, { prefix: "/long/", dir: join(films.long, "dist") }, { prefix: "/sound/", dir: join(films.sound, "dist") }, { prefix: "/footage/", dir: join(films.footage, "dist") }] });
+const local = serve({ mounts: [{ prefix: "/lab/", dir: labOut }, { prefix: "/promo/", dir: join(promo, "dist") }, { prefix: "/long/", dir: join(films.long, "dist") }, { prefix: "/sound/", dir: join(films.sound, "dist") }, { prefix: "/scene-sound/", dir: join(sceneSound, "dist") }, { prefix: "/footage/", dir: join(films.footage, "dist") }] });
 const remote = serve({ mounts: [{ prefix: "/promo/", dir: join(promo, "dist") }], cors: true, latencyMs: 80 });
 const slow = serve({ mounts: [{ prefix: "/footage/", dir: join(films.footage, "dist") }], cors: true, latencyMs: 80, bytesPerSecond: 4 * 1024 * 1024 });
 
@@ -85,6 +89,34 @@ const newPage = async () => {
 };
 
 try {
+  console.log("a film with scene sounds and no audio files:");
+  {
+    const page = await newPage();
+    await openLab(page);
+    const peak = await page.evaluate(async () => {
+      const lab = window.lab;
+      if (!lab) return 0;
+      await lab.loadFiles("/scene-sound/");
+      let peak = 0;
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (when, offset, duration) {
+        start.call(this, when, offset, duration);
+        const buffer = this.buffer;
+        if (buffer && this.context.state === "running") {
+          for (const sample of buffer.getChannelData(0)) peak = Math.max(peak, Math.abs(sample));
+        }
+      };
+      try {
+        await lab.play(105, 2);
+        return peak;
+      } finally {
+        AudioBufferSourceNode.prototype.start = start;
+      }
+    });
+    check(peak > 0.01, `schedules audible scene-generated audio during playback (peak ${peak.toFixed(3)})`);
+    await page.close();
+  }
+
   const expected = await bunHashes(join(promo, "dist"));
 
   console.log("promo, served locally:");
@@ -191,8 +223,97 @@ try {
     const play = await page.evaluate(() => window.lab?.play(0, 4));
     const dropped = play ? ((play.skipped + (play.stallMs / 1000) * 30) / play.seconds) * 60 : Infinity;
     check(play !== undefined && dropped <= BUDGETS.droppedPerMinute, `playing 4 s with sound: ${play?.shown ?? 0} shown, ${play?.skipped ?? "?"} skipped, ${play?.stalls ?? "?"} stalls → ${dropped.toFixed(1)} dropped a minute`);
+    const half = await page.evaluate(async () => {
+      const lab = window.lab;
+      if (!lab) return;
+      lab.player.setPlaybackRate(0.5);
+      const stats = await lab.play(0, 2);
+      return { end: lab.player.frame, shown: stats.shown };
+    });
+    check(half !== undefined && half.end >= 24 && half.end <= 33 && half.shown >= 20, `0.5× with sound: ends at frame ${half?.end ?? "?"} after 2 s`);
+    const switched = await page.evaluate(async () => {
+      const player = window.lab?.player;
+      if (!player) return;
+      player.play();
+      const untilFrame = (frame: number) => new Promise<boolean>((resolve) => {
+        const off = player.on("frame", (event) => {
+          if (event.frame < frame) return;
+          clearTimeout(timeout);
+          off();
+          resolve(true);
+        });
+        const timeout = setTimeout(() => { off(); resolve(false); }, 2000);
+      });
+      const resumed = await untilFrame(player.frame + 4);
+      const before = player.frame;
+      player.setPlaybackRate(2.4);
+      const after = player.frame;
+      const advanced = await untilFrame(before + 55);
+      player.pause();
+      return resumed && advanced && before === after && player.playbackRate === 2.4;
+    });
+    check(switched === true, "switches from 0.5× to 2.4× during audio playback without moving the playhead");
     const errors = (await page.evaluate(() => window.lab?.errors())) ?? [];
     check(errors.length === 0, errors.length === 0 ? "no player errors" : `player errors: ${errors.join("; ")}`);
+    await page.close();
+  }
+  console.log("pitch-preserving preview of a 330 Hz tone:");
+  {
+    const page = await newPage();
+    await openLab(page);
+    const pitches = await page.evaluate(async () => {
+      const lab = window.lab;
+      if (!lab) return [];
+      await lab.loadFiles("/sound/");
+      let analyser: AnalyserNode | null = null;
+      const createGain = AudioContext.prototype.createGain;
+      AudioContext.prototype.createGain = function () {
+        const gain = createGain.call(this);
+        if (!analyser) {
+          analyser = this.createAnalyser();
+          analyser.fftSize = 8192;
+          analyser.smoothingTimeConstant = 0;
+          gain.connect(analyser);
+        }
+        return gain;
+      };
+      const { player } = lab;
+      const measure = async (rate: number, from: number) => {
+        const deadline = performance.now() + 2500;
+        while (player.frame < from + Math.ceil(rate * 15) && performance.now() < deadline) {
+          await new Promise(requestAnimationFrame);
+        }
+        const probe = analyser;
+        if (!probe || player.frame < from + Math.ceil(rate * 15)) return { rate, frequency: 0, decibels: -Infinity };
+        const spectrum = new Float32Array(probe.frequencyBinCount);
+        probe.getFloatFrequencyData(spectrum);
+        const binHz = probe.context.sampleRate / probe.fftSize;
+        let frequency = 0, decibels = -Infinity;
+        for (let bin = Math.ceil(200 / binHz); bin < 1500 / binHz; bin++) {
+          const magnitude = spectrum[bin] ?? -Infinity;
+          if (magnitude > decibels) { decibels = magnitude; frequency = bin * binHz; }
+        }
+        return { rate, frequency, decibels };
+      };
+      try {
+        player.seek(30);
+        player.setPlaybackRate(2);
+        player.play();
+        const faster = await measure(2, 30);
+        const before = player.frame;
+        player.setPlaybackRate(4);
+        const stayed = player.frame === before;
+        const fastest = await measure(4, before);
+        player.seek(150);
+        const afterSeek = await measure(4, 150);
+        return stayed ? [faster, fastest, afterSeek] : [];
+      } finally {
+        player.pause();
+        AudioContext.prototype.createGain = createGain;
+      }
+    });
+    check(pitches?.length === 3 && pitches.every(({ frequency, decibels }) => Math.abs(frequency - 330) < 12 && decibels > -60),
+      `actual output at 2×, 4×, and after a seek: ${pitches?.map(({ frequency }) => `${frequency.toFixed(0)} Hz`).join(", ") ?? "?"}`);
     await page.close();
   }
   console.log("ten minutes of footage, served locally:");
@@ -235,6 +356,14 @@ try {
     const hashes = await page.evaluate(({ frames, scale }) => window.lab?.hashes(frames, scale), { frames: [15_000], scale: SCALE });
     const expected = await bunHashes(join(films.footage, "dist"), [15_000]);
     check(hashes?.[0] === expected[0], "that frame is byte-identical to Bun's too");
+    const fast = await page.evaluate(async () => {
+      const lab = window.lab;
+      if (!lab) return;
+      lab.player.setPlaybackRate(4);
+      const stats = await lab.play(15_000, 6);
+      return { end: lab.player.frame, shown: stats.shown, stallMs: stats.stallMs };
+    });
+    check(fast !== undefined && fast.end >= 15_540 && fast.shown >= 100 && fast.stallMs < 500, `4.0× remote footage: ends at frame ${fast?.end ?? "?"} after 6 s, ${fast?.shown ?? 0} shown, ${ms(fast?.stallMs ?? 0)} stalled`);
     const errors = (await page.evaluate(() => window.lab?.errors())) ?? [];
     check(errors.length === 0, errors.length === 0 ? "no player errors" : `player errors: ${errors.join("; ")}`);
     results["footageRemote"] = { loaded, far };

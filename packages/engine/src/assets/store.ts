@@ -16,7 +16,11 @@ export interface LoadedImage {
   readonly height: number;
 }
 
+/** Alpha decoder selected at import. Older metadata describes opaque footage. */
+export type VideoAlpha = "vp9" | "vp8" | "native";
+
 export interface VideoInfo {
+  readonly alpha?: VideoAlpha;
   readonly width: number;
   readonly height: number;
   readonly fps: number;
@@ -66,11 +70,15 @@ export function parseVideoInfo(bytes: Uint8Array, name: string): VideoInfo {
     if (typeof v !== "number" || !Number.isFinite(v) || v <= 0) throw new AssetError(`video "${name}": info.json needs a positive ${key}.`);
     return v;
   };
-  return { width: field("width"), height: field("height"), fps: field("fps"), frames: field("frames"), duration: field("duration") };
+  const alpha = isRecord(value) ? value["alpha"] : undefined;
+  if (alpha !== undefined && alpha !== "vp9" && alpha !== "vp8" && alpha !== "native") throw new AssetError("Unrecognized video alpha encoding.");
+  return { ...(alpha ? { alpha } : {}), width: field("width"), height: field("height"), fps: field("fps"), frames: field("frames"), duration: field("duration") };
 }
 
 /** A video's proxy, from its info.json: how to decode it, and which frames each segment holds. */
 export interface ProxyInfo {
+  /** The lower half of each decoded frame holds a grayscale opacity plane. */
+  readonly alphaLayout?: "below";
   /** The RFC 6381 codec string (avc1.64001f). */
   readonly codec: string;
   readonly width: number;
@@ -91,7 +99,9 @@ export function parseProxyInfo(bytes: Uint8Array): ProxyInfo | null {
     if (typeof first !== "number" || typeof frames !== "number") throw new AssetError("info.json: each proxy segment needs its first frame and a frame count.");
     return { first, frames };
   });
-  return { codec, width, height, segments };
+  const layout = proxy["alphaLayout"];
+  if (layout !== undefined && (layout !== "below" || width <= 0 || width % 2 !== 0 || height <= 0 || height % 4 !== 0)) throw new AssetError("Invalid video proxy alpha layout.");
+  return { codec, width, height, segments, ...(layout === "below" ? { alphaLayout: layout } : {}) };
 }
 
 export interface LoadOptions {

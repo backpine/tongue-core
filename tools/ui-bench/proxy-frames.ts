@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { VideoAsset } from "@tongue-core/film";
+import { unpackAlphaProxy } from "../../packages/ui/src/player/video.ts";
 import { encodeYuvImage, packedPlanes, parseProxyInfo, videoInfoPath, videoProxyPath, yuvSize, type ProxyInfo, type VideoFrameRequest, type VideoFrameSource } from "@tongue-core/engine";
 
 export class ProxyFrames implements VideoFrameSource {
@@ -32,7 +33,10 @@ export class ProxyFrames implements VideoFrameSource {
       if (!segment) continue;
       const yuv = this.decoded(r.asset, k, proxy)[index - segment.first];
       if (!yuv) continue;
-      this.frames.set(key, encodeYuvImage({ format: "I420", width: proxy.width, height: proxy.height, data: yuv, planes: packedPlanes("I420", proxy.width, proxy.height) }));
+      const image = proxy.alphaLayout === "below"
+        ? unpackAlphaProxy("I420", proxy.width, proxy.height / 2, yuv).image
+        : encodeYuvImage({ format: "I420", width: proxy.width, height: proxy.height, data: yuv, planes: packedPlanes("I420", proxy.width, proxy.height) });
+      this.frames.set(key, image);
     }
   }
 

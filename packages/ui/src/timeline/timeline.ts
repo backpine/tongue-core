@@ -59,6 +59,7 @@ export type TransportAction =
   | { readonly type: "play" }
   | { readonly type: "pause" }
   | { readonly type: "toggle" }
+  | { readonly type: "playbackRate"; readonly rate: number }
   | { readonly type: "range"; readonly from: number; readonly to: number }
   | { readonly type: "clearRange" };
 
@@ -67,6 +68,7 @@ export type TransportCommand =
   | { readonly type: "seek"; readonly frame: number }
   | { readonly type: "play" }
   | { readonly type: "pause" }
+  | { readonly type: "playbackRate"; readonly rate: number }
   | { readonly type: "range"; readonly from: number; readonly to: number }
   | { readonly type: "clearRange" };
 
@@ -98,6 +100,7 @@ export interface Timeline {
   /** Reports, from whatever plays the film. */
   readonly playhead: Atom.Writable<number>;
   readonly playState: Atom.Writable<PlayState>;
+  readonly playbackRate: Atom.Writable<number>;
   readonly range: Atom.Writable<Range | null>;
   readonly shown: Atom.Writable<Shown | null>;
   readonly readiness: Atom.Writable<TimelineReadiness | null>;
@@ -179,6 +182,7 @@ export function makeTimeline(): Timeline {
 
   const playhead = state(0);
   const playState = state<PlayState>("paused");
+  const playbackRate = state(1);
   const range = state<Range | null>(null);
 
   const commands: Atom.Writable<Command | null, TransportAction> = Atom.keepAlive(Atom.writable(
@@ -199,6 +203,7 @@ export function makeTimeline(): Timeline {
           case "play": return { type: "play" };
           case "pause": return { type: "pause" };
           case "toggle": return { type: ctx.get(playState) === "paused" ? "play" : "pause" };
+          case "playbackRate": return { type: "playbackRate", rate: action.rate };
           case "range": return { type: "range", from: Math.min(action.from, action.to), to: Math.max(action.from, action.to) };
           case "clearRange": return { type: "clearRange" };
         }
@@ -211,7 +216,7 @@ export function makeTimeline(): Timeline {
   return {
     doc, model, rows, view, zoom, window, visibleClips, visibleTransitions, octave, items, drawnTransitions, ruler: ticks, selection,
     hover: state<string | null>(null),
-    playhead, playState, range,
+    playhead, playState, playbackRate, range,
     shown: state<Shown | null>(null),
     readiness: state<TimelineReadiness | null>(null),
     commands,

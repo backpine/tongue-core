@@ -95,7 +95,7 @@ pub fn decode_qoi(bytes: &[u8]) -> Result<(usize, usize, Vec<u8>), String> {
 
 /// Whether `bytes` is a raw YUV frame (see `decode_yuv`).
 pub fn is_yuv(bytes: &[u8]) -> bool {
-    bytes.len() >= 4 && (&bytes[0..4] == b"i420" || &bytes[0..4] == b"nv12")
+    bytes.len() >= 4 && (&bytes[0..4] == b"i420" || &bytes[0..4] == b"nv12" || &bytes[0..4] == b"i42a")
 }
 
 #[inline(always)]
@@ -105,7 +105,7 @@ fn clamp8(v: i32) -> u8 {
 
 /// Decodes a raw 4:2:0 frame, what a video decoder gives: "i420" or "nv12", its width and height
 /// (u32, big-endian), then its planes tightly packed (Y, then U and V, or interleaved UV). BT.709
-/// limited range to opaque RGBA8 in 8.8 fixed point, chroma shared by each 2×2 block: the same
+/// limited range to RGBA8 ("i42a" appends a full-resolution straight alpha plane) in 8.8 fixed point, chroma shared by each 2×2 block: the same
 /// arithmetic as the engine's yuvToRgba, so a frame gives the same pixels on every host.
 pub fn decode_yuv(bytes: &[u8]) -> Result<(usize, usize, Vec<u8>), String> {
     if !is_yuv(bytes) || bytes.len() < 12 {
@@ -119,7 +119,9 @@ pub fn decode_yuv(bytes: &[u8]) -> Result<(usize, usize, Vec<u8>), String> {
     }
     let (cw, ch) = (w.div_ceil(2), h.div_ceil(2));
     let luma = &bytes[12..];
-    if luma.len() < w * h + 2 * cw * ch {
+    let color_bytes = w * h + 2 * cw * ch;
+    let has_alpha = &bytes[..4] == b"i42a";
+    if luma.len() < color_bytes + if has_alpha { w * h } else { 0 } {
         return Err("YUV frame data is truncated".into());
     }
     let (ys, chroma) = luma.split_at(w * h);
@@ -147,6 +149,11 @@ pub fn decode_yuv(bytes: &[u8]) -> Result<(usize, usize, Vec<u8>), String> {
             }
         }
     }
+    if has_alpha {
+        for (pixel, &alpha) in out.chunks_exact_mut(4).zip(&luma[color_bytes..]) {
+            pixel[3] = alpha;
+        }
+    }
     Ok((w, h, out))
 }
 
@@ -154,8 +161,10 @@ impl Image {
     /// An image from a QOI file or a raw YUV frame (see `decode_yuv`).
     pub fn from_bytes(bytes: &[u8]) -> Result<Image, String> {
         if is_yuv(bytes) {
-            // Opaque: nothing to premultiply.
-            let (w, h, data) = decode_yuv(bytes)?;
+            let (w, h, mut data) = decode_yuv(bytes)?;
+            if &bytes[..4] == b"i42a" {
+                Self::premultiply(&mut data);
+            }
             return Ok(Image::with_levels(w, h, data));
         }
         Image::from_qoi(bytes)
@@ -164,13 +173,17 @@ impl Image {
     /// Premultiplies and builds the mip chain.
     pub fn from_qoi(bytes: &[u8]) -> Result<Image, String> {
         let (w, h, mut data) = decode_qoi(bytes)?;
+        Self::premultiply(&mut data);
+        Ok(Image::with_levels(w, h, data))
+    }
+
+    fn premultiply(data: &mut [u8]) {
         for p in data.chunks_exact_mut(4) {
-            let a = p[3] as u32;
+            let a = u16::from(p[3]);
             for c in &mut p[0..3] {
-                *c = ((*c as u32 * a + 127) / 255) as u8;
+                *c = u8::try_from((u16::from(*c) * a + 127) / 255).unwrap_or(255);
             }
         }
-        Ok(Image::with_levels(w, h, data))
     }
 
     /// An image of premultiplied RGBA8 pixels, its smaller levels still to be made.
@@ -347,6 +360,15 @@ mod tests {
         assert_eq!(&g[0..8], &[0, 0, 0, 255, 255, 255, 255, 255]);
         assert_eq!(Image::from_bytes(&gray).unwrap().level(0).unwrap().data[4], 255);
         assert!(decode_yuv(&yuv(b"i420", 4, 4, &[0; 10])).is_err());
+    }
+
+    #[test]
+    fn alpha_is_premultiplied_before_filtering() {
+        let bytes = yuv(b"i42a", 2, 2, &[235, 235, 235, 235, 128, 128, 0, 64, 128, 255]);
+        let image = Image::from_bytes(&bytes).unwrap();
+        assert_eq!(image.level(0).unwrap().data, [0, 0, 0, 0, 64, 64, 64, 64, 128, 128, 128, 128, 255, 255, 255, 255]);
+        assert_eq!(image.level(1).unwrap().data, [112; 4]);
+        assert!(Image::from_bytes(&bytes[..bytes.len() - 1]).is_err());
     }
 
     /// Pixels that change every which way: a hash of the position.
