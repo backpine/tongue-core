@@ -36,9 +36,29 @@
         "sucrase": "3.35.1",
       },
     },
+    "apps/prototypes/thumbnails": {
+      "name": "@tongue-core/thumbnail-prototype",
+      "version": "0.1.0",
+      "bin": {
+        "thumb": "./src/cli.ts",
+      },
+      "dependencies": {
+        "@effect/atom-react": "4.0.6",
+        "@effect/platform-bun": "4.0.6",
+        "@napi-rs/canvas": "1.1.1",
+        "effect": "4.0.6",
+        "playwright-core": "1.56.1",
+        "react": "19.3.0",
+        "react-dom": "19.3.0",
+      },
+      "devDependencies": {
+        "@types/react": "19.3.0",
+        "@types/react-dom": "19.3.0",
+      },
+    },
     "packages/cli": {
       "name": "@tongue-core/cli",
-      "version": "0.1.0-rc.11",
+      "version": "0.1.0-rc.10",
       "bin": {
         "tongue": "./src/bin.ts",
       },
@@ -51,18 +71,18 @@
     },
     "packages/engine": {
       "name": "@tongue-core/engine",
-      "version": "0.1.0-rc.11",
+      "version": "0.1.0-rc.10",
       "dependencies": {
         "@tongue-core/film": "workspace:*",
       },
     },
     "packages/film": {
       "name": "@tongue-core/film",
-      "version": "0.1.0-rc.11",
+      "version": "0.1.0-rc.10",
     },
     "packages/project": {
       "name": "@tongue-core/project",
-      "version": "0.1.0-rc.11",
+      "version": "0.1.0-rc.10",
       "dependencies": {
         "@tongue-core/film": "workspace:*",
         "sucrase": "3.35.1",
@@ -76,11 +96,11 @@
     },
     "packages/raster-linux-x64": {
       "name": "@tongue-core/raster-linux-x64",
-      "version": "0.1.0-rc.11",
+      "version": "0.1.0-rc.10",
     },
     "packages/sdk": {
       "name": "@tongue-core/sdk",
-      "version": "0.1.0-rc.11",
+      "version": "0.1.0-rc.10",
       "dependencies": {
         "@effect/platform-bun": "4.0.6",
         "@effect/platform-node-shared": "4.0.6",
@@ -103,7 +123,7 @@
     },
     "packages/studio": {
       "name": "@tongue-core/studio",
-      "version": "0.1.0-rc.11",
+      "version": "0.1.0-rc.10",
       "dependencies": {
         "@effect/atom-react": "4.0.6",
         "@tongue-core/project": "workspace:*",
@@ -119,7 +139,7 @@
     },
     "packages/templates": {
       "name": "@tongue-core/templates",
-      "version": "0.1.0-rc.11",
+      "version": "0.1.0-rc.10",
       "dependencies": {
         "@tongue-core/project": "workspace:*",
       },
@@ -133,7 +153,7 @@
     },
     "packages/ui": {
       "name": "@tongue-core/ui",
-      "version": "0.1.0-rc.11",
+      "version": "0.1.0-rc.10",
       "dependencies": {
         "@tongue-core/engine": "workspace:*",
         "@tongue-core/film": "workspace:*",
@@ -174,6 +194,30 @@
 
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
+    "@napi-rs/canvas": ["@napi-rs/canvas@1.1.1", "", { "optionalDependencies": { "@napi-rs/canvas-android-arm64": "1.1.1", "@napi-rs/canvas-darwin-arm64": "1.1.1", "@napi-rs/canvas-darwin-x64": "1.1.1", "@napi-rs/canvas-linux-arm-gnueabihf": "1.1.1", "@napi-rs/canvas-linux-arm64-gnu": "1.1.1", "@napi-rs/canvas-linux-arm64-musl": "1.1.1", "@napi-rs/canvas-linux-riscv64-gnu": "1.1.1", "@napi-rs/canvas-linux-x64-gnu": "1.1.1", "@napi-rs/canvas-linux-x64-musl": "1.1.1", "@napi-rs/canvas-win32-arm64-msvc": "1.1.1", "@napi-rs/canvas-win32-x64-msvc": "1.1.1" } }, "sha512-UyNspnx0rXclATMOBXiWgy1xtWUSUDm4UOO6+YO8xzyVKaZRpvK+SlJSCtRoSI9J/mEqklJiPYtroN1B+hgLXg=="],
+
+    "@napi-rs/canvas-android-arm64": ["@napi-rs/canvas-android-arm64@1.1.1", "", { "os": "android", "cpu": "arm64" }, "sha512-rSEp3y+/YXw6TxSx4/NHSAFxumZrkMoXy2WiVqpKGT8oF5GHOUDzTKj45e5cvzophX4iFaxwKs3+/gNkJ7FmzQ=="],
+
+    "@napi-rs/canvas-darwin-arm64": ["@napi-rs/canvas-darwin-arm64@1.1.1", "", { "os": "darwin", "cpu": "arm64" }, "sha512-NrPTZWpu0ywOGdp9JBDi46gABUzDJK6IzlP7cOEwaAuVVFM8KRakUWk12RK3YQ/Ea5FrNVTWUFTmkXVk4RfHqg=="],
+
+    "@napi-rs/canvas-darwin-x64": ["@napi-rs/canvas-darwin-x64@1.1.1", "", { "os": "darwin", "cpu": "x64" }, "sha512-p3DOT8VBfu8cR3SVBUs6cEzJmzwOUQkNfo1S4nKLgeKDsSlvn2oZsRaa9m0lfMccn1WbwtgKCEpJXmHhp++Zrg=="],
+
+    "@napi-rs/canvas-linux-arm-gnueabihf": ["@napi-rs/canvas-linux-arm-gnueabihf@1.1.1", "", { "os": "linux", "cpu": "arm" }, "sha512-YWGJfMa8TtEhsHd/kDiyBFwT/dAbRQiXwsm0tDev4H5cJiyOk08CC83JihrwnUsePGjIvxC8/8g/zqKKuqjpQA=="],
+
+    "@napi-rs/canvas-linux-arm64-gnu": ["@napi-rs/canvas-linux-arm64-gnu@1.1.1", "", { "os": "linux", "cpu": "arm64" }, "sha512-q1HBkNmB9mc6SF6uSz2492qSgsB46MqS+n3bPbPCE0kUXmWAPkH9vDADeawbhepQYn8RhlV2V/P5u6nykFXbuQ=="],
+
+    "@napi-rs/canvas-linux-arm64-musl": ["@napi-rs/canvas-linux-arm64-musl@1.1.1", "", { "os": "linux", "cpu": "arm64" }, "sha512-aF4RkTp2T45fERFPCIqbxeKVhvhHuXeyyk5/jdJ+N0tGLZy4NvMkIrBWt6GOCmAQ7H0G3M/O03hAsc4Li52q4A=="],
+
+    "@napi-rs/canvas-linux-riscv64-gnu": ["@napi-rs/canvas-linux-riscv64-gnu@1.1.1", "", { "os": "linux", "cpu": "none" }, "sha512-rCU4Xo5h0AQFEaa9dNr7Kxbk4gke9Uyi/I6ZXuBGYPSNWxYmWRS6DkrxaSKUJyCgA7c8l6lZBYfx/FtbJo3fMA=="],
+
+    "@napi-rs/canvas-linux-x64-gnu": ["@napi-rs/canvas-linux-x64-gnu@1.1.1", "", { "os": "linux", "cpu": "x64" }, "sha512-7bZfDI9lxKqj9wJRHiSQBimCRanxDGHYE7TugnOmFJ9ScpgFSsLHFQtOH9wvmbQvBwv5nBuDBGJlG0+7iGkN+w=="],
+
+    "@napi-rs/canvas-linux-x64-musl": ["@napi-rs/canvas-linux-x64-musl@1.1.1", "", { "os": "linux", "cpu": "x64" }, "sha512-xaFof2p0aO7C7ziMCLeueve09PVEKYCebljLTL3nyxoaRsYpEnBrUBP1aVpfD1Nk464dc7/wPV23fkHdOBie2g=="],
+
+    "@napi-rs/canvas-win32-arm64-msvc": ["@napi-rs/canvas-win32-arm64-msvc@1.1.1", "", { "os": "win32", "cpu": "arm64" }, "sha512-wOLX/WRwWr0xGj2hnDf/t3tZfPlzzL9rGPsO1UnYSuNbRzwas/hC8JXnuhaEs8eCw+J+W4zxOJiVF4RxkvcMfw=="],
+
+    "@napi-rs/canvas-win32-x64-msvc": ["@napi-rs/canvas-win32-x64-msvc@1.1.1", "", { "os": "win32", "cpu": "x64" }, "sha512-6Ge1AF1SVO+Ypjaw9IPcApm95krR3GQ32HgVqlIckbN/WqUlWYS0hnb8ZIdu3e0IbutbJgd8D2qSeb2/Cdpbdw=="],
+
     "@tongue-core/cli": ["@tongue-core/cli@workspace:packages/cli"],
 
     "@tongue-core/demo": ["@tongue-core/demo@workspace:apps/demo"],
@@ -193,6 +237,8 @@
     "@tongue-core/studio": ["@tongue-core/studio@workspace:packages/studio"],
 
     "@tongue-core/templates": ["@tongue-core/templates@workspace:packages/templates"],
+
+    "@tongue-core/thumbnail-prototype": ["@tongue-core/thumbnail-prototype@workspace:apps/prototypes/thumbnails"],
 
     "@tongue-core/ui": ["@tongue-core/ui@workspace:packages/ui"],
 

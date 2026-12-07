@@ -7,7 +7,8 @@
   "description": "Tongue: an agent-first engine for animated and edited video. The version here is the one version every published package shares.",
   "workspaces": [
     "packages/*",
-    "apps/*"
+    "apps/*",
+    "apps/prototypes/*"
   ],
   "scripts": {
     "verify": "bun scripts/verify.ts",

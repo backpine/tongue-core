@@ -1,0 +1,41 @@
+{
+  "name": "@tongue-experiments/webgl-video",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./jsx-runtime": "./src/jsx-runtime.ts",
+    "./jsx-dev-runtime": "./src/jsx-runtime.ts"
+  },
+  "scripts": {
+    "check": "tsc --noEmit && bun ../../scripts/no-casts.ts src examples bottle pantry test",
+    "assets": "bun src/prepare.ts",
+    "verify:media": "bun src/verify.ts",
+    "bottle:prepare": "bun bottle/prepare.ts",
+    "bottle:video": "bun bottle/render.ts",
+    "bottle:proof": "bun bottle/proof.ts",
+    "pantry:prepare": "bun pantry/prepare.ts",
+    "pantry:video": "bun pantry/render.ts",
+    "video": "bun src/cli.ts",
+    "publish": "bun src/publish.ts"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "@mediabunny/aac-encoder": "1.66.5",
+    "jpeg-js": "0.4.4",
+    "mediabunny": "1.66.5",
+    "meshoptimizer": "1.3.0",
+    "playwright-core": "1.56.1",
+    "pngjs": "7.0.0",
+    "three": "0.187.0",
+    "three-gpu-pathtracer": "0.0.26",
+    "three-mesh-bvh": "0.10.0"
+  },
+  "devDependencies": {
+    "@types/bun": "1.3.1",
+    "@types/pngjs": "6.0.5",
+    "@types/three": "0.187.0",
+    "typescript": "5.9.3"
+  }
+}

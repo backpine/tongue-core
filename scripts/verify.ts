@@ -24,7 +24,7 @@ function step(name: string, cmd: ReadonlyArray<string>, cwd = root, env: Readonl
 
 const dirsIn = (parent: string) =>
   existsSync(join(root, parent)) ? readdirSync(join(root, parent)).map((d) => join(parent, d)).filter((d) => statSync(join(root, d)).isDirectory()) : [];
-const workspaces = [...dirsIn("packages"), ...dirsIn("apps")].filter((d) => existsSync(join(root, d, "package.json")));
+const workspaces = ["packages", "apps", "apps/prototypes"].flatMap(dirsIn).filter((d) => existsSync(join(root, d, "package.json")));
 const crates = dirsIn("crates").filter((d) => existsSync(join(root, d, "Cargo.toml")));
 
 /** Code that runs while frames are drawn must give the same bytes in every JavaScript engine, so it

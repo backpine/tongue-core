@@ -1,0 +1,7 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsxImportSource": "@tongue-experiments/webgl-video"
+  },
+  "include": ["src/**/*.ts", "examples/**/*.tsx", "test/**/*.ts", "bottle/**/*.ts", "bottle/**/*.tsx", "pantry/**/*.ts", "pantry/**/*.tsx"]
+}

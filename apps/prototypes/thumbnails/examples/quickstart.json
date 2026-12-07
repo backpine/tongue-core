@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "width": 1280,
+  "height": 720,
+  "background": "#223944",
+  "fonts": {
+    "DM Serif Display": "fonts/DMSerifDisplay-Regular.ttf",
+    "Space Mono": "fonts/SpaceMono-Regular.ttf"
+  },
+  "layers": [
+    {
+      "id": "alpine",
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 720,
+      "type": "image",
+      "src": "assets/alpine.webp"
+    },
+    {
+      "id": "scrim",
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 720,
+      "type": "rect",
+      "fill": {
+        "from": [
+          0,
+          0
+        ],
+        "to": [
+          0.72,
+          0
+        ],
+        "stops": [
+          [
+            0,
+            "#091924e6"
+          ],
+          [
+            1,
+            "#00000000"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "rule",
+      "x": 78,
+      "y": 110,
+      "width": 90,
+      "height": 6,
+      "type": "rect",
+      "fill": "#ff9b65"
+    },
+    {
+      "id": "label",
+      "x": 78,
+      "y": 137,
+      "type": "text",
+      "text": "THE ALPINE JOURNAL",
+      "family": "Space Mono",
+      "size": 24,
+      "fill": "#ffb88f",
+      "tracking": 2.25
+    },
+    {
+      "id": "headline",
+      "x": 70,
+      "y": 191,
+      "type": "text",
+      "text": "Above the\ntreeline.",
+      "family": "DM Serif Display",
+      "size": 137,
+      "fill": "#f9f5e8",
+      "leading": 115,
+      "tracking": -3
+    },
+    {
+      "id": "caption",
+      "x": 80,
+      "y": 565,
+      "type": "text",
+      "text": "WINTER IN THE DOLOMITES",
+      "family": "Space Mono",
+      "size": 22,
+      "fill": "#f9f5e8",
+      "tracking": 2
+    }
+  ]
+}

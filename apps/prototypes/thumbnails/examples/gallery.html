@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Twenty layered thumbnail designs and five side-by-side rendering comparisons from the Tongue Core prototype.">
+<title>Thumbnail studies · Tongue Core</title>
+<style>
+  :root{color-scheme:dark;--bg:#161714;--panel:#20211d;--line:#393c32;--text:#f4f1e6;--muted:#bbbaad;--accent:#e6f6a6;font:16px/1.5 system-ui,sans-serif}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text)}
+  a{color:inherit}button,select{font:inherit}button,select{cursor:pointer}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+  .wrap{width:min(100% - 3rem,1260px);margin:auto}
+  .bar{border-bottom:1px solid var(--line)}
+  .bar .wrap{min-height:64px;display:flex;align-items:center;justify-content:space-between;gap:1rem}
+  .brand{font-weight:730;letter-spacing:-.025em}
+  .brand::before{content:"";display:inline-block;width:.65rem;height:.65rem;background:var(--accent);margin-right:.6rem;transform:rotate(-15deg)}
+  nav{display:flex;gap:clamp(.65rem,3vw,2rem);color:var(--muted);font-size:.875rem}
+  nav a{text-decoration:none}
+  nav a:hover{color:var(--accent)}
+  .hero{padding-block:clamp(2.6rem,6vw,6rem);display:grid;grid-template-columns:.78fr 1.22fr;gap:clamp(1.5rem,4vw,4.5rem);align-items:center}
+  .eyebrow{font-size:.82rem;text-transform:uppercase;letter-spacing:.14em;color:var(--accent);font-weight:700;margin:0 0 .9rem}
+  h1,h2,h3,p{margin-top:0}
+  h1{font-size:clamp(3.4rem,7vw,6.95rem);font-weight:740;letter-spacing:-.085em;line-height:.88;margin-bottom:1.6rem}
+  h2{font-size:clamp(2.25rem,5vw,4rem);font-weight:690;letter-spacing:-.065em;line-height:1;margin-bottom:.9rem}
+  h3{line-height:1.25;letter-spacing:-.022em}
+  .intro{font-size:clamp(1.02rem,1.5vw,1.22rem);color:var(--muted);max-width:33ch}
+  .jump{display:inline-block;font-weight:650;text-decoration:none;margin-top:.55rem;padding:.62rem 1rem;border:1px solid var(--line);border-radius:.35rem}
+  .jump:hover{border-color:var(--accent);color:var(--accent)}
+  .feature{margin:0}
+  .feature img{width:100%;display:block;border-radius:.45rem;border:1px solid var(--line)}
+  .feature figcaption{display:flex;justify-content:space-between;gap:1rem;color:var(--muted);font-size:.875rem;margin-top:.65rem}
+  .divider{border-top:1px solid var(--line);padding-block:clamp(2rem,5vw,4.8rem)}
+  .section-copy{max-width:69ch;color:var(--muted)}
+  .filters{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin:1.65rem 0 1rem}
+  .categories{display:flex;flex-wrap:wrap;gap:.45rem}
+  button,select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:.35rem;padding:.47rem .75rem}
+  button:hover,select:hover{border-color:var(--accent)}
+  button[aria-pressed="true"]{color:#202316;background:var(--accent);border-color:var(--accent);font-weight:680}
+  select{appearance:none;padding-right:2rem;background:var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='m3 5 4 4 4-4' fill='none' stroke='%23e6f6a6' stroke-width='1.7'/%3E%3C/svg%3E") no-repeat right .6rem center}
+  label{color:var(--muted);font-size:.9rem}
+  label select{margin-left:.4rem}
+  .results{font-size:.875rem;color:var(--muted);margin-bottom:1rem}
+  .grid,.comparison-grid,.methods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.45rem 1rem}
+  .card{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:.45rem;overflow:hidden}
+  .stage{display:block;background:#10110f;aspect-ratio:16 / 9}
+  .stage img{width:100%;height:100%;object-fit:contain;display:block}
+  .stage:hover img{opacity:.9}
+  .card-body{padding:.85rem 1rem 1rem}
+  .card-body h3{font-size:1.18rem;margin:.3rem 0 .4rem}
+  .card-body p{font-size:.94rem;margin:0;color:var(--muted)}
+  .meta{font-size:.82rem;color:var(--accent);display:flex;justify-content:space-between;gap:.5rem}
+  .compare-header{display:flex;justify-content:space-between;align-items:flex-end;gap:1rem;flex-wrap:wrap;margin-bottom:1.3rem}
+  .compare-header .section-copy{margin-bottom:0}
+  .compare-note{margin:1.2rem 0 0;color:var(--muted);max-width:85ch}
+  .method{border-top:1px solid var(--line);padding-top:1rem}
+  .method h3{font-size:1.2rem;margin-bottom:.45rem}
+  .method p{color:var(--muted);margin-bottom:0}
+  .decision{margin-top:2rem;padding:1.15rem 1.25rem;background:var(--panel);border-left:3px solid var(--accent)}
+  .decision h3{margin-bottom:.35rem}
+  .decision p{color:var(--muted);margin:0;max-width:88ch}
+  footer{padding:2rem 0;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem}
+  @media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:680px){.wrap{width:calc(100% - 2rem)}.hero,.comparison-grid,.methods{grid-template-columns:1fr}h1 br{display:none}.hero{gap:1.6rem}.intro{max-width:44ch}}
+  @media(max-width:465px){.grid{grid-template-columns:1fr}nav{gap:.65rem}}
+</style>
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <span class="brand">Tongue Core</span>
+  <nav aria-label="On this page"><a href="#gallery">Gallery</a><a href="#compare">Compare</a><a href="#findings">Findings</a></nav>
+</div></header>
+<main class="wrap">
+  <section class="hero" aria-labelledby="page-title">
+    <div>
+      <p class="eyebrow">CLI rendering prototype</p>
+      <h1 id="page-title">Thumbnail<br> studies</h1>
+      <p class="intro">Twenty designs built from editable image, type and shape layers. Compare how three renderers draw the same scenes.</p>
+      <a class="jump" href="#gallery">Browse the gallery</a>
+    </div>
+    <figure class="feature" id="feature"></figure>
+  </section>
+  <section id="gallery" class="divider">
+    <h2>The gallery</h2>
+    <p class="section-copy">From documentary and product review covers to tutorials and vertical lessons. Open any thumbnail at full size.</p>
+    <div class="filters">
+      <div class="categories" id="categories" role="group" aria-label="Design strategy"></div>
+      <label for="aspect">Format <select id="aspect"><option value="all">All formats</option><option value="16:9">Widescreen</option><option value="1:1">Square</option><option value="9:16">Vertical</option></select></label>
+    </div>
+    <p id="count" class="results" aria-live="polite"></p>
+    <div id="cards" class="grid"></div>
+  </section>
+  <section id="compare" class="divider">
+    <div class="compare-header">
+      <div><h2>Same scene, three renders</h2><p class="section-copy">Five paired scenes test photography, alpha cutouts, text effects, color grading and blend modes.</p></div>
+      <label for="test">Scene <select id="test"></select></label>
+    </div>
+    <div id="comparison" class="comparison-grid" aria-live="polite"></div>
+    <p class="compare-note">Times are medians of three warmed CLI renderer runs on one machine. They cover local asset decode, drawing and PNG output. Chromium was already running and opened a fresh page for each image. Pixel differences compare the original opaque PNGs against Browser Canvas and count pixels with any RGB channel differing by more than 16 of 255.</p>
+  </section>
+  <section id="findings" class="divider">
+    <h2>What the prototype showed</h2>
+    <div class="methods">
+      <article class="method"><h3>Native Canvas</h3><p>Bun and a Skia-backed Canvas library render directly to disk. This route led on the paired cutout and graphics scenes. Chromium Canvas was faster on the two photo-heavy scenes in this run.</p></article>
+      <article class="method"><h3>Browser Canvas</h3><p>The same Canvas draw code runs in Chromium. It provides the closest path to future browser previews with the existing layer schema.</p></article>
+      <article class="method"><h3>HTML / CSS</h3><p>DOM elements provide browser typography and CSS effects. That could help with future layout-driven templates. In these fixed-position scenes, capture added overhead without changing the basic placement workflow.</p></article>
+    </div>
+    <div class="decision"><h3>Direction for the next design pass</h3><p>Keep the scene document independent of the renderer. Use Canvas as the baseline and define a cross-engine parity budget for crop, type and effects. Keep aspect-ratio variants explicit so their crops and text layouts can be composed for the target format.</p></div>
+  </section>
+</main>
+<footer><div class="wrap">Tongue Core thumbnail prototype · Source artwork is generated. Typography, layout and effects are composed by the CLI. Gallery copies are WebP.</div></footer>
+<script>
+const data = __STUDY_DATA__;
+const byId = (id) => document.getElementById(id);
+const engineNames = { "native-canvas": "Native Canvas", "browser-canvas": "Browser Canvas", html: "HTML / CSS" };
+const formats = (item) => item.width === item.height ? "1:1" : item.width > item.height ? "16:9" : "9:16";
+const categories = ["All designs", "Photography", "Type & graphics", "Cutout & collage"];
+const bySample = new Map(data.samples.map((item) => [item.id, item]));
+let category = categories[0];
+
+function node(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text) element.textContent = text;
+  return element;
+}
+function artwork(src, title, width, height, eager = false) {
+  const link = node("a", "stage");
+  link.href = src;
+  link.target = "_blank";
+  link.rel = "noopener";
+  const img = node("img");
+  img.src = src;
+  img.alt = title;
+  img.width = width;
+  img.height = height;
+  if (!eager) img.loading = "lazy";
+  link.append(img);
+  return link;
+}
+const hero = data.samples[0];
+const feature = artwork(hero.url, hero.title, hero.width, hero.height, true);
+const caption = node("figcaption");
+caption.append(node("span", "", hero.title), node("span", "", "Widescreen · 1280 × 720"));
+byId("feature").append(feature, caption);
+
+for (const name of categories) {
+  const button = node("button", "", name);
+  button.type = "button";
+  button.setAttribute("aria-pressed", String(name === category));
+  button.addEventListener("click", () => {
+    category = name;
+    for (const other of byId("categories").children) other.setAttribute("aria-pressed", String(other === button));
+    drawGallery();
+  });
+  byId("categories").append(button);
+}
+function drawGallery() {
+  const aspect = byId("aspect").value;
+  const items = data.samples.filter((item) => (category === categories[0] || item.category === category) && (aspect === "all" || formats(item) === aspect));
+  byId("count").textContent = items.length + (items.length === 1 ? " design" : " designs");
+  byId("cards").replaceChildren(...items.map((item, i) => {
+    const card = node("article", "card");
+    const details = node("div", "card-body");
+    const meta = node("div", "meta");
+    meta.append(node("span", "", item.purpose), node("span", "", formats(item)));
+    details.append(meta, node("h3", "", item.title), node("p", "", item.strategy));
+    card.append(artwork(item.url, item.title, item.width, item.height, i < 6), details);
+    return card;
+  }));
+}
+byId("aspect").addEventListener("change", drawGallery);
+drawGallery();
+
+for (const item of data.comparisons) {
+  const option = node("option", "", bySample.get(item.id).title);
+  option.value = item.id;
+  byId("test").append(option);
+}
+function drawComparison() {
+  const comparison = data.comparisons.find((item) => item.id === byId("test").value);
+  const sample = bySample.get(comparison.id);
+  byId("comparison").replaceChildren(...comparison.engines.map((result) => {
+    const card = node("article", "card");
+    const details = node("div", "card-body");
+    const name = engineNames[result.engine];
+    const diff = result.engine === "browser-canvas" ? "Pixel reference" : result.changedPixelPercent.toFixed(2) + "% changed";
+    details.append(node("h3", "", name), node("p", "", Math.round(result.medianMs) + " ms · " + diff));
+    card.append(artwork(result.url, sample.title + " · " + name, sample.width, sample.height, true), details);
+    return card;
+  }));
+}
+byId("test").addEventListener("change", drawComparison);
+drawComparison();
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+# White oak pantry concept prompts
+
+Generated with the built-in ImageGen tool.
+
+## Closed cabinet
+
+Photorealistic architectural product concept, 3:4 portrait. One freestanding-built-in-style custom white oak pantry cabinet, exact proportions 44 inches overall wide by 96 inches high, assumed 24 inches deep. Straight-on professional editorial interior photograph with the whole cabinet and plinth visible against a simple warm ivory plaster wall, pale limestone floor, natural daylight from a tall window out of frame left. The upper portion is exactly two vertically meeting full-height doors. The bottom portion is exactly two stacked, full-width, large drawers. Each of the four fronts is skinny shaker with a very narrow recessed frame edge, approximately 7/8-inch rail and stile, square corners with slight eased edges, restrained pale rift-sawn white oak and matte clear finish. Vertical uninterrupted grain on each tall center panel, horizontal grain on drawer faces. Four polished chrome small slim tubular bar pulls, vertically aligned near the door meeting edge and horizontally centered on each drawer. Thin flat oak top, recessed 4-inch toe kick, precise narrow shadow lines. Real cabinetmaker's proportions, high-end photography, gentle texture in plaster. No shelves, no other furniture, no extra drawer/door divisions, no crown molding, no text, no logos.
+
+## Open cabinet
+
+Photorealistic cabinet design concept, portrait 3:4 editorial photograph. One clean-lined tall white-oak kitchen pantry cabinet, 44 inches wide, 96 inches high and 24 inches deep, exactly two tall doors over exactly two stacked large full-width drawers, narrow skinny shaker framing with 7/8-inch square rails and stiles, matte pale rift-sawn white oak, small polished chrome bar pulls, recessed oak toe kick. View from front right at 25 degrees, both tall doors swing outward on concealed European hinges, opening exposes a cabinet lined with light oak and three oak shelves. Top of the two deep bottom drawers projected open towards the camera, bottom drawer closed. The open drawer has light hardwood sides with real exposed dovetail joinery, a pale bottom board and hidden undermount slides. Wide closed drawer below. Simple bright warm plaster setting and pale limestone, soft left-window daylight, all of cabinet included. Fine open-pore oak texture and natural shade, credible woodworking. No extra doors, no open niche, no countertop, no visible conventional side-mount rails, no items cluttering the cabinet, no text, no labels, no watermark.
+
