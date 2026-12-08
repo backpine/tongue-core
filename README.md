@@ -303,14 +303,26 @@ for (const post of queue) {
 
 ### Short-form that stops the scroll
 
-Vertical 1080×1920, from `tongue init --template social-post`: hooks, lists, captions that land on
-the spoken word.
+Three 1080×1920 shorts show a photo reveal, a five-step recipe, and captions synced to a voice with
+`<Say>`. Start a vertical film with `tongue init --template social-post`. [Browse the template](packages/templates/templates/social-post).
 
 <table>
 <tr>
-<td align="center" width="33%"><a href="packages/templates/templates/social-post"><img src="docs/readme/short-hook.svg" alt="Photo hook"></a><br><sub><b>Photo hook</b> · <a href="packages/templates/templates/social-post">template</a></sub></td>
-<td align="center" width="33%"><img src="docs/readme/short-list.svg" alt="Listicle"><br><sub><b>Listicle</b></sub></td>
-<td align="center" width="33%"><img src="docs/readme/short-captions.svg" alt="Spoken captions"><br><sub><b>Spoken captions</b> · <code>&lt;Say&gt;</code></sub></td>
+<td align="center" width="33%">
+<a href="https://media.tongue.dev/3pq7pdzrtkcc"><img src="docs/readme/short-hook.webp" width="100%" alt="A wide snowy ridge cuts to a close view of the white arctic fox hiding on it."></a><br>
+<b>Photo hook</b><br><sub>Spot the fox</sub><br>
+<sub><a href="https://media.tongue.dev/3pq7pdzrtkcc">Watch with sound</a> · <a href="docs/readme/720p/short-hook.gif">720p GIF (25.2 MiB)</a></sub>
+</td>
+<td align="center" width="33%">
+<a href="https://media.tongue.dev/bn6fqb9jmj7z"><img src="docs/readme/short-list.webp" width="100%" alt="The kettle rinses the filter, grounds bloom, and coffee fills a glass carafe in one continuous illustrated pour-over."></a><br>
+<b>Listicle</b><br><sub>Five pour-over moves</sub><br>
+<sub><a href="https://media.tongue.dev/bn6fqb9jmj7z">Watch with sound</a> · <a href="docs/readme/720p/short-list.gif">720p GIF (4.6 MiB)</a></sub>
+</td>
+<td align="center" width="33%">
+<a href="https://media.tongue.dev/3r5zr48gs5w7"><img src="docs/readme/short-captions.webp" width="100%" alt="Words appear as Neil Armstrong reports the Apollo 11 landing over the original radio transmission."></a><br>
+<b>Spoken captions</b><br><sub>The Eagle has landed</sub><br>
+<sub><a href="https://media.tongue.dev/3r5zr48gs5w7">Watch with sound</a> · <a href="docs/readme/720p/short-captions.gif">720p GIF (44.4 MiB)</a></sub>
+</td>
 </tr>
 </table>
 
