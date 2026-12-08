@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280" width="720" height="1280" role="img" aria-label="Placeholder: Listicle. Five tips, one per beat, sprung in with a progress rail.">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b1815"/>
+      <stop offset="1" stop-color="#0e0d0c"/>
+    </linearGradient>
+  </defs>
+  <rect width="720" height="1280" fill="url(#bg)"/>
+  <path d="M25 54V25H54M666 25H695V54M25 1226V1255H54M666 1255H695V1226" fill="none" stroke="#4a443d" stroke-width="3"/>
+  <text x="43" y="87.4" fill="#8a837a" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="26" letter-spacing="2">VIDEO · 9:16</text>
+  <circle cx="360" cy="460.79999999999995" r="54" fill="none" stroke="#ff6b3d" stroke-width="3"/>
+  <path d="M344.88 438.11999999999995L384.84 460.79999999999995L344.88 483.47999999999996Z" fill="#ff6b3d"/>
+  <text x="360" y="615.5" text-anchor="middle" fill="#f3ece2" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="53" font-weight="700">Listicle</text>
+  <text x="360" y="675" text-anchor="middle" fill="#b8b0a5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="35">Five tips, one per beat, sprung in</text>
+  <text x="360" y="722.25" text-anchor="middle" fill="#b8b0a5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="35">with a progress rail.</text>
+  <text x="360" y="1223.8" text-anchor="middle" fill="#6b655d" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="26">placeholder · docs/readme/short-list</text>
+</svg>

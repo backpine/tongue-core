@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080" width="1080" height="1080" role="img" aria-label="Placeholder: Live chart. This week's numbers, drawn from JSON.">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b1815"/>
+      <stop offset="1" stop-color="#0e0d0c"/>
+    </linearGradient>
+  </defs>
+  <rect width="1080" height="1080" fill="url(#bg)"/>
+  <path d="M38 81V38H81M999 38H1042V81M38 999V1042H81M999 1042H1042V999" fill="none" stroke="#4a443d" stroke-width="4"/>
+  <text x="65" y="81.19999999999999" fill="#8a837a" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" letter-spacing="2">VIDEO · 1:1</text>
+  <circle cx="540" cy="388.8" r="81" fill="none" stroke="#ff6b3d" stroke-width="5"/>
+  <path d="M517.32 354.78000000000003L577.26 388.8L517.32 422.82Z" fill="#ff6b3d"/>
+  <text x="540" y="561" text-anchor="middle" fill="#f3ece2" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="48" font-weight="700">Live chart</text>
+  <text x="540" y="608.6" text-anchor="middle" fill="#b8b0a5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="28">This week's numbers, drawn from JSON.</text>
+  <text x="540" y="1020.4" text-anchor="middle" fill="#6b655d" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18">placeholder · docs/readme/g-chart</text>
+</svg>

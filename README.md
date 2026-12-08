@@ -1,30 +1,451 @@
+<div align="center">
+
 # Tongue
 
-**Software for speaking the native tongue of the internet: video.**
+### Speak the native tongue of the internet.
 
-Tongue is an agent-first, lightweight way to make animated and edited videos. An agent writes
-scenes in TSX, arranges them on a timeline, looks at any frame of its work, and renders the
-result, on a laptop, on a render server or on Cloudflare. Everything around that (previewing,
-rendering, encoding, serving frames) is part of the same system.
+**Video is how the internet talks. Tongue lets your code, and your agents, speak it.**
 
-## Why
+Write films as small blocks of TSX. Look at any frame, on any track, at any moment.<br>
+Render the same pixels on a laptop, in a browser, on Cloudflare or on a GPU server.
 
-Video is how the internet talks, and agents are becoming the ones doing the making. The tools
-built for that so far (Remotion and friends) treat a video as a web page and screenshot a headless
-browser for every frame: heavy, slow to start, and hard to run anywhere but a big server. Tongue
-keeps the good idea (a frame is a pure function of time, written as markup) and drops the browser:
-it has its own layout, text and rasterizer. That makes it:
+<a href="#gallery"><img src="docs/readme/hero-reel.svg" width="100%" alt="Hero reel: an 8-second loop cut from the films on this page"></a>
 
-- **Agent-first.** A small set of primitives, plain-text errors that say what to fix, and frames
-  and structure an agent can inspect at any point. Agents compose; Tongue renders.
-- **Light.** No headless Chrome. The engine is plain TypeScript plus a small WebAssembly raster,
-  so it runs in Bun, in a browser and inside a Cloudflare Worker.
-- **Deterministic.** The same frame comes out byte-identical everywhere it renders: a preview in
-  a Worker matches the final render on a server.
-- **Fast.** Frames render in any order on any number of workers; renders run on the CPU, the
-  GPU's video encoder, or both.
+```bash
+bun add -g @tongue-core/cli@next
+```
 
-## The layers
+[Quick start](#quick-start) · [Agent Skill](skills/tongue/SKILL.md) · [Gallery](#gallery) · [SDK](packages/sdk/README.md) · [Docs](docs/interface.md)
+
+<sub>Every video on this page was rendered by Tongue. Click one to open the code that made it.</sub>
+
+</div>
+
+<!-- Media: every docs/readme/*.svg is a placeholder. Replace each with a short looping .webp or .gif
+     (3–5 s, ~600 px wide; GitHub autoplays those, not MP4) that links to the full MP4. -->
+
+---
+
+## A film is a few blocks of code
+
+A frame is a pure function of time. A **scene** is a TSX file that says what the picture looks like
+at frame *n*. A **film** arranges scenes, footage and sound as clips on **tracks**, and the tracks
+stack like layers. That is the whole model.
+
+```tsx
+import { Clip, Film, Track } from "@tongue-core/film";
+import { adobe, cabinet, kyoto, paris } from "./assets.ts";
+import Place from "./scenes/place.tsx";
+import Edition from "./scenes/edition.tsx";
+
+export default <Film width={1080} height={1350} fps={30} background="#302822">
+  <Track id="house-plates">                                {/* three rooms, cut on one camera move */}
+    <Clip id="townhouse" video={paris} duration={120} />
+    <Clip id="courtyard" video={adobe} duration={120} />
+    <Clip id="machiya" video={kyoto} duration={120} />
+  </Track>
+  <Track id="type-behind">                                 {/* giant place names, behind the cabinet */}
+    <Clip scene={Place} props={{ city: "PARIS", size: 298 }} />
+    <Clip scene={Place} props={{ city: "SANTA FE", size: 199 }} />
+    <Clip scene={Place} props={{ city: "KYOTO", size: 262 }} />
+  </Track>
+  <Track id="cabinet">                                     {/* a transparent WebM: the rooms show through */}
+    <Clip video={cabinet} duration={360} />
+  </Track>
+  <Track id="type-in-front">
+    <Clip id="paris-edition" scene={Edition} props={{ setting: "PARIS  /  TOWNHOUSE", line: "Grace in the grain.", detail: "White oak pantry with slim Shaker fronts." }} />
+    <Clip id="adobe-edition" scene={Edition} props={{ setting: "SANTA FE  /  ADOBE", line: "Open to possibility.", detail: "Full-height doors reveal three oak shelves." }} />
+    <Clip id="kyoto-edition" scene={Edition} props={{ setting: "KYOTO  /  MACHIYA", line: "Everything in place.", detail: "Deep dovetail drawers. Concealed runners." }} />
+  </Track>
+</Film>;
+```
+
+<div align="center">
+<a href="experiments/white-oak-film"><img src="docs/readme/white-oak.svg" width="420" alt="White Oak Pantry: the 12-second portrait film the code above renders"></a><br>
+<sub><b>White Oak Pantry</b> · 12 s · 1080×1350 · <a href="experiments/white-oak-film">source</a> (the full film adds flicker cuts between the rooms)</sub>
+</div>
+
+And a scene is one function of its props and the clock:
+
+```tsx
+import { now, scene, Stage, t } from "@tongue-core/film";
+import { type } from "../assets.ts";
+
+export default scene({
+  name: "edition",
+  props: { setting: t.string(), line: t.string(), detail: t.string() },   // typed, checked before a frame is drawn
+  duration: 120,
+  render: ({ setting, line, detail }) => {
+    const rise = 14 * (1 - now().progress(0, 14, "settle"));                // eased, frame-exact, no state
+    return <Stage>
+      <div style={{ position: "absolute", left: 52, top: 1090 + rise, color: "#fff9ed", fontFamily: type }}>
+        <div style={{ fontSize: 23, fontWeight: 700, letterSpacing: 3.8 }}>{setting}</div>
+        <div style={{ fontSize: 83, fontWeight: 850, letterSpacing: -2.4 }}>{line}</div>
+        <div style={{ fontSize: 28, fontWeight: 500 }}>{detail}</div>
+      </div>
+    </Stage>;
+  },
+});
+```
+
+No CSS files, no DOM, no browser: Tongue lays out (flex, grid, stack) and draws everything itself.
+You get **primitives, not templates**: `Show`, `Camera` and `Shot`, `Pointer`, `Typing`, `Say`,
+`Mask`, `MotionBlur`, morphs and transitions, blend modes, depth, footage and sound. What you build
+from them is yours.
+
+---
+
+## Built for your agents
+
+An agent can't watch a video, but it can read one. Tongue gives it the film as text, any moment as
+a picture, and errors that say what to change. Every command takes `--json`, and exit codes split
+"fix your film" (`2`) from "fix the machine" (`3`).
+
+```bash
+tongue check white-oak --json                              # load, import assets, plan: problems as data
+tongue info white-oak                                      # the timeline as text: tracks, clips, frames
+tongue stills white-oak kyoto-edition+30 6s 80% --sheet    # any moment: a frame, a time, a share, a clip
+tongue stills white-oak 300 --tracks house-plates,cabinet  # any track, or any combination of tracks
+tongue render white-oak --clip machiya                     # one clip, a range, or the whole film
+```
+<!-- TODO: `stills --tracks` (solo or combine tracks) is the target, not built yet. Today stills takes points and --scene. -->
+
+<div align="center">
+<img src="docs/readme/agent-session.svg" width="100%" alt="An agent writes a scene, runs tongue check, fixes the error, looks at stills and renders">
+</div>
+
+### Look inside any frame
+
+Tracks are layers an agent can address. Pull a frame apart to see what draws where, solo the
+footage to check a cut, or look at the type without the plates behind it, at any frame of the film.
+
+<div align="center">
+<img src="docs/readme/exploded-frame.svg" width="100%" alt="Frame 300 of White Oak, its four tracks separating in depth and snapping back together">
+</div>
+
+### Errors that say what to fix
+
+```json
+{ "ok": false, "problems": [{ "kind": "timeline", "file": "film.tsx",
+  "message": "Clip \"courtyard\" starts at frame 108.0, before \"townhouse\" ends (120.0); clips on one track can't overlap. Use another track, or a transition." }] }
+```
+
+Props errors name the path (`props.plans.1: expected a string`); styles name the property
+(`fontFamily: expected a font asset from font().`). An agent reads the message and fixes the film.
+
+### Teach your agent the whole loop
+
+```bash
+cp -r skills/tongue ~/.claude/skills/tongue
+```
+
+The [Tongue Agent Skill](skills/tongue/SKILL.md) teaches the loop (write scenes, check, look at
+frames, render, verify), with the [authoring API](skills/tongue/reference/authoring.md) and the
+[CLI](skills/tongue/reference/cli.md) as references.
+
+---
+
+## Runs where your code runs
+
+Most code-to-video tools render a web page and screenshot a headless browser for every frame. Tongue
+keeps the good idea (a frame is markup, a pure function of time) and drops the browser.
+
+- **Its own engine.** Layout, text and paint in plain TypeScript; a rasterizer written in Rust and
+  compiled to WebAssembly and to native code. The per-frame path has no DOM, no Node APIs and no
+  headless Chrome.
+- **Deterministic.** Same frame, same bytes, everywhere. The native raster is byte-identical to the
+  WebAssembly one, and film math (`math.sin`, `math.pow`, …) gives the same results in every
+  runtime, so a preview in a Worker matches the final render on a server. Custom shaders are left
+  out on purpose: they would break that promise.
+- **Embarrassingly parallel.** Frames don't depend on each other, so they render in any order on any
+  number of workers: warm worker processes, closed-GOP segments, a soundtrack mixed alongside, a
+  stream-copy join.
+- **Isolate-ready.** The engine and its WebAssembly raster load into a V8 isolate. On Cloudflare a
+  film runs in a Dynamic Worker with no network access, sharded across isolates per request.
+
+| Runtime | What runs there | Good for |
+|---|---|---|
+| **Cloudflare Workers** (V8 isolates) | the engine and the WebAssembly raster → PNG frames (video clips show their poster frame) | previews, thumbnails, agent feedback at the edge |
+| **Browsers** (Web Workers) | the player: the engine and the WebAssembly raster, video through WebCodecs, sound through Web Audio | editors, studios, live preview inside your app |
+| **Bun** | the SDK and the CLI; the libraries also run in Node and any bundler | agents, scripts, CI |
+| **Linux servers and containers** | native and GPU rasters, ffmpeg with VAAPI hardware encoders ([`server/`](server)) | final MP4s at scale |
+
+<div align="center">
+<img src="docs/readme/same-frame.svg" width="100%" alt="One frame drawn by a Cloudflare Worker, a browser and a Linux GPU server, with the same SHA-256 under each">
+</div>
+
+**35.5 s of 1080p with sound, rendered in about 12 s (≈ 87 fps)**: the [demo film](apps/demo) on one
+16-thread machine with an AMD GPU (native raster + VAAPI HEVC), and the same in the `server/`
+container.
+
+<div align="center">
+<img src="docs/readme/parallel-render.svg" width="100%" alt="A render made visible: workers draw frames out of order and segments join into one MP4">
+</div>
+
+---
+
+## Built for your workflows, your platform, your software
+
+The `tongue` CLI holds no logic of its own: everything it does is a function in the SDK, and
+everything our studio does is built from the UI package. Take the layer you need and build the
+product you want.
+
+### Your pipeline: `@tongue-core/sdk`
+
+```ts
+import { createTongue } from "@tongue-core/sdk";
+
+const tongue = createTongue();
+
+const report = await tongue.check("my-film");                     // { ok, problems, warnings }: never throws for a broken film
+if (!report.ok) throw new Error(report.problems.map((p) => p.message).join("\n"));
+
+await tongue.stills("my-film", { frames: [0, 90], outDir: "out/look" });
+const video = await tongue.render("my-film", { out: "out/film.mp4", from: 90, to: 300 });
+```
+
+Build your own CLI with the same point parser (`parsePoint`, `parseRange`: `90`, `3s`, `50%`,
+`site+30`), stream a render's progress with `renderVideoEvents`, bring your own media storage, and
+plug sound processors into the render. It's Effect v4 underneath with Promises on top.
+[SDK reference →](packages/sdk/README.md)
+
+### Your data: `film.json`
+
+Write films in TSX; a build extracts the timeline as typed data that renders exactly the same
+frames. Store it, diff it, and drive your own timeline from it.
+
+```json
+{ "kind": "scene", "id": "hook", "scene": "hook", "props": { "headline": "Fixed fast." },
+  "start": 0, "duration": 90, "end": 90, "opacity": 1, "origin": { "file": "film.tsx", "line": 12 } }
+```
+
+[film.json →](docs/film-json.md)
+
+### Your editor: `@tongue-core/ui`
+
+A player, the timeline's state as Effect Atoms, and unstyled React primitives. The performance lives
+below the UI, so your editor is as fast as ours.
+
+```tsx
+import { createPlayer } from "@tongue-core/ui/player";
+import { Timeline, TimelineProvider } from "@tongue-core/ui/react";
+
+const player = createPlayer({ canvas, workerUrl: new URL("./worker.js", import.meta.url) });
+await player.load({ build: "https://cdn.example/films/promo/" });   // any folder with build.json
+// timeline and registry: makeTimeline() and AtomRegistry.make(), connected with connectPlayer (docs/ui.md)
+
+<TimelineProvider timeline={timeline} registry={registry} previews={player}>
+  <Timeline.Root>
+    <Timeline.Scroller>
+      <Timeline.Ruler />
+      <Timeline.Rows>{(row) => <Timeline.Row key={row.id} row={row} />}</Timeline.Rows>
+      <Timeline.Playhead />
+    </Timeline.Scroller>
+  </Timeline.Root>
+</TimelineProvider>
+```
+
+<div align="center">
+<img src="docs/readme/studio.svg" width="100%" alt="Tongue Studio scrubbing an hour-long film with 1,110 clips">
+</div>
+
+Tongue Studio (`tongue studio`) is built only from these pieces. On an hour-long film with 1,110
+clips, a jump anywhere reaches the screen in 83 ms (p95), scrubbing shows 56–59 frames a second, and
+playback drops none. [UI and studio →](docs/ui.md)
+
+### Your edge: frames on Cloudflare
+
+```bash
+curl -H "authorization: Bearer $TOKEN" --data-binary @film.tsx "$WORKER/render?at=0,45,intro+30"
+```
+
+[`apps/frames-worker`](apps/frames-worker) compiles a film's TSX inside a Worker, runs it in a
+Dynamic Worker and returns PNGs that are byte-identical to `tongue stills`. Errors come back as JSON
+naming the phase that failed, so an agent can fix its film from the reply.
+
+---
+
+## What you can build
+
+### Social engines that never run dry
+
+A **kit** is a film's typed brand: colours, fonts, photos, copy. Swap the kit and keep the film.
+
+```tsx
+// apps/demo/src/trattoria.tsx: the same launch film, made for a restaurant
+import { launchFilm } from "./film.tsx";
+import { trattoria } from "./kit.ts";
+
+export default launchFilm(trattoria);
+```
+
+<div align="center">
+<a href="apps/demo"><img src="docs/readme/kit-grid.svg" width="100%" alt="One film rendered from nine kits as a 3 by 3 grid"></a>
+</div>
+
+Then feed it from a queue. Every post is a scene with typed props:
+
+```ts
+for (const post of queue) {
+  await tongue.render("my-posts", {
+    scene: { id: "post", props: { headline: post.headline, body: post.body } },
+    out: `out/${post.slug}.mp4`,
+    encoder: "x264",                                                  // H.264 plays everywhere
+  });
+}
+```
+
+### Short-form that stops the scroll
+
+Vertical 1080×1920, from `tongue init --template social-post`: hooks, lists, captions that land on
+the spoken word.
+
+<table>
+<tr>
+<td align="center" width="33%"><a href="packages/templates/templates/social-post"><img src="docs/readme/short-hook.svg" alt="Photo hook"></a><br><sub><b>Photo hook</b> · <a href="packages/templates/templates/social-post">template</a></sub></td>
+<td align="center" width="33%"><img src="docs/readme/short-list.svg" alt="Listicle"><br><sub><b>Listicle</b></sub></td>
+<td align="center" width="33%"><img src="docs/readme/short-captions.svg" alt="Spoken captions"><br><sub><b>Spoken captions</b> · <code>&lt;Say&gt;</code></sub></td>
+</tr>
+</table>
+
+### Long-form, animated all the way through
+
+Narration drives the timing: a scene's length can be a function of its voiceover, and cues place
+moments on spoken words. The studio scrubs an hour as easily as a 15-second post.
+
+<table>
+<tr>
+<td align="center" width="50%"><a href="apps/demo"><img src="docs/readme/long-launch.svg" alt="Launch film"></a><br><sub><b>Launch film</b> · 35 s, narrated · <a href="apps/demo">source</a></sub></td>
+<td align="center" width="50%"><img src="docs/readme/long-explainer.svg" alt="Animated explainer"><br><sub><b>Animated explainer</b> · several minutes</sub></td>
+</tr>
+</table>
+
+### Rendering inside your product
+
+Deterministic means predictable: the same film with the same props gives the same bytes, so you can
+cache by input and render on demand.
+
+<table>
+<tr>
+<td align="center" width="50%"><img src="docs/readme/app-thumbnails.svg" alt="Thumbnails on demand"><br><sub><b>Thumbnails on demand</b> · one Worker request each</sub></td>
+<td align="center" width="50%"><img src="docs/readme/app-personalized.svg" alt="Personalized video"><br><sub><b>Personalized video</b> · one render per customer</sub></td>
+</tr>
+</table>
+
+---
+
+## Gallery
+
+These are finished pieces, not isolated effect demos. Each one is tagged with the primitives it
+uses; click through for the code.
+
+<!-- Add a source link to each tile as its film lands in the repo. -->
+
+#### Social posts
+
+<table>
+<tr>
+<td align="center" width="33%"><img src="docs/readme/g-product-drop.svg" alt="Product drop"><br><sub><b>Product drop</b><br><code>Show</code> <code>enter</code> <code>Camera</code></sub></td>
+<td align="center" width="33%"><img src="docs/readme/g-quote-card.svg" alt="Quote card"><br><sub><b>Quote card</b><br><code>Typing</code> <code>video</code></sub></td>
+<td align="center" width="33%"><img src="docs/readme/g-before-after.svg" alt="Before / after"><br><sub><b>Before / after</b><br><code>Mask</code> <code>Transition</code></sub></td>
+</tr>
+</table>
+
+#### Product promos
+
+<table>
+<tr>
+<td align="center" width="33%"><a href="packages/templates/templates/promo"><img src="docs/readme/g-feature-launch.svg" alt="Feature launch"></a><br><sub><b>Feature launch</b> · <a href="packages/templates/templates/promo">template</a><br><code>video</code> <code>Show</code></sub></td>
+<td align="center" width="33%"><a href="apps/demo"><img src="docs/readme/g-app-walkthrough.svg" alt="App walkthrough"></a><br><sub><b>App walkthrough</b> · <a href="apps/demo">source</a><br><code>Pointer</code> <code>Typing</code> <code>Camera</code></sub></td>
+<td align="center" width="33%"><img src="docs/readme/g-pricing.svg" alt="Pricing reveal"><br><sub><b>Pricing reveal</b><br><code>Show</code> <code>stagger</code> <code>Morph</code></sub></td>
+</tr>
+</table>
+
+#### Kinetic type
+
+<table>
+<tr>
+<td align="center" width="33%"><img src="docs/readme/g-masked-type.svg" alt="Masked type"><br><sub><b>Masked type</b><br><code>Mask</code> <code>video</code></sub></td>
+<td align="center" width="33%"><img src="docs/readme/g-path-lettering.svg" alt="Path lettering"><br><sub><b>Path lettering</b><br><code>path</code> <code>trim</code></sub></td>
+<td align="center" width="33%"><img src="docs/readme/g-variable-font.svg" alt="Variable type"><br><sub><b>Variable type</b><br><code>fontAxes</code></sub></td>
+</tr>
+</table>
+
+#### Footage and compositing
+
+<table>
+<tr>
+<td align="center" width="33%"><a href="experiments/white-oak-installed"><img src="docs/readme/g-match-cuts.svg" alt="Match cuts"></a><br><sub><b>Match cuts</b> · <a href="experiments/white-oak-installed">source</a><br><code>Clip in</code> <code>Track</code></sub></td>
+<td align="center" width="33%"><a href="experiments/white-oak-film"><img src="docs/readme/g-alpha.svg" alt="Alpha cut-outs"></a><br><sub><b>Alpha cut-outs</b> · <a href="experiments/white-oak-film">source</a><br><code>video</code> alpha</sub></td>
+<td align="center" width="33%"><img src="docs/readme/g-blend.svg" alt="Blend modes"><br><sub><b>Blend modes</b><br><code>blend</code></sub></td>
+</tr>
+</table>
+
+#### Camera and depth
+
+<table>
+<tr>
+<td align="center" width="33%"><img src="docs/readme/g-camera.svg" alt="Camera shots"><br><sub><b>Camera shots</b><br><code>Camera</code> <code>Shot</code></sub></td>
+<td align="center" width="33%"><img src="docs/readme/g-3d-cards.svg" alt="Cards in depth"><br><sub><b>Cards in depth</b><br><code>turn</code> <code>tilt</code> <code>perspective</code></sub></td>
+<td align="center" width="33%"><img src="docs/readme/g-motion-blur.svg" alt="Motion blur"><br><sub><b>Motion blur</b><br><code>MotionBlur</code></sub></td>
+</tr>
+</table>
+
+#### Transitions
+
+<table>
+<tr>
+<td align="center" width="33%"><img src="docs/readme/g-morph.svg" alt="Morph"><br><sub><b>Morph</b><br><code>Transition.Morph</code></sub></td>
+<td align="center" width="33%"><img src="docs/readme/g-wipe-push.svg" alt="Wipe and push"><br><sub><b>Wipe and push</b><br><code>Transition.Wipe</code> <code>Transition.Push</code></sub></td>
+<td align="center" width="33%"><img src="docs/readme/g-dissolve.svg" alt="Dissolve"><br><sub><b>Dissolve</b><br><code>Transition.Dissolve</code></sub></td>
+</tr>
+</table>
+
+#### Data-driven
+
+<table>
+<tr>
+<td align="center" width="33%"><img src="docs/readme/g-chart.svg" alt="Live chart"><br><sub><b>Live chart</b><br>props from JSON</sub></td>
+<td align="center" width="33%"><img src="docs/readme/g-leaderboard.svg" alt="Leaderboard"><br><sub><b>Leaderboard</b><br><code>morph</code> keys</sub></td>
+<td align="center" width="33%"><img src="docs/readme/g-recap.svg" alt="Weekly recap"><br><sub><b>Weekly recap</b><br>kits · SDK</sub></td>
+</tr>
+</table>
+
+---
+
+## Quick start
+
+Tongue runs on [Bun](https://bun.sh) 1.3 or later and needs `ffmpeg` and `ffprobe` (with libx264)
+on the PATH.
+
+```bash
+bun add -g @tongue-core/cli@next             # the `tongue` command (0.1 is in release candidates: @next)
+
+tongue init my-film --template social-post   # tongue.json, film.tsx, scenes/, kit/, assets/
+tongue stills my-film --sheet                # look at it
+tongue studio my-film                        # the studio: player, timeline and inspector, live
+tongue render my-film                        # out/my-film.mp4
+```
+
+It renders anywhere Bun runs, with the WebAssembly raster. On Linux x64 it also installs
+`@tongue-core/raster-linux-x64`: the native and GPU rasters (2–3× faster) and hardware encoders.
+The libraries (`@tongue-core/film`, `project`, `engine`, `ui`) are compiled ES modules with types,
+for Bun, Node, browsers and any bundler. Templates: `blank`, `promo` and `social-post`
+(`tongue templates`).
+
+In this repo, the demo film runs through the workspace's CLI:
+
+```bash
+bun install
+cd apps/demo
+bunx tongue check src/film.tsx               # ✓ 1065 frames, 35.50 s
+bunx tongue render src/film.tsx              # out/film.mp4: 1080p with sound
+bunx tongue render src/trattoria.tsx         # the same film for a restaurant: only the kit changes
+```
+
+---
+
+## Under the hood
 
 ```
 film            what agents write: scenes, clips, tracks, transitions, primitives
@@ -36,6 +457,12 @@ film            what agents write: scenes, clips, tracks, transitions, primitive
 └─ sdk          init, build, render, check, import, the render pipeline, the studio's server
    └─ cli       the `tongue` command: the SDK behind arguments, with JSON output for agents
 ```
+
+Dependencies only point one way (`film ← engine ← sdk ← cli`, `film ← project ← templates ← sdk`,
+`engine, project ← ui ← studio ← sdk`), and logic lives in the lowest layer that can own it.
+
+<details>
+<summary><b>Every package, and the principles behind them</b></summary>
 
 | Layer | Responsibility |
 |---|---|
@@ -51,94 +478,43 @@ film            what agents write: scenes, clips, tracks, transitions, primitive
 | `crates/` | The rasterizers in Rust: `raster` (WebAssembly + native, byte-identical) and `gpu-raster` (EGL + GLES). |
 | `server/` | The render server's container: Bun, ffmpeg with hardware encoders, GPU drivers. |
 | `tools/` | End-to-end checks: raster parity on the demo, film projects from every template through the CLI, and the UI's player, timeline and studio in Chrome (`tools/ui-bench`). |
-| `apps/` | Showcases: `demo` (the film every layer is tested against) and `frames-worker` (frames on Cloudflare). |
+| `apps/` | Showcases, not products: `demo` (the film every layer is tested against) and `frames-worker` (frames on Cloudflare). |
 
-The rule between layers: dependencies only point one way (`film ← engine ← sdk ← cli`, `film ←
-project ← templates ← sdk`, `engine, project ← ui ← studio ← sdk`), and logic
-lives in the lowest layer that can own it. The CLI holds no logic of its own, so anything the CLI
-can do, an application can do through the SDK with the same results.
+**Principles**
 
-**Apps are showcases, not products.** `apps/demo` (example films) and `apps/frames-worker`
-(frames on Cloudflare) exist to demonstrate what Tongue can do and to test it end to end. The real
-products are what clients build on the SDK, the CLI and `@tongue-core/ui`: agent workflows, ad
-generators, editors.
-
-## Principles
-
-- **Primitives, not concepts.** The package provides structure, motion, camera, pointer, typing, text,
-  media, masks, blending, depth, motion blur and transitions. App windows, ad formats and playbooks belong to the apps built on top.
+- **Primitives, not concepts.** The package provides structure, motion, camera, pointer, typing,
+  text, media, masks, blending, depth, motion blur and transitions. App windows, ad formats and
+  playbooks belong to the apps built on top.
 - **Scenes are the unit.** A scene is one file with typed props, a kit and a duration; it renders,
   previews and caches on its own. Films arrange scenes as clips on tracks.
-- **Storage is the client's.** Tongue takes code and returns frames, info and video. Where
-  scenes and films live is up to the application.
+- **Storage is the client's.** Tongue takes code and returns frames, info and video. Where scenes
+  and films live is up to the application.
 - **No type casts.** No `as`, `!` or `any`; untyped input is parsed at the boundary.
 - **One version.** All packages release together under one version number, so a version identifies
   exactly what rendered a frame.
 
-Hosted media is a first-class source: declare `video("https://…", { name: "screen", sha256: "…" })`
-or `audio("https://…")` in `assets.ts`. The build records identities and hosted preview locations;
-Git-backed studios can read code and manifests without carrying footage. The SDK prepares and
-caches media outside the project, and the player fetches a bounded window of previews. Hosts supply
-their storage through the [SDK's media options](packages/sdk/README.md#footage). Local files remain
-supported, including the offline examples in the templates.
+**Hosted media** is a first-class source: declare `video("https://…", { name: "screen", sha256: "…" })`
+or `audio("https://…")` in `assets.ts`. The build records identities and hosted preview locations, so
+Git-backed studios can read code and manifests without carrying footage. The SDK prepares and caches
+media outside the project, and the player fetches a bounded window of previews. Hosts supply their
+storage through the [SDK's media options](packages/sdk/README.md#footage).
 
-## Install
+</details>
 
-Tongue runs on [Bun](https://bun.sh) 1.3 or later and needs `ffmpeg` and `ffprobe` (with libx264)
-on the PATH.
-
-```bash
-bun add -g @tongue-core/cli@next             # the `tongue` command (0.1 is in release candidates: @next)
-```
-
-It renders anywhere Bun runs, with the WebAssembly raster. On Linux x64 it also installs
-`@tongue-core/raster-linux-x64`, the native and GPU rasters (2–3× faster, and hardware encoders).
-The libraries (`@tongue-core/film`, `project`, `engine`, `ui`) are compiled ES modules with types:
-they work in Bun, Node, browsers and any bundler.
-
-## Quick start
-
-A new film project, from a template (nothing to install in it: the CLI brings `@tongue-core/film`):
-
-```bash
-tongue init my-film --template social-post   # tongue.json, film.tsx, scenes/, kit/, assets/
-tongue stills my-film --sheet                # look at it
-tongue build my-film                         # my-film/dist: film.json, build.json, a bundle per scene
-tongue studio my-film                        # the studio: the film's player, timeline and inspector, live
-tongue render my-film                        # out/my-film.mp4, rendered from film.json
-tongue stills my-film --scene hook           # one scene on its own
-```
-
-Agents add `--json` to any command. **[skills/tongue](skills/tongue/SKILL.md)** is an Agent Skill
-that teaches an agent the whole loop (write scenes, check, look at frames, render, verify), with
-the authoring API and the CLI as references; copy the folder into an agent's skills (for Claude
-Code, `~/.claude/skills/tongue`). Film projects and film.json are described in
-[docs/film-json.md](docs/film-json.md); the UI and the studio in [docs/ui.md](docs/ui.md).
-
-In this repo, the demo film (a single film module) runs through the workspace's CLI:
-
-```bash
-bun install
-cd apps/demo
-bunx tongue check src/film.tsx             # loads, imports assets, plans: ✓ 1065 frames, 35.50 s
-bunx tongue stills src/film.tsx            # a contact sheet of 8 frames → out/stills/sheet.png
-bunx tongue render src/film.tsx            # out/film.mp4: 1080p with sound
-bunx tongue render src/trattoria.tsx       # the same film for a restaurant: only the kit changes
-```
-
-The demo renders at 1080p with sound in about 12 s (≈ 87 fps) on a 16-thread machine with an AMD
-GPU (native raster + VAAPI HEVC), the same in the `server/` container. The native raster, the wasm
-raster (browser, Cloudflare) and the frames service give byte-identical frames.
+**Docs:** [the interface](docs/interface.md) · [authoring](skills/tongue/reference/authoring.md) ·
+[CLI](skills/tongue/reference/cli.md) · [SDK](packages/sdk/README.md) · [film.json](docs/film-json.md) ·
+[UI and studio](docs/ui.md) · [display list](docs/display-list.md) ·
+[render performance](docs/render-performance.md)
 
 ## Status
 
-v0.1 (release candidates): every layer is built and verified end to end (`bun run verify:full`):
-film, engine, the native and GPU rasters, the SDK's render pipeline, the CLI, the UI and the
-studio, the render server's image and the Cloudflare frames service (local). The interface as
-built, and what isn't built yet, is in [docs/interface.md](docs/interface.md). The packages are
-published to npm under `@tongue-core` with `bun run release` ([RELEASING.md](RELEASING.md)).
+v0.1 is in release candidates. Every layer is built and verified end to end (`bun run verify:full`):
+film, engine, the native and GPU rasters, the SDK's render pipeline, the CLI, the UI and the studio,
+the render server's image and the Cloudflare frames service (local). What is built, and what isn't yet, is
+in [docs/interface.md](docs/interface.md). Packages are published to npm under `@tongue-core`
+([RELEASING.md](RELEASING.md)); contributions follow [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Licence
+## License
 
-MIT ([LICENSE](LICENSE)). The fonts the templates and the studio ship are SIL Open Font License
-1.1, each with its licence text beside it.
+MIT ([LICENSE](LICENSE)). The fonts the templates and the studio ship are SIL Open Font License 1.1,
+each with its licence text beside it.

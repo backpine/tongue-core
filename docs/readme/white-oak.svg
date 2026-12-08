@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 864 1080" width="864" height="1080" role="img" aria-label="Placeholder: White Oak Pantry. What the film above renders: three rooms, a transparent cabinet, type behind it and in front of it. 12 s at 1080×1350.">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b1815"/>
+      <stop offset="1" stop-color="#0e0d0c"/>
+    </linearGradient>
+  </defs>
+  <rect width="864" height="1080" fill="url(#bg)"/>
+  <path d="M30 65V30H65M799 30H834V65M30 1015V1050H65M799 1050H834V1015" fill="none" stroke="#4a443d" stroke-width="3"/>
+  <text x="52" y="104.39999999999999" fill="#8a837a" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="31" letter-spacing="2">VIDEO · 4:5</text>
+  <circle cx="432" cy="388.8" r="65" fill="none" stroke="#ff6b3d" stroke-width="4"/>
+  <path d="M413.8 361.5L461.9 388.8L413.8 416.1Z" fill="#ff6b3d"/>
+  <text x="432" y="575.4" text-anchor="middle" fill="#f3ece2" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="64" font-weight="700">White Oak Pantry</text>
+  <text x="432" y="645.1" text-anchor="middle" fill="#b8b0a5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="41">What the film above renders: three</text>
+  <text x="432" y="700.45" text-anchor="middle" fill="#b8b0a5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="41">rooms, a transparent cabinet, type</text>
+  <text x="432" y="755.8000000000001" text-anchor="middle" fill="#b8b0a5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="41">behind it and in front of it. 12 s at</text>
+  <text x="432" y="811.1500000000001" text-anchor="middle" fill="#b8b0a5" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="41">1080×1350.</text>
+  <text x="432" y="1012.8" text-anchor="middle" fill="#6b655d" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="31">placeholder · docs/readme/white-oak</text>
+</svg>
