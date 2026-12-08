@@ -17,7 +17,7 @@ bun add -g @tongue-core/cli@next
 
 [**Watch the film**](https://media.tongue.dev/vg0aa1q76z20) · [Quick start](#quick-start) · [Agent Skill](skills/tongue/SKILL.md) · [Gallery](#gallery) · [SDK](packages/sdk/README.md) · [Docs](docs/interface.md)
 
-<sub>Every video on this page was rendered by Tongue. Click one to open the code that made it.</sub>
+<sub>Every video on this page was rendered by Tongue.</sub>
 
 </div>
 
@@ -354,78 +354,93 @@ cache by input and render on demand.
 
 ## Gallery
 
-These are finished pieces, not isolated effect demos. Each one is tagged with the primitives it
-uses; click through for the code.
-
-<!-- Add a source link to each tile as its film lands in the repo. -->
-
-#### Social posts
-
-<table>
-<tr>
-<td align="center" width="33%"><img src="docs/readme/g-product-drop.svg" alt="Product drop"><br><sub><b>Product drop</b><br><code>Show</code> <code>enter</code> <code>Camera</code></sub></td>
-<td align="center" width="33%"><img src="docs/readme/g-quote-card.svg" alt="Quote card"><br><sub><b>Quote card</b><br><code>Typing</code> <code>video</code></sub></td>
-<td align="center" width="33%"><img src="docs/readme/g-before-after.svg" alt="Before / after"><br><sub><b>Before / after</b><br><code>Mask</code> <code>Transition</code></sub></td>
-</tr>
-</table>
-
-#### Product promos
-
-<table>
-<tr>
-<td align="center" width="33%"><a href="packages/templates/templates/promo"><img src="docs/readme/g-feature-launch.svg" alt="Feature launch"></a><br><sub><b>Feature launch</b> · <a href="packages/templates/templates/promo">template</a><br><code>video</code> <code>Show</code></sub></td>
-<td align="center" width="33%"><a href="apps/demo"><img src="docs/readme/g-app-walkthrough.svg" alt="App walkthrough"></a><br><sub><b>App walkthrough</b> · <a href="apps/demo">source</a><br><code>Pointer</code> <code>Typing</code> <code>Camera</code></sub></td>
-<td align="center" width="33%"><img src="docs/readme/g-pricing.svg" alt="Pricing reveal"><br><sub><b>Pricing reveal</b><br><code>Show</code> <code>stagger</code> <code>Morph</code></sub></td>
-</tr>
-</table>
+Twelve motion studies, each 3.6 seconds. Select a preview to play the film with sound.
 
 #### Kinetic type
 
 <table>
 <tr>
-<td align="center" width="33%"><img src="docs/readme/g-masked-type.svg" alt="Masked type"><br><sub><b>Masked type</b><br><code>Mask</code> <code>video</code></sub></td>
-<td align="center" width="33%"><img src="docs/readme/g-path-lettering.svg" alt="Path lettering"><br><sub><b>Path lettering</b><br><code>path</code> <code>trim</code></sub></td>
-<td align="center" width="33%"><img src="docs/readme/g-variable-font.svg" alt="Variable type"><br><sub><b>Variable type</b><br><code>fontAxes</code></sub></td>
+<td align="center" width="33%">
+<a href="https://media.tongue.dev/p88jpmpj5684"><img src="docs/readme/g-masked-type.webp" width="100%" alt="A moving black-sand coast fills the letters of TIDE as the word opens toward the water."></a><br>
+<b>Footage-filled type</b><br>
+<sub><a href="experiments/gallery/g-masked-type">Source</a> · <a href="https://tongue.dev/accounts/52bg3j69fq7y/studios/s4w4yxjdz6s2">Studio</a> · <a href="docs/readme/720p/g-masked-type.gif">720p GIF</a></sub>
+</td>
+<td align="center" width="33%">
+<a href="https://media.tongue.dev/yx1j0q36wd6z"><img src="docs/readme/g-path-lettering.webp" width="100%" alt="One peach stroke writes the word loop, then retracts from its starting end."></a><br>
+<b>Path lettering</b><br>
+<sub><a href="experiments/gallery/g-path-lettering">Source</a> · <a href="https://tongue.dev/accounts/52bg3j69fq7y/studios/k98rw6tshnzr">Studio</a> · <a href="docs/readme/720p/g-path-lettering.gif">720p GIF</a></sub>
+</td>
+<td align="center" width="33%">
+<a href="https://media.tongue.dev/48hqhc7bw7pe"><img src="docs/readme/g-variable-font.webp" width="100%" alt="The word PUSH grows heavier and narrower between two moving stops."></a><br>
+<b>Variable font axes</b><br>
+<sub><a href="experiments/gallery/g-variable-font">Source</a> · <a href="https://tongue.dev/accounts/52bg3j69fq7y/studios/x9rsrtst4g82">Studio</a> · <a href="docs/readme/720p/g-variable-font.gif">720p GIF</a></sub>
+</td>
 </tr>
 </table>
 
-#### Footage and compositing
+#### Compositing
 
 <table>
 <tr>
-<td align="center" width="33%"><a href="experiments/white-oak-installed"><img src="docs/readme/g-match-cuts.svg" alt="Match cuts"></a><br><sub><b>Match cuts</b> · <a href="experiments/white-oak-installed">source</a><br><code>Clip in</code> <code>Track</code></sub></td>
-<td align="center" width="33%"><a href="experiments/white-oak-film"><img src="docs/readme/g-alpha.svg" alt="Alpha cut-outs"></a><br><sub><b>Alpha cut-outs</b> · <a href="experiments/white-oak-film">source</a><br><code>video</code> alpha</sub></td>
-<td align="center" width="33%"><img src="docs/readme/g-blend.svg" alt="Blend modes"><br><sub><b>Blend modes</b><br><code>blend</code></sub></td>
+<td align="center" width="33%">
+<a href="https://media.tongue.dev/ff3r2r4x4rs6"><img src="docs/readme/g-before-after.webp" width="100%" alt="A diagonal edge sweeps from an architectural elevation into the matching photograph."></a><br>
+<b>Masked reveal</b><br>
+<sub><a href="experiments/gallery/g-before-after">Source</a> · <a href="https://tongue.dev/accounts/52bg3j69fq7y/studios/7a7krkw6mmmw">Studio</a> · <a href="docs/readme/720p/g-before-after.gif">720p GIF</a></sub>
+</td>
+<td align="center" width="33%">
+<a href="https://media.tongue.dev/ayqn4htv6js3"><img src="docs/readme/g-alpha.webp" width="100%" alt="An oak cabinet opens while three colors sweep behind its silhouette."></a><br>
+<b>Alpha video</b><br>
+<sub><a href="experiments/gallery/g-alpha">Source</a> · <a href="https://tongue.dev/accounts/52bg3j69fq7y/studios/8xsjhhraz1xd">Studio</a> · <a href="docs/readme/720p/g-alpha.gif">720p GIF</a></sub>
+</td>
+<td align="center" width="33%">
+<a href="https://media.tongue.dev/3p48q77h3c1y"><img src="docs/readme/g-blend.webp" width="100%" alt="Three offset ink plates slide into register and become one flower."></a><br>
+<b>Multiply blending</b><br>
+<sub><a href="experiments/gallery/g-blend">Source</a> · <a href="https://tongue.dev/accounts/52bg3j69fq7y/studios/vn9zkw2ct59s">Studio</a> · <a href="docs/readme/720p/g-blend.gif">720p GIF</a></sub>
+</td>
 </tr>
 </table>
 
-#### Camera and depth
+#### Camera and motion
 
 <table>
 <tr>
-<td align="center" width="33%"><img src="docs/readme/g-camera.svg" alt="Camera shots"><br><sub><b>Camera shots</b><br><code>Camera</code> <code>Shot</code></sub></td>
-<td align="center" width="33%"><img src="docs/readme/g-3d-cards.svg" alt="Cards in depth"><br><sub><b>Cards in depth</b><br><code>turn</code> <code>tilt</code> <code>perspective</code></sub></td>
-<td align="center" width="33%"><img src="docs/readme/g-motion-blur.svg" alt="Motion blur"><br><sub><b>Motion blur</b><br><code>MotionBlur</code></sub></td>
+<td align="center" width="33%">
+<a href="https://media.tongue.dev/k58s0xdy59dv"><img src="docs/readme/g-camera.webp" width="100%" alt="The camera follows the red trail around a pass, closes in on the summit, and pulls back."></a><br>
+<b>Camera tracking</b><br>
+<sub><a href="experiments/gallery/g-camera">Source</a> · <a href="https://tongue.dev/accounts/52bg3j69fq7y/studios/2bs8nbhesd1h">Studio</a> · <a href="docs/readme/720p/g-camera.gif">720p GIF</a></sub>
+</td>
+<td align="center" width="33%">
+<a href="https://media.tongue.dev/083r7sxc9ss7"><img src="docs/readme/g-3d-cards.webp" width="100%" alt="Three playing cards fan open, turn in perspective, and reveal three aces."></a><br>
+<b>Cards in perspective</b><br>
+<sub><a href="experiments/gallery/g-3d-cards">Source</a> · <a href="https://tongue.dev/accounts/52bg3j69fq7y/studios/4gxf3b66p7qh">Studio</a> · <a href="docs/readme/720p/g-3d-cards.gif">720p GIF</a></sub>
+</td>
+<td align="center" width="33%">
+<a href="https://media.tongue.dev/p7c2vhq86ccq"><img src="docs/readme/g-motion-blur.webp" width="100%" alt="Eight crisp vanes spin into a soft disc, then slow until each vane is visible again."></a><br>
+<b>Shutter motion blur</b><br>
+<sub><a href="experiments/gallery/g-motion-blur">Source</a> · <a href="https://tongue.dev/accounts/52bg3j69fq7y/studios/2a1mjvebhcc5">Studio</a> · <a href="docs/readme/720p/g-motion-blur.gif">720p GIF</a></sub>
+</td>
 </tr>
 </table>
 
-#### Transitions
+#### Transitions and data
 
 <table>
 <tr>
-<td align="center" width="33%"><img src="docs/readme/g-morph.svg" alt="Morph"><br><sub><b>Morph</b><br><code>Transition.Morph</code></sub></td>
-<td align="center" width="33%"><img src="docs/readme/g-wipe-push.svg" alt="Wipe and push"><br><sub><b>Wipe and push</b><br><code>Transition.Wipe</code> <code>Transition.Push</code></sub></td>
-<td align="center" width="33%"><img src="docs/readme/g-dissolve.svg" alt="Dissolve"><br><sub><b>Dissolve</b><br><code>Transition.Dissolve</code></sub></td>
-</tr>
-</table>
-
-#### Data-driven
-
-<table>
-<tr>
-<td align="center" width="33%"><img src="docs/readme/g-chart.svg" alt="Live chart"><br><sub><b>Live chart</b><br>props from JSON</sub></td>
-<td align="center" width="33%"><img src="docs/readme/g-leaderboard.svg" alt="Leaderboard"><br><sub><b>Leaderboard</b><br><code>morph</code> keys</sub></td>
-<td align="center" width="33%"><img src="docs/readme/g-recap.svg" alt="Weekly recap"><br><sub><b>Weekly recap</b><br>kits · SDK</sub></td>
+<td align="center" width="33%">
+<a href="https://media.tongue.dev/76vhzgs9b1pj"><img src="docs/readme/g-morph.webp" width="100%" alt="A wall clock shrinks onto a leather watch strap and expands back onto the wall."></a><br>
+<b>Shared-element morph</b><br>
+<sub><a href="experiments/gallery/g-morph">Source</a> · <a href="https://tongue.dev/accounts/52bg3j69fq7y/studios/tzv7eayvpkje">Studio</a> · <a href="docs/readme/720p/g-morph.gif">720p GIF</a></sub>
+</td>
+<td align="center" width="33%">
+<a href="https://media.tongue.dev/qa5w4ve82he1"><img src="docs/readme/g-dissolve.webp" width="100%" alt="Dusk breaks across a lighthouse, its lamp comes on, and the night sky dissolves into daylight."></a><br>
+<b>Noise dissolve</b><br>
+<sub><a href="experiments/gallery/g-dissolve">Source</a> · <a href="https://tongue.dev/accounts/52bg3j69fq7y/studios/s2yq82409tbp">Studio</a> · <a href="docs/readme/720p/g-dissolve.gif">720p GIF</a></sub>
+</td>
+<td align="center" width="33%">
+<a href="https://media.tongue.dev/f2h8dydtz1a8"><img src="docs/readme/g-chart.webp" width="100%" alt="A point traces an elevation profile while the height in metres follows the same samples."></a><br>
+<b>Data-driven chart</b><br>
+<sub><a href="experiments/gallery/g-chart">Source</a> · <a href="https://tongue.dev/accounts/52bg3j69fq7y/studios/tmtmr6nhy5af">Studio</a> · <a href="docs/readme/720p/g-chart.gif">720p GIF</a></sub>
+</td>
 </tr>
 </table>
 
