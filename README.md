@@ -174,7 +174,7 @@ keeps the good idea (a frame is markup, a pure function of time) and drops the b
 
 <div align="center">
 <a href="https://media.tongue.dev/r3y0h5kbygtj"><img src="docs/readme/same-frame.webp" width="100%" alt="Frame 48 rendered in Chrome, local Cloudflare workerd, and the native Linux CPU raster, with matching SHA-256 hashes of their pixels."></a><br>
-<sub><a href="docs/readme/same-frame.gif">GIF</a></sub>
+<sub><a href="docs/readme/same-frame.gif">Small GIF</a> · <a href="docs/readme/720p/same-frame.gif">720p GIF (3.7 MiB)</a></sub>
 </div>
 
 **35.5 s of 1080p with sound, rendered in about 12 s (≈ 87 fps)**: the [demo film](apps/demo) on one
@@ -183,7 +183,7 @@ container.
 
 <div align="center">
 <a href="https://media.tongue.dev/m21zsg4a8cjf"><img src="docs/readme/parallel-render.webp" width="100%" alt="Four render workers finish in the order 3, 4, 1, 2. Their segments join in timeline order and play as one MP4."></a><br>
-<sub><a href="docs/readme/parallel-render.gif">GIF</a></sub>
+<sub><a href="docs/readme/parallel-render.gif">Small GIF</a> · <a href="docs/readme/720p/parallel-render.gif">720p GIF (5.0 MiB)</a></sub>
 </div>
 
 ---
@@ -251,7 +251,7 @@ await player.load({ build: "https://cdn.example/films/promo/" });   // any folde
 
 <div align="center">
 <a href="https://media.tongue.dev/tm951r4y10h6"><img src="docs/readme/studio.webp" width="100%" alt="Tongue Studio scrubs a 1,110-clip film to 26:05 and 56:34, then opens chapter 175 in the inspector."></a><br>
-<sub><a href="tools/ui-bench/films.ts">Source for the hour-long timeline</a> · <a href="docs/readme/studio.gif">GIF</a></sub>
+<sub><a href="tools/ui-bench/films.ts">Source for the hour-long timeline</a> · <a href="docs/readme/studio.gif">Small GIF</a> · <a href="docs/readme/720p/studio.gif">720p GIF (12.2 MiB)</a></sub>
 </div>
 
 Tongue Studio (`tongue studio`) is built only from these pieces. On an hour-long film with 1,110
@@ -286,7 +286,7 @@ export default launchFilm(trattoria);
 
 <div align="center">
 <a href="https://media.tongue.dev/gajc0h0xr2hn"><img src="docs/readme/kit-grid.webp" width="100%" alt="Nine branded homepages built from the same launch film fill a three-by-three grid, then run the same form sequence together."></a><br>
-<sub><a href="apps/demo/src/film.tsx">Launch film source</a> · <a href="apps/demo/src/kit.ts">Kit schema</a> · <a href="docs/readme/kit-grid.gif">GIF</a></sub>
+<sub><a href="apps/demo/src/film.tsx">Launch film source</a> · <a href="apps/demo/src/kit.ts">Kit schema</a> · <a href="docs/readme/kit-grid.gif">Small GIF</a> · <a href="docs/readme/720p/kit-grid.gif">720p GIF (26.1 MiB)</a></sub>
 </div>
 
 Then feed it from a queue. Every post is a scene with typed props:
