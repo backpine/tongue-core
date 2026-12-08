@@ -23,7 +23,7 @@ bun add -g @tongue-core/cli@next
 
 <!-- Media: every docs/readme/*.svg is a placeholder. Replace each with a short looping .webp or .gif
      (3–5 s, ~600 px wide; GitHub autoplays those, not MP4) that links to the full MP4.
-     Done: hero-reel.webp, agent-session.webp and exploded-frame.webp. -->
+     Done: the hero and all six feature videos (agent-session, exploded-frame, same-frame, parallel-render, studio and kit-grid). -->
 
 ---
 
@@ -173,7 +173,8 @@ keeps the good idea (a frame is markup, a pure function of time) and drops the b
 | **Linux servers and containers** | native and GPU rasters, ffmpeg with VAAPI hardware encoders ([`server/`](server)) | final MP4s at scale |
 
 <div align="center">
-<a href="https://media.tongue.dev/r3y0h5kbygtj"><img src="docs/readme/same-frame.webp" width="100%" alt="Frame 48 rendered in Chrome, local Cloudflare workerd, and the native Linux CPU raster, with matching SHA-256 hashes of their pixels."></a>
+<a href="https://media.tongue.dev/r3y0h5kbygtj"><img src="docs/readme/same-frame.webp" width="100%" alt="Frame 48 rendered in Chrome, local Cloudflare workerd, and the native Linux CPU raster, with matching SHA-256 hashes of their pixels."></a><br>
+<sub><a href="docs/readme/same-frame.gif">GIF</a></sub>
 </div>
 
 **35.5 s of 1080p with sound, rendered in about 12 s (≈ 87 fps)**: the [demo film](apps/demo) on one
@@ -181,7 +182,8 @@ keeps the good idea (a frame is markup, a pure function of time) and drops the b
 container.
 
 <div align="center">
-<a href="https://media.tongue.dev/m21zsg4a8cjf"><img src="docs/readme/parallel-render.webp" width="100%" alt="Four render workers finish in the order 3, 4, 1, 2. Their segments join in timeline order and play as one MP4."></a>
+<a href="https://media.tongue.dev/m21zsg4a8cjf"><img src="docs/readme/parallel-render.webp" width="100%" alt="Four render workers finish in the order 3, 4, 1, 2. Their segments join in timeline order and play as one MP4."></a><br>
+<sub><a href="docs/readme/parallel-render.gif">GIF</a></sub>
 </div>
 
 ---
@@ -248,7 +250,8 @@ await player.load({ build: "https://cdn.example/films/promo/" });   // any folde
 ```
 
 <div align="center">
-<img src="docs/readme/studio.svg" width="100%" alt="Tongue Studio scrubbing an hour-long film with 1,110 clips">
+<a href="https://media.tongue.dev/tm951r4y10h6"><img src="docs/readme/studio.webp" width="100%" alt="Tongue Studio scrubs a 1,110-clip film to 26:05 and 56:34, then opens chapter 175 in the inspector."></a><br>
+<sub><a href="tools/ui-bench/films.ts">Source for the hour-long timeline</a> · <a href="docs/readme/studio.gif">GIF</a></sub>
 </div>
 
 Tongue Studio (`tongue studio`) is built only from these pieces. On an hour-long film with 1,110
@@ -282,7 +285,8 @@ export default launchFilm(trattoria);
 ```
 
 <div align="center">
-<a href="apps/demo"><img src="docs/readme/kit-grid.svg" width="100%" alt="One film rendered from nine kits as a 3 by 3 grid"></a>
+<a href="https://media.tongue.dev/gajc0h0xr2hn"><img src="docs/readme/kit-grid.webp" width="100%" alt="Nine branded homepages built from the same launch film fill a three-by-three grid, then run the same form sequence together."></a><br>
+<sub><a href="apps/demo/src/film.tsx">Launch film source</a> · <a href="apps/demo/src/kit.ts">Kit schema</a> · <a href="docs/readme/kit-grid.gif">GIF</a></sub>
 </div>
 
 Then feed it from a queue. Every post is a scene with typed props:
