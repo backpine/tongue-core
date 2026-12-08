@@ -23,7 +23,7 @@ bun add -g @tongue-core/cli@next
 
 <!-- Media: every docs/readme/*.svg is a placeholder. Replace each with a short looping .webp or .gif
      (3–5 s, ~600 px wide; GitHub autoplays those, not MP4) that links to the full MP4.
-     Done: the hero (hero-reel.webp) and the agent session (agent-session.webp). -->
+     Done: hero-reel.webp, agent-session.webp and exploded-frame.webp. -->
 
 ---
 
@@ -121,7 +121,8 @@ Tracks are layers an agent can address. Pull a frame apart to see what draws whe
 footage to check a cut, or look at the type without the plates behind it, at any frame of the film.
 
 <div align="center">
-<img src="docs/readme/exploded-frame.svg" width="100%" alt="Frame 300 of White Oak, its four tracks separating in depth and snapping back together">
+<a href="https://media.tongue.dev/s1pnm8gawdv7"><img src="docs/readme/exploded-frame.webp" width="100%" alt="Frame 300 of White Oak Pantry separates into the Kyoto room, the lettering behind the cabinet, the cabinet cutout, and the front caption, then snaps back together."></a><br>
+<sub><a href="experiments/white-oak-film/film.tsx">White Oak Pantry source timeline</a> · frame 300 at 10 s</sub>
 </div>
 
 ### Errors that say what to fix
@@ -172,7 +173,7 @@ keeps the good idea (a frame is markup, a pure function of time) and drops the b
 | **Linux servers and containers** | native and GPU rasters, ffmpeg with VAAPI hardware encoders ([`server/`](server)) | final MP4s at scale |
 
 <div align="center">
-<img src="docs/readme/same-frame.svg" width="100%" alt="One frame drawn by a Cloudflare Worker, a browser and a Linux GPU server, with the same SHA-256 under each">
+<a href="https://media.tongue.dev/r3y0h5kbygtj"><img src="docs/readme/same-frame.webp" width="100%" alt="Frame 48 rendered in Chrome, local Cloudflare workerd, and the native Linux CPU raster, with matching SHA-256 hashes of their pixels."></a>
 </div>
 
 **35.5 s of 1080p with sound, rendered in about 12 s (≈ 87 fps)**: the [demo film](apps/demo) on one
@@ -180,7 +181,7 @@ keeps the good idea (a frame is markup, a pure function of time) and drops the b
 container.
 
 <div align="center">
-<img src="docs/readme/parallel-render.svg" width="100%" alt="A render made visible: workers draw frames out of order and segments join into one MP4">
+<a href="https://media.tongue.dev/m21zsg4a8cjf"><img src="docs/readme/parallel-render.webp" width="100%" alt="Four render workers finish in the order 3, 4, 1, 2. Their segments join in timeline order and play as one MP4."></a>
 </div>
 
 ---
