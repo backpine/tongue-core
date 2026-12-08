@@ -8,6 +8,10 @@ import { FramePipe } from "./frame-pipe.ts";
 // walks through a film, into a FIFO this process reads (frame-pipe.ts). Each decoder reads a few
 // frames ahead while the current one is drawn; a jump restarts it at the new place, a clip playing
 // backwards is decoded a window at a time, and a decoder nothing has asked for in a while is closed.
+// Decoded frames are kept a few per video, least recently used first out, except that no frame the
+// film frame being drawn uses is let go before that film frame is done: one film frame can show
+// several frames of one file (two <video>s of it in a scene, one holding its last frame while the
+// other plays on, say), and each of them is needed again when the frame is built a second time.
 // Frames stay as ffmpeg decodes them, 4:2:0 YUV, read straight in behind the raster's I420 header: the
 // raster converts them to RGB itself (the BT.709 arithmetic the player uses), so nothing here touches
 // a pixel. Plain TypeScript: this runs in the render loop.
@@ -25,7 +29,9 @@ export interface VideoFile {
 
 /** Restart instead of reading forward when a jump is longer than this many frames. */
 const MAX_SKIP = 90;
-/** Frames kept per video, for a frame asked for again (its second display-list pass). */
+/** Frames a video keeps between film frames, the least recently used going first. While a film frame
+ *  is drawn every frame it uses stays, however many: it is asked for again by the second
+ *  display-list pass (frame.ts). */
 const KEEP = 4;
 /** Frames a decoder reads ahead of what has been asked for: enough for ffmpeg to work while a frame
  *  is drawn, few enough that a decoder holds little. */
@@ -148,9 +154,13 @@ export class FfmpegVideoFrames implements VideoFrameSource {
   /** Decoders started (one per video per seek), and frames decoded only to reach another. */
   readonly counts = { starts: 0, skipped: 0 };
   private readonly decoders = new Map<string, Array<Decoder>>();
+  /** Decoded frames by asset name, then by index, each video's least recently used first. */
   private readonly frames = new Map<string, Map<number, Uint8Array>>();
   /** How many frames each video keeps: KEEP, or a reverse window while one plays backwards. */
   private readonly capacity = new Map<string, number>();
+  /** The frames the film frame being drawn has asked for or read, by asset name: none of them is
+   *  let go before `tick()`. */
+  private readonly inUse = new Map<string, Set<number>>();
   /** Why a video's frames stopped coming, by asset name. */
   private readonly problems = new Map<string, string>();
   /** Where a video's decoding ended cleanly: the first frame past its end, and its last frame. */
@@ -162,13 +172,18 @@ export class FfmpegVideoFrames implements VideoFrameSource {
   /** `dir` is where the decoders' FIFOs go (the render's work folder). */
   constructor(private readonly ffmpeg: string, private readonly dir: string, private readonly fileOf: (asset: VideoAsset) => VideoFile | null) {}
 
-  /** Decodes the frames a film frame needs; call before rendering it. */
+  /** Decodes the frames a film frame needs; call before rendering it. They stay until `tick()`. */
   async prefetch(requests: ReadonlyArray<VideoFrameRequest>): Promise<void> {
+    // All of them are in use before any is decoded, so decoding one never lets another go.
+    for (const r of requests) this.use(r.asset.name, r.frame);
     for (const r of requests) await this.decode(r.asset, r.frame);
   }
 
+  /** A decoded frame, or null. A frame read here is in use by the film frame being drawn. */
   frame(asset: VideoAsset, index: number): Uint8Array | null {
-    return this.frames.get(asset.name)?.get(index) ?? null;
+    const frame = this.frames.get(asset.name)?.get(index) ?? null;
+    if (frame) this.use(asset.name, index);
+    return frame;
   }
 
   /** Why frame `index` of `asset` couldn't be decoded, after a prefetch left it missing. */
@@ -183,9 +198,12 @@ export class FfmpegVideoFrames implements VideoFrameSource {
     return n;
   }
 
-  /** A film frame is done: decoders no frame has used for a while are closed. */
+  /** A film frame is done: the frames it used may go again, each video back to what it keeps, and
+   *  decoders no frame has used for a while are closed. */
   async tick(): Promise<void> {
     this.now++;
+    this.inUse.clear();
+    for (const name of this.frames.keys()) this.trim(name);
     for (const [name, lanes] of this.decoders) {
       const idle = lanes.filter((d) => this.now - d.usedAt > IDLE_FRAMES);
       if (idle.length === 0) continue;
@@ -205,8 +223,7 @@ export class FfmpegVideoFrames implements VideoFrameSource {
     }
     const keep = (at: number, frame: Uint8Array) => {
       kept.set(at, frame);
-      const cap = this.capacity.get(asset.name) ?? KEEP;
-      for (const old of kept.keys()) if (kept.size > cap) kept.delete(old);
+      this.trim(asset.name);
     };
     // Past where the file was found to end: hold its last frame just past it, or say it's short.
     const end = this.ends.get(asset.name);
@@ -240,6 +257,31 @@ export class FfmpegVideoFrames implements VideoFrameSource {
       const known = this.ends.get(asset.name);
       if (!known || ended.at < known.at || (decoder.last && !known.last)) this.ends.set(asset.name, { at: ended.at, last: decoder.last });
       return this.decode(asset, index);
+    }
+  }
+
+  /** Marks a frame in use by the film frame being drawn, and, if it is decoded, its video's most
+   *  recently used. */
+  private use(name: string, index: number): void {
+    const inUse = this.inUse.get(name) ?? new Set<number>();
+    this.inUse.set(name, inUse.add(index));
+    const kept = this.frames.get(name);
+    const frame = kept?.get(index);
+    if (!kept || !frame) return;
+    kept.delete(index);
+    kept.set(index, frame);
+  }
+
+  /** Lets a video's least recently used frames go while it holds more than it keeps, passing over
+   *  any the film frame being drawn uses: for one film frame a video can hold more. */
+  private trim(name: string): void {
+    const kept = this.frames.get(name);
+    if (!kept) return;
+    const cap = this.capacity.get(name) ?? KEEP;
+    const inUse = this.inUse.get(name);
+    for (const index of kept.keys()) {
+      if (kept.size <= cap) return;
+      if (!inUse?.has(index)) kept.delete(index);
     }
   }
 

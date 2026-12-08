@@ -37,6 +37,27 @@ async function play(video: FfmpegVideoFrames, order: ReadonlyArray<number>): Pro
   return out;
 }
 
+/** Runs `body` with a new decoder, and closes it however the body ends (an open one fails a later test). */
+async function withFrames(body: (video: FfmpegVideoFrames) => Promise<void>): Promise<void> {
+  const video = frames();
+  try {
+    await body(video);
+  } finally {
+    await video.close();
+  }
+}
+
+/** Draws one film frame of a scene showing `shown` the way frameWithVideo does for <video>s inside
+ *  scenes: reads every frame (the first display-list pass), decodes only what was missing, reads
+ *  again (the second pass), then ends the film frame. Returns what the second pass found missing. */
+async function drawScene(video: FfmpegVideoFrames, shown: ReadonlyArray<number>): Promise<ReadonlyArray<number>> {
+  const missing = shown.filter((index) => video.frame(asset, index) === null);
+  await video.prefetch(missing.map((frame) => ({ asset, frame })));
+  const still = shown.filter((index) => video.frame(asset, index) === null);
+  await video.tick();
+  return still;
+}
+
 const range = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => from + i);
 const hash = (bytes: Uint8Array | undefined) => (bytes ? Bun.hash(bytes) : 0);
 
@@ -53,7 +74,9 @@ describe("FfmpegVideoFrames", () => {
   });
 
   test("a clip playing backwards is decoded a window at a time, frame for frame what forward gives", async () => {
-    const forward = await play(frames(), range(0, 60));
+    const reference = frames();
+    const forward = await play(reference, range(0, 60));
+    await reference.close();
     const decoder = frames();
     const backward = await play(decoder, range(0, 60).reverse());
     for (const index of range(0, 60)) expect(hash(backward.get(index))).toBe(hash(forward.get(index)));
@@ -70,6 +93,20 @@ describe("FfmpegVideoFrames", () => {
     expect(decoder.counts.starts).toBe(2);
     await decoder.close();
   });
+
+  test("a frame one clip holds stays while another clip of the same video plays on", () => withFrames(async (decoder) => {
+    // One clip has reached the file's last frame and holds it; the other plays from the start.
+    for (const playing of range(0, 30)) expect({ playing, missing: await drawScene(decoder, [59, playing]) }).toEqual({ playing, missing: [] });
+    // The held frame was decoded once: one decoder for it, one for the clip playing on.
+    expect(decoder.counts.starts).toBe(2);
+  }));
+
+  test("one film frame can show more frames of one video than are kept between film frames", () => withFrames(async (decoder) => {
+    const shown = [0, 9, 18, 27, 36, 45];
+    expect(await drawScene(decoder, shown)).toEqual([]);
+    // Once that film frame is done the extra frames go: the video holds a few frames, not six.
+    expect(shown.filter((index) => decoder.frame(asset, index) !== null).length).toBeLessThanOrEqual(4);
+  }));
 
   test("a decoder nothing asks for is closed, and a later frame starts a new one", async () => {
     const decoder = frames();
