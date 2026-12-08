@@ -149,9 +149,11 @@ export const importRemoteAsset = Effect.fn("importRemoteAsset")(function* (proje
   let original: MediaOriginal;
   let duration: number | undefined;
   let cached = true;
-  if (asset.prepared) {
-    const json = yield* readMedia(key, asset.prepared, async (response): Promise<unknown> => response.json(), options);
-    const media = yield* Schema.decodeUnknownEffect(PreparedMedia)(json).pipe(Effect.mapError((error) => new MediaFailure({ asset: key, source: asset.prepared ?? asset.source, reason: "invalid", retryable: false, message: `Invalid prepared media for ${key}: ${error.message}` })));
+  // What the film declares comes first; a host that keeps prepared media is asked only for the rest.
+  const manifest = asset.prepared ? asset.prepared : options.resolvePrepared ? yield* options.resolvePrepared(asset) : null;
+  if (manifest) {
+    const json = yield* readMedia(key, manifest, async (response): Promise<unknown> => response.json(), options);
+    const media = yield* Schema.decodeUnknownEffect(PreparedMedia)(json).pipe(Effect.mapError((error) => new MediaFailure({ asset: key, source: manifest, reason: "invalid", retryable: false, message: `Invalid prepared media for ${key}: ${error.message}` })));
     // Hosts can pin an existing opaque proxy. Keep accepting that exact recipe and size.
     if (media.kind !== asset.kind || !acceptsMediaRecipe(asset, media.recipe) || (asset.sha256 !== undefined && media.source.hash !== asset.sha256)) return yield* new MediaFailure({ asset: key, source: asset.source, reason: "integrity", retryable: false, message: `${key}: the prepared media has a different source, kind or import recipe.` });
     files = media.files.map((file) => ({ ...file, path: bindMediaPath(file.path, asset.kind, asset.name) }));

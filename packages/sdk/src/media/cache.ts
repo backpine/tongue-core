@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { link, mkdir, open, readFile, rename, rm, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import type { Asset } from "@tongue-core/film";
 import { MediaFailure, MediaHash, readMedia, type MediaRequestOptions } from "@tongue-core/project/media";
 import { Effect, Schema, Semaphore } from "effect";
 
@@ -18,6 +19,14 @@ export interface MediaOptions extends MediaRequestOptions {
   readonly store?: { readonly directory: string; readonly baseUrl: string };
   /** An application can use object storage instead of the built-in directory store. */
   readonly publish?: (upload: MediaUpload) => Effect.Effect<string, MediaFailure>;
+  /**
+   * An application that keeps prepared media of its own answers here for a hosted asset that
+   * declares no `prepared`: the URL of its `tongue.media` manifest, read and checked exactly as a
+   * declared one is, or null when it keeps none (the asset is then prepared from its original, as
+   * it is without this hook). An asset that declares `prepared` is never asked about, and neither
+   * is a local file. Films import several assets at once, so answers may be asked for together.
+   */
+  readonly resolvePrepared?: (asset: Asset) => Effect.Effect<string | null, MediaFailure>;
   readonly concurrency?: number;
   readonly onProgress?: (progress: { readonly asset: string; readonly bytes: number; readonly total: number | null; readonly cached: boolean }) => void;
 }

@@ -134,6 +134,25 @@ format versions, so incompatible results are rebuilt. Audio previews are sample-
 segments; video previews use the existing segmented H.264 format. Full-quality decoded audio
 remains available to final renders.
 
+An application that keeps those manifests itself can leave `prepared` out of the film:
+`media.resolvePrepared(asset)` is an Effect answering the manifest's URL for a hosted asset that
+declares none, or `null` when the application keeps none for it. The film then names only the
+original and its SHA-256, and the application decides where previews live.
+
+```ts
+const tongue = createTongue({
+  media: {
+    resolvePrepared: (asset) => Effect.succeed(manifests.get(asset.sha256 ?? asset.source) ?? null),
+  },
+});
+```
+
+A resolved manifest is read and checked exactly as a declared one is (kind, import recipe and,
+when pinned, the source's SHA-256), so a build never uses previews of another file. A declared
+`prepared` always wins and is never asked about, local files are never asked about, and `null`
+leaves the asset to be prepared from its original, as without the hook. Assets are imported
+several at a time, so the hook can be called for more than one at once.
+
 `media.request(url, signal, headers)` can add authentication or refresh a signed URL without
 serializing credentials into the build. Preserve the supplied signal and conditional headers.
 `retries`, `retryDelayMs`, `timeoutMs`, `concurrency` and `onProgress` control acquisition. Original
