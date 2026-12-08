@@ -1,6 +1,6 @@
 {
   "name": "@tongue-core/cli",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.0-rc.13",
   "description": "The tongue command: plan, check, preview and render Tongue films. For people and agents (--json).",
   "type": "module",
   "license": "MIT",
