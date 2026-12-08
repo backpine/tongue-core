@@ -9,20 +9,21 @@
 Write films as small blocks of TSX. Look at any frame, on any track, at any moment.<br>
 Render the same pixels on a laptop, in a browser, on Cloudflare or on a GPU server.
 
-<a href="#gallery"><img src="docs/readme/hero-reel.svg" width="100%" alt="Hero reel: an 8-second loop cut from the films on this page"></a>
+<a href="https://media.tongue.dev/vg0aa1q76z20"><img src="docs/readme/hero-reel.webp" width="100%" alt="A wall of videos, every one written in code: a loop from the Tongue film. Click to watch the whole film (1:04, with sound)."></a>
 
 ```bash
 bun add -g @tongue-core/cli@next
 ```
 
-[Quick start](#quick-start) · [Agent Skill](skills/tongue/SKILL.md) · [Gallery](#gallery) · [SDK](packages/sdk/README.md) · [Docs](docs/interface.md)
+[**Watch the film**](https://media.tongue.dev/vg0aa1q76z20) · [Quick start](#quick-start) · [Agent Skill](skills/tongue/SKILL.md) · [Gallery](#gallery) · [SDK](packages/sdk/README.md) · [Docs](docs/interface.md)
 
 <sub>Every video on this page was rendered by Tongue. Click one to open the code that made it.</sub>
 
 </div>
 
 <!-- Media: every docs/readme/*.svg is a placeholder. Replace each with a short looping .webp or .gif
-     (3–5 s, ~600 px wide; GitHub autoplays those, not MP4) that links to the full MP4. -->
+     (3–5 s, ~600 px wide; GitHub autoplays those, not MP4) that links to the full MP4.
+     Done: the hero (docs/readme/hero-reel.webp, 8 beats of the film's wall, linking to the film). -->
 
 ---
 
