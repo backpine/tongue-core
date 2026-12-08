@@ -161,7 +161,9 @@ describe("native raster", () => {
           }
         }
       }
-    });
+      // verify also runs these with the wasm raster in JSC's interpreter alone, many times slower
+      // than its JITs: the largest film takes over half a minute there.
+    }, 120_000);
   }
 
   test.skipIf(!nativeRasterAvailable())("errors come back as RasterErrors with the library's message", async () => {
