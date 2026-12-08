@@ -23,7 +23,7 @@ bun add -g @tongue-core/cli@next
 
 <!-- Media: every docs/readme/*.svg is a placeholder. Replace each with a short looping .webp or .gif
      (3–5 s, ~600 px wide; GitHub autoplays those, not MP4) that links to the full MP4.
-     Done: the hero (docs/readme/hero-reel.webp, 8 beats of the film's wall, linking to the film). -->
+     Done: the hero (hero-reel.webp) and the agent session (agent-session.webp). -->
 
 ---
 
@@ -112,7 +112,7 @@ tongue render white-oak --clip machiya                     # one clip, a range, 
 <!-- TODO: `stills --tracks` (solo or combine tracks) is the target, not built yet. Today stills takes points and --scene. -->
 
 <div align="center">
-<img src="docs/readme/agent-session.svg" width="100%" alt="An agent writes a scene, runs tongue check, fixes the error, looks at stills and renders">
+<a href="https://media.tongue.dev/2vrcqjk43x3s"><img src="docs/readme/agent-session.webp" width="100%" alt="An agent fixes a quoted record speed, inspects three frames of a record sleeve, and renders the film. Click to watch with sound."></a>
 </div>
 
 ### Look inside any frame
