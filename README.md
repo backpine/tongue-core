@@ -21,10 +21,6 @@ bun add -g @tongue-core/cli@next
 
 </div>
 
-<!-- Media: every docs/readme/*.svg is a placeholder. Replace each with a short looping .webp or .gif
-     (3–5 s, ~600 px wide; GitHub autoplays those, not MP4) that links to the full MP4.
-     Done: the hero and all six feature videos (agent-session, exploded-frame, same-frame, parallel-render, studio and kit-grid). -->
-
 ---
 
 ## A film is a few blocks of code
@@ -62,8 +58,8 @@ export default <Film width={1080} height={1350} fps={30} background="#302822">
 ```
 
 <div align="center">
-<a href="experiments/white-oak-film"><img src="docs/readme/white-oak.svg" width="420" alt="White Oak Pantry: the 12-second portrait film the code above renders"></a><br>
-<sub><b>White Oak Pantry</b> · 12 s · 1080×1350 · <a href="experiments/white-oak-film">source</a> (the full film adds flicker cuts between the rooms)</sub>
+<a href="https://media.tongue.dev/jw3jrd612syk"><img src="docs/readme/white-oak.webp" width="420" alt="A white oak cabinet opens as the room behind it changes from Paris to Santa Fe to Kyoto."></a><br>
+<sub><a href="https://media.tongue.dev/jw3jrd612syk"><b>Watch White Oak Pantry</b></a> · 12 s · 1080×1350 · <a href="experiments/white-oak-film">source</a> (the full film adds flicker cuts between the rooms)</sub>
 </div>
 
 And a scene is one function of its props and the clock:
@@ -268,6 +264,10 @@ curl -H "authorization: Bearer $TOKEN" --data-binary @film.tsx "$WORKER/render?a
 Dynamic Worker and returns PNGs that are byte-identical to `tongue stills`. Errors come back as JSON
 naming the phase that failed, so an agent can fix its film from the reply.
 
+For an on-demand thumbnail, request a single frame with `?at=45` and use the returned PNG.
+The [thumbnail editor](apps/prototypes/thumbnails) also lets you arrange photos, type and overlays
+and export the composition as a PNG.
+
 ---
 
 ## What you can build
@@ -289,7 +289,7 @@ export default launchFilm(trattoria);
 <sub><a href="apps/demo/src/film.tsx">Launch film source</a> · <a href="apps/demo/src/kit.ts">Kit schema</a> · <a href="docs/readme/kit-grid.gif">Small GIF</a> · <a href="docs/readme/720p/kit-grid.gif">720p GIF (26.1 MiB)</a></sub>
 </div>
 
-Then feed it from a queue. Every post is a scene with typed props:
+To personalize a render for each post, pass its headline and body to the same scene:
 
 ```ts
 for (const post of queue) {
@@ -326,29 +326,16 @@ Three 1080×1920 shorts show a photo reveal, a five-step recipe, and captions sy
 </tr>
 </table>
 
-### Long-form, animated all the way through
+### A launch film timed to its voiceover
 
-Narration drives the timing: a scene's length can be a function of its voiceover, and cues place
-moments on spoken words. The studio scrubs an hour as easily as a 15-second post.
+The film follows a website brief through to a finished homepage for Oakline Tree Co. On “send leads,” a visitor submits the
+estimate form. On “inbox,” the request appears in the owner’s inbox. Those phrases in the
+transcript set the timing in the scene code.
 
-<table>
-<tr>
-<td align="center" width="50%"><a href="apps/demo"><img src="docs/readme/long-launch.svg" alt="Launch film"></a><br><sub><b>Launch film</b> · 35 s, narrated · <a href="apps/demo">source</a></sub></td>
-<td align="center" width="50%"><img src="docs/readme/long-explainer.svg" alt="Animated explainer"><br><sub><b>Animated explainer</b> · several minutes</sub></td>
-</tr>
-</table>
-
-### Rendering inside your product
-
-Deterministic means predictable: the same film with the same props gives the same bytes, so you can
-cache by input and render on demand.
-
-<table>
-<tr>
-<td align="center" width="50%"><img src="docs/readme/app-thumbnails.svg" alt="Thumbnails on demand"><br><sub><b>Thumbnails on demand</b> · one Worker request each</sub></td>
-<td align="center" width="50%"><img src="docs/readme/app-personalized.svg" alt="Personalized video"><br><sub><b>Personalized video</b> · one render per customer</sub></td>
-</tr>
-</table>
+<div align="center">
+<a href="https://media.tongue.dev/b0emmz83as16"><img src="docs/readme/narrated-launch.webp" width="100%" alt="Excerpts from the Oakline launch film showing the brief, the tree service homepage, and the lead inbox."></a><br>
+<sub><a href="https://media.tongue.dev/b0emmz83as16">Watch with narration (35.5 s)</a> · <a href="apps/demo/src/film.tsx">Film source</a> · <a href="apps/demo/src/narration.ts">Voiceover timing</a></sub>
+</div>
 
 ---
 
