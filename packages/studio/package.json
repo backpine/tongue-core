@@ -1,6 +1,6 @@
 {
   "name": "@tongue-core/studio",
-  "version": "0.1.0-rc.13",
+  "version": "0.1.0-rc.14",
   "description": "Tongue Studio plays films, displays their timelines and saves frame annotations with local projects.",
   "type": "module",
   "license": "MIT",
