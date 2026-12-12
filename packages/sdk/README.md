@@ -61,6 +61,8 @@ processes, from Bun): provide it once, where your application runs its Effects.
 | `parsePoint`, `parseFrame`, `parseRange`, `clipRange`, `spreadFrames`, `everyFrames` | points in a film as people write them (`90`, `3s`, `50%`, `end`, `site`, `site+30`), for a command line or form of your own; bad ones fail with `InvalidRequest` saying how to write them |
 | `videoInputs(film)`, `checkVideoInputs(film)` | where each video is decoded from, and a check that every one is there |
 | `listBackends()` | every raster and encoder, each tried for real |
+| `listAnnotations(path)` | read local annotations in frame order |
+| `reviewAnnotation(path, action)` | read, address or close one annotation by ID |
 | `studioServer(path, { port, remote })` | the studio on a project (rebuilt and reloaded on every edit) or on a build served anywhere |
 
 ## Films and projects

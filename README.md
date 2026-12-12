@@ -246,13 +246,13 @@ await player.load({ build: "https://cdn.example/films/promo/" });   // any folde
 ```
 
 <div align="center">
-<a href="https://media.tongue.dev/tm951r4y10h6"><img src="docs/readme/studio.webp" width="100%" alt="Tongue Studio scrubs a 1,110-clip film to 26:05 and 56:34, then opens chapter 175 in the inspector."></a><br>
-<sub><a href="tools/ui-bench/films.ts">Source for the hour-long timeline</a> · <a href="docs/readme/studio.gif">Small GIF</a> · <a href="docs/readme/720p/studio.gif">720p GIF (12.2 MiB)</a></sub>
+<img src="docs/readme/studio-local.png" width="100%" alt="Tongue Studio showing a film with timeline and track annotations.">
 </div>
 
-Tongue Studio (`tongue studio`) is built only from these pieces. On an hour-long film with 1,110
-clips, a jump anywhere reaches the screen in 83 ms (p95), scrubbing shows 56–59 frames a second, and
-playback drops none. [UI and studio →](docs/ui.md)
+[Tongue Studio](packages/studio) uses the same player and timeline. Click a clip to seek,
+press Space to play, or press N to leave a local annotation. An agent can read and resolve
+notes with `tongue --json annotations list`, `read`, `address` and `close`.
+[UI and studio →](docs/ui.md)
 
 ### Your edge: frames on Cloudflare
 
@@ -443,7 +443,7 @@ bun add -g @tongue-core/cli@next             # the `tongue` command (0.1 is in r
 
 tongue init my-film --template social-post   # tongue.json, film.tsx, scenes/, kit/, assets/
 tongue stills my-film --sheet                # look at it
-tongue studio my-film                        # the studio: player, timeline and inspector, live
+tongue studio my-film                        # live preview, timeline and local annotations
 tongue render my-film                        # out/my-film.mp4
 ```
 
@@ -473,7 +473,7 @@ film            what agents write: scenes, clips, tracks, transitions, primitive
 ├─ project      film projects: film.json (the timeline as data) and scene bundles, and back to the film
 │  └─ templates the projects `tongue init` starts from
 ├─ ui           a film's interface: the player, the timeline as Effect Atoms, unstyled React primitives
-│  └─ studio    our app, built only from ui: player, timeline, inspector
+│  └─ studio    local preview, timeline and annotations
 └─ sdk          init, build, render, check, import, the render pipeline, the studio's server
    └─ cli       the `tongue` command: the SDK behind arguments, with JSON output for agents
 ```
@@ -491,7 +491,7 @@ Dependencies only point one way (`film ← engine ← sdk ← cli`, `film ← pr
 | `packages/project` | Film projects: their shape, building one into film.json (the timeline as type-safe data, for timeline UIs) and a bundle per scene, and turning that back into the film with byte-identical frames. No Bun or Node: runs in Bun, browsers and Workers. |
 | `packages/templates` | The projects `tongue init` starts from: blank, a vertical social post, a promo with footage. |
 | `packages/ui` | What a film's interface is built from: a player (workers, readiness, video, sound), the timeline's state as Effect Atoms, and unstyled React primitives. Build your own studio from it. |
-| `packages/studio` | Our studio, built only from `ui` and styled in Tongue's brand; `tongue studio` serves it. |
+| `packages/studio` | Review films and annotate frames locally with `tongue studio`. |
 | `packages/sdk` | Everything you do with a film: import its assets, plan and check it, draw frames, render the film, a range or one clip to video with sound, open it in the studio. Built with Effect v4 (orchestration only); a Promise facade for apps that don't use Effect. Applications build on this. |
 | `packages/cli` | A thin shell over the SDK. Agents, scripts and other tools drive Tongue through it. |
 | `packages/raster-<platform>` | Prebuilt native and GPU rasterizers, installed per platform as optional dependencies. |

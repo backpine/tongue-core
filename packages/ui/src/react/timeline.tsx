@@ -3,7 +3,7 @@ import { useAtomValue } from "@effect/atom-react";
 import * as Atom from "effect/reactivity/Atom";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { TimelineClip, TimelineRow, TimelineTransition } from "../timeline/model.ts";
-import { clipInRun } from "../timeline/items.ts";
+import { clipInRun, type RowItem } from "../timeline/items.ts";
 import { filmstrip } from "../timeline/previews.ts";
 import { timecode, type Tick } from "../timeline/ticks.ts";
 import { frameToX, maxScroll } from "../timeline/view.ts";
@@ -136,6 +136,7 @@ export function Rows(props: { readonly children: (row: TimelineRow) => ReactNode
  *  clips too narrow to draw alone (<Run>), and the transitions wide enough to see. */
 export const Row = memo(function Row(props: Styled & {
   readonly row: TimelineRow;
+  readonly renderRun?: (run: Extract<RowItem, { kind: "run" }>) => ReactNode;
   readonly renderClip?: (clip: TimelineClip) => ReactNode;
   readonly renderTransition?: (transition: TimelineTransition) => ReactNode;
 }) {
@@ -145,7 +146,7 @@ export const Row = memo(function Row(props: Styled & {
   return (
     <div data-tl-row="" data-kind={props.row.kind} className={props.className} style={{ position: "relative", contain: "layout style", ...props.style }}>
       {items.map((item) => item.kind === "run"
-        ? <Run key={`run:${item.clips[0]?.id ?? item.start}`} start={item.start} end={item.end} clips={item.clips} />
+        ? <Run key={`run:${item.clips[0]?.id ?? item.start}`} start={item.start} end={item.end} clips={item.clips}>{props.renderRun?.(item)}</Run>
         : props.renderClip ? props.renderClip(item.clip) : <Clip key={item.clip.id} clip={item.clip} />)}
       {transitions.map((t) => (props.renderTransition ? props.renderTransition(t) : <Transition key={`${t.from}>${t.to}`} transition={t} />))}
     </div>
@@ -165,7 +166,7 @@ function useSelect() {
 }
 
 /** Clips too narrow to draw one by one at this zoom, as one element. Clicking selects the one under the pointer. */
-export const Run = memo(function Run(props: Styled & { readonly start: number; readonly end: number; readonly clips: ReadonlyArray<TimelineClip> }) {
+export const Run = memo(function Run(props: Styled & { readonly start: number; readonly end: number; readonly clips: ReadonlyArray<TimelineClip>; readonly children?: ReactNode }) {
   const { timeline, registry } = useTimelineContext();
   const select = useSelect();
   const onPointerDown = (e: ReactPointerEvent<HTMLElement>) => {
@@ -179,7 +180,7 @@ export const Run = memo(function Run(props: Styled & { readonly start: number; r
       data-tl-run="" data-clips={props.clips.length} className={props.className}
       style={{ position: "absolute", top: 0, bottom: 0, left: px("--run-start"), width: px("--run-frames"), contain: "strict", "--run-start": props.start, "--run-frames": props.end - props.start, ...props.style }}
       onPointerDown={onPointerDown}
-    />
+    >{props.children}</div>
   );
 });
 
@@ -295,7 +296,7 @@ const Thumb = memo(function Thumb(props: { readonly frame: number; readonly x: n
 
 /** A clip's filmstrip: a picture every THUMB_WIDTH pixels or so. Its frames change only when the
  *  zoom crosses an octave; between, the pictures stretch with the clip. */
-export function Filmstrip(props: Styled & { readonly clip: TimelineClip }) {
+export function Filmstrip(props: Styled & { readonly clip: Pick<TimelineClip, "start" | "end"> }) {
   const { timeline } = useTimelineContext();
   const step = useAtomValue(useMemo(() => Atom.map(timeline.zoom, (ppf) => 2 ** Math.max(0, Math.ceil(Math.log2(THUMB_WIDTH / ppf)))), [timeline]));
   const window = useAtomValue(timeline.window);

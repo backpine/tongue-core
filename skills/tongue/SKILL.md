@@ -222,6 +222,11 @@ All commands, flags and JSON shapes: [reference/cli.md](reference/cli.md).
 
 ## Showing a person
 
-`tongue studio my-film` serves a player, timeline and inspector at `http://127.0.0.1:4420` (`--port` to change) and
+`tongue studio my-film` serves a player, timeline and local annotations at `http://127.0.0.1:4420` (`--port` to change) and
 reloads on every save. It runs until stopped, so start it in the background and give the user the
 URL; agents don't need it to check their own work.
+
+For project feedback, run `tongue --json annotations list --project my-film`. Read each relevant
+note with `annotations read <id>`. After making and verifying the requested change, record the
+result with `annotations address <id> "What changed"` and finish with `annotations close <id>`.
+Use the same project flag for each command.

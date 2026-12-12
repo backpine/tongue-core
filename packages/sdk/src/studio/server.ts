@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { basename, dirname, extname, join, normalize, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { studioPage } from "@tongue-core/studio/page";
-import { formatBuildDoc, parseBuildDoc } from "@tongue-core/project/doc";
+import { annotationResponse, annotationStore } from "./annotations.ts";
+import { type FilmDoc, formatBuildDoc, parseBuildDoc } from "@tongue-core/project/doc";
 import { Cause, Effect, FileSystem, Path } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { buildForWork } from "../build/build.ts";
@@ -91,6 +92,7 @@ export const studioServer = Effect.fn("studioServer")(function* (filmPath: strin
   const bundled = yield* Effect.promise(() => bundleStudio(outdir));
   if (bundled) return yield* new FilmFailure({ film: "studio", phase: "load", message: `The studio app doesn't bundle:\n${bundled}` });
 
+  let doc: FilmDoc | null = null;
   let current: string | null = null;
   let building: Promise<void> | null = null;
   const listeners = new Set<ReadableStreamDefaultController<string>>();
@@ -114,6 +116,7 @@ export const studioServer = Effect.fn("studioServer")(function* (filmPath: strin
     }
     failure = null;
     current = built.value.dir;
+    doc = built.value.build.doc;
     const ms = Math.round(performance.now() - started);
     log(`built in ${ms} ms`);
     tell({ kind: "built", ms });
@@ -123,9 +126,35 @@ export const studioServer = Effect.fn("studioServer")(function* (filmPath: strin
     if (!current) return yield* new FilmFailure({ film: project.root, phase: "load", message: `The project doesn't build: ${failure ?? `tongue check ${relative(process.cwd(), project.root) || "."} says why`}` });
   }
 
+  const annotations = project ? yield* Effect.acquireRelease(
+    Effect.try({
+      try: () => annotationStore(project.workDir),
+      catch: cause => new FilmFailure({ film: project.root, phase: "load", message: messageOf(cause) }),
+    }),
+    store => Effect.sync(store.dispose),
+  ) : null;
+  const notify = () => tell({ kind: "annotations" });
+  // SQLite's data_version changes only for commits on another connection (e.g. the CLI).
+  if (annotations) {
+    let last = annotations.version();
+    yield* Effect.acquireRelease(
+      Effect.sync(() => setInterval(() => {
+        if (!listeners.size) return;
+        try {
+          const next = annotations.version();
+          if (last !== next) notify();
+          last = next;
+        } catch (cause) {
+          log(`Could not check for annotation updates: ${messageOf(cause)}`);
+        }
+      }, 1000)),
+      timer => Effect.sync(() => clearInterval(timer)),
+    );
+  }
+
   const title = project ? basename(project.root) : options.remote ?? "remote build";
   const page = studioPage({
-    title, build: options.remote ?? "/build/", worker: "/worker.js", events: project && options.watch !== false ? "/events" : null, mode: project ? "local" : "remote",
+    title, build: options.remote ?? "/build/", worker: "/worker.js", events: project ? "/events" : null, mode: project ? "local" : "remote",
     script: "/main.js", stylesheet: "/studio.css",
   });
   const hostname = options.hostname ?? "127.0.0.1";
@@ -137,6 +166,10 @@ export const studioServer = Effect.fn("studioServer")(function* (filmPath: strin
       async fetch(request) {
         const path = new URL(request.url).pathname;
         if (path === "/" || path === "/index.html") return new Response(page, { headers: { "cache-control": "no-store", "content-type": "text/html; charset=utf-8" } });
+        if (path === "/mark.svg") return fileResponse(join(assets, "mark.svg"), request);
+        if (path === "/api/annotations") return annotations
+          ? annotationResponse(request, annotations, () => doc, notify)
+          : new Response("Local projects only.", { status: 404 });
         if (path === "/favicon.ico") return new Response(null, { status: 204 });
         if (path === "/events" && project) {
           const stream = new ReadableStream<string>({

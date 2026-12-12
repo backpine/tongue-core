@@ -6,7 +6,7 @@ export interface StudioConfig {
   /** The build's folder: "/build/" from `tongue studio`, or any URL of a build served elsewhere. */
   readonly build: string;
   readonly worker: string;
-  /** Server-sent events about rebuilds (a local project being watched), or null. */
+  /** Server-sent events about rebuilds and annotation changes on a local project, or null. */
   readonly events: string | null;
   readonly title: string;
   /** "local": a project on this machine, rebuilt as it changes; "remote": a build from a URL. */

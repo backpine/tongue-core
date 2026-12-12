@@ -191,6 +191,22 @@ describe("previews", () => {
   /** A stand-in ImageBitmap: all the cache does with one is close it. */
   const bitmapOf = (frame: number, closed: Array<number>): ImageBitmap => ({ width: 4, height: 2, close: () => { closed.push(frame); } });
 
+  test("a remounted thumbnail gets a fresh request while its old one aborts", async () => {
+    const closed: number[] = [];
+    let calls = 0;
+    const cache = new PreviewCache({
+      preview: async () => bitmapOf(++calls, closed),
+    }, 96);
+    cache.want(8)();
+    cache.want(8);
+    await Promise.resolve();
+    expect(calls).toBe(2);
+    expect(closed).toEqual([1]);
+    expect(cache.get(8)).not.toBeNull();
+    cache.reset(null);
+    expect(closed).toEqual([1, 2]);
+  });
+
   test("one request per frame however many want it; aborted when nobody does; old ones closed", async () => {
     const asked: Array<number> = [], aborted: Array<number> = [], closed: Array<number> = [];
     const source: PreviewSource = {

@@ -64,15 +64,16 @@ export class PreviewCache {
       const generation = this.generation;
       const done = this.source.preview(frame, this.width, abort.signal);
       p = { done, abort, wanted: 0 };
-      this.pending.set(frame, p);
+      const pending = p;
+      this.pending.set(frame, pending);
       done.then(
         (bitmap) => {
+          if (generation !== this.generation || this.pending.get(frame) !== pending) return bitmap.close();
           this.pending.delete(frame);
-          if (generation !== this.generation) return bitmap.close();
           this.put(frame, bitmap);
           for (const listener of this.listeners) listener(frame);
         },
-        () => { this.pending.delete(frame); },
+        () => { if (this.pending.get(frame) === pending) this.pending.delete(frame); },
       );
     }
     p.wanted++;
@@ -81,7 +82,11 @@ export class PreviewCache {
     return () => {
       if (released) return;
       released = true;
-      if (--entry.wanted === 0) entry.abort.abort();
+      if (--entry.wanted === 0 && this.pending.get(frame) === entry) {
+        // A zoom or selection can remount the same frame before abort settles.
+        this.pending.delete(frame);
+        entry.abort.abort();
+      }
     };
   }
 

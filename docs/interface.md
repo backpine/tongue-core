@@ -171,7 +171,9 @@ service and a restaurant.
 | Check a film without rendering | `tongue check` (exit 2 on problems) | `checkFilm` |
 | Look at frames | `tongue stills film.tsx 90 3s site+30 --sheet` | `renderStills`, `renderSheet` |
 | Render the film, a range or one clip | `tongue render [--from] [--to] [--clip]` | `renderVideo` |
-| Open a project in the studio (player, timeline, inspector; rebuilt on every edit) | `tongue studio my-film` | `studioServer`, or `@tongue-core/ui` |
+| Open a project in Studio with live rebuilds | `tongue studio my-film` | `studioServer`, or `@tongue-core/ui` |
+| List project annotations | `tongue --json annotations list --project my-film` | `listAnnotations` |
+| Review one annotation | `tongue annotations read 1`, `address 1 "Response"`, `close 1` | `reviewAnnotation` |
 | Open a build served anywhere | `tongue studio --remote <url>` | `createPlayer` + `load({ build: url })` |
 | Know the machine: which rasters and encoders work | (render's `auto` picks; naming one that can't run says why) | `listBackends` |
 

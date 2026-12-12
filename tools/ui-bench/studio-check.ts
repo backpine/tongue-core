@@ -1,6 +1,6 @@
 // `tongue studio` end to end, the way a person (or their agent) uses it:
 //   - a project from the promo template, opened with `tongue studio`: the film loads, its frames
-//     are byte-identical to Bun's, clicking a clip inspects it, Space plays and pauses
+//     are byte-identical to Bun's, clips seek, annotations round trip through the CLI, Space plays and pauses
 //   - an edit to film.tsx while it is open: the studio rebuilds, reloads in place (the playhead
 //     stays), and draws the edited frame exactly as a fresh build in Bun does
 //   - the project's dist served from another origin (CORS, latency), opened with
@@ -89,7 +89,7 @@ try {
   check(await settle(page), `opens and settles in ${(performance.now() - opened).toFixed(0)} ms (every file loaded, the frame on screen exact)`);
   const film = await page.evaluate(() => window.tongueStudio?.film());
   check(film?.project === "promo" && film.length === 375 && film.clips === 6, `the film: ${JSON.stringify(film)}`);
-  check(await page.locator(".status").textContent() === "Ready" && await page.locator(".chip").textContent() === "Local · watching", "the top bar says Ready, Local · watching");
+  check(await page.getByRole("button", { name: "Annotations", exact: true }).isVisible(), "local project offers annotations");
   const got = await hashes(page);
   const same = got.filter((h, i) => h === expected[i]).length;
   check(same === FRAMES.length, `${same}/${FRAMES.length} frames byte-identical to Bun's (scenes, video, image)`);
@@ -108,12 +108,78 @@ try {
   }
   check(shapes.every((s) => s === "1.78"), `the picture stays 16:9 inside the stage at every window size (${shapes.join(", ")})`);
 
-  // A clip, clicked: the inspector shows it.
+  // Seek on the clips, zoom around the playhead, step while a button has just been clicked.
   const clip = page.locator("[data-tl-clip]").nth(2);
   const clipId = await clip.getAttribute("data-id");
   await clip.click();
-  const heading = await page.locator(".inspector h2").first().textContent();
-  check(clipId !== null && (heading ?? "").includes(clipId) && JSON.stringify(await page.evaluate(() => window.tongueStudio?.selection())) === JSON.stringify([clipId]), `clicking clip ${clipId ?? "?"} inspects it ("${heading ?? ""}")`);
+  await settle(page);
+  const at = await page.evaluate(() => window.tongueStudio?.frame() ?? 0);
+  check(at > 0 && clipId !== null && JSON.stringify(await page.evaluate(() => window.tongueStudio?.selection())) === JSON.stringify([clipId]), "clicking a clip seeks and selects");
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  check(await page.locator(".scroller").evaluate(el => el.scrollWidth > el.clientWidth), "zoom enlarges the timeline");
+  await page.keyboard.press("0");
+  check(await page.locator(".scroller").evaluate(el => el.scrollWidth === el.clientWidth), "0 fits the timeline");
+  await page.keyboard.press("ArrowRight");
+  await settle(page);
+  check(await page.evaluate(() => window.tongueStudio?.frame()) === at + 1, "step a frame");
+
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const editor = page.getByRole("textbox", { name: "Annotation" });
+  await page.keyboard.press("n");
+  await editor.waitFor();
+  check(await editor.inputValue() === "", "shortcut doesn't type into the annotation");
+  const layers = page.getByRole("radiogroup", { name: "Annotation layer" });
+  const entire = layers.getByRole("radio", { name: /^Entire timeline/ });
+  const titles = layers.getByRole("radio", { name: /^titles/ });
+  const base = layers.getByRole("radio", { name: /^base/ });
+  check(await entire.isChecked() && await layers.locator("canvas").count() === 3, "timeline and both tracks have visual maps");
+  await entire.focus();
+  await page.keyboard.press("ArrowDown");
+  check(await titles.isChecked() && await page.evaluate(() => window.tongueStudio?.frame()) === at + 1, "layer keys keep the playhead still");
+  await entire.click();
+  await editor.pressSequentially("Extend this shot");
+  await editor.press("Control+Enter");
+  await page.locator(".ruler .pin").click();
+  check(await page.locator("article").innerText().then(t => t.includes("Extend this shot")), "film annotation saved and selectable");
+  await button("Edit annotation #1").click();
+  await editor.fill("Extend by 1s");
+  await button("Save changes").click();
+  await page.getByText("Extend by 1s", { exact: true }).waitFor();
+  const agent = (...args: string[]) => run("--json", "annotations", ...args, "--project", project);
+  agent("list");
+  agent("read", "1");
+  agent("address", "1", "Added one second");
+  await page.getByText("Added one second").waitFor();
+  agent("close", "1");
+  await page.locator(".ruler .pin").waitFor({ state: "detached" });
+  await button("Closed").click();
+  check((await page.locator("article").innerText()).includes("Added one second"), "CLI responses and closure appear live");
+  await button("Annotate track titles").click();
+  check(await titles.isChecked(), "track comment preselects the right layer");
+  const frame = page.getByRole("spinbutton", { name: "Frame" });
+  await frame.fill("235");
+  check((await titles.innerText()).includes("The sky moved") && (await base.innerText()).includes("dusk"), "each layer identifies the clip at the chosen frame");
+  await frame.fill("0");
+  check((await titles.innerText()).includes("No clip"), "a gap in a track is labeled");
+  await base.click();
+  await editor.fill("Track note");
+  await page.getByRole("dialog").getByRole("button", {name: "Add annotation"}).click();
+  await page.locator(".track .pin").waitFor();
+  await page.reload();
+  await settle(page);
+  await page.locator(".track .pin").click();
+  check(await page.getByText("Track note").isVisible(), "track annotation persists after reload");
+  await button("Edit annotation #2").click();
+  check(await base.isChecked() && await frame.inputValue() === "0", "the edited layer and frame persist");
+  await titles.click();
+  await button("Save changes").click();
+  await page.locator(".track").first().locator(".pin").waitFor();
+  check(await page.locator(".track").last().locator(".pin").count() === 0, "editing the layer moves the pin to its new track");
+  await button("Delete annotation #2").click();
+  await button("Delete").click();
+  await page.locator(".track .pin").waitFor({ state: "detached" });
+  check(await page.locator(".pin").count() === 0, "deleting the annotation removes the pin");
+  await button("Hide annotations").click();
 
   // Space plays; the playhead moves; Space pauses.
   await page.evaluate(() => window.tongueStudio?.seek(0));
@@ -143,13 +209,13 @@ try {
   // An edit that breaks the build: the studio says so and keeps the last film; fixing it recovers.
   const good = readFileSync(filmFile, "utf8");
   writeFileSync(filmFile, good.replace("export default (", "export default ((("));
-  const failed = await page.waitForFunction(() => document.querySelector(".status")?.textContent === "Build failed", undefined, { timeout: 30_000 }).then(() => true, () => false);
+  const failed = await page.waitForFunction(() => document.querySelector(".stage-error strong")?.textContent === "Build failed", undefined, { timeout: 30_000 }).then(() => true, () => false);
   const kept = await page.evaluate(() => window.tongueStudio?.film()?.length);
-  check(failed && kept === 375, "a broken edit: the top bar says Build failed, and the last film stays loaded");
+  check(failed && kept === 375, "a broken edit: the stage says Build failed, and the last film stays loaded");
   const shown = (await page.locator(".stage-error pre").textContent().catch(() => null)) ?? "";
   check(shown.includes("film.tsx"), `the stage shows the compiler's message (${shown.slice(0, 80).replace(/\s+/g, " ")}…)`);
   writeFileSync(filmFile, good);
-  const recovered = await page.waitForFunction(() => document.querySelector(".status")?.textContent === "Ready", undefined, { timeout: 30_000 }).then(() => true, () => false);
+  const recovered = await page.waitForFunction(() => !document.querySelector(".stage-error") && !document.querySelector(".status") && window.tongueStudio?.settled(), undefined, { timeout: 30_000 }).then(() => true, () => false);
   check(recovered, "fixing it: rebuilt, Ready again");
   await page.close();
 
@@ -212,12 +278,7 @@ export default (
       check(alike === frames.length, `${alike}/${frames.length} frames byte-identical to Bun's`);
       const washClip = view.locator('[data-tl-clip][data-id="wash"]');
       check((await washClip.textContent() ?? "").includes("overlay"), "the timeline names a clip's blend mode");
-      await washClip.click();
-      const washed = await view.locator(".inspector").textContent() ?? "";
-      check(washed.includes("Blendoverlay") && washed.includes("Opacity0.25"), "the inspector shows a clip's blend and opacity");
-      await view.locator('[data-tl-clip][data-id="a"]').click();
-      const left = await view.locator(".inspector").textContent() ?? "";
-      check(left.includes("Dissolve, ridged noise at 260 px, #ffb765 edge, 20 frames"), "the inspector shows the dissolve a clip goes out on");
+      check((await washClip.textContent() ?? "").includes("25%"), "the timeline shows opacity");
       const title = await view.locator('[data-tl-transition][data-style="dissolve"]').getAttribute("title");
       check(title === "Dissolve, ridged noise at 260 px, #ffb765 edge, 20 frames", `the timeline's dissolve says what it is: ${title ?? "no title"}`);
       await view.close();
@@ -271,7 +332,7 @@ export default (
   const started = performance.now();
   await far.goto(remote.url);
   check(await settle(far), `opens and settles in ${(performance.now() - started).toFixed(0)} ms`);
-  check((await far.locator(".chip").textContent())?.startsWith("Remote · 127.0.0.1") === true, `the top bar says ${await far.locator(".chip").textContent()}`);
+  check(await far.locator(".notes-toggle").count() === 0 && (await far.request.get(remote.url + "/api/annotations")).status() === 404, "remote builds offer no project annotation access");
   const remoteHashes = await hashes(far);
   // The remote dist is the edited build now: compare with it.
   const now = await bunFrameHashes(join(project, "dist"), FRAMES, SCALE);

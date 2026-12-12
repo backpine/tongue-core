@@ -96,7 +96,7 @@ fails it with `Frame <n>: <message>`.
 
 ### `tongue studio [project] | --remote <url>`
 
-Serves the studio (player, timeline, inspector) on `http://127.0.0.1:4420`; a project is rebuilt
+Serves the studio (player, timeline and local annotations) on `http://127.0.0.1:4420`; a project is rebuilt
 and reloaded on every save, keeping the playhead. Runs until stopped.
 
 | Flag | |
@@ -105,6 +105,15 @@ and reloaded on every save, keeping the playhead. Runs until stopped.
 | `--host <ip>` | default `127.0.0.1`; `0.0.0.0` opens it to the network |
 | `--no-watch` | don't rebuild on changes |
 | `--remote <url>` | open a build served anywhere (the folder `tongue build` wrote, behind a URL that allows CORS) |
+
+### `tongue --json annotations`
+
+Run in the project folder or append `--project <folder>`. Studio can be closed.
+
+- `list` returns `annotations` in frame order, including closed notes.
+- `read <id>` returns `annotation`. Frames start at 0. A null track means the whole timeline.
+- `address <id> "What changed"` records the response after you edit and verify the film.
+- `close <id>` closes an addressed note and keeps its response.
 
 ## Environment
 

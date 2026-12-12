@@ -1,39 +1,64 @@
 # @tongue-core/studio
 
-Tongue's studio: one film in the browser, with its player, its timeline and an inspector. Built from
-[@tongue-core/ui](../ui) and nothing else, styled in Tongue's brand. `tongue studio` serves it.
+Run `tongue studio my-film` to review a project at http://127.0.0.1:4420.
+Saving a source edit rebuilds the preview in place and keeps the playhead. If a build fails,
+Studio shows the error over the last working film. Use `--no-watch` to disable rebuilds.
+
+To preview a build served with CORS, run `tongue studio --remote https://cdn.example/films/promo/`
+or open `?build=<url>`. Annotation controls are available only when reviewing a local project.
+
+## Navigate
+
+Click or drag on the ruler or any track to seek. Click the current time to enter a zero-based
+frame number or an `HH:MM:SS:FF` timecode. Drag the divider to resize the timeline.
+The thin line under the ruler shows which frames are ready. At low zoom, a filmstrip can
+represent a group of clips. Zoom in for individual clips and transitions.
+
+| Action | Shortcut |
+| --- | --- |
+| Play or pause | Space |
+| Step one frame | ← / → |
+| Step one second | Shift + ← / → |
+| Previous or next edit | ↑ / ↓ |
+| First or last frame | Home / End |
+| Zoom around the playhead | + / − |
+| Zoom around the pointer | Ctrl or Cmd + wheel |
+| Fit the film | 0 |
+| Annotate the current frame | N |
+| Show shortcuts | ? |
+
+## Review a project
+
+Press **N** for a timeline note or use the comment button beside a track. Right-click a
+track or ruler to annotate the frame under the pointer. The layer picker shows each track’s clips and the selected frame.
+Choose the entire timeline or a track with a click or the arrow keys. Click a marker or timestamp to jump back. **Annotations** lists active and
+closed notes and lets you edit or delete them. Editing a resolved note reopens it and clears
+its previous response. A removed track or shortened film leaves its notes available for reassignment.
+
+Studio saves notes in `.tongue/annotations.sqlite` inside the project. Keep this file when clearing
+caches. Notes stay out of builds and renders. Anyone who can reach the local Studio server can
+edit its annotations, so use the default loopback host for private review.
+
+From the project folder, an agent can work with the same notes even with Studio stopped.
+Use the ID from the list, edit and verify the film, then record the change and close the note.
 
 ```sh
-tongue studio my-film                                   # a project: built, served, rebuilt on every edit
-tongue studio --remote https://cdn.example/films/promo/ # a build served anywhere
+tongue --json annotations list
+tongue --json annotations read 1
+tongue --json annotations address 1 "Extended the lower third by 30 frames."
+tongue --json annotations close 1
 ```
 
-- **A project** is built (`.tongue/builds/<id>`) and served at `/build/`, in the same shape a static
-  host serves a build. Every edit rebuilds it; the studio reloads it in place (the playhead stays,
-  unchanged files aren't fetched again). A build that fails says so in the top bar, and the last
-  film stays up.
-- **A remote build** is any folder with `build.json` (what `tongue build` writes to `dist/`), served
-  with CORS. The studio loads it exactly as it loads a local one. `?build=<url>` in the address bar
-  opens another.
+Append `--project my-film` from outside the project. Each note has a frame, a track ID
+(`null` means the timeline), text, status, response, ID and revision. Studio refreshes
+automatically when a command changes a note. A stale browser edit cannot overwrite a newer revision.
 
-What it shows: the film on a stage (a quiet "drawing…" while the frame on screen isn't the
-playhead's, sharp); play, step, jump to edits, zoom; the timeline with a ruler you scrub, filmstrips
-of each clip, what is loaded (the green line under the ruler) and the playhead; an inspector for the
-selected clip (its timing, source, props and where it is written) or the film. Keys: Space plays,
-←/→ step (Shift: a second), ↑/↓ jump between edits, Home/End, = and − zoom, 0 fits. The inspector and timeline also show what film.json says about the drawing: a clip's blend and opacity, and each transition's kind, noise and edge. What a scene draws inside itself (masks, strokes, perspective) is in its code, and shows in the picture.
+## Implementation
 
-`window.tongueStudio` drives it from outside (an agent, a check): the frame, the state, seek, play,
-select, whether it has settled, and a hash of any frame's pixels.
+- `src/studio.tsx` connects the worker player, Effect Atom timeline and project events.
+- `src/timeline/` renders the visible window, filmstrips, transitions, markers and track labels.
+- `src/transport.tsx` owns playback controls, timecode entry and shortcuts.
+- `src/annotations/` contains the shared schema, review atoms and editor. The SDK owns SQLite and HTTP.
+- `window.tongueStudio` exposes playback, selection, readiness and frame hashes for automation.
 
-## Files
-
-| | |
-|---|---|
-| `src/main.tsx` | the entry `tongue studio` bundles (with `@tongue-core/ui/player/worker`) |
-| `src/studio.tsx` | the app: top bar, stage, transport, inspector, timeline |
-| `src/page.ts` | the HTML that serves it, with its config (where the build is) |
-| `src/automation.ts` | `window.tongueStudio` |
-| `assets/` | the stylesheet and Inter (OFL) |
-
-Checked end to end by `tools/ui-bench/studio-check.ts`: a project opened, inspected, played and
-edited live; the same project's build opened from another origin; every frame compared with Bun's.
+Run `bun tools/ui-bench/studio-check.ts` from the repository root for the Chrome checks.

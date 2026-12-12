@@ -1,7 +1,7 @@
 {
   "name": "@tongue-core/studio",
   "version": "0.1.0-rc.13",
-  "description": "Tongue's studio: a film's player, timeline and inspector in the browser, built only from @tongue-core/ui. Served by `tongue studio`, for a project on this machine or a build anywhere.",
+  "description": "Tongue Studio plays films, displays their timelines and saves frame annotations with local projects.",
   "type": "module",
   "license": "MIT",
   "author": "Backpine",
@@ -12,6 +12,7 @@
   },
   "exports": {
     "./app": "./src/main.tsx",
+    "./annotations": "./src/annotations/model.ts",
     "./page": "./src/page.ts",
     "./package.json": "./package.json"
   },
@@ -24,7 +25,10 @@
     "@effect/atom-react": "4.0.6",
     "@tongue-core/project": "workspace:*",
     "@tongue-core/ui": "workspace:*",
+    "@ui-sdk/core": "0.1.0-beta.25",
+    "@ui-sdk/react": "0.1.0-beta.25",
     "effect": "4.0.6",
+    "lucide-react": "0.553.0",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },

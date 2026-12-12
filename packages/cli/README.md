@@ -30,7 +30,7 @@ tongue render src/film.tsx --clip site     # one clip's frames
 tongue render src/film.tsx --from 3s --to 10s --scale 0.5 --encoder x264
 tongue render my-film/dist                 # a build renders too, with the project's footage
 tongue render build/ --source screen=/media/screen.mp4 --source camera=/media/camera.mp4   # a build on its own
-tongue studio my-film                      # the studio at 127.0.0.1:4420: player, timeline, inspector; rebuilt on every edit
+tongue studio my-film                      # live preview, timeline and annotations at 127.0.0.1:4420
 tongue studio --remote https://cdn.example/films/promo/   # a build served anywhere
 ```
 
@@ -55,6 +55,22 @@ frame; as the end of a range it is the film's length.
 `TONGUE_RASTER`), `--encoder auto|x264|vaapi-hevc|…`, `--workers`, `--crf`, `--preset` (x264),
 `--qp` (hardware). `auto` takes the fastest exact raster here and the first encoder that works at
 the render's size; naming one that can't run says what it needs.
+
+## Local annotations
+
+Press **N** in Studio or right-click a track to annotate a frame. Notes live in the project's
+`.tongue/annotations.sqlite` and stay out of rendered films and builds. The CLI works with
+Studio stopped. Omit `--project` when running inside the project.
+
+```sh
+tongue --json annotations list --project my-film
+tongue --json annotations read 1 --project my-film
+tongue --json annotations address 1 "Extended the title by one second." --project my-film
+tongue --json annotations close 1 --project my-film
+```
+
+Use the ID from the list. After editing and verifying the film, record a response with
+`address` before closing. Closed notes remain readable. See the [Studio controls](../studio).
 
 ## For agents
 

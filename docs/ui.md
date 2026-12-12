@@ -1,8 +1,7 @@
 # Tongue UI and the studio
 
 `@tongue-core/ui` is what anyone builds a film's interface from: a player, a timeline's state and
-geometry, and unstyled React primitives. `@tongue-core/studio` is our app built only from those, styled
-in Tongue's brand, and served by the CLI (`tongue studio`). A client can build their own studio
+geometry, and unstyled React primitives. `@tongue-core/studio` combines them with local annotations and a resizable layout from [UI SDK](https://ui-sdk.dev/). The CLI serves it (`tongue studio`). A client can build their own studio
 with the same pieces and get the same performance, because the performance lives below the UI.
 
 ## Goals, in order
@@ -24,7 +23,7 @@ with the same pieces and get the same performance, because the performance lives
 @tongue-core/ui/timeline   the core: a timeline as Effect Atoms, connectPlayer, and pure models of the
                       film, the view, the ruler, rows, selection and previews. No engine, no React.
 @tongue-core/ui/react      unstyled primitives and hooks over the two. React 19 (peer) + @effect/atom-react.
-@tongue-core/studio        the app: player, timeline, inspector, our brand. Bundled and served by `tongue studio`.
+@tongue-core/studio        the app with playback, timeline and local annotations. Bundled and served by `tongue studio`.
 ```
 
 Dependencies point one way: `film ← engine ← ui/player`, `project/doc ← ui/timeline`,
@@ -147,7 +146,7 @@ Bun's from the same build, locally and cross-origin; the soundtrack sample-ident
    the raster.
 5. **The timeline core.** Done, tested in a bare registry.
 6. **React primitives**, each exercised in `packages/ui/lab` in headless Chrome. Done.
-7. **The studio.** Done: top bar, stage, transport, inspector, timeline with filmstrips.
+7. **The studio.** The [local workspace](../packages/studio) has a resizable stage, playback controls, filmstrips and frame annotations.
 8. **`tongue studio`**: build, serve, watch, reload in place. Done.
 9. **Remote:** `tools/ui-bench/serve.ts` serves any build with CORS, latency and a bandwidth limit
    (`bun tools/ui-bench/serve.ts my-film/dist --latency 80`, then

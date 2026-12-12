@@ -24,6 +24,8 @@ export { STAGES, type RenderEvent, type RenderProfile, type RenderStart, type So
 export { checkVideoInputs } from "./render/inputs.ts";
 export { parsePoint, parseFrame, parseRange, clipRange, spreadFrames, everyFrames, type Planned } from "./points.ts";
 export { listBackends, type BackendsReport } from "./backends.ts";
+export { listAnnotations, reviewAnnotation, type AnnotationAction } from "./studio/annotations.ts";
+export type { Annotation } from "@tongue-core/studio/annotations";
 export { studioServer, type StudioOptions } from "./studio/server.ts";
 export { ENCODER_NAMES, AUTO_ENCODERS, DEFAULT_SETTINGS, isEncoderName, type EncoderName, type EncoderSettings } from "./encode/encoders.ts";
 export { RASTER_NAMES, isRasterName, type RasterName } from "./raster/rasters.ts";

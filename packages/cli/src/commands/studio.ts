@@ -14,5 +14,5 @@ export const studio = Command.make("studio", {
     port, hostname: host, watch: !noWatch, log: (line) => console.error(line), ...(url === undefined ? {} : { remote: url }),
   });
 })).pipe(
-  Command.withDescription("Open the studio: the film's player, timeline and inspector in the browser. A project is rebuilt and reloaded on every edit; --remote opens a build served anywhere."),
+  Command.withDescription("Open the studio: the film, timeline and local annotations in the browser. A project is rebuilt and reloaded on every edit; --remote opens a build served anywhere."),
 );
