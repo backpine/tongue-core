@@ -103,6 +103,36 @@ const tinyCopy = (): { readonly film: string; readonly video: string } => {
 };
 const wasm = ["--scale", "0.25", "--raster", "wasm", "--encoder", "x264", "--workers", "1"];
 
+const softwareBuilt = existsSync(join(import.meta.dir, "../../renderer-cpu/target/bin/cpu.sha256"));
+
+describe("native CLI", () => {
+  test("conflicting settings and missing pinned devices cannot change the backend", async () => {
+    const invalid = await tongue("--json", "render", tiny, "--renderer", "cpu", "--raster", "gpu");
+    expect(invalid.code).toBe(2);
+    expect(json(invalid.err)).toMatchObject({ error: { tag: "InvalidRequest" } });
+    const missing = await tongue("--json", "doctor", "--device", "/dev/dri/missing");
+    expect(missing.code).toBe(3);
+    expect(json(missing.err)).toMatchObject({ error: { tag: "BackendUnavailable" } });
+  });
+
+  test.skipIf(!softwareBuilt)("native diagnosis, malformed media and recovery with the CPU provider", async () => {
+    const doctor = await tongue("--json", "doctor", "--renderer", "cpu");
+    expect(json(doctor.out)).toMatchObject({ ok: true, provider: "cpu-linux-sdr", native: true });
+    const { film, video } = tinyCopy();
+    const original = readFileSync(video);
+    const out = join(scratch, "native.mp4");
+    const args = ["--json", "render", film, "--renderer", "cpu", ...wasm, "--out", out];
+    writeFileSync(video, new Uint8Array(2048).fill(1));
+    const failed = await tongue(...args);
+    expect(failed.code).toBe(2);
+    expect(json(failed.err)).toMatchObject({ error: { tag: "AssetFailure" } });
+    expect(existsSync(out)).toBe(false);
+    writeFileSync(video, original);
+    const recovered = await tongue(...args);
+    expect(json(recovered.out)).toMatchObject({ ok: true, profile: { device: { provider: "cpu-linux-sdr" } } });
+  }, 30000);
+});
+
 describe("footage", () => {
   // Each command opens the film again, and opening imports what changed: a film's footage that is
   // gone or broken is caught there, before anything renders. (A build's isn't imported again: see
@@ -117,7 +147,7 @@ describe("footage", () => {
     expect(json(gone.err)).toMatchObject({ error: { tag: "AssetFailure" } });
     expect(String(field(field(json(gone.err), "error"), "message"))).toContain('video "tiny-pattern": no file at media/pattern.mp4');
     writeFileSync(video, new Uint8Array(2048).fill(1));
-    const broken = await tongue("--json", "render", film, ...wasm, "--out", join(scratch, "garbage.mp4"));
+    const broken = await tongue("--json", "render", film, "--renderer", "ffmpeg", ...wasm, "--out", join(scratch, "garbage.mp4"));
     expect(broken.code).toBe(3);
     expect(String(field(field(json(broken.err), "error"), "message"))).toContain("Invalid data found when processing input");
     writeFileSync(video, original);
@@ -166,7 +196,7 @@ describe("builds", () => {
   test("footage --source points at that ffmpeg can't decode fails the render (exit 3), naming the frame", async () => {
     const bad = join(scratch, "not-a-video.mp4");
     writeFileSync(bad, new Uint8Array(2048).fill(1));
-    const run = await tongue("--json", "render", standalone, "--from", "aurora", "--to", "aurora+3", ...wasm, "--source", `aurora=${bad}`, "--out", join(scratch, "bad.mp4"));
+    const run = await tongue("--json", "render", standalone, "--renderer", "ffmpeg", "--from", "aurora", "--to", "aurora+3", ...wasm, "--source", `aurora=${bad}`, "--out", join(scratch, "bad.mp4"));
     expect(run.code).toBe(3);
     expect(json(run.err)).toMatchObject({ error: { tag: "RenderFailure" } });
     expect(String(field(field(json(run.err), "error"), "message"))).toMatch(/^Frame \d+: Video "aurora": ffmpeg couldn't decode .*not-a-video\.mp4 \(exit \d+\): .*Invalid data found/);

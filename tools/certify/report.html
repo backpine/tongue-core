@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tongue · Render comparison</title>
+<style>
+body{margin:3vw auto;max-width:1140px;padding:16px;background:#101519;color:#e5edf4;font:16px/1.55 system-ui}
+h1{font-size:1.7rem} small,figcaption{color:#b1c8d1}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px}
+figure{margin:0}video,canvas,input{width:100%}canvas{background:#1d2b32}video,canvas{display:block;margin:8px 0}
+button,select{background:#23323b;color:white;cursor:pointer;padding:.6rem .9rem;border:1px solid #546a74;border-radius:5px;margin:4px 2px}
+output{color:#9deacf}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#1d2b32;padding:12px}
+</style>
+<h1>Render comparison <small id="count"></small></h1>
+<div id="machine"></div><small id="hardware"></small>
+<p><select aria-label="Studio" id="cases"></select> <output id="status"></output></p>
+<main>
+<figure>CPU reference · FFmpeg<video muted playsinline></video><canvas height="54" width="320"></canvas></figure>
+<figure><span id="provider">Candidate</span><video muted playsinline></video><canvas height="54" width="320"></canvas></figure>
+<figure>Absolute RGB difference ×8<canvas id="diff" width="320" height="180"></canvas><canvas id="curve" width="320" height="54"></canvas><figcaption>Frame error · RMS in YUV</figcaption></figure>
+</main>
+<input aria-label="Frame" id="seek" type="range" min="0" value="0">
+<button id="play">Play / pause</button><button id="prev">−1</button><button id="next">+1</button>
+<button id="first">First failure</button><button id="worst">Worst</button>
+<button id="listen">Listen to reference</button> <output id="frame"></output>
+<p id="stats"></p><details><summary>Render profile</summary><pre id="trace"></pre></details>
+<details><summary>Rerun this studio from the recorded build</summary><pre id="cmd"></pre></details>
+<script>
+const data=/*REPORT*/;
+const el=id=>document.getElementById(id), [ref,alt]=document.querySelectorAll("video"), videos=[ref,alt];
+const [left,right]=document.querySelectorAll("figure video+canvas");
+const list=el("cases"), seek=el("seek"), ctx=el("diff").getContext("2d",{willReadFrequently:true});
+const rows=data.results, failed=rows.filter(r=>r.issues.length);
+el("machine").textContent=[data.platform,data.raster,data.build].join(" · ");
+if(data.device){
+ el("provider").textContent=data.raster==="cpu"?"Native CPU · H.264 and AAC":"AMD GPU · native H.264 and AAC";
+ el("hardware").textContent=[data.device.encoded+" frames",data.device.alphaFrames+" with alpha",
+  data.device.hostFrames+(data.raster==="cpu"?" CPU frames":" export readbacks"),data.device.retainedSurfaces+" retained surfaces",data.device.driver].join(" · ");
+}
+el("count").textContent=rows.length+" studios · "+failed.length+" failed";
+rows.forEach((r,i)=>list.add(new Option((r.issues.length?"× ":"· ")+r.id,i)));
+let row;
+function plot(canvas, values, scale, color){
+ const c=canvas.getContext("2d");
+ c.clearRect(0,0,320,54); c.fillStyle=color;
+ values.forEach((v,i)=>c.fillRect(i*320/values.length,54,Math.ceil(320/values.length),-Math.max(1,54*v/scale)));
+}
+function paint(){
+ if(videos.some(v=>v.readyState<2||v.seeking)) return;
+ ctx.drawImage(ref,0,0); const a=ctx.getImageData(0,0,320,180);
+ ctx.drawImage(alt,0,0); const b=ctx.getImageData(0,0,320,180);
+ for(let i=0;i<a.data.length;i++) if(i%4!==3) a.data[i]=8*Math.abs(a.data[i]-b.data[i]);
+ ctx.putImageData(a,0,0);
+ seek.value=Math.floor(ref.currentTime*row.fps);
+ el("frame").textContent="Frame "+seek.value;
+}
+function jump(n){
+ seek.value=n;
+ videos.forEach(v=>{v.pause();v.currentTime=(Number(seek.value)+.25)/row.fps});
+}
+function load(){
+ videos.forEach(v=>v.pause());
+ row=rows[list.value];seek.max=row.frames-1;
+ const media=data.media[list.value];ref.src="data:video/mp4;base64,"+media.reference;alt.src="data:video/mp4;base64,"+media.candidate;
+ el("trace").textContent=media.profile;el("cmd").textContent=row.rerun;
+ el("status").textContent=row.issues.join(" · ")||(data.raster==="experiment"?"Diagnostic only · compressed output, no quality verdict":"Pass");
+ el("first").disabled=!row.issues.length;
+ el("stats").textContent=row.picture?"Peak Δ "+row.picture.max+" · Worst frame "+row.picture.worst+" · "+(row.picture.worstPsnr===null?"Exact picture":row.picture.worstPsnr.toFixed(2)+" dB PSNR")+" · Audio RMS error "+row.sound.rms.toFixed(2)+" / 32768"+" · "+row.seconds.toFixed(3)+" s": "See diagnostics above";
+ plot(left,row.waveform?.[0]||[],32768,"#87ceee");plot(right,row.waveform?.[1]||[],32768,"#87ceee");
+ const curve=row.picture?.curve||[];plot(el("curve"),curve,Math.max(1,...curve),"#f3b677");
+ jump(row.picture?.first??0);
+}
+videos.forEach(v=>{v.onseeked=v.onloadeddata=paint});
+function sync(){
+ if(ref.paused)return;
+ if(Math.abs(alt.currentTime-ref.currentTime)>.5/row.fps) alt.currentTime=ref.currentTime;
+ paint();requestAnimationFrame(sync);
+}
+ref.onended=()=>alt.pause();
+el("play").onclick=async()=>{
+ if(!ref.paused){videos.forEach(v=>v.pause());return}
+ try{
+  await Promise.all(videos.map(v=>v.play()));
+  requestAnimationFrame(sync);
+ }catch(error){
+  // An immediate seek or a new studio cancels pending media playback.
+  if(error.name==="AbortError")return;
+  videos.forEach(v=>v.pause());
+  el("status").textContent=error.message;
+ }
+};
+el("listen").onclick=()=>{ref.muted=!ref.muted;alt.muted=!ref.muted;el("listen").textContent="Listen to "+(ref.muted?"reference":"candidate")};
+alt.muted=false;seek.oninput=()=>jump(seek.value);
+el("prev").onclick=()=>jump(+seek.value-1);el("next").onclick=()=>jump(+seek.value+1);
+el("first").onclick=()=>jump(row.picture?.first??Math.floor((row.sound?.first??0)*row.fps/48000));
+el("worst").onclick=()=>jump(row.picture?.worst??0);
+list.onchange=load;list.value=rows.indexOf(failed[0]??rows[0]);load();
+</script>
+</html>

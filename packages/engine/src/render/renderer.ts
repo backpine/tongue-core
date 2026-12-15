@@ -37,13 +37,14 @@ export interface DrawnFrame {
   readonly width: number;
   readonly height: number;
   readonly glyphs: ReadonlyArray<{ readonly font: number; readonly glyph: number }>;
-  readonly images: ReadonlyMap<number, ImageUpload>;
+  readonly images: ReadonlyMap<number, ResourceUpload>;
   /** The video frames the frame shows. */
   readonly videoFrames: ReadonlyArray<VideoFrameRequest>;
 }
 
 /** A raster image and the size of the pixels in it (what drawing samples from). */
-interface PictureSlot extends ImageUpload {
+type ResourceUpload = ImageUpload | { readonly key: string; readonly video: VideoFrameRequest };
+type PictureSlot = ResourceUpload & {
   readonly id: number;
   readonly width: number;
   readonly height: number;
@@ -86,6 +87,10 @@ export class FilmRenderer {
   private videoSlot(asset: VideoAsset, index: number, source: VideoFrameSource, slot: number): PictureSlot {
     const { poster } = videoOf(this.assets, asset);
     const id = this.idOf(`video:${asset.name}#${slot}`);
+    if (this.backend.bindVideo) {
+      const { width, height } = videoOf(this.assets, asset).info;
+      return { id, key: `frame:${index}`, video: { asset, frame: index }, width, height };
+    }
     const frame = source.frame(asset, index);
     if (frame) return { id, key: `frame:${index}`, qoi: () => frame, ...imageSize(frame) };
     if (poster) return { id, key: "poster", qoi: () => poster.qoi, width: poster.width, height: poster.height };
@@ -98,7 +103,7 @@ export class FilmRenderer {
     const source = options.video ?? postersOnly;
     const list = new DisplayList(width, height, premul(this.plan.background));
     const glyphs = new Map<string, { readonly font: number; readonly glyph: number }>();
-    const images = new Map<number, ImageUpload>();
+    const images = new Map<number, ResourceUpload>();
     const videoFrames = new Map<string, VideoFrameRequest>();
     // One raster image per distinct frame of a video in this frame: two clips of one file (either
     // side of a transition, say) show different frames at once.
@@ -182,7 +187,10 @@ export class FilmRenderer {
     }
     for (const [id, image] of out.images) {
       if (this.loaded.get(id) === image.key && this.backend.hasImage(id)) continue;
-      this.backend.loadImage(id, image.qoi());
+      if ("video" in image) {
+        if (!this.backend.bindVideo) throw new Error("A device video slot requires a device raster");
+        this.backend.bindVideo(id, image.video);
+      } else this.backend.loadImage(id, image.qoi());
       this.loaded.set(id, image.key);
     }
     return out.bytes;

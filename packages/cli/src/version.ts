@@ -1,6 +1,6 @@
 import { Predicate } from "effect";
 
-// The CLI's version: its package.json's (every Tongue package shares one version).
+// Read the CLI's own package version.
 
 export async function cliVersion(): Promise<string> {
   const pkg: unknown = await Bun.file(new URL("../package.json", import.meta.url)).json();

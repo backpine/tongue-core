@@ -12,6 +12,8 @@ export interface RasterBackend {
   /** One glyph outline in em units, y up. */
   defineGlyph(font: number, glyph: number, verbs: ReadonlyArray<PathVerb>): void;
   hasImage(id: number): boolean;
+  /** Device rasters can bind a compressed source to an image slot without a host pixel buffer. */
+  bindVideo?(id: number, request: import("../media/video.ts").VideoFrameRequest): void;
   /** An image as a QOI file or a YUV frame (encodeYuvImage); loading an id again replaces it. */
   loadImage(id: number, image: Uint8Array): void;
   /** Executes a display list into the frame. */

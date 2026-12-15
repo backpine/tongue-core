@@ -61,7 +61,14 @@ describe("reports", () => {
 });
 
 describe("jobs and segments", () => {
-  const job = { source: { kind: "build", dir: "/f/.tongue/build", manifest: "build.json" }, work: "/f/.tongue/render/render-1", videos: { screen: "/media/screen.mp4" }, assetsDir: "/f/.tongue/assets", scale: 1, raster: "wasm", encoder: "x264", settings: { crf: 18 }, ffmpeg: "ffmpeg", ffprobe: "ffprobe" };
+  const job = { protocol: 1, source: { kind: "build", dir: "/f/.tongue/build", manifest: "build.json" }, work: "/f/.tongue/render/render-1", videos: { screen: "/media/screen.mp4" }, assetsDir: "/f/.tongue/assets", scale: 1, raster: "wasm", encoder: "x264", settings: { crf: 18 }, ffmpeg: "ffmpeg", ffprobe: "ffprobe" };
+
+  test("incompatible or unversioned workers fail before asset processing", () => {
+    expect(() => parseJob(JSON.stringify({ ...job, protocol: 0 }))).toThrow(/protocol/);
+    expect(parseReport("ready 2 450")).toBeNull();
+    expect(parseReport("ready 450")).toBeNull();
+    expect(() => parseSoundJob("{}")).toThrow(/protocol/);
+  });
 
   test("a job parses, filling in encoder settings", () => {
     const parsed = parseJob(JSON.stringify(job));
@@ -98,18 +105,18 @@ describe("soundtrack jobs", () => {
 
   test("each mode parses", () => {
     const mix = { mode: "mix", source, assetsDir: "/a", from: 0, to: 90, wav: "/w/mix.wav", out: "/w/audio.m4a", bitrate: "320k", ffmpeg: "ffmpeg" } satisfies SoundJob;
-    expect(parseSoundJob(JSON.stringify(mix))).toEqual(mix);
+    expect(parseSoundJob(JSON.stringify({ ...mix, protocol: 1 }))).toEqual(mix);
     const stems = { mode: "stems", source, assetsDir: "/a", stems: [{ clips: ["vo-1", "vo-2"], out: "/w/stem-0.wav" }], bed: "/w/bed.wav" } satisfies SoundJob;
-    expect(parseSoundJob(JSON.stringify(stems))).toEqual(stems);
+    expect(parseSoundJob(JSON.stringify({ ...stems, protocol: 1 }))).toEqual(stems);
     const sum = { mode: "sum", inputs: ["/w/bed.wav", "/c/x.wav"], out: "/w/mix.wav" } satisfies SoundJob;
-    expect(parseSoundJob(JSON.stringify(sum))).toEqual(sum);
+    expect(parseSoundJob(JSON.stringify({ ...sum, protocol: 1 }))).toEqual(sum);
     const finish = { mode: "finish", inputs: ["/w/mix.wav"], fps: 30, from: 30, to: 60, wav: "/w/16.wav", out: "/w/audio.m4a", bitrate: "320k", ffmpeg: "ffmpeg" } satisfies SoundJob;
-    expect(parseSoundJob(JSON.stringify(finish))).toEqual(finish);
+    expect(parseSoundJob(JSON.stringify({ ...finish, protocol: 1 }))).toEqual(finish);
   });
 
   test("anything else is refused", () => {
-    expect(() => parseSoundJob(JSON.stringify({ mode: "stretch" }))).toThrow('soundtrack: "mode" must be "mix", "stems", "sum" or "finish"');
-    expect(() => parseSoundJob(JSON.stringify({ mode: "stems", source, assetsDir: "/a", stems: [{ clips: [1], out: "/x" }], bed: "/b" }))).toThrow('"clips[0]" must be a string');
-    expect(() => parseSoundJob(JSON.stringify({ mode: "sum", inputs: "/a.wav", out: "/b" }))).toThrow('"inputs" must be an array');
+    expect(() => parseSoundJob(JSON.stringify({ protocol: 1, mode: "stretch" }))).toThrow('soundtrack: "mode" must be "mix", "stems", "sum" or "finish"');
+    expect(() => parseSoundJob(JSON.stringify({ protocol: 1, mode: "stems", source, assetsDir: "/a", stems: [{ clips: [1], out: "/x" }], bed: "/b" }))).toThrow('"clips[0]" must be a string');
+    expect(() => parseSoundJob(JSON.stringify({ protocol: 1, mode: "sum", inputs: "/a.wav", out: "/b" }))).toThrow('"inputs" must be an array');
   });
 });

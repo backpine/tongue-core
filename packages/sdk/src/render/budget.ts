@@ -25,7 +25,7 @@ const X264_FRAMES: Readonly<Record<string, number>> = { ultrafast: 60, superfast
 const GPU_ENCODER_FRAMES = 50;
 
 /** Frames the encoder `name` holds with x264 `preset`. */
-export const encoderFrames = (name: string, preset: string): number => (name === "x264" ? (X264_FRAMES[preset] ?? 300) : GPU_ENCODER_FRAMES);
+export const encoderFrames = (name: string, preset: string): number => (name === "x264" || name === "x265" ? (X264_FRAMES[preset] ?? 300) : GPU_ENCODER_FRAMES);
 /** Videos a worker decodes at once: the two clips of a transition, or a scene's two videos. */
 const VIDEOS_AT_ONCE = 2;
 /** Of the memory available when the render starts, the share its workers may use. */
@@ -84,11 +84,38 @@ export function budget(input: BudgetInput): WorkerBudget {
   return fit < cores ? cap(fit, "memory") : cap(cores, "cores");
 }
 
+/** Account for inherited cgroup v2 limits, including a container mounted at the root. */
+export function cgroupMemory(host: number, membership: string, read: (file: string) => string): number {
+  const group = /^0::(\/.*)$/m.exec(membership)?.[1];
+  if (!group) return host;
+  const parts = group.split("/").filter(part => part && part !== ".." && part !== ".");
+  let available = host;
+  for (let i = 0; i <= parts.length; i++) {
+    const dir = ["/sys/fs/cgroup", ...parts.slice(0, i)].join("/");
+    try {
+      const max = read(dir + "/memory.max").trim();
+      if (!/^\d+$/.test(max)) continue;
+      const used = read(dir + "/memory.current").trim();
+      if (/^\d+$/.test(used)) available = Math.min(available, Math.max(0, Math.floor((Number(max) - Number(used)) / MiB)));
+    } catch {
+      // A controller can be absent or inaccessible at any level.
+    }
+  }
+  return available;
+}
+
 /** MiB the system says can be used now without swapping: Linux's MemAvailable, else free memory. */
 export function availableMemory(): number | null {
   try {
     const line = /^MemAvailable:\s+(\d+) kB$/m.exec(readFileSync("/proc/meminfo", "utf8"));
-    if (line?.[1]) return Math.floor(Number(line[1]) / 1024);
+    if (line?.[1]) {
+      const host = Math.floor(Number(line[1]) / 1024);
+      try {
+        return cgroupMemory(host, readFileSync("/proc/self/cgroup", "utf8"), file => readFileSync(file, "utf8"));
+      } catch {
+        return host;
+      }
+    }
   } catch {
     // Not Linux: fall through.
   }

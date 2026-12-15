@@ -1,9 +1,9 @@
 import { Cause, Effect, Exit } from "effect";
-import { listBackends } from "./backends.ts";
+import { rendererLayer, type RendererSelection } from "./render/provider.ts";
 import { checkFilm } from "./check.ts";
 import { initProject, listTemplates, type InitOptions } from "./init.ts";
-import { buildFilm, describeFilm, openFilm, type OpenOptions } from "./project.ts";
-import { renderVideo, type VideoOptions } from "./render/pipeline.ts";
+import { buildFilm, describeFilm, type OpenOptions } from "./project.ts";
+import { openFilm, listBackends, renderVideo, type VideoOptions } from "./render/pipeline.ts";
 import { renderSheet, renderStills, type StillsOptions } from "./render/stills.ts";
 import * as TongueServices from "./TongueServices.ts";
 import type { MediaOptions } from "./media/cache.ts";
@@ -11,13 +11,14 @@ import type { MediaOptions } from "./media/cache.ts";
 // The SDK as plain Promises, for applications that don't use Effect. Each call runs the same Effect
 // program the CLI runs; a failure rejects with the SDK's tagged error (FilmFailure, ToolFailure…).
 
-const run = async <A, E>(effect: Effect.Effect<A, E, TongueServices.TongueServices>): Promise<A> => {
-  const exit = await Effect.runPromiseExit(effect.pipe(Effect.provide(TongueServices.layer)));
+const run = async <A, E>(effect: Effect.Effect<A, E, TongueServices.TongueServices>, signal?: AbortSignal): Promise<A> => {
+  const exit = await Effect.runPromiseExit(effect.pipe(Effect.provide(TongueServices.layer)), { signal });
   if (Exit.isSuccess(exit)) return exit.value;
   throw Cause.squash(exit.cause);
 };
 
-export function createTongue(configuration: { readonly media?: MediaOptions } = {}) {
+export function createTongue(configuration: { readonly media?: MediaOptions; readonly renderer?: RendererSelection } = {}) {
+  const layer = rendererLayer(configuration.renderer);
   return {
     /** Makes a film project in a new or empty folder from a template. */
     init: (dir: string, options?: InitOptions) => run(initProject(dir, options)),
@@ -34,9 +35,9 @@ export function createTongue(configuration: { readonly media?: MediaOptions } = 
     /** Frames tiled into one labelled image. */
     sheet: (film: string, options: StillsOptions & OpenOptions & { readonly columns?: number }) => run(openFilm(film, { ...configuration, ...options }).pipe(Effect.flatMap((f) => renderSheet(f, options)))),
     /** The film (or a range of it, or one scene of a project) as an MP4. */
-    render: (film: string, options: VideoOptions & OpenOptions) => run(openFilm(film, { ...configuration, ...options }).pipe(Effect.flatMap((f) => renderVideo(f, options)))),
+    render: (film: string, options: VideoOptions & OpenOptions & { readonly signal?: AbortSignal }) => run(openFilm(film, { ...configuration, ...options }).pipe(Effect.flatMap((f) => renderVideo(f, options)), Effect.provide(layer)), options.signal),
     /** The rasters and encoders this machine can use. */
-    backends: () => run(listBackends()),
+    backends: () => run(listBackends().pipe(Effect.provide(layer))),
   };
 }
 

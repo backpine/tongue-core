@@ -1,0 +1,28 @@
+{
+  "name": "@tongue-core/renderer-amd",
+  "version": "0.1.0-rc.15",
+  "publishConfig": { "access": "public" },
+  "license": "MIT",
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "tongue": {
+    "backend": "amd",
+    "api": 1,
+    "media": 1,
+    "render": 1
+  },
+  "files": [
+    "README.md",
+    "target/bin/libtongue_amd.so",
+    "target/bin/libtongue_input.so",
+    "target/bin/libgpu_raster.so",
+    "target/bin/amd.sha256"
+  ],
+  "scripts": {
+    "build": "bash ../renderer/build-amd.sh"
+  }
+}

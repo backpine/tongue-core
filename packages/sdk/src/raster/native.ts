@@ -60,7 +60,7 @@ export class NativeRaster implements RasterBackend, DirectRasterBackend {
   private height = 0;
   private disposed = false;
 
-  private constructor(private readonly lib: NativeLibrary, private readonly handle: Pointer) {}
+  private constructor(private readonly lib: NativeLibrary, private readonly handle: Pointer | bigint) {}
 
   static async create(options: NativeRasterOptions = {}): Promise<NativeRaster> {
     const lib = load();
@@ -77,7 +77,7 @@ export class NativeRaster implements RasterBackend, DirectRasterBackend {
     return { width: this.width, height: this.height };
   }
 
-  private live(): Pointer {
+  private live(): Pointer | bigint {
     if (this.disposed) throw new RasterError("The native raster was used after dispose().");
     return this.handle;
   }

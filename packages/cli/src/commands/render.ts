@@ -1,3 +1,4 @@
+import { rendererFlags, withRenderer } from "../renderer.ts";
 import { ENCODER_NAMES, openFilm, outputName, parseRange, RASTER_NAMES, renderVideoEvents, type EncoderName, type RasterName, type RenderEvent } from "@tongue-core/sdk";
 import { Config, Console, Effect, Option, Schema, Stream } from "effect";
 import { Command, Flag } from "effect/cli";
@@ -39,7 +40,21 @@ const progress = (label: string, tty: boolean) => {
   };
 };
 
-export const render = Command.make("render", {
+function videoOptions(flags: {
+  readonly scale: number; readonly raster: "auto" | RasterName; readonly encoder: "auto" | EncoderName;
+  readonly crf: Option.Option<number>; readonly preset: Option.Option<string>; readonly qp: Option.Option<number>;
+}) {
+  return {
+    scale: flags.scale, raster: flags.raster, encoder: flags.encoder,
+    settings: {
+      ...Option.match(flags.crf, { onNone: () => ({}), onSome: (crf) => ({ crf }) }),
+      ...Option.match(flags.preset, { onNone: () => ({}), onSome: (preset) => ({ preset }) }),
+      ...Option.match(flags.qp, { onNone: () => ({}), onSome: (qp) => ({ qp }) }),
+    },
+  };
+}
+
+export const render = Command.make("render", { ...rendererFlags,
   film: filmArgument,
   out: Flag.String("out").pipe(Flag.withDescription("The MP4 to write (default: out/<film>.mp4)"), Flag.optional),
   scale: Flag.Finite("scale").pipe(Flag.withDescription("Of the film's size"), Flag.withDefault(1)),
@@ -55,10 +70,10 @@ export const render = Command.make("render", {
     Flag.withDefault("auto"),
   ),
   encoder: Flag.Literals("encoder", encoders).pipe(Flag.withDescription("Who encodes (auto: the first that works on this machine)"), Flag.withDefault("auto")),
-  workers: Flag.Int("workers").pipe(Flag.withSchema(Schema.Int.pipe(Schema.check(Schema.isGreaterThan(0)))), Flag.withDescription("Render processes (default: one per physical core)"), Flag.optional),
+  workers: Flag.Int("workers").pipe(Flag.withSchema(Schema.Int.pipe(Schema.check(Schema.isGreaterThan(0)))), Flag.withDescription("Render processes (default: one native worker)"), Flag.optional),
   crf: Flag.Int("crf").pipe(Flag.withDescription("x264 quality: lower is better and bigger (default 14)"), Flag.optional),
   preset: Flag.String("preset").pipe(Flag.withDescription("x264 preset (default veryfast)"), Flag.optional),
-  qp: Flag.Int("qp").pipe(Flag.withDescription("Hardware encoders' constant QP (default 18 HEVC, 16 H.264)"), Flag.optional),
+  qp: Flag.Int("qp").pipe(Flag.withDescription("Hardware encoders' constant QP (native default 12)"), Flag.optional),
 }, Effect.fn("render")(function* (flags) {
   const film = yield* openFilm(flags.film, yield* openOptions(flags));
   const range = yield* parseRange(film.plan, {
@@ -72,12 +87,7 @@ export const render = Command.make("render", {
     ...range,
     ...Option.match(flags.out, { onNone: () => ({}), onSome: (out) => ({ out }) }),
     ...Option.match(flags.workers, { onNone: () => ({}), onSome: (workers) => ({ workers }) }),
-    scale: flags.scale, raster: flags.raster, encoder: flags.encoder,
-    settings: {
-      ...Option.match(flags.crf, { onNone: () => ({}), onSome: (crf) => ({ crf }) }),
-      ...Option.match(flags.preset, { onNone: () => ({}), onSome: (preset) => ({ preset }) }),
-      ...Option.match(flags.qp, { onNone: () => ({}), onSome: (qp) => ({ qp }) }),
-    },
+    ...videoOptions(flags),
   }).pipe(Stream.tap(say), Stream.runLast);
   // The stream always ends with Done when the render succeeds.
   if (Option.isNone(last) || last.value._tag !== "Done") return;
@@ -86,8 +96,9 @@ export const render = Command.make("render", {
     `${result.out}`,
     `  ${result.width}×${result.height} · ${result.frames} frames · ${result.duration.toFixed(2)} s`,
     `  ${result.seconds.toFixed(1)} s to render (${result.fps.toFixed(1)} fps) · ${result.raster} raster · ${result.encoder} · ${result.workers} worker${result.workers === 1 ? "" : "s"}`,
+    ...(result.profile.device?.fallbackReason ? ["  Software selected because " + result.profile.device.fallbackReason] : []),
     ...result.sound.map((s) => `  sound: ${s.stem} through ${s.processor}${s.cached ? " (reused)" : ` (${s.seconds.toFixed(1)} s)`}`),
   ].join("\n"));
-})).pipe(
+}, (program, flags) => withRenderer(program, flags, videoOptions(flags)))).pipe(
   Command.withDescription("Render the film (or a range of it, or one scene of a project) to an MP4 with its sound. A build folder renders too; --source says where its footage is."),
 );

@@ -1,0 +1,68 @@
+#version 320 es
+precision highp float;
+precision highp int;
+layout(local_size_x=16,local_size_y=16) in;
+layout(binding=0) uniform highp sampler2D yPlane;
+layout(binding=1) uniform highp sampler2D uvPlane;
+layout(binding=2) uniform highp sampler2D alphaPlane;
+uniform bool hasAlpha;
+layout(rgba8ui,binding=0) writeonly uniform highp uimage2D target;
+layout(rgba16f,binding=1) writeonly uniform highp image2D scratch;
+layout(rgba16f,binding=2) readonly uniform highp image2D rows;
+uniform ivec2 sourceSize;
+uniform bool horizontal;
+
+// Separable bicubic kernel. Widen the footprint when minifying to
+// low-pass fine detail. Clamp reads to visible pixels, excluding VA padding.
+float cubic(float x) {
+    x = abs(x);
+    if (x < 1.0) return (1.4*x - 2.4)*x*x + 1.0;
+    return x < 2.0 ? ((-0.6*x + 3.0)*x - 4.8)*x + 2.4 : 0.0;
+}
+
+vec4 samplePlane(ivec2 p, bool uv) {
+    int axis = horizontal ? 0 : 1;
+    int divisor = uv ? 2 : 1;
+    float ratio = float(sourceSize[axis]) / float(imageSize(target)[axis]);
+    float radius = max(1.0, ratio);
+    float center = (float(p[axis]) + 0.5) * ratio - 0.5;
+    vec4 total = vec4(0.);
+    float sum = 0.;
+    int end = int(floor(center + 2.0 * radius));
+    for (int k = int(ceil(center - 2.0 * radius)); k <= end; ++k) {
+        float weight = cubic((float(k) - center) / radius);
+        ivec2 coord = p;
+        coord[axis] = clamp(k, 0, sourceSize[axis] / divisor - 1);
+        vec4 v;
+        if (horizontal) {
+            v = uv ? vec4(0., texelFetch(uvPlane, coord, 0).rg, 0.)
+                   : vec4(texelFetch(yPlane, coord, 0).r, 0., 0., hasAlpha ? texelFetch(alphaPlane, coord, 0).r : 1.);
+        } else {
+            v = imageLoad(rows, coord);
+        }
+        total += weight * v;
+        sum += weight;
+    }
+    return total / sum;
+}
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(target);
+    if (horizontal) {
+        ivec2 extent = ivec2(size.x, sourceSize.y);
+        if (any(greaterThanEqual(p, extent))) return;
+        vec4 row = samplePlane(p, false);
+        if (all(lessThan(p, extent/2))) row.yz = samplePlane(p, true).yz;
+        imageStore(scratch, p, row);
+        return;
+    }
+    if (any(greaterThanEqual(p,size))) return;
+    vec4 coverage = samplePlane(p, false);
+    vec3 resampled = vec3(coverage.x, samplePlane(p/2, true).yz);
+    ivec3 yuv = ivec3(clamp(resampled, 0., 1.)*255. + .5) - ivec3(16,128,128);
+    int y = 298*yuv.x, u = yuv.y, v = yuv.z;
+    ivec3 rgb = (ivec3(y+128)+ivec3(459*v,-55*u-136*v,541*u))>>8;
+    int a = hasAlpha ? int(clamp(coverage.w, 0., 1.) * 255. + .5) : 255;
+    imageStore(target,p,uvec4((clamp(rgb,0,255)*a+127)/255,a));
+}

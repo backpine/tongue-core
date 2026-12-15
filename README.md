@@ -510,8 +510,8 @@ Dependencies only point one way (`film ← engine ← sdk ← cli`, `film ← pr
 - **Storage is the client's.** Tongue takes code and returns frames, info and video. Where scenes
   and films live is up to the application.
 - **No type casts.** No `as`, `!` or `any`; untyped input is parsed at the boundary.
-- **One version.** All packages release together under one version number, so a version identifies
-  exactly what rendered a frame.
+- **Independent packages.** [Changesets](RELEASING.md) tracks each package version. Native
+  render reports identify the selected backend and its exact artifact digest.
 
 **Hosted media** is a first-class source: declare `video("https://…", { name: "screen", sha256: "…" })`
 or `audio("https://…")` in `assets.ts`. The build records identities and hosted preview locations, so

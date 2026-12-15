@@ -72,7 +72,12 @@ export function parseVideoInfo(bytes: Uint8Array, name: string): VideoInfo {
   };
   const alpha = isRecord(value) ? value["alpha"] : undefined;
   if (alpha !== undefined && alpha !== "vp9" && alpha !== "vp8" && alpha !== "native") throw new AssetError("Unrecognized video alpha encoding.");
-  return { ...(alpha ? { alpha } : {}), width: field("width"), height: field("height"), fps: field("fps"), frames: field("frames"), duration: field("duration") };
+  // Both the server decoder and the proxy sample a fixed-rate grid. For VFR the
+  // container's coded picture count can end long before the last presentation tick.
+  const coded = field("frames");
+  const tail = proxyFrom(value)?.segments.at(-1);
+  const frames = tail ? tail.first + tail.frames : coded;
+  return { ...(alpha ? { alpha } : {}), width: field("width"), height: field("height"), fps: field("fps"), frames, duration: field("duration") };
 }
 
 /** A video's proxy, from its info.json: how to decode it, and which frames each segment holds. */
@@ -89,14 +94,21 @@ export interface ProxyInfo {
 
 /** The proxy facts in a video's info.json, or null when it has no proxy. */
 export function parseProxyInfo(bytes: Uint8Array): ProxyInfo | null {
-  const value: unknown = JSON.parse(new TextDecoder().decode(bytes));
+  return proxyFrom(JSON.parse(new TextDecoder().decode(bytes)));
+}
+
+function proxyFrom(value: unknown): ProxyInfo | null {
   const proxy = isRecord(value) ? value["proxy"] : undefined;
   if (!isRecord(proxy)) return null;
   const codec = proxy["codec"], width = proxy["width"], height = proxy["height"], list = proxy["segments"];
   if (typeof codec !== "string" || typeof width !== "number" || typeof height !== "number" || !Array.isArray(list)) throw new AssetError("info.json: a proxy needs a codec, a size and its segments.");
+  let next = 0;
   const segments = list.map((entry: unknown) => {
     const first = isRecord(entry) ? entry["first"] : undefined, frames = isRecord(entry) ? entry["frames"] : undefined;
     if (typeof first !== "number" || typeof frames !== "number") throw new AssetError("info.json: each proxy segment needs its first frame and a frame count.");
+    if (first !== next || !Number.isSafeInteger(frames) || frames <= 0 || !Number.isSafeInteger(first + frames))
+      throw new AssetError("info.json: expected contiguous, non-empty proxy segments.");
+    next += frames;
     return { first, frames };
   });
   const layout = proxy["alphaLayout"];

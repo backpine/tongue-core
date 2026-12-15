@@ -39,7 +39,7 @@ export class GpuRaster implements RasterBackend, DirectRasterBackend {
   private width = 0;
   private height = 0;
 
-  private constructor(private readonly lib: GpuLibrary, private handle: Pointer | null) {}
+  private constructor(private readonly lib: GpuLibrary, private handle: Pointer | bigint | null) {}
 
   /** A GPU raster on this machine's render node; fails when there is no library or no GPU. */
   static async create(): Promise<GpuRaster> {
@@ -55,7 +55,7 @@ export class GpuRaster implements RasterBackend, DirectRasterBackend {
     return { width: this.width, height: this.height };
   }
 
-  private live(): Pointer {
+  private live(): Pointer | bigint {
     if (this.handle === null) throw new RasterError("The GPU raster was used after dispose().");
     return this.handle;
   }
@@ -97,7 +97,7 @@ export class GpuRaster implements RasterBackend, DirectRasterBackend {
   }
 
   /** A view of the library's mapped frame: valid only until the next call on this raster. */
-  private mapped(at: Pointer | null, len: number, what: string): Uint8Array {
+  private mapped(at: Pointer | bigint | null, len: number, what: string): Uint8Array {
     if (at === null) throw new RasterError(`${what} returned nothing`);
     return new Uint8Array(toArrayBuffer(at, 0, len));
   }

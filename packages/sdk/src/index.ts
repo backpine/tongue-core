@@ -10,7 +10,7 @@ export { MediaFailure, PreparedMedia, type MediaOriginal } from "@tongue-core/pr
 // Effect API
 export * as TongueServices from "./TongueServices.ts";
 export {
-  openFilm, openProject, buildFilm, describeFilm, videoInputs, outputName, defaultVideoOut, defaultStillsDir,
+  openProject, buildFilm, describeFilm, videoInputs, outputName, defaultVideoOut, defaultStillsDir,
   type OpenFilm, type OpenOptions, type Project,
 } from "./project.ts";
 export { buildFilmProject, readProjectFiles, fileModuleHost, linkFilmTypes, type BuiltProject } from "./build/build.ts";
@@ -19,11 +19,13 @@ export type { FilmSource } from "./render/protocol.ts";
 export { importAssets, type ImportReport } from "./import/importer.ts";
 export { checkFilm, type CheckReport, type CheckProblem } from "./check.ts";
 export { renderStills, renderSheet, type StillsOptions, type Still } from "./render/stills.ts";
-export { renderVideo, renderVideoEvents, defaultWorkers, type VideoOptions } from "./render/pipeline.ts";
-export { STAGES, type RenderEvent, type RenderProfile, type RenderStart, type SoundReport, type Stage, type VideoResult } from "./render/events.ts";
+export { Renderer, rendererLayer, legacyRenderer, type RendererSelection, type RendererProvider } from "./render/provider.ts";
+export { RENDER_PROTOCOL } from "./render/protocol.ts";
+export { openFilm, listBackends, renderVideo, renderVideoEvents, defaultWorkers, type VideoOptions } from "./render/pipeline.ts";
+export { STAGES, type BackendPackage, type DeviceWorkerReport, type RenderEvent, type RenderProfile, type RenderStart, type SoundReport, type Stage, type VideoResult } from "./render/events.ts";
 export { checkVideoInputs } from "./render/inputs.ts";
 export { parsePoint, parseFrame, parseRange, clipRange, spreadFrames, everyFrames, type Planned } from "./points.ts";
-export { listBackends, type BackendsReport } from "./backends.ts";
+export { type BackendsReport } from "./backends.ts";
 export { listAnnotations, reviewAnnotation, type AnnotationAction } from "./studio/annotations.ts";
 export type { Annotation } from "@tongue-core/studio/annotations";
 export { studioServer, type StudioOptions } from "./studio/server.ts";

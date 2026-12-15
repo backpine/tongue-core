@@ -21,6 +21,7 @@ pub const VERTEX_SHADER: GLenum = 0x8B31;
 pub const COMPILE_STATUS: GLenum = 0x8B81;
 pub const LINK_STATUS: GLenum = 0x8B82;
 pub const TEXTURE_2D: GLenum = 0x0DE1;
+pub const RGBA8UI: GLenum = 0x8D7C;
 pub const RGBA32F: GLenum = 0x8814;
 pub const RGBA16F: GLenum = 0x881A;
 pub const RGBA8: GLenum = 0x8058;
@@ -174,6 +175,8 @@ extern "C" {
     fn eglChooseConfig(dpy: EGLDisplay, attrs: *const EGLint, configs: *mut EGLConfig, size: EGLint, n: *mut EGLint) -> u32;
     fn eglCreateContext(dpy: EGLDisplay, config: EGLConfig, share: EGLContext, attrs: *const EGLint) -> EGLContext;
     fn eglMakeCurrent(dpy: EGLDisplay, draw: *mut c_void, read: *mut c_void, ctx: EGLContext) -> u32;
+    fn eglGetCurrentContext() -> EGLContext;
+    fn eglGetCurrentDisplay() -> EGLDisplay;
     fn eglGetError() -> EGLint;
     fn eglQueryString(dpy: EGLDisplay, name: EGLint) -> *const c_char;
 }
@@ -202,6 +205,15 @@ pub struct Context {
 }
 
 impl Context {
+    /// Borrow the current context for the lifetime of a device-owned raster.
+    pub(crate) fn current() -> Result<Context, String> {
+        let (display, context) = unsafe { (eglGetCurrentDisplay(), eglGetCurrentContext()) };
+        if display.is_null() || context.is_null() {
+            return Err("no current EGL context".into());
+        }
+        Ok(Context { _display: display, _context: context })
+    }
+
     pub fn headless() -> Result<Context, String> {
         unsafe {
             let name = CString::new("eglGetPlatformDisplay").map_err(|e| e.to_string())?;

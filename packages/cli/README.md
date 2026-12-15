@@ -52,9 +52,32 @@ frame; as the end of a range it is the film's length.
 
 `render` flags: `--out` (default `out/<film>.mp4`), `--scale`, `--clip`, `--scene` and `--props`
 (one scene of a project), `--source` (a build's footage), `--from`, `--to`, `--raster auto|native|wasm|gpu` (or
-`TONGUE_RASTER`), `--encoder auto|x264|vaapi-hevc|…`, `--workers`, `--crf`, `--preset` (x264),
-`--qp` (hardware). `auto` takes the fastest exact raster here and the first encoder that works at
-the render's size; naming one that can't run says what it needs.
+`TONGUE_RASTER`), `--encoder auto|x264|x265|vaapi-hevc|…`, `--workers`, `--crf`, `--preset` (x264),
+`--qp` (hardware). The FFmpeg reference uses the fastest exact raster and the first working encoder by default.
+
+## Local native CLI
+
+With the [native package](../renderer/README.md) installed, `tongue doctor --json`
+reports the selected device, available codecs and any reason for using software.
+The stock CLI without the native package retains the FFmpeg default.
+On Linux x64, install both with `bun add @tongue-core/cli@next @tongue-core/renderer@next`.
+Run `bun run tongue doctor --json` from the project to check the selected backend.
+
+The native bundle installs a compatible backend on first use. To prepare one in
+advance, run `tongue renderer install --renderer amd` or `tongue renderer install --renderer cpu`.
+Add `--json` to inspect the package version, digest and cache directory. The CLI
+uses the archives in the bundle, so keep them with the installation for repairs.
+
+- `--renderer auto` qualifies AMD first and uses native software when the device is unavailable or the output is outside the AMD profile. This is the native install's default. It never chooses FFmpeg.
+- `--renderer amd` requires AMD. Use `--device /dev/dri/renderD128` to require a specific node. A hardware encoder or GPU raster also requires hardware.
+- `--renderer cpu` uses the native software codecs with the native or WebAssembly raster. Explicit x264, x265, CRF or software raster settings select software in auto mode.
+- `--renderer ffmpeg` selects the reference pipeline with FFmpeg and ffprobe on PATH.
+
+The same selection applies to build, check, info, stills, render and studio.
+Native export defaults to one worker and H.264, QP 12 on AMD and CRF 14 in software.
+The JSON result includes the actual backend, transfers, memory counters and
+any fallback reason under `profile.device`. When an export worker fails the
+command stops and preserves any existing output.
 
 ## Local annotations
 

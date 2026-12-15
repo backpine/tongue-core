@@ -123,8 +123,19 @@ export function parseSource(v: unknown, what: string): FilmSource {
   throw new ProtocolError(`${what}: "source.kind" must be "module" or "build"`);
 }
 
+export const RENDER_PROTOCOL = 1;
+
+export function workerMessage(job: WorkerJob | SoundJob): string {
+  return JSON.stringify({ ...job, protocol: RENDER_PROTOCOL });
+}
+
+function requireProtocol(r: Readonly<Record<string, unknown>>) {
+  if (r["protocol"] !== RENDER_PROTOCOL) throw new ProtocolError("Incompatible render worker protocol");
+}
+
 export function parseJob(text: string): WorkerJob {
   const r = record(text, "job");
+  requireProtocol(r);
   const raster = str(r, "raster", "job"), encoder = str(r, "encoder", "job");
   if (!isRasterName(raster)) throw new ProtocolError(`job: unknown raster "${raster}"`);
   if (!isEncoderName(encoder)) throw new ProtocolError(`job: unknown encoder "${encoder}"`);
@@ -150,7 +161,7 @@ export type SoundJob =
       readonly wav: string;
       readonly out: string;
       readonly bitrate: string;
-      readonly ffmpeg: string;
+      readonly ffmpeg: string | null;
     }
   | {
       readonly mode: "stems";
@@ -171,18 +182,19 @@ export type SoundJob =
       readonly wav: string;
       readonly out: string;
       readonly bitrate: string;
-      readonly ffmpeg: string;
+      readonly ffmpeg: string | null;
     };
 
 export function parseSoundJob(text: string): SoundJob {
   const what = "soundtrack";
   const r = record(text, what);
+  requireProtocol(r);
   const mode = r["mode"];
   switch (mode) {
     case "mix":
       return {
         mode, source: parseSource(r["source"], what), assetsDir: str(r, "assetsDir", what), from: num(r, "from", what), to: num(r, "to", what),
-        wav: str(r, "wav", what), out: str(r, "out", what), bitrate: str(r, "bitrate", what), ffmpeg: str(r, "ffmpeg", what),
+        wav: str(r, "wav", what), out: str(r, "out", what), bitrate: str(r, "bitrate", what), ffmpeg: r["ffmpeg"] === null ? null : str(r, "ffmpeg", what),
       };
     case "stems":
       return {
@@ -197,7 +209,7 @@ export function parseSoundJob(text: string): SoundJob {
     case "finish":
       return {
         mode, inputs: stringList(r, "inputs", what), fps: num(r, "fps", what), from: num(r, "from", what), to: num(r, "to", what),
-        wav: str(r, "wav", what), out: str(r, "out", what), bitrate: str(r, "bitrate", what), ffmpeg: str(r, "ffmpeg", what),
+        wav: str(r, "wav", what), out: str(r, "out", what), bitrate: str(r, "bitrate", what), ffmpeg: r["ffmpeg"] === null ? null : str(r, "ffmpeg", what),
       };
     default:
       throw new ProtocolError(`${what}: "mode" must be "mix", "stems", "sum" or "finish"`);
@@ -211,7 +223,7 @@ export function parseSegment(text: string): Segment {
 
 export function formatReport(r: WorkerReport): string {
   switch (r.kind) {
-    case "ready": return `ready ${r.ms.toFixed(0)}`;
+    case "ready": return `ready ${RENDER_PROTOCOL} ${r.ms.toFixed(0)}`;
     case "progress": return `progress ${r.id} ${r.frames}`;
     case "drawn": return `drawn ${r.id} ${r.ms.toFixed(0)}`;
     // Paths and messages as JSON strings, so they stay on one line.
@@ -272,7 +284,7 @@ export function parseReport(line: string): WorkerReport | null {
   const [kind, ...rest] = line.trim().split(" ");
   const n = rest.map(Number);
   if (n.some((v) => !Number.isFinite(v))) return null;
-  if (kind === "ready" && n.length === 1) return { kind, ms: n[0] ?? 0 };
+  if (kind === "ready" && n.length === 2 && n[0] === RENDER_PROTOCOL) return { kind, ms: n[1] ?? 0 };
   if (kind === "progress" && n.length === 2) return { kind, id: n[0] ?? 0, frames: n[1] ?? 0 };
   if (kind === "drawn" && n.length === 2) return { kind, id: n[0] ?? 0, ms: n[1] ?? 0 };
   return null;

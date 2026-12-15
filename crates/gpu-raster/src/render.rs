@@ -179,6 +179,7 @@ struct Target {
     /// Float targets carry a depth buffer for occlusion (see `covers`).
     _depth: GLuint,
     fbo: GLuint,
+    storage: (i32, i32),
     w: i32,
     h: i32,
 }
@@ -321,7 +322,10 @@ fn boxes(sigma: f32) -> [usize; 3] {
 
 impl GpuRaster {
     pub fn new() -> Result<GpuRaster, String> {
-        let ctx = Context::headless()?;
+        Self::on_context(Context::headless()?)
+    }
+
+    pub(crate) fn on_context(ctx: Context) -> Result<GpuRaster, String> {
         let progs = Programs {
             draw: Program::new(shaders::QUAD_VS, &shaders::draw_fs())?,
             depth: Program::new(shaders::QUAD_VS, shaders::DEPTH_FS)?,
@@ -381,12 +385,48 @@ impl GpuRaster {
         self._ctx.string(RENDERER)
     }
 
-    fn target(&mut self, w: i32, h: i32, format: GLenum) -> Result<Target, String> {
-        if format == self.surface {
-            if let Some(i) = self.pool.iter().position(|t| t.w == w && t.h == h) {
-                return Ok(self.pool.swap_remove(i));
+    // Animated perspective layers can have a different exact extent on every
+    // frame. Keep a bounded LRU of unused targets while the GL context is live.
+    // Live targets and the root are never members of the pool.
+    fn recycle(&mut self, target: Target) {
+        const MAX_BYTES: u64 = 192 * 1024 * 1024;
+        const MAX_TARGETS: usize = 48;
+        // RGBA plus DEPTH_COMPONENT32F. Only surfaces enter this pool.
+        let stride = if self.surface == RGBA32F { 20 } else { 12 };
+        let bytes = |t: &Target| u64::from(t.storage.0.unsigned_abs()) * u64::from(t.storage.1.unsigned_abs()) * stride;
+        self.pool.push(target);
+        let mut resident: u64 = self.pool.iter().map(bytes).sum();
+        while resident > MAX_BYTES || self.pool.len() > MAX_TARGETS {
+            let old = self.pool.remove(0);
+            resident -= bytes(&old);
+            unsafe {
+                glDeleteFramebuffers(1, &old.fbo);
+                glDeleteTextures(1, &old.tex);
+                glDeleteTextures(1, &old._depth);
             }
         }
+    }
+
+    // Layer sampling uses integer texel coordinates clipped to its logical
+    // rect. Reuse the smallest fitting allocation across animated sizes. The
+    // root and YUV output still have exact backing dimensions.
+    fn layer_target(&mut self, r: IRect) -> Result<Target, String> {
+        let w = r.x1.checked_sub(r.x0).ok_or("layer width overflow")?.max(0);
+        let h = r.y1.checked_sub(r.y0).ok_or("layer height overflow")?.max(0);
+        let best = self.pool.iter().enumerate()
+            .filter(|(_, t)| t.storage.0 >= w && t.storage.1 >= h)
+            .min_by_key(|(_, t)| i64::from(t.storage.0) * i64::from(t.storage.1))
+            .map(|(i, _)| i);
+        let mut target = match best {
+            Some(i) => self.pool.remove(i),
+            None => self.target(w, h, self.surface)?,
+        };
+        target.w = w;
+        target.h = h;
+        Ok(target)
+    }
+
+    fn target(&mut self, w: i32, h: i32, format: GLenum) -> Result<Target, String> {
         let (mut tex, mut fbo, mut depth) = (0, 0, 0);
         unsafe {
             glGenTextures(1, &mut tex);
@@ -408,7 +448,75 @@ impl GpuRaster {
                 return Err(format!("framebuffer {w}x{h} incomplete ({status:#x})"));
             }
         }
-        Ok(Target { tex, _depth: depth, fbo, w, h })
+        Ok(Target { tex, _depth: depth, fbo, storage: (w.max(1), h.max(1)), w, h })
+    }
+
+    /// No mapped buffers or readback targets in the resident path.
+    pub fn init_surface(&mut self, width: u32, height: u32) -> Result<(), String> {
+        if self.root.is_some() || width == 0 || height == 0 || width > 8192 || height > 8192 {
+            return Err("expected one non-empty surface per session".into());
+        }
+        let w = i32::try_from(width).map_err(|_| "width overflow")?;
+        let h = i32::try_from(height).map_err(|_| "height overflow")?;
+        self.width = width;
+        self.height = height;
+        self.root = Some(self.target(w, h, self.surface)?);
+        Ok(())
+    }
+
+    pub fn composite_texture(&self) -> GLuint {
+        self.root.as_ref().map_or(0, |t| t.tex)
+    }
+
+    pub fn release_video(&mut self, id: u32) {
+        if let Some(image) = self.images.remove(&id) {
+            unsafe { glDeleteTextures(1, &image.tex) };
+        }
+    }
+
+    /// Each image slot owns a stable integer texture with the same levels as static images.
+    pub fn video_texture(&mut self, id: u32, width: u32, height: u32) -> GLuint {
+        let (Ok(mut w), Ok(mut h)) = (usize::try_from(width), usize::try_from(height)) else {
+            return 0;
+        };
+        if w == 0 || h == 0 || w > 4096 || h > 2304 || self.root.is_none() {
+            return 0;
+        }
+        if let Some(image) = self.images.get(&id) {
+            return if image.levels.first() == Some(&(w, h)) {
+                image.tex
+            } else {
+                0
+            };
+        }
+        let mut levels = vec![(w, h)];
+        while w > 1 || h > 1 {
+            w = (w / 2).max(1);
+            h = (h / 2).max(1);
+            levels.push((w, h));
+        }
+        let (Ok(count), Ok(width), Ok(height)) = (
+            i32::try_from(levels.len()),
+            i32::try_from(width),
+            i32::try_from(height),
+        ) else {
+            return 0;
+        };
+        let mut tex = 0;
+        unsafe {
+            glGenTextures(1, &mut tex);
+            glBindTexture(TEXTURE_2D, tex);
+            glTexStorage2D(TEXTURE_2D, count, RGBA8UI, width, height);
+            glTexParameteri(TEXTURE_2D, TEXTURE_MIN_FILTER, NEAREST);
+            glTexParameteri(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
+            glTexParameteri(TEXTURE_2D, TEXTURE_MAX_LEVEL, count - 1);
+        }
+        if unsafe { glGetError() } != 0 {
+            unsafe { glDeleteTextures(1, &tex) };
+            return 0;
+        }
+        self.images.insert(id, GpuImage { tex, levels });
+        tex
     }
 
     pub fn init(&mut self, width: u32, height: u32) -> Result<(), String> {
@@ -472,7 +580,6 @@ impl GpuRaster {
     /// Uploads an image (QOI or a raw YUV frame) with the CPU raster's own mip chain, as integer texels.
     pub fn load_image(&mut self, id: u32, bytes: &[u8]) -> Result<(), String> {
         let image = Image::from_bytes(bytes)?;
-        const RGBA8UI: GLenum = 0x8D7C;
         const RGBA_INTEGER: GLenum = 0x8D99;
         let mut tex = 0;
         unsafe {
@@ -486,7 +593,12 @@ impl GpuRaster {
             glTexParameteri(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
             glTexParameteri(TEXTURE_2D, TEXTURE_MAX_LEVEL, image.level_count() as i32 - 1);
         }
-        self.images.insert(id, GpuImage { tex, levels: (0..image.level_count()).filter_map(|i| image.level(i)).map(|l| (l.w, l.h)).collect() });
+        // The map owns the texture for this slot. Replacing the integer name alone
+        // leaves its GL object alive for the lifetime of the context.
+        let levels = (0..image.level_count()).filter_map(|i| image.level(i)).map(|l| (l.w, l.h)).collect();
+        if let Some(previous) = self.images.insert(id, GpuImage { tex, levels }) {
+            unsafe { glDeleteTextures(1, &previous.tex) };
+        }
         Ok(())
     }
 
@@ -1035,7 +1147,7 @@ impl GpuRaster {
         self.submit_ms = t0.elapsed().as_secs_f64() * 1000.0 - self.build_ms;
         self.root = targets[0].take();
         for t in targets.into_iter().flatten() {
-            self.pool.push(t);
+            self.recycle(t);
         }
         result
     }
@@ -1052,8 +1164,7 @@ impl GpuRaster {
     fn ensure(&mut self, targets: &mut [Option<Target>], i: usize) -> Result<(), String> {
         if targets[i].is_none() {
             let r = self.rects[i];
-            let surface = self.surface;
-            targets[i] = Some(self.target(r.width() as i32, r.height() as i32, surface)?);
+            targets[i] = Some(self.layer_target(r)?);
         }
         Ok(())
     }
@@ -1181,16 +1292,15 @@ impl GpuRaster {
                 Cmd::Blur { target, region, sigma } => {
                     let r = self.rects[*target];
                     let local = IRect::new(region.x0 - r.x0, region.y0 - r.y0, region.x1 - r.x0, region.y1 - r.y0);
-                    let surface = self.surface;
-                    let tmp = self.target(r.width() as i32, r.height() as i32, surface)?;
+                    let tmp = self.layer_target(r)?;
                     if let Some(t) = &targets[*target] {
                         self.blur(t, &tmp, local, *sigma);
                     }
-                    self.pool.push(tmp);
+                    self.recycle(tmp);
                 }
                 Cmd::Release { target } => {
                     if let Some(t) = targets[*target].take() {
-                        self.pool.push(t);
+                        self.recycle(t);
                     }
                 }
             }

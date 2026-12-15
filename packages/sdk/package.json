@@ -1,6 +1,6 @@
 {
   "name": "@tongue-core/sdk",
-  "version": "0.1.0-rc.14",
+  "version": "0.1.0-rc.15",
   "description": "Everything you do with a Tongue film, as a library: start a project from a template, build it into film.json, import, plan, check, render frames and video. Built with Effect.",
   "type": "module",
   "license": "MIT",
@@ -14,6 +14,7 @@
     "bun": ">=1.3.0"
   },
   "exports": {
+    "./renderer": "./src/renderer.ts",
     ".": "./src/index.ts",
     "./worker": "./src/render/worker.ts",
     "./soundtrack": "./src/render/soundtrack-process.ts"
@@ -25,18 +26,18 @@
   "dependencies": {
     "@effect/platform-bun": "4.0.6",
     "@effect/platform-node-shared": "4.0.6",
-    "@tongue-core/engine": "workspace:*",
-    "@tongue-core/film": "workspace:*",
-    "@tongue-core/project": "workspace:*",
-    "@tongue-core/studio": "workspace:*",
-    "@tongue-core/templates": "workspace:*",
-    "@tongue-core/ui": "workspace:*"
+    "@tongue-core/engine": "workspace:^0.1.0-rc.15",
+    "@tongue-core/film": "workspace:^0.1.0-rc.15",
+    "@tongue-core/project": "workspace:^0.1.0-rc.15",
+    "@tongue-core/studio": "workspace:^0.1.0-rc.15",
+    "@tongue-core/templates": "workspace:^0.1.0-rc.15",
+    "@tongue-core/ui": "workspace:^0.1.0-rc.15"
   },
   "optionalDependencies": {
-    "@tongue-core/raster-linux-x64": "workspace:*"
+    "@tongue-core/raster-linux-x64": "workspace:^0.1.0-rc.15"
   },
   "peerDependencies": {
-    "effect": "^4.0.6"
+    "effect": "4.0.6"
   },
   "devDependencies": {
     "effect": "4.0.6"

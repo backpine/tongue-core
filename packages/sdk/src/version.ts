@@ -1,6 +1,6 @@
 import { Effect, Predicate } from "effect";
 
-// The Tongue version: this package's (every Tongue package shares one version). Builds record it.
+// Project manifests and builds record the SDK version.
 
 export const sdkVersion: Effect.Effect<string> = Effect.promise(async () => {
   const pkg: unknown = await Bun.file(new URL("../package.json", import.meta.url)).json();

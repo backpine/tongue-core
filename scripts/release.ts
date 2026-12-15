@@ -1,37 +1,24 @@
-// Releasing Tongue's packages: every published package (packages/* not marked private) shares one
-// version and goes out together, compiled, under @tongue-core on npm. RELEASING.md walks through it.
-//
-//   bun run release status                    versions here and on npm; whether this machine can publish
-//   bun run release version <to> [--rc]       set the version: major | minor | patch | rc | release | 1.2.3[-rc.1]
-//   bun run release build                     compile every package into dist/release/stage
-//   bun run release pack                      build, then pack and check the tarballs (dist/release/tarballs)
-//   bun run release smoke [--no-browser] [--keep]
-//                                             pack, install the tarballs in a clean folder, and use them
-//   bun run release publish [--yes] [--otp <code>] [--tag <tag>] [--no-verify] [--no-smoke] [--no-browser]
-//                                             verify, pack, smoke, then publish what npm doesn't have yet
-//                                             (a dry run unless --yes), and tag the commit v<version>
+// Public release commands. The preview stages the npm packages without publishing.
 import { packAll, type Packed } from "./release/pack.ts";
 import { npmUser, onNpm, REGISTRY } from "./release/registry.ts";
 import { distTag, parseVersion } from "./release/semver.ts";
 import { attached, must, run } from "./release/shell.ts";
 import { smoke } from "./release/smoke.ts";
 import { stageAll } from "./release/stage.ts";
-import { setVersion } from "./release/version.ts";
-import { ReleaseError, releaseVersion, ROOT, SCOPE, workspaces } from "./release/workspace.ts";
+import { preview } from "./release/preview.ts";
+import { ReleaseError, ROOT, SCOPE, workspaces } from "./release/workspace.ts";
 
 const USAGE = `usage: bun run release <command>
   status                    versions here and on npm; whether this machine can publish
-  version <to> [--rc] [--force]
-                            set every package's version: major | minor | patch | rc | release | 1.2.3[-rc.1]
-                            (--rc starts a release candidate of the bump: patch --rc → 0.1.1-rc.1;
-                            --force sets an exact version that isn't after the current one)
+  version                   apply pending Changesets and update the lockfile
+  preview                   stage Changesets in isolation and dry-run the changed npm packages
   build                     compile every package into dist/release/stage
   pack                      build, then pack and check the tarballs into dist/release/tarballs
   smoke [--no-browser] [--keep]
                             pack, install the tarballs in a clean folder, and use them (CLI, studio, Node, tsc)
   publish [--yes] [--otp <code>] [--tag <tag>] [--no-verify] [--no-smoke] [--no-browser]
                             verify, pack, smoke, then publish what npm doesn't have yet, in dependency
-                            order (a dry run unless --yes), and tag the commit v<version>`;
+                            order (a dry run unless --yes), and tag each published package`;
 
 interface Args {
   readonly command: string | null;
@@ -41,7 +28,7 @@ interface Args {
 }
 
 const VALUE_FLAGS = new Set(["--otp", "--tag"]);
-const BOOLEAN_FLAGS = new Set(["--rc", "--force", "--yes", "--no-verify", "--no-smoke", "--no-browser", "--keep", "--help"]);
+const BOOLEAN_FLAGS = new Set(["--yes", "--no-verify", "--no-smoke", "--no-browser", "--keep", "--help"]);
 
 function parseArgs(argv: ReadonlyArray<string>): Args {
   const positional: Array<string> = [];
@@ -65,28 +52,27 @@ const heading = (line: string) => console.log(`\n${line}`);
 
 function build(): ReturnType<typeof stageAll> {
   heading("build: each package compiled to dist/release/stage, in dependency order");
-  return stageAll(workspaces(), releaseVersion(), log);
+  return stageAll(workspaces(), log);
 }
 
 function pack(): ReadonlyArray<Packed> {
   const staged = build();
   heading("pack: the tarballs, each checked");
-  return packAll(staged, releaseVersion(), log);
+  return packAll(staged, log);
 }
 
 async function smokeTest(packed: ReadonlyArray<Packed>, args: Args): Promise<void> {
   heading("smoke: the tarballs installed in a clean folder, and used");
-  const failures = await smoke(packed, releaseVersion(), { browser: !args.flags.has("--no-browser"), keep: args.flags.has("--keep"), log });
+  const failures = await smoke(packed, { browser: !args.flags.has("--no-browser"), keep: args.flags.has("--keep"), log });
   if (failures > 0) throw new ReleaseError(`${failures} smoke check(s) failed.`);
 }
 
-function gitState(): { readonly repo: boolean; readonly branch: string; readonly dirty: ReadonlyArray<string>; readonly tagged: boolean } {
+function gitState(): { readonly repo: boolean; readonly branch: string; readonly dirty: ReadonlyArray<string> } {
   // A copy without .git (a synced folder) would otherwise read as clean.
   const repo = run(["git", "rev-parse", "--is-inside-work-tree"], { cwd: ROOT }).out === "true";
   const branch = run(["git", "rev-parse", "--abbrev-ref", "HEAD"], { cwd: ROOT }).out;
   const dirty = run(["git", "status", "--porcelain"], { cwd: ROOT }).out.split("\n").filter((l) => l.trim().length > 0);
-  const tagged = run(["git", "rev-parse", "-q", "--verify", `refs/tags/v${releaseVersion()}`], { cwd: ROOT }).code === 0;
-  return { repo, branch, dirty, tagged };
+  return { repo, branch, dirty };
 }
 
 /** Publishing happens where every package can be built and tested: raster-linux-x64's libraries
@@ -105,29 +91,25 @@ async function scopeExists(): Promise<boolean> {
 }
 
 async function status(): Promise<void> {
-  const version = releaseVersion();
-  const tag = distTag(parseVersion(version));
   const git = gitState();
   const user = npmUser();
-  log(`tongue-core ${version}: goes out on npm as \`${tag}\``);
-  log(`  git    ${!git.repo ? "not a git checkout (no .git)" : `${git.branch}, ${git.dirty.length === 0 ? "clean" : `${git.dirty.length} uncommitted change(s)`}; tag v${version} ${git.tagged ? "exists" : "not made yet"}`}`);
+  log(`  git    ${!git.repo ? "not a git checkout (no .git)" : `${git.branch}, ${git.dirty.length === 0 ? "clean" : `${git.dirty.length} uncommitted change(s)`}`}`);
   log(`  npm    ${user ? `logged in as ${user}` : "not logged in (npm login)"}; ${SCOPE} ${(await scopeExists()) ? "exists" : "doesn't exist yet (create the org on npmjs.com)"}`);
   log(`  host   ${process.platform} ${process.arch}${publishesHere() ? "" : `: publish from ${PUBLISHES_FROM}`}`);
   log("");
-  log(`  ${"package".padEnd(32)}${"here".padEnd(14)}${"npm latest".padEnd(14)}${"npm next".padEnd(14)}${version}`);
+  log(`  ${"package".padEnd(32)}${"here".padEnd(14)}${"npm latest".padEnd(14)}${"npm next".padEnd(14)}status`);
   for (const w of workspaces()) {
     const npm = await onNpm(w.name);
+    const version = w.version;
     const state = !npm ? "not on npm" : npm.versions.has(version) ? "published" : "not published";
     log(`  ${w.name.padEnd(32)}${w.version.padEnd(14)}${(npm?.tags.get("latest") ?? "—").padEnd(14)}${(npm?.tags.get("next") ?? "—").padEnd(14)}${state}`);
   }
 }
 
 async function publish(args: Args): Promise<void> {
-  const version = releaseVersion();
-  const tag = args.values.get("--tag") ?? distTag(parseVersion(version));
   const real = args.flags.has("--yes");
   const otp = args.values.get("--otp");
-  log(`${real ? "publishing" : "dry run of publishing"} ${SCOPE} ${version} under the dist-tag \`${tag}\``);
+  log(real ? "Publishing pending package versions" : "Dry run of pending package versions");
 
   // Before anything slow: what would stop it.
   const git = gitState();
@@ -148,7 +130,7 @@ async function publish(args: Args): Promise<void> {
   const pending: Array<string> = [];
   for (const w of all) {
     const npm = await onNpm(w.name);
-    if (npm?.versions.has(version)) log(`  ${w.name} ${version} is already on npm; skipped`);
+    if (npm?.versions.has(w.version)) log(`  ${w.name} ${w.version} is already on npm; skipped`);
     else pending.push(w.name);
   }
   if (pending.length === 0) log("  every package is already published at this version");
@@ -164,19 +146,22 @@ async function publish(args: Args): Promise<void> {
   const done: Array<string> = [];
   for (const p of packed) {
     if (!pending.includes(p.name)) continue;
+    const version = p.staged.workspace.version;
+    const tag = args.values.get("--tag") ?? distTag(parseVersion(version));
     const cmd = ["npm", "publish", p.tarball, "--tag", tag, "--access", "public", ...(real ? [] : ["--dry-run"]), ...(otp ? ["--otp", otp] : [])];
-    log(`  $ ${cmd.join(" ").replace(ROOT + "/", "")}`);
+    log("  " + p.name + "@" + version + " (" + tag + ")");
     if ((await attached(cmd, { cwd: ROOT })) !== 0) {
       throw new ReleaseError(`npm publish failed for ${p.name}.${done.length > 0 ? ` Published before it: ${done.join(", ")}.` : ""} Running publish again goes on from here (what npm has is skipped).`);
     }
-    done.push(p.name);
+    const ref = p.name + "@" + version;
+    done.push(ref);
+    if (real) must(["git", "tag", "-a", ref, "-m", ref], { cwd: ROOT });
   }
   if (!real) {
     log(`\ndry run done: \`bun run release publish --yes\` publishes ${pending.length} package(s).`);
     return;
   }
-  if (!git.tagged) must(["git", "tag", "-a", `v${version}`, "-m", `Tongue ${version}`], { cwd: ROOT });
-  log(`\npublished ${done.length} package(s) at ${version} (\`${tag}\`). Tagged v${version}; push it with:\n  git push origin v${version}`);
+  log("Published " + done.join(", "));
 }
 
 async function main(argv: ReadonlyArray<string>): Promise<void> {
@@ -188,14 +173,13 @@ async function main(argv: ReadonlyArray<string>): Promise<void> {
   switch (args.command) {
     case "status":
       return status();
-    case "version": {
-      const to = args.positional[0];
-      if (!to) throw new ReleaseError(`version needs a bump or a version\n${USAGE}`);
-      const { from, to: version } = setVersion(to, args.flags.has("--rc"), args.flags.has("--force"));
-      log(`${from} → ${version}: the root and ${workspaces().length} packages (bun.lock updated)`);
-      log(`next: commit it (git commit -am "Release ${version}"), then \`bun run release publish\``);
+    case "preview":
+      return preview();
+    case "version":
+      if (args.positional.length || args.flags.size || args.values.size) throw new ReleaseError("Use a Changeset to specify the packages and bumps.");
+      log(must(["node_modules/.bin/changeset", "version"], { cwd: ROOT }));
+      log(must(["bun", "install", "--ignore-scripts"], { cwd: ROOT }));
       return;
-    }
     case "build":
       build();
       return;

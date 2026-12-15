@@ -1,3 +1,4 @@
+import { MediaPreparation } from "./preparation.ts";
 import { demuxMp4, encodeQoi, PROXY_KEYFRAME_SECONDS, PROXY_SEGMENT_SECONDS, type ProxyInfo, type VideoAlpha, type RgbaImage } from "@tongue-core/engine";
 import { Effect, Schema } from "effect";
 import { AssetFailure, messageOf } from "../errors.ts";
@@ -54,6 +55,8 @@ export function alphaDecoder(alpha?: VideoAlpha): string[] {
 
 /** What ffprobe says about a media file. */
 export const probeMedia = Effect.fn("probeMedia")(function* (asset: string, file: string) {
+  const provider = yield* MediaPreparation;
+  if (provider) return yield* provider.inspect(file);
   const probe = yield* readProbe(asset, file);
   const video = probe.streams.find((s) => s.codec_type === "video");
   const duration = Number(probe.format?.duration ?? video?.duration ?? Number.NaN);
@@ -74,12 +77,16 @@ export const probeMedia = Effect.fn("probeMedia")(function* (asset: string, file
 
 /** Decodes a file's audio to a 48 kHz stereo WAV. */
 export const audioToWav = Effect.fn("audioToWav")(function* (file: string) {
+  const provider = yield* MediaPreparation;
+  if (provider) return yield* new AssetFailure({ asset: file, message: "Use the selected renderer to prepare audio." });
   const ffmpeg = yield* ffmpegPath;
   return yield* runToolBytes(ffmpeg, ["-v", "error", "-i", file, "-vn", "-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le", "-f", "wav", "-"]);
 });
 
 /** One frame of a video at `seconds`, scaled to `width`×`height`, as RGBA. */
 export const videoFrameAt = Effect.fn("videoFrameAt")(function* (file: string, seconds: number, width: number, height: number, alpha?: VideoAlpha) {
+  const provider = yield* MediaPreparation;
+  if (provider) return yield* provider.poster(file, seconds, width, height, alpha);
   const ffmpeg = yield* ffmpegPath;
   const data = yield* runToolBytes(ffmpeg, ["-v", "error", "-ss", seconds.toFixed(3), ...alphaDecoder(alpha), "-i", file, "-map", "0:v:0", "-frames:v", "1", "-vf", `scale=${width}:${height}:flags=lanczos`, "-f", "rawvideo", "-pix_fmt", "rgba", "-"]);
   const image: RgbaImage = { width, height, data };
@@ -92,7 +99,7 @@ export const importVideo = Effect.fn("importVideo")(function* (asset: string, fi
   if (!facts.video) return yield* new AssetFailure({ asset, message: `${file} has no video stream.` });
   const size = fitEven(facts.video.width, facts.video.height, maxSize);
   const poster = yield* videoFrameAt(file, facts.duration / 2, size.width, size.height, facts.video.alpha);
-  if (poster.data.length !== size.width * size.height * 4) return yield* new AssetFailure({ asset, message: `ffmpeg returned no poster frame for ${file}.` });
+  if (poster.data.length !== size.width * size.height * 4) return yield* new AssetFailure({ asset, message: `No poster frame returned for ${file}.` });
   const info = { ...(facts.video.alpha ? { alpha: facts.video.alpha } : {}), width: size.width, height: size.height, fps: facts.video.fps, frames: facts.video.frames, duration: facts.duration };
   return { info, poster: encodeQoi(poster), duration: facts.duration };
 });
@@ -124,6 +131,8 @@ export function proxyArgs(file: string, video: { readonly width: number; readonl
 
 /** Makes a video's proxy into `dir` (which must be empty). */
 export const makeProxy = Effect.fn("makeProxy")(function* (file: string, video: { readonly width: number; readonly height: number; readonly fps: number; readonly alpha?: VideoAlpha }, dir: string) {
+  const provider = yield* MediaPreparation;
+  if (provider) return yield* provider.proxy(file, video, dir);
   const ffmpeg = yield* ffmpegPath;
   yield* runTool(ffmpeg, proxyArgs(file, video, dir));
 });
@@ -143,7 +152,7 @@ export const proxyInfo = (asset: string, segments: Iterable<Uint8Array> | AsyncI
       out.push({ first, frames: video.samples.length });
       first += video.samples.length;
     }
-    if (out.length === 0) throw new Error("ffmpeg wrote no proxy segments");
+    if (out.length === 0) throw new Error("No proxy segments were written");
     const info: ProxyInfo = { codec, width, height, segments: out };
     return info;
   },
@@ -152,6 +161,8 @@ export const proxyInfo = (asset: string, segments: Iterable<Uint8Array> | AsyncI
 
 /** An image format the engine can't decode, decoded by ffmpeg. */
 export const imageViaFfmpeg = Effect.fn("imageViaFfmpeg")(function* (asset: string, file: string) {
+  const provider = yield* MediaPreparation;
+  if (provider) return yield* new AssetFailure({ asset, message: "Image format unsupported by the selected renderer." });
   const probe = yield* readProbe(asset, file);
   const picture = probe.streams.find((s) => s.codec_type === "video");
   if (!picture?.width || !picture.height) return yield* new AssetFailure({ asset, message: `${file} is not an image ffmpeg can read.` });
