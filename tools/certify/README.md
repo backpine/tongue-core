@@ -214,3 +214,55 @@ Each variant began with a separate copy of the source directory. Shared caches a
 ### Output checks
 
 Each native path passed 47 locked short cases and 51 longer 1080p cases. The short suite checks decoded pictures, timing, channel levels and audio events. The longer comparison checks delivery timing, audio length and every frame against the reference, with a 40 dB floor. The lowest observed frame scores were 50.07 dB on AMD and 43.18 dB in software. The AAC packet payloads matched across both native paths for all 98 studios. The AMD workers reported zero full-frame readbacks and zero retained surfaces at export completion. The software path uses host frames by design.
+
+## Native hardening pass 1
+
+Use the locked short bundle, its digest and its approved raw capture from the short suite. Each sandbox writes to a fresh folder. The native runners and the comparison tools run in separate processes and environments. Only the verifier uses FFmpeg.
+
+```sh
+bash tools/certify/access.sh
+bash tools/certify/amd-env.sh "$base/amd-recovery" tools/certify/amd-smoke.ts "$base/bundle" amd
+CPU_ONLY=1 bash tools/certify/amd-env.sh "$base/cpu-recovery" tools/certify/amd-smoke.ts "$base/bundle" cpu
+bash tools/certify/amd-env.sh "$base/amd-long" tools/certify/long.ts amd
+CPU_ONLY=1 bash tools/certify/amd-env.sh "$base/cpu-long" tools/certify/long.ts cpu
+bash tools/certify/amd-env.sh "$base/amd-matrix" tools/certify/matrix.ts "$base/bundle" "$digest" amd
+CPU_ONLY=1 bash tools/certify/amd-env.sh "$base/cpu-matrix" tools/certify/matrix.ts "$base/bundle" "$digest" cpu
+bun tools/certify/matrix-check.ts "$base/bundle" "$base/capture" "$base/amd-matrix/matrix" "$base/cpu-matrix/matrix" "$base/pairs.json"
+```
+
+The matrix exercises 750 matched requests on each backend, built from 47 locked projects. It varies trim position, length, scale, worker count, quantization, H.264 and software HEVC, and stereo AAC bitrate. To smoke-test a subset, pass a count after the backend. The full verifier requires all 750 pairs, matching studio and output hashes, exact decoded lengths, identical PCM, and at least 40 dB PSNR on every paired frame. It checks each full-size trim against the corresponding slice of the original lossless capture. The original 47-case reference and its stricter delivery criteria stay unchanged.
+
+The long test exercises the full two-hour limit as a 160×144 software time-lapse at one frame per second. On AMD it seeks to the final 181 frames of a two-hour 30 fps film at that resolution. Reserve at least 2 GiB of free space for the software test. Keeping both large syscall traces and all rendered movies requires additional storage.
+
+The access test checks the udev rule and uses disposable accounts, vendor fixtures and character nodes backed by the null device. It covers unrelated group and rule collisions, repeat operations, the AMD-only ACL, exclusion of display nodes, and revocation in a new session. It never writes host groups or rules. The recovery tests exercise a lost node through the filesystem service, a forced video-worker exit, three cancellations, a 64 KiB scratch filesystem, conflicting destinations, a failed rename, damaged cached media and a subsequent successful two-worker alpha export. A physical GPU reset and a host hotplug or reboot remain separate hardware tests.
+
+### Measured results on the Renoir host
+
+- 1,500 short exports passed in the isolated runtime. Independent verification decoded 4,053 frames per backend. All 750 pairs had identical PCM. The lowest per-frame PSNR was 47.84 dB between devices and 49.73 dB across 188 full-size trim checks against the lossless capture.
+- The two-hour CPU job ran four workers, produced 7,200 video frames and 345,600,000 stereo sample frames, and completed in about 65 seconds. The late AMD trim contained 289,600 stereo sample frames. Both outputs decoded without errors on the verifier host.
+- The installed CLI passed the AMD and CPU-only workflows. The local bundle uses content-based archive filenames to keep rebuilt packages distinct when the release version stays fixed. A clean extraction installed with a frozen lockfile. Tests verified the packaged access helper as well as the source copy.
+- The 47 short projects and 51 full-HD projects produced matching AAC packet payloads across the two native paths. The AMD full-HD workload reported 10,290 encoded frames, 1,696 alpha slot updates, zero application-level readbacks, and zero retained surfaces.
+
+### Pass 1 CLI timings
+
+The installed Linux x86-64 CLI ran on the Ryzen 7 7730U with Radeon graphics, Mesa 25.2.8 and Bun 1.4.5. The same benchmark command as above measured 48 invocations, 90 frames of 1080p30 per invocation, with one worker, no tracing and separate project copies for each backend. The warm figures include startup and are medians of three repeats. Totals sum unrounded medians. Each output was checked for 90 video frames, full-HD dimensions and AAC audio.
+
+| Warm CLI time | FFmpeg x264 | FFmpeg VAAPI | Native AMD | Native CPU |
+| --- | ---: | ---: | ---: | ---: |
+| Animated chart | 1.78 s | 1.51 s | 1.16 s | 2.28 s |
+| Video transitions | 3.08 s | 2.22 s | 1.22 s | 3.75 s |
+| Talking head, WebM alpha and captions | 7.14 s | 4.92 s | 3.41 s | 9.07 s |
+| Total | 11.99 s | 8.65 s | 5.80 s | 15.10 s |
+
+| First invocation on each project | FFmpeg x264 | FFmpeg VAAPI | Native AMD | Native CPU |
+| --- | ---: | ---: | ---: | ---: |
+| Animated chart | 1.88 s | 1.75 s | 1.66 s | 2.76 s |
+| Video transitions | 5.27 s | 4.33 s | 5.32 s | 9.89 s |
+| Talking head, WebM alpha and captions | 13.24 s | 10.90 s | 8.43 s | 15.91 s |
+| Total | 20.39 s | 16.98 s | 15.41 s | 28.56 s |
+
+Warm AMD wall time fell by 33% against FFmpeg VAAPI and 52% against FFmpeg x264. First project invocations include import and proxy work and can share driver and filesystem caches. They showed a 9% total reduction against VAAPI, with a slower first import for the transitions project. Software was slower than FFmpeg x264 on this hardware. The measurements apply to these inputs and settings.
+
+The previous warm AMD total was 7.99 s. Export-only time remained close to five seconds across both passes. Reusing successful device tests accounted for much of the shorter CLI startup. A separate in-process check measured approximately 430 ms for fresh AMD qualification and 10 ms for reuse on this host.
+
+All 47 repository checks passed on a clean run. The CLI regression for a project-local media cache exposed that JSON files outside designated project folders are treated as source. Qualification records now use a `.probe` suffix. The deployed access policy, package publishing, additional hardware backends, physical fault testing and an independent native-code review are outside this run.
