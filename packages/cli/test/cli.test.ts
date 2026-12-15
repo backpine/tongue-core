@@ -103,7 +103,7 @@ const tinyCopy = (): { readonly film: string; readonly video: string } => {
 };
 const wasm = ["--scale", "0.25", "--raster", "wasm", "--encoder", "x264", "--workers", "1"];
 
-const softwareBuilt = existsSync(join(import.meta.dir, "../../renderer/target/bin/cpu.sha256"));
+const softwareBuilt = existsSync(join(import.meta.dir, "../../renderer-cpu/target/bin/cpu.sha256"));
 
 describe("native CLI", () => {
   test("conflicting settings and missing pinned devices cannot change the backend", async () => {

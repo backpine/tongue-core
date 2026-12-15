@@ -23,8 +23,8 @@
   ],
   "dependencies": {
     "@effect/atom-react": "4.0.6",
-    "@tongue-core/project": "workspace:*",
-    "@tongue-core/ui": "workspace:*",
+    "@tongue-core/project": "workspace:^0.1.0-rc.14",
+    "@tongue-core/ui": "workspace:^0.1.0-rc.14",
     "@ui-sdk/core": "0.1.0-beta.25",
     "@ui-sdk/react": "0.1.0-beta.25",
     "effect": "4.0.6",

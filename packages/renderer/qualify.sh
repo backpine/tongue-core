@@ -24,7 +24,7 @@ docker run --rm --user "$(id -u):$(id -g)" --read-only --tmpfs /tmp --network no
   -e PATH=/usr/bin -e HOME=/tmp -e TONGUE_QUALIFY=1 -e TONGUE_EVIDENCE=/evidence \
   -e TONGUE_FFMPEG=/unavailable/ffmpeg -e TONGUE_FFPROBE=/unavailable/ffprobe \
   --entrypoint /usr/bin/strace node@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392 -f -qq -s 400 -e trace=execve,execveat,openat \
-  -o /evidence/process.trace /usr/bin/bun test test
+  -o /evidence/process.trace /usr/bin/bun test test/media.test.ts
 test -s "$stage/evidence/h264.mp4"
 test -s "$stage/evidence/hevc.mp4"
 bun tools/certify/audit.ts "$stage/evidence/process.trace"

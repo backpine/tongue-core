@@ -1,3 +1,4 @@
+import { renderer } from "./commands/renderer.ts";
 import { doctor } from "./commands/doctor.ts";
 import { exitCodeOf, isSdkError, TongueServices } from "@tongue-core/sdk";
 import { Console, Effect, Layer } from "effect";
@@ -17,7 +18,7 @@ import { tongue } from "./root.ts";
 // machine is (ffmpeg, a device, a crash), 64 the command line doesn't parse. With --json, results
 // are one JSON object on stdout and failures one on stderr: { ok: false, error: { tag, message } }.
 
-export const command = tongue.pipe(Command.withSubcommands([init, templates, doctor, build, info, check, stills, render, studio, annotations]));
+export const command = tongue.pipe(Command.withSubcommands([init, templates, doctor, renderer, build, info, check, stills, render, studio, annotations]));
 
 /** Runs the command line `args` (without the program name); resolves to the exit code. */
 export const cli = (args: ReadonlyArray<string>, version: string): Effect.Effect<number> => {

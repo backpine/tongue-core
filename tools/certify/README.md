@@ -154,14 +154,18 @@ Run `bun run pack:native` from the workspace root. Each test below creates or us
 ```sh
 installed=$(mktemp -d)
 cp -r dist/native-linux-x64/bundle/. "$installed/"
-(cd "$installed" && bun install --ignore-scripts)
+(cd "$installed" && bun install --frozen-lockfile --ignore-scripts)
 cp tools/certify/{installed,benchmark}.ts "$installed/"
 TONGUE_PACKED_ROOT="$installed" bash tools/certify/amd-env.sh "$base/cli-amd" installed.ts
 CPU_ONLY=1 TONGUE_PACKED_ROOT="$installed" bash tools/certify/amd-env.sh "$base/cli-cpu" installed.ts
 CPU_ONLY=1 bash tools/certify/amd-env.sh "$base/software-smoke" tools/certify/amd-smoke.ts "$base/bundle" cpu
 ```
 
-The installed checks exercise doctor, init, build, info, check, contact sheets from actual footage, live Studio serving, trimmed exports from a build, two workers, the small-output fallback, software HEVC and strict device rejection. Both worker smoke tests check interruption, recovery, failed publication, staging cleanup and corrupt media. Inspect runtime.txt, process.trace and the JSON reports alongside the MP4s.
+Use a fresh evidence directory for each installed run. The runner verifies cold selection and
+warm cache reuse, then repacks the real libraries with a synthetic version. A corrupt archive
+must fail and an incompatible API must be skipped. A compatible upgrade must qualify and the
+original bundle must continue working from its cache. Render reports must identify the selected
+backend, including CPU fallback. The installed checks also exercise doctor, init, build, info, check, contact sheets from actual footage, live Studio serving, trimmed exports from a build, two workers, the small-output fallback, software HEVC and strict device rejection. Both worker smoke tests check interruption, recovery, failed publication, staging cleanup and corrupt media. Inspect runtime.txt, process.trace and the JSON reports alongside the MP4s.
 
 ### Comparable timings
 
@@ -266,3 +270,34 @@ Warm AMD wall time fell by 33% against FFmpeg VAAPI and 52% against FFmpeg x264.
 The previous warm AMD total was 7.99 s. Export-only time remained close to five seconds across both passes. Reusing successful device tests accounted for much of the shorter CLI startup. A separate in-process check measured approximately 430 ms for fresh AMD qualification and 10 ms for reuse on this host.
 
 All 47 repository checks passed on a clean run. The CLI regression for a project-local media cache exposed that JSON files outside designated project folders are treated as source. Qualification records now use a `.probe` suffix. The deployed access policy, package publishing, additional hardware backends, physical fault testing and an independent native-code review are outside this run.
+
+### Pass 2 qualification on Linux x64
+
+The Ryzen 7 7730U host ran Bun 1.4.5 and Mesa 25.2.8 on the Renoir render node.
+The CLI and renderer host used `0.1.0-rc.14`. The separate AMD and CPU packages
+each used `0.1.0-rc.1` and backend API 1.
+
+| Comparison | Result |
+|---|---|
+| Short projects against the pinned reference | All 47 passed on each backend, covering 1,411 frames per backend. |
+| Full-HD projects against the original CPU masters | All 51 passed on each backend. The lowest frame PSNR was 50.07 dB on AMD and 43.18 dB on CPU. |
+| Matched exports | All 750 pairs passed. The verifier decoded 4,053 frames per backend and found identical PCM in every pair. Minimum frame PSNR was 47.84 dB between backends and 49.73 dB over 188 full-size trims against the lossless capture. |
+
+The two native paths produced identical AAC packet payloads on all 98 projects.
+The full-HD AMD run encoded 10,290 frames with 1,696 alpha updates, zero full-frame
+readbacks and zero retained surfaces. Both recovery runs passed. The verifier decoded
+the 7,200-frame CPU time-lapse and the final 181 frames of the two-hour AMD timeline.
+
+The extracted offline kit and a frozen-lockfile installation of the smaller bundle
+contained identical Tongue packages. The installed CLI and Studio passed in isolated
+AMD and CPU-only environments, including rejection of a damaged archive, selection
+of a compatible upgrade and rollback to the cached original. Two concurrent installs
+on each backend converged on one directory. Reinstalling repaired a damaged library
+in a disposable cache on each backend.
+
+A separate build from a clean source tree qualified both devices. Rust can embed
+the build path in raster libraries, so use the reported digest to identify a build.
+The [release preview](../../RELEASING.md#preview-locally) dry-ran six proposed package
+versions and left the manifests, lockfile and pending Changeset unchanged. All 48
+checks in `bun run verify:full` passed, including the clean installation of the
+public packages. The native packages remain private.

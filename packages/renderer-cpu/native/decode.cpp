@@ -7,7 +7,7 @@
 #include <vpx/vp8dx.h>
 #include <wels/codec_api.h>
 extern "C" {
-#include "../input.h"
+#include "../../renderer/native/input.h"
 }
 
 namespace {
@@ -268,6 +268,8 @@ public:
 
 extern "C" {
 const char *cpu_error() { return last_error; }
+int cpu_protocol(void) { return 1; }
+
 Decoder *cpu_open(const char *path, int w, int h, int alpha) {
     return guarded([&] { return new Decoder(path, w, h, alpha); }, nullptr);
 }

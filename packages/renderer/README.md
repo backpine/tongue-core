@@ -4,7 +4,7 @@ This private workspace is the shared part of the renderer. It reads compressed p
 
 ## Build and verify
 
-The first supported build host is Ubuntu 24.04 on x86-64 with the workspace installed, Bun, Rust, a C17 compiler, apt, dpkg and the standard codec library dependencies. Use the Ubuntu repositories including Universe and Multiverse. No root install is needed. Run from the repository root.
+The first supported build host is Ubuntu 24.04 on x86-64 with the workspace installed, Bun 1.4.5 or newer, Rust, a C17 compiler, apt, dpkg and the standard codec library dependencies. Use the Ubuntu repositories including Universe and Multiverse. No root install is needed. Run from the repository root.
 
 ```sh
 bun install --frozen-lockfile
@@ -132,14 +132,55 @@ install_dir=$(mktemp -d)
 cp -r dist/native-linux-x64/bundle/. "$install_dir"
 (
   cd "$install_dir"
-  bun install --ignore-scripts
+  bun install --frozen-lockfile --ignore-scripts
+  node_modules/.bin/tongue renderer install --json
   node_modules/.bin/tongue doctor --json
   node_modules/.bin/tongue init sample --template promo
   node_modules/.bin/tongue render sample --out sample.mp4 --json
 )
 ```
 
-The bundle contains a package manifest with local overrides for all Tongue packages. Local archive names include a content digest so a rebuild of the same version installs the correct bytes. Other Bun dependencies come from the normal cache or registry. Bun, the host video libraries listed above and compatible Linux drivers are prerequisites. The native package carries notices for its bundled audio libraries. The repository license covers Tongue code. Review third-party terms before distribution. This workflow does not publish packages or modify system drivers.
+For a ready-to-run offline copy, move the entire `dist/native-linux-x64/installed` folder
+to a trusted location. This variant already includes Bun dependencies. The smaller `bundle`
+uses the normal registry or cache for third-party JavaScript packages during installation.
+Both require Bun, compatible system libraries and the host drivers described above.
+The native host carries notices for bundled audio libraries. Review third-party terms before
+distribution. Neither workflow modifies system groups or drivers.
+
+## Backend installation and upgrades
+
+The [release process](../../RELEASING.md) versions three private packages separately.
+
+| Package | Responsibility |
+|---|---|
+| `@tongue-core/renderer` | Selection, installation, media, worker coordination and qualification |
+| `@tongue-core/renderer-amd` | AMD native decoder, GPU compositor and encoder |
+| `@tongue-core/renderer-cpu` | Native software decoder and encoder, paired with SDK rasterization |
+
+On first use, the installed host checks AMD device access and selects the newest package in
+the local catalog matching the platform, backend API, media protocol and SDK render protocol.
+It verifies the catalog against the install manifest, then checks the archive digest before
+reading package metadata. It writes only known libraries and their checksum manifest to a
+temporary folder and verifies the bytes before renaming it into place. Each worker receives
+the selected directory explicitly. Backend API checks also run against the loaded library.
+Automatic selection can qualify software when AMD is unavailable. Pinning AMD fails with the
+diagnosis instead. Use `tongue renderer install --renderer cpu` to prepare software in advance.
+
+The installation defaults to `$XDG_CACHE_HOME/tongue/renderers` or `~/.cache/tongue/renderers`.
+Set `TONGUE_RENDERER_HOME` to choose another trusted, user-writable location. Never point it at
+a project folder. A warm start rechecks the selected libraries against the pinned manifest.
+Keep the original tarballs for cache repair. The project media cache is independent.
+`tongue doctor --json` reports the version, source, digest, path, device access and fallback
+reason. The render report records the actual backend package under `profile.device.backendPackage`.
+
+To upgrade, install the next trusted bundle alongside the previous one. Its catalog pins the
+available archives. Old and new packages use distinct directories by version and digest, so
+an earlier bundle can still use its own packages. For a custom SDK deployment, set both
+`TONGUE_RENDERER_CATALOG` (the path to `renderers.json`, with `tarballs/` beside it) and
+`TONGUE_RENDERER_SHA256` (the SHA-256 of the trusted catalog). These overrides select a local
+source of executable code. Only accept values from trusted configuration. Digests detect
+corruption and do not authenticate a replacement of the entire installation. The workspace
+uses sibling build directories during development. No registry fetch runs during selection.
 
 For SDK integrations, import `nativeRenderer` from `@tongue-core/renderer/native`. Acquire a provider once per program in Effect, before importing any projects. Pass `renderer: "amd"` or `renderer: "cpu"` to pin a provider. Supply known export options as `video` to resolve software or hardware constraints before import. An explicit GPU policy requires the qualified AMD provider.
 

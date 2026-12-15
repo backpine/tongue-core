@@ -10,13 +10,13 @@ import { budgetMiB } from "./profile.ts";
 import { canOpen } from "../gpu/access.ts";
 import { runWorker } from "./run.ts";
 
-const probe = Effect.fn("NativeVideo.probe")(function* (media: Media, backend: Backend, device: string, codec: Codec) {
+const probe = Effect.fn("NativeVideo.probe")(function* (media: Media, backend: Backend, device: string, codec: Codec, bin: string) {
   const fs = yield* FileSystem.FileSystem;
   const out = yield* fs.makeTempDirectoryScoped();
   const width = backend === "amd" && codec === "hevc" ? 1920 : 320;
   const height = backend === "amd" && codec === "hevc" ? 1080 : 180;
   const { metrics } = yield* runWorker({ backend, protocol: MEDIA_PROTOCOL, device, codec, budgetMiB, kind: "probe", width, height,
-    file: join(import.meta.dir, "../../fixtures/probe.mp4"), out, alpha: false, frame: 0, segment: 120 });
+    file: join(import.meta.dir, "../../fixtures/probe.mp4"), out, alpha: false, frame: 0, segment: 120 }, undefined, bin);
   const path = join(out, "probe.mp4");
   yield* media.packageMovie({ video: [join(out, "00000.bin")], audio: null, fps: 30, frames: 1, codec, width, height }, path);
   const stream = (yield* media.inspect(path)).streams[0];
@@ -27,9 +27,9 @@ const probe = Effect.fn("NativeVideo.probe")(function* (media: Media, backend: B
 
 // The codec probes have disjoint worker processes, device contexts and scratch
 // directories. Qualify both before import without adding their startup times.
-const testCodecs = Effect.fn("NativeVideo.qualify")(function* (media: Media, backend: Backend, device: string) {
+const testCodecs = Effect.fn("NativeVideo.qualify")(function* (media: Media, backend: Backend, device: string, bin: string) {
   const [avc, hevc] = yield* Effect.all([
-    probe(media, backend, device, "h264"), probe(media, backend, device, "hevc"),
+    probe(media, backend, device, "h264", bin), probe(media, backend, device, "hevc", bin),
   ], { concurrency: 2 });
   if (backend === "amd" && avc !== hevc)
     return yield* new RenderFailure({ message: "GPU driver changed during qualification" });
@@ -62,7 +62,7 @@ function identity(backend: Backend, device: string, revision: string, fixture: s
 }
 
 export const qualify = Effect.fn("NativeVideo.qualify")(function* (
-  media: Media, backend: Backend, device: string, revision: string, refresh = false,
+  media: Media, backend: Backend, device: string, revision: string, bin: string, refresh = false,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const dir = join(media.cacheRoot, "qualification");
@@ -74,7 +74,7 @@ export const qualify = Effect.fn("NativeVideo.qualify")(function* (
   const record = key && !refresh ? yield* fs.readFileString(path).pipe(
     Effect.flatMap(decode), Effect.orElseSucceed(() => undefined)) : undefined;
   const cached = record && record.key === key && now >= record.time && now - record.time < 86400000 ? record.driver : undefined;
-  const driver = cached ?? (yield* testCodecs(media, backend, device).pipe(Effect.onError(() => invalidate)));
+  const driver = cached ?? (yield* testCodecs(media, backend, device, bin).pipe(Effect.onError(() => invalidate)));
   if (key && !cached) {
     yield* Effect.gen(function* () {
       yield* fs.makeDirectory(dir, { recursive: true });
@@ -87,7 +87,7 @@ export const qualify = Effect.fn("NativeVideo.qualify")(function* (
   const worker: typeof runWorker = (job, progress) => Effect.gen(function* () {
     if (backend === "amd" && !(yield* canOpen(device)))
       return yield* new RenderFailure({ message: "Lost access to " + device + ". Run tongue doctor." });
-    const result = yield* runWorker(job, progress);
+    const result = yield* runWorker(job, progress, bin);
     if (backend === "amd" && (result.metrics.driver !== driver || !(yield* canOpen(device))))
       return yield* new RenderFailure({ message: "GPU or driver changed during rendering. Run tongue doctor." });
     return result;

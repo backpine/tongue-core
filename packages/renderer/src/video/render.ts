@@ -2,7 +2,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { Effect, Fiber, FileSystem } from "effect";
 import {
   InvalidRequest, checkVideoInputs, defaultVideoOut, RenderFailure, STAGES, type OpenFilm,
-  type RenderEvent, type VideoResult, type VideoOptions,
+  type BackendPackage, type RenderEvent, type VideoResult, type VideoOptions,
 } from "@tongue-core/sdk";
 import { availableMemory, noTimes, planSound, renderSoundtrack, type Preparation } from "@tongue-core/sdk/renderer";
 import { MEDIA_PROTOCOL } from "../index.ts";
@@ -22,7 +22,9 @@ const claim = (path: string) => Effect.acquireRelease(
   () => Effect.sync(() => destinations.delete(path)),
 );
 
-export function renderer(media: Media, device: string, preparation: Preparation, backend: Backend, worker: typeof runWorker) {
+export function renderer(media: Media, device: string, preparation: Preparation, backend: Backend, worker: typeof runWorker, info: BackendPackage) {
+  const { name, version, api, sha256 } = info;
+  const backendPackage = { name, version, api, sha256 };
   return Effect.fn("NativeVideo.render")(function* (film: OpenFilm, options: VideoOptions, emit: (event: RenderEvent) => Effect.Effect<void>) {
     const started = performance.now();
     const fs = yield* FileSystem.FileSystem;
@@ -96,7 +98,7 @@ export function renderer(media: Media, device: string, preparation: Preparation,
     const result: VideoResult = {
       out, width, height, frames, duration: frames / fps, raster, encoder, workers, seconds, fps: frames / seconds, sound: mixed.sound,
       profile: { stages, decoders, budget, pieces: results.length,
-        device: { provider: backend === "amd" ? profile : cpuProfile, node: device, workers: results.map(r => r.metrics) },
+        device: { backendPackage, provider: backend === "amd" ? profile : cpuProfile, node: device, workers: results.map(r => r.metrics) },
         wall: { setup: (drawing - started) / 1000, drawing: (drawn - drawing) / 1000,
           soundtrack: (ready - drawn) / 1000, join: (end - ready) / 1000 } },
     };

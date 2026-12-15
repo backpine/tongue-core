@@ -98,6 +98,7 @@ for (const ws of workspaces) {
 }
 step("no casts", ["bun", "scripts/no-casts.ts", "packages", "apps", "scripts", "tools"]);
 determinism();
+step("independent release plans", ["bun", "test", "scripts/release"]);
 step("renderer qualification tools", ["bun", "test", "tools/certify"]);
 for (const ws of workspaces) if (existsSync(join(root, ws, "test"))) step(`tests ${ws}`, ["bun", "test"], join(root, ws));
 for (const crate of crates) step(`cargo test ${crate}`, ["cargo", "test", "--quiet"], join(root, crate));

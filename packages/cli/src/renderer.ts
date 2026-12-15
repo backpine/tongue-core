@@ -1,16 +1,20 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { BackendUnavailable, InvalidRequest, rendererLayer, type VideoOptions } from "@tongue-core/sdk";
-import { Effect, Option } from "effect";
+import { Effect, Option, Schema } from "effect";
 import { Flag } from "effect/cli";
 
 // Public releases without the separate package keep their existing default.
 // An installed native package must qualify, even if its binaries are damaged.
 function defaultRenderer(): "auto" | "ffmpeg" {
+  const native = Schema.Struct({ dependencies: Schema.Struct({ "@tongue-core/renderer": Schema.String }) });
+  const pkg = readFileSync(new URL("../package.json", import.meta.url), "utf8");
+  if (Option.isSome(Schema.decodeUnknownOption(Schema.fromJsonString(native))(pkg)) ||
+      process.env["TONGUE_RENDERER_CATALOG"] || process.env["TONGUE_RENDERER_SHA256"]) return "auto";
   try {
     const entry = Bun.resolveSync("@tongue-core/renderer/native", import.meta.dir);
-    const bin = join(dirname(entry), "../target/bin");
-    return entry.endsWith(".js") || existsSync(join(bin, "cpu.sha256")) || existsSync(join(bin, "amd.sha256")) ? "auto" : "ffmpeg";
+    const built = ["cpu", "amd"].some(id => existsSync(join(dirname(entry), "../../renderer-" + id, "target/bin", id + ".sha256")));
+    return entry.endsWith(".js") || built ? "auto" : "ffmpeg";
   } catch {
     return "ffmpeg";
   }

@@ -2,7 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 bash build.sh
-bin=$PWD/target/bin
+bin=$PWD/../renderer-amd/target/bin
+mkdir -p "$bin"
 deps=$PWD/target/.deps
 (
   cd "$deps"
@@ -18,11 +19,11 @@ python3 - "$deps/shaders.h" <<'PY'
 from pathlib import Path
 import json,sys
 with open(sys.argv[1],"w") as out:
-    for file in sorted(Path("native/amd/shaders").glob("*")):
+    for file in sorted(Path("../renderer-amd/native/shaders").glob("*")):
         print("static const char "+file.name.replace(".","_")+"[] = "+json.dumps(file.read_text())+";",file=out)
 PY
 cc -std=c17 -O3 -Wall -Wextra -Werror -fPIC -shared -Wl,-z,defs -DGST_USE_UNSTABLE_API \
-   -I"$deps" -isystem "$deps/usr/include" native/amd/*.c -o "$bin/libtongue_amd.so" \
+   -I"$deps" -isystem "$deps/usr/include" ../renderer-amd/native/*.c -o "$bin/libtongue_amd.so" \
    $(pkg-config --cflags --libs gstreamer-codecparsers-1.0 epoxy libdrm gbm) -l:libva.so.2 -l:libva-drm.so.2 \
    -L"$bin" -ltongue_input -Wl,-rpath,'$ORIGIN'
 cd "$bin"

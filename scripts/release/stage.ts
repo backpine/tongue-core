@@ -5,7 +5,7 @@ import { isJsonObject, OUT, ReleaseError, ROOT, writeJson, type Json, type JsonO
 
 // What is published, built: each package compiled to JavaScript and declarations (dist/), in
 // dependency order and against the declarations of the packages it depends on (the way a user's
-// project sees them), with a manifest that points at dist/ and names the exact release version of
+// project sees them), with a manifest that points at dist/ and preserves the compatibility range of
 // every Tongue package it depends on. The repo itself runs from TypeScript source; only the
 // published copy is compiled, so it works in Node and any bundler, and a user's compiler settings
 // never check our source.
@@ -30,7 +30,7 @@ const jsPath = (target: string): string => {
   return base === null ? target : `./dist/${base}.js`;
 };
 
-export function stageAll(all: ReadonlyArray<Workspace>, version: string, log: (line: string) => void, out = OUT): ReadonlyArray<Staged> {
+export function stageAll(all: ReadonlyArray<Workspace>, log: (line: string) => void, out = OUT): ReadonlyArray<Staged> {
   const stageDir = join(out, "stage");
   const configs = join(out, "tsconfig");
   rmSync(stageDir, { recursive: true, force: true });
@@ -38,21 +38,20 @@ export function stageAll(all: ReadonlyArray<Workspace>, version: string, log: (l
   mkdirSync(configs, { recursive: true });
   const staged: Array<Staged> = [];
   for (const w of all) {
-    if (w.version !== version) throw new ReleaseError(`${w.name} is at ${w.version} but the release is ${version}: run \`bun run release version ${version}\`.`);
     const started = performance.now();
-    staged.push(stage(w, version, staged, stageDir, configs));
+    staged.push(stage(w, staged, stageDir, configs));
     log(`  built ${w.name}  (${Math.round(performance.now() - started)} ms)`);
   }
   return staged;
 }
 
-function stage(w: Workspace, version: string, built: ReadonlyArray<Staged>, stageDir: string, configs: string): Staged {
+function stage(w: Workspace, built: ReadonlyArray<Staged>, stageDir: string, configs: string): Staged {
   const dir = join(stageDir, w.short);
   mkdirSync(dir, { recursive: true });
   // The package's own node_modules, so its declarations find what they import (React's types) when
   // the packages after it compile against them. Packing leaves node_modules out.
   if (existsSync(join(w.dir, "node_modules"))) symlinkSync(join(w.dir, "node_modules"), join(dir, "node_modules"));
-  compile(w, dir, built, configs);
+  if (filesOf(w).includes("src")) compile(w, dir, built, configs);
   for (const entry of filesOf(w)) {
     if (entry === "src") continue;
     const from = join(w.dir, entry);
@@ -61,7 +60,7 @@ function stage(w: Workspace, version: string, built: ReadonlyArray<Staged>, stag
   }
   // Every package carries the repository's licence.
   cpSync(join(ROOT, "LICENSE"), join(dir, "LICENSE"));
-  const manifest = publishManifest(w, version);
+  const manifest = publishManifest(w);
   writeJson(join(dir, "package.json"), manifest);
   for (const bin of binTargets(manifest)) chmodSync(join(dir, bin), 0o755);
   return { workspace: w, dir, manifest };
@@ -98,9 +97,9 @@ function compile(w: Workspace, dir: string, built: ReadonlyArray<Staged>, config
   }
 }
 
-/** The manifest that is published: dist/ instead of src/, the release version for every Tongue
+/** The manifest that is published: dist/ instead of src/, the declared range for every Tongue
  *  package, and nothing only the repo needs (scripts, devDependencies). */
-export function publishManifest(w: Workspace, version: string): JsonObject {
+export function publishManifest(w: Workspace): JsonObject {
   const out: Record<string, Json> = {};
   for (const [key, value] of Object.entries(w.manifest)) {
     switch (key) {
@@ -108,7 +107,7 @@ export function publishManifest(w: Workspace, version: string): JsonObject {
       case "devDependencies":
         break;
       case "version":
-        out[key] = version;
+        out[key] = w.version;
         break;
       case "exports": {
         const exports: Record<string, Json> = {};
@@ -136,7 +135,7 @@ export function publishManifest(w: Workspace, version: string): JsonObject {
       case "dependencies":
       case "optionalDependencies":
       case "peerDependencies":
-        out[key] = mapStrings(value, (range) => (range === "workspace:*" ? version : range.startsWith("workspace:") ? `${range.slice("workspace:".length)}${version}` : range));
+        out[key] = mapStrings(value, range => range.replace(/^workspace:/, ""));
         break;
       default:
         out[key] = value;

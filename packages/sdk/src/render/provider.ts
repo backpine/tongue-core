@@ -1,4 +1,5 @@
 import { Context, Effect, Layer } from "effect";
+import type { BackendPackage } from "./events.ts";
 import { listBackends } from "../backends.ts";
 import { BackendUnavailable } from "../errors.ts";
 import { MediaPreparation, type Preparation } from "../import/preparation.ts";
@@ -14,6 +15,10 @@ export interface RendererProvider {
   readonly native: boolean;
   readonly gpuVideo: boolean;
   readonly device?: string;
+  readonly backendPackage?: BackendPackage & {
+    readonly source: "workspace" | "installed" | "cache";
+    readonly directory: string;
+  };
   readonly qualification?: "cached" | "fresh";
   readonly preparation?: Preparation;
   readonly fallbackReason?: string;

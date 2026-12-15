@@ -3,8 +3,7 @@ import { dlopen, FFIType } from "bun:ffi";
 import { join } from "node:path";
 
 const { ptr, u32, i32, f64, u64 } = FFIType;
-const bin = join(import.meta.dir, "../../target/bin");
-export function loadDriver() {
+export function loadDriver(bin: string) {
   const device = dlopen(join(bin, "libtongue_amd.so"), {
     gpu_protocol: { args: [], returns: i32 },
     gpu_open: { args: [ptr, u32], returns: ptr },
@@ -24,7 +23,7 @@ export function loadDriver() {
   return device.symbols;
 }
 
-export function loadRaster() {
+export function loadRaster(bin: string) {
   return dlopen(join(bin, "libgpu_raster.so"), {
     tongue_gpu_attach: { args: [], returns: ptr },
     tongue_gpu_destroy: { args: [ptr], returns: FFIType.void },

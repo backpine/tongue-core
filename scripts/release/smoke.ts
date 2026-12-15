@@ -22,8 +22,10 @@ export interface SmokeOptions {
 }
 
 /** Runs every check; resolves to how many failed. */
-export async function smoke(packed: ReadonlyArray<Packed>, version: string, options: SmokeOptions): Promise<number> {
+export async function smoke(packed: ReadonlyArray<Packed>, options: SmokeOptions): Promise<number> {
   const { log } = options;
+  const version = packed.find(p => p.staged.workspace.short === "cli")?.staged.workspace.version;
+  if (!version) throw new ReleaseError("No CLI to smoke test");
   let failures = 0;
   const check = (ok: boolean, what: string) => {
     if (!ok) failures++;

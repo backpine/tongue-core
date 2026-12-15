@@ -4,7 +4,7 @@
   "type": "module",
   "version": "0.1.0-rc.14",
   "license": "MIT",
-  "description": "Tongue: an agent-first engine for animated and edited video. The version here is the one version every published package shares.",
+  "description": "Tongue: an agent-first engine for animated and edited video. Workspaces are versioned independently.",
   "workspaces": [
     "packages/*",
     "apps/*",
@@ -16,19 +16,21 @@
     "check:casts": "bun scripts/no-casts.ts packages apps scripts tools",
     "build:rasters": "bun scripts/build-rasters.ts",
     "pack:native": "bun run build:rasters --no-wasm && bash packages/renderer/build-amd.sh && bash packages/renderer/build-cpu.sh && bun scripts/pack-native.ts",
+    "changeset": "changeset",
     "release": "bun scripts/release.ts"
   },
   "patchedDependencies": {
     "signalsmith-stretch@1.3.2": "patches/signalsmith-stretch-streaming.patch"
   },
   "devDependencies": {
+    "@changesets/cli": "3.2.0",
     "@effect/platform-bun": "4.0.6",
     "@tongue-core/engine": "workspace:*",
     "@tongue-core/film": "workspace:*",
     "@tongue-core/project": "workspace:*",
     "@tongue-core/sdk": "workspace:*",
     "@tongue-core/ui": "workspace:*",
-    "@types/bun": "1.3.1",
+    "@types/bun": "1.4.5",
     "effect": "4.0.6",
     "playwright-core": "1.56.1",
     "typescript": "5.9.3"

@@ -46,10 +46,13 @@ async function execute(job: Job, device: VideoDevice): Promise<Result> {
 
 const run = Effect.gen(function* () {
   const job = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Job))(process.argv[2]);
+  const bin = process.argv[3] ?? (import.meta.file.endsWith(".ts")
+    ? join(import.meta.dir, "../../../renderer-" + job.backend + "/target/bin") : undefined);
+  if (!bin) return yield* Effect.fail(new Error("Missing backend path"));
   if (job.width < 2 || job.height < 2 || job.width > 4096 || job.height > 2304 || job.budgetMiB < 1 || job.budgetMiB > 2048)
     return yield* Effect.fail(new Error("Invalid device limits"));
   const result = yield* Effect.acquireUseRelease(
-    Effect.tryPromise(async () => job.backend === "cpu" ? openSoftware(job) : openDevice(job)),
+    Effect.tryPromise(async () => job.backend === "cpu" ? openSoftware(job, bin) : openDevice(job, bin)),
     device => Effect.tryPromise(() => execute(job, device)),
     device => Effect.sync(() => device.close()),
   );

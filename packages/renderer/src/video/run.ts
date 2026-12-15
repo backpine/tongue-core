@@ -70,9 +70,9 @@ export const supervise = Effect.fn("NativeVideo.supervise")(function* (
 // Bound the number of live device contexts across concurrent SDK calls.
 // Acquire one permit per child, including previews and qualification probes.
 const slots = { amd: Semaphore.makeUnsafe(4), cpu: Semaphore.makeUnsafe(16) };
-export const runWorker = Effect.fn("NativeVideo.worker")(function* (job: Job, progress?: (frames: number) => Effect.Effect<void>) {
+export const runWorker = Effect.fn("NativeVideo.worker")(function* (job: Job, progress?: (frames: number) => Effect.Effect<void>, bin?: string) {
   const command = ChildProcess.make(process.execPath, [
-    join(import.meta.dir, import.meta.file.endsWith(".ts") ? "worker.ts" : "worker.js"), JSON.stringify(job),
+    join(import.meta.dir, import.meta.file.endsWith(".ts") ? "worker.ts" : "worker.js"), JSON.stringify(job), ...(bin ? [bin] : []),
   ], { forceKillAfter: "2 seconds" });
   // Exports report every 15 frames. A proxy reports only after the entire input.
   const idleMs = job.kind === "proxy" ? 7200000 : job.kind === "export" ? 180000 : 60000;

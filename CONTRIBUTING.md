@@ -49,8 +49,7 @@ work.
 - Errors are classes named `…Error` with messages that say what to change, because agents read them.
 - Tests sit in each workspace's `test/`. Type tests (`test/types/*.ts`) are checked by `tsc`: a line
   that must not compile carries `// @ts-expect-error` and a note why.
-- All packages share one version (the root `package.json`) and are released together under
-  `@tongue-core` on npm: `bun run release version …` sets it everywhere, `bun run release publish`
-  verifies, compiles, packs, checks the tarballs installed and publishes (RELEASING.md).
+- Packages are independently versioned. Run `bun run changeset` for changes that should ship
+  and include the generated file in your commit. See [RELEASING.md](RELEASING.md).
 - Showcase apps (`apps/`) are not published. The frames worker has its own steps
   (`apps/frames-worker/README.md`).

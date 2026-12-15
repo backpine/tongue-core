@@ -1,0 +1,27 @@
+{
+  "name": "@tongue-core/renderer-cpu",
+  "version": "0.1.0-rc.1",
+  "private": true,
+  "license": "MIT",
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "tongue": {
+    "backend": "cpu",
+    "api": 1,
+    "media": 1,
+    "render": 1
+  },
+  "files": [
+    "README.md",
+    "target/bin/libtongue_cpu.so",
+    "target/bin/libtongue_input.so",
+    "target/bin/cpu.sha256"
+  ],
+  "scripts": {
+    "build": "bash ../renderer/build-cpu.sh"
+  }
+}

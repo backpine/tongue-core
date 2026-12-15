@@ -5,11 +5,13 @@ import { join } from "node:path";
 import { Raster, writeYuvHeader, YUV_HEADER, yuvSize, type RasterBackend } from "@tongue-core/engine";
 import { NativeRaster } from "@tongue-core/sdk";
 import type { VideoDevice } from "../video/device.ts";
+import { BACKEND_API } from "../video/protocol.ts";
 import type { Job, Metrics } from "../video/protocol.ts";
 
-function codecs() {
+function codecs(bin: string) {
   const { i32, ptr, u64 } = FFIType;
-  return dlopen(join(import.meta.dir, "../../target/bin/libtongue_cpu.so"), {
+  return dlopen(join(bin, "libtongue_cpu.so"), {
+    cpu_protocol: { args: [], returns: i32 },
     cpu_error: { args: [], returns: ptr },
     cpu_open: { args: [ptr, i32, i32, i32], returns: ptr },
     cpu_frames: { args: [ptr], returns: i32 },
@@ -27,8 +29,9 @@ function string0(value: string) {
   return Buffer.from(value + "\0");
 }
 
-export async function openSoftware(job: Job): Promise<VideoDevice> {
-  const api = codecs();
+export async function openSoftware(job: Job, bin: string): Promise<VideoDevice> {
+  const api = codecs(bin);
+  if (api.cpu_protocol() !== BACKEND_API) throw new Error("Incompatible CPU runtime");
   const raster: RasterBackend | undefined = job.kind !== "export" ? undefined :
     job.raster === "native" ? await NativeRaster.create({ threads: 1 }) : await Raster.create();
   function error(operation: string) {
@@ -37,7 +40,7 @@ export async function openSoftware(job: Job): Promise<VideoDevice> {
   }
   const counts = { decoded: 0, encoded: 0, seeks: 0, hits: 0, starts: 0, skipped: 0, alphaFrames: 0, holds: 0, hostFrames: 0 };
   const lanes = new Map<number, ReturnType<typeof decoder>>();
-  let encoder: Pointer | null = null;
+  let encoder: Pointer | bigint | null = null;
   function decoder(file: string, width: number, height: number, alpha: boolean) {
     const buffer = new Uint8Array(YUV_HEADER + yuvSize(width, height) + (alpha ? width * height : 0));
     writeYuvHeader(buffer, alpha ? "I420A" : "I420", width, height);

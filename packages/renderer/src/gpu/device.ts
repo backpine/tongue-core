@@ -3,6 +3,7 @@
 import { CString, toArrayBuffer, type Pointer } from "bun:ffi";
 import { encodeVerbs, type LoadedAssets, type PathVerb, type VideoFrameRequest } from "@tongue-core/engine";
 import { loadDriver, loadRaster } from "./abi.ts";
+import { BACKEND_API } from "../video/protocol.ts";
 import type { Job, VideoJob } from "../video/protocol.ts";
 
 import type { VideoDevice, VideoSession } from "../video/device.ts";
@@ -12,9 +13,9 @@ function string0(value: string) {
   return Buffer.from(value + "\0");
 }
 
-export function openDevice(job: Job): VideoDevice {
-  const driver = loadDriver();
-  if (job.protocol !== driver.gpu_protocol()) throw new Error("Incompatible GPU runtime");
+export function openDevice(job: Job, bin: string): VideoDevice {
+  const driver = loadDriver(bin);
+  if (BACKEND_API !== driver.gpu_protocol()) throw new Error("Incompatible GPU runtime");
   function failure(operation: string) {
     const reason = driver.gpu_error();
     return new Error(operation + " · " + (reason ? new CString(reason).toString() : "unknown device error"));
@@ -27,10 +28,10 @@ export function openDevice(job: Job): VideoDevice {
     return handle;
   };
   const counts = { alphaFrames: 0, seeks: 0, hits: 0, holds: 0, skipped: 0, starts: 0 };
-  const lanes = new Map<number, Pointer>();
+  const lanes = new Map<number, Pointer | bigint>();
   let raster: ReturnType<typeof loadRaster> | undefined;
-  let surface: Pointer | null = null;
-  let encoder: Pointer | null = null;
+  let surface: Pointer | bigint | null = null;
+  let encoder: Pointer | bigint | null = null;
   function release() {
     if (encoder) driver.encoder_close(encoder);
     encoder = null;
@@ -41,7 +42,7 @@ export function openDevice(job: Job): VideoDevice {
   }
   function start(request: VideoJob, assets: LoadedAssets): VideoSession {
     if (surface) throw new Error("Session already active");
-    const gpu = loadRaster();
+    const gpu = loadRaster(bin);
     raster = gpu;
     const root = gpu.tongue_gpu_attach();
     if (!root) throw failure("Raster initialization");

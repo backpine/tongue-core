@@ -27,7 +27,7 @@ test("pinning an absent node cannot silently enable software or FFmpeg", () =>
     }
   }).pipe(Effect.provide(TongueServices.layer))));
 
-const built = existsSync(join(import.meta.dir, "../target/bin/cpu.sha256"));
+const built = existsSync(join(import.meta.dir, "../../renderer-cpu/target/bin/cpu.sha256"));
 test.skipIf(!built)("automatic 24 fps trim uses software and preserves picture and audio duration", () =>
   Effect.runPromise(Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;

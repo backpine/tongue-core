@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
 // The monorepo as a release sees it: the packages that are published (packages/* not marked
-// private), their manifests, the one version they share (the root package.json's), and the order
+// private), their independent versions and the order
 // they go out in (each after the packages it depends on).
 
 export const ROOT = join(import.meta.dir, "../..");
@@ -66,27 +66,18 @@ export interface Workspace {
 
 const DEPENDENCY_FIELDS = ["dependencies", "optionalDependencies", "peerDependencies"];
 
-export function rootManifest(): JsonObject {
-  return readJsonObject(join(ROOT, "package.json"));
-}
-
-/** The shared version: the root package.json's. */
-export function releaseVersion(): string {
-  const version = text(rootManifest(), "version");
-  if (!version) throw new ReleaseError("the root package.json has no version");
-  return version;
-}
-
 /** The published packages, each after everything it depends on (ties by name). */
-export function workspaces(mode: "public" | "native" = "public"): ReadonlyArray<Workspace> {
+export function workspaces(mode: "public" | "native" = "public", manifests = ROOT): ReadonlyArray<Workspace> {
   const found = readdirSync(join(ROOT, "packages"))
-    .map((short) => ({ short, dir: join(ROOT, "packages", short), manifestPath: join(ROOT, "packages", short, "package.json") }))
+    .map((short) => ({ short, dir: join(ROOT, "packages", short), manifestPath: join(manifests, "packages", short, "package.json") }))
     .filter((w) => existsSync(w.manifestPath))
     .map((w) => ({ ...w, manifest: readJsonObject(w.manifestPath) }))
-    .filter((w) => w.manifest["private"] !== true || (mode === "native" && w.short === "renderer"))
+    .filter((w) => w.manifest["private"] !== true || (mode === "native" && ["renderer", "renderer-amd", "renderer-cpu"].includes(w.short)))
     .map((w) => {
       if (mode !== "native" || w.short !== "cli") return w;
-      const dependencies = { ...Object.fromEntries(strings(w.manifest, "dependencies")), "@tongue-core/renderer": "workspace:*" };
+      const runtime = strings(w.manifest, "devDependencies").get("@tongue-core/renderer");
+      if (!runtime) throw new ReleaseError("CLI needs a renderer compatibility range");
+      const dependencies = { ...Object.fromEntries(strings(w.manifest, "dependencies")), "@tongue-core/renderer": runtime };
       return { ...w, manifest: { ...w.manifest, dependencies, private: true } };
     });
   const names = new Set(found.map((w) => text(w.manifest, "name") ?? ""));

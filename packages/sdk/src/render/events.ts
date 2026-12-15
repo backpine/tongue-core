@@ -65,11 +65,25 @@ export interface DeviceWorkerReport {
   readonly maxRssKiB: number;
 }
 
+/** Identity of the selected implementation, independent of the SDK release. */
+export interface BackendPackage {
+  readonly name: string;
+  readonly version: string;
+  readonly api: number;
+  readonly sha256: string;
+}
+
 /** Where a render's time went. */
 export interface RenderProfile {
   readonly budget?: RenderStart["budget"];
   /** Hardware evidence provided by a native renderer, one record per worker. */
-  readonly device?: { readonly provider: string; readonly fallbackReason?: string; readonly node: string; readonly workers: ReadonlyArray<DeviceWorkerReport> };
+  readonly device?: {
+    readonly provider: string;
+    readonly backendPackage?: BackendPackage;
+    readonly fallbackReason?: string;
+    readonly node: string;
+    readonly workers: ReadonlyArray<DeviceWorkerReport>;
+  };
   /** Milliseconds by stage, summed over every worker and frame (workers run side by side, so these
    *  add up to more than the render took). */
   readonly stages: Readonly<Record<Stage, number>>;

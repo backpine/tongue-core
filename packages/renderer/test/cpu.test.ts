@@ -31,7 +31,7 @@ test("software rejects hardware flags, invalid clocks, unsafe sizes and insuffic
   expect(Effect.runSync(Effect.result(planExport(film, {}, 400, "cpu")))._tag).toBe("Failure");
 });
 
-const built = existsSync(join(import.meta.dir, "../target/bin/cpu.sha256"));
+const built = existsSync(join(import.meta.dir, "../../renderer-cpu/target/bin/cpu.sha256"));
 test.skipIf(!built)("two real codec probes, malformed input and fresh worker recovery", () =>
   Effect.runPromise(Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;

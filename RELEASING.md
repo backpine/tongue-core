@@ -1,94 +1,86 @@
-# Releasing
+# Releasing Tongue packages
 
-Every published package (`packages/*` not marked private) shares one version and goes out together
-under **`@tongue-core`** on npm, compiled to JavaScript with type declarations. `bun run release`
-does all of it; nothing is published without `publish --yes`.
+Each package owns its version. Changesets calculates the new versions and updates dependent
+packages when their declared ranges need to change. The root package is private. The CLI
+reports its own version and project manifests record the SDK version. Native render reports
+include the backend package name, version, API and digest.
 
-| Package | What it is |
+## Choose the scope
+
+| Change | Packages to include in a Changeset |
 |---|---|
-| `@tongue-core/film` | what films are written with: scenes, clips, tracks, transitions |
-| `@tongue-core/engine` | frame → pixels, deterministic everywhere (the wasm raster is inside) |
-| `@tongue-core/project` | film projects, film.json and builds (runs in Bun, Node, browsers, Workers) |
-| `@tongue-core/raster-linux-x64` | the native and GPU rasters for Linux x64 (an optional dependency of the SDK) |
-| `@tongue-core/ui` | the player, the timeline as Effect Atoms, unstyled React primitives |
-| `@tongue-core/studio` | the studio app `tongue studio` serves |
-| `@tongue-core/templates` | the projects `tongue init` starts from |
-| `@tongue-core/sdk` | everything the CLI does, as a library (Bun) |
-| `@tongue-core/cli` | the `tongue` command (Bun) |
+| CLI flags or help | `@tongue-core/cli` |
+| A compatible SDK fix | `@tongue-core/sdk` |
+| Shared media, installation or selection | `@tongue-core/renderer` |
+| AMD codec or shader fix | `@tongue-core/renderer-amd` |
+| CPU codec fix | `@tongue-core/renderer-cpu` |
+| Breaking wire or binary interface | The affected consumers and implementations, with a matching protocol bump |
 
-That is also the order they are published in: each after the packages it depends on.
+Run `bun run changeset` and commit the generated Markdown with the code. Use a patch for a fix,
+a minor for a compatible feature and a major for a breaking change. For example, a driver fix
+can be recorded in `.changeset/amd-decode.md`.
 
-## Once
+```md
+---
+"@tongue-core/renderer-amd": patch
+---
 
-1. Create the npm organization **tongue-core** (npmjs.com → Add Organization, signed in as the
-   account that owns it). A free organization publishes public packages.
-2. `npm login` on the machine that publishes (Linux x64, a git checkout with the rasters built:
-   `bun scripts/build-rasters.ts`), as a member of the organization allowed to publish.
-   With two-factor authentication on, `publish` asks for the code (or pass `--otp <code>`).
-3. `bun run release status` should say you are logged in and the scope exists.
-
-## A release
-
-```bash
-bun run release status                 # the version here, what npm has, git and npm state
-bun run release version rc             # 0.1.0-rc.1 → 0.1.0-rc.2 (every package, and bun.lock)
-git commit -am "Release 0.1.0-rc.2"
-bun run release publish                # a dry run of everything below; npm publish --dry-run
-bun run release publish --yes          # publishes, then tags the commit v0.1.0-rc.2
-git push origin main v0.1.0-rc.2
+Correct frame selection when seeking to a keyframe.
 ```
 
-### Versions
+There are no fixed or linked groups. Use an explicit internal compatibility range such as
+`workspace:^0.1.0-rc.14`. Staging strips the workspace prefix and checks each range against
+the staged dependency. Raise the minimum when a consumer starts calling a new API. For changes
+to shared Rust, C or shader inputs, include every package that ships a changed binary.
 
-| From | Command | To |
-|---|---|---|
-| 0.1.0-rc.1 | `version rc` | 0.1.0-rc.2 |
-| 0.1.0-rc.2 | `version release` | 0.1.0 |
-| 0.1.0 | `version patch` / `minor` / `major` | 0.1.1 / 0.2.0 / 1.0.0 |
-| 0.1.0 | `version minor --rc` | 0.2.0-rc.1 |
-| anything | `version 0.3.0` | 0.3.0 (it has to come after the current one; `--force` if the current one was never published) |
+## Preview locally
 
-Prereleases go out under the dist-tag **`next`** (`bun add -g @tongue-core/cli@next`), releases
-under **`latest`**; `--tag` overrides it. While the version is 0.x, a minor version can change the
-interface.
+Use Linux x64 with Bun 1.4.5 or newer and the [native build dependencies](packages/renderer/README.md).
+From the root run the following commands.
 
-## What `publish` does
+```sh
+bun install --frozen-lockfile
+bun run pack:native
+bun run release preview
+bun run verify:full
+```
 
-1. **Stops first** when it isn't running on Linux x64 (where `raster-linux-x64`'s libraries are
-   built and the smoke test renders with them), the folder isn't a git checkout, the tree has
-   uncommitted changes, this machine isn't logged in to npm, or `@tongue-core` doesn't exist (a dry
-   run only notes them).
-2. **Skips** packages npm already has at this version, so a publish that failed halfway goes on
-   from where it stopped when run again.
-3. **Verifies:** `bun run verify` (`--no-verify` skips it).
-4. **Builds** (`bun run release build`): each package's `src/` compiled by tsc to `dist/` in
-   `dist/release/stage/<package>`, in dependency order, against the declarations of the packages
-   before it (as a user's project sees them). The published `package.json` points `exports`,
-   `bin`, `main` and `types` at `dist/`, names every Tongue dependency at exactly this version,
-   and leaves out `scripts` and `devDependencies`.
-5. **Packs** (`bun run release pack`) into `dist/release/tarballs`, and checks each tarball: every
-   path its manifest names is in it, no source, no `workspace:` ranges, the right name and version.
-6. **Smoke-tests** (`bun run release smoke`, also in `verify:full`): the tarballs installed in a
-   clean folder outside the repo, then used. The CLI makes, checks and builds a project from every
-   template; each project's tsconfig type-checks against the installed film types; it draws stills
-   and renders; the studio opens a project and a build from another origin in Chrome and draws the
-   frame asked for; Node imports the libraries; a TypeScript app compiles against them with the
-   strictest settings (bundler) and with nodenext. `--no-smoke` skips it, `--no-browser` skips
-   Chrome, `--keep` keeps the folders.
-7. **Publishes** each tarball with `npm publish --tag <tag> --access public`, in dependency order.
-8. **Tags** the commit `v<version>`. Pushing the tag is yours.
+- `pack:native` builds the current workspace versions. Copy `dist/native-linux-x64/installed`
+  to use the ready-to-run CLI, or install the smaller `bundle` using its frozen lockfile.
+- `release preview` applies the pending Changesets in a temporary workspace, builds and
+  checks the proposed tarballs, and runs `npm publish --offline --dry-run --ignore-scripts`
+  only for changed packages. Inspect `dist/release/preview.json`. It leaves source versions,
+  pending Changesets, tags and the lockfile untouched. A dry run checks packaging and cannot
+  prove registry authorization. A bump from an RC may propose a stable release.
+- `verify:full` includes isolated release-plan tests and a clean consumer installation of the
+  public packages. Follow the [native qualification guide](tools/certify/README.md) for the
+  private CLI, both backends, reference comparisons and library traces.
 
-## When something goes wrong
+## Apply a reviewed release
 
-- **A publish failed halfway:** fix the cause and run `bun run release publish --yes` again; what
-  npm already has is skipped.
-- **A published version is broken:** npm never takes the same version twice. Publish the fix as
-  the next version (`version rc`, or `version patch`), and mark the broken one:
-  `npm deprecate @tongue-core/cli@0.1.0 "Broken: use 0.1.1"`.
-- **The wrong version is on `latest`:** `npm dist-tag add @tongue-core/<package>@<version> latest`.
+Use `bun run release version` only when ready to consume pending Changesets. Review the
+manifest, changelog and lockfile changes, commit them, and run verification again. For a
+prerelease series use Changesets prerelease mode and review the proposed tags before publishing.
 
-## Licence
+The public pipeline discovers non-private workspaces under `packages/`. It excludes the
+three private native packages and preserves the public CLI's existing default. Keep those
+packages private until codec redistribution, artifact trust and registry delivery are reviewed.
+The private CLI variant requires the native host, recorded in its staged dependencies.
 
-Every package is MIT (`LICENSE` at the root, copied into each package when it is staged; `pack`
-checks it is there and that the manifest says MIT). The fonts the templates and the studio ship are
-SIL Open Font License 1.1, each with its licence text beside it.
+| Command | Behavior |
+|---|---|
+| `bun run release status` | Compare each public version to npm and report account and Git state |
+| `bun run release build` | Compile JavaScript and declarations in dependency order into `dist/release/stage` |
+| `bun run release pack` | Check package contents, exports, type paths, licenses and ranges |
+| `bun run release smoke` | Install tarballs into a clean project and exercise CLI, Studio, Node and TypeScript |
+| `bun run release publish` | Verify, pack, smoke-test and dry-run missing public versions |
+| `bun run release publish --yes` | Publish pending public versions and create a Git tag per successful package |
+
+Real public releases need a clean Linux x64 checkout, built rasters, npm login and publishing
+access to the `@tongue-core` scope. The default tag is `next` for prereleases and `latest`
+for stable versions. Git tags use `@tongue-core/cli@0.1.0` form. Push reviewed tags separately.
+If a publish stops partway through, inspect npm and Git, then retry. Already published versions
+are skipped. Ship corrections as new versions and deprecate affected versions where appropriate.
+
+Every staged package carries the root MIT license. Fonts ship with their SIL Open Font License
+texts. Review third-party codec terms separately before distributing native binaries.

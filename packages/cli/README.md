@@ -61,6 +61,11 @@ With the [native package](../renderer/README.md) installed, `tongue doctor --jso
 reports the selected device, available codecs and any reason for using software.
 The stock CLI without the native package retains the FFmpeg default.
 
+The native bundle installs a compatible backend on first use. To prepare one in
+advance, run `tongue renderer install --renderer amd` or `tongue renderer install --renderer cpu`.
+Add `--json` to inspect the package version, digest and cache directory. The CLI
+uses the archives in the bundle, so keep them with the installation for repairs.
+
 - `--renderer auto` qualifies AMD first and uses native software when the device is unavailable or the output is outside the AMD profile. This is the native install's default. It never chooses FFmpeg.
 - `--renderer amd` requires AMD. Use `--device /dev/dri/renderD128` to require a specific node. A hardware encoder or GPU raster also requires hardware.
 - `--renderer cpu` uses the native software codecs with the native or WebAssembly raster. Explicit x264, x265, CRF or software raster settings select software in auto mode.
