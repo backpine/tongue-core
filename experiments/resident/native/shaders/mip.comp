@@ -1,0 +1,13 @@
+#version 320 es
+precision highp int;
+layout(local_size_x=16,local_size_y=16) in;
+layout(rgba8ui,binding=0) readonly uniform highp uimage2D source;
+layout(rgba8ui,binding=1) writeonly uniform highp uimage2D target;
+void main(){
+    ivec2 p=ivec2(gl_GlobalInvocationID.xy);
+    if(any(greaterThanEqual(p,imageSize(target))))return;
+    ivec2 a=p*2,b=min(a+1,imageSize(source)-1);
+    uvec4 sum=imageLoad(source,a)+imageLoad(source,b)
+        +imageLoad(source,ivec2(a.x,b.y))+imageLoad(source,ivec2(b.x,a.y));
+    imageStore(target,p,(sum+2u)>>2);
+}

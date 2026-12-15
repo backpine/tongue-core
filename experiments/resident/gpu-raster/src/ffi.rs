@@ -144,3 +144,20 @@ pub extern "C" fn tongue_gpu_error_ptr(h: *mut Handle) -> *const u8 {
 pub extern "C" fn tongue_gpu_error_len(h: *mut Handle) -> usize {
     handle(h).map_or(0, |h| h.error.len())
 }
+
+#[no_mangle]
+pub extern "C" fn tongue_resident_init(h: *mut Handle, w: u32, height: u32) -> i32 {
+    let Some(h) = handle(h) else {
+        return -1;
+    };
+    let result = h.gpu.init_resident(w, height);
+    status(h, result)
+}
+#[no_mangle]
+pub extern "C" fn tongue_resident_root(h: *mut Handle) -> u32 {
+    handle(h).map_or(0, |h| h.gpu.composite_texture())
+}
+#[no_mangle]
+pub extern "C" fn tongue_resident_video(h: *mut Handle, id: u32, w: u32, height: u32) -> u32 {
+    handle(h).map_or(0, |h| h.gpu.video_texture(id, w, height))
+}

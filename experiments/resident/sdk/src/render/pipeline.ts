@@ -1,6 +1,6 @@
 import { dirname, join } from "node:path";
 import { sizeAtScale, type FrameSize } from "@tongue-core/engine";
-import { Cause, Deferred, Effect, Fiber, FileSystem, Queue, Stream } from "effect";
+import { Cause, Deferred, Effect, Fiber, FileSystem, Queue, Stream, Schema } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import {
   AUTO_ENCODERS, DEFAULT_SETTINGS, encoderSpec, encoderWorks, EncoderError,
@@ -50,6 +50,7 @@ interface Piece {
 //               join:         concat + audio ─(stream copy)─▶ film.mp4
 
 export interface VideoOptions {
+  readonly resident?: boolean;
   /** The MP4 to write (default: out/<name>.mp4 under the film's root, see defaultVideoOut). */
   readonly out?: string;
   /** Of the film's size (default 1). */
@@ -108,11 +109,11 @@ const resolveEncoder = Effect.fn("resolveEncoder")(function* (choice: "auto" | E
 });
 
 /** Runs one worker process: it draws the segments `runs` gives it until there are none left. */
-const runWorker = Effect.fn("runWorker")(function* (index: number, job: WorkerJob, cwd: string, runs: Runs, hooks: WorkerHooks, segments: ReadonlyArray<Segment>) {
+const runWorker = Effect.fn("runWorker")(function* (index: number, job: WorkerJob, cwd: string, runs: Runs, hooks: WorkerHooks, segments: ReadonlyArray<Segment>, resident: boolean) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const mine = yield* Queue.unbounded<Segment, Cause.Done>();
   const fail = (message: string) => new RenderFailure({ message: `Render worker ${index + 1}: ${message}` });
-  const handle = yield* spawner.spawn(ChildProcess.make(process.execPath, [entry("worker"), JSON.stringify(job)], {
+  const handle = yield* spawner.spawn(ChildProcess.make(process.execPath, [entry(resident ? "resident-worker" : "worker"), JSON.stringify(job)], {
     cwd,
     stdin: Stream.fromQueue(mine).pipe(Stream.map((s) => `${JSON.stringify(s)}\n`), Stream.encodeText),
     forceKillAfter: "2 seconds",
@@ -183,10 +184,21 @@ const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: Vide
   const videos = Object.fromEntries(yield* checkVideoInputs(film));
   const ffmpeg = yield* ffmpegPath;
   const ffprobe = yield* ffprobePath;
-  const raster = yield* resolveRaster(options.raster ?? "auto");
-  const settings: EncoderSettings = { ...DEFAULT_SETTINGS, ...options.settings };
+  const resident = options.resident === true;
+  const requested = options.settings;
+  if (resident && ((options.workers ?? 1) !== 1 ||
+      (options.raster && !["gpu", "auto"].includes(options.raster)) ||
+      (options.encoder && !["vaapi-h264", "auto"].includes(options.encoder)) ||
+      requested?.crf !== undefined || requested?.preset !== undefined || requested?.gop != null || requested?.x264Params)) {
+    return yield* new InvalidRequest({ message: "Resident requires one GPU worker with vaapi-h264. Use --qp for quality." });
+  }
+  const raster = yield* resolveRaster(resident ? "gpu" : options.raster ?? "auto");
+  const settings: EncoderSettings = { ...DEFAULT_SETTINGS, ...requested, ...(resident ? { qp: requested?.qp ?? 8 } : {}) };
   const size = sizeAtScale(plan, scale);
-  const encoder = yield* resolveEncoder(options.encoder ?? "auto", settings, plan.fps, size, ffmpeg);
+  const gpuName: EncoderName = "vaapi-h264";
+  const encoder = resident
+    ? { name: gpuName, spec: encoderSpec(gpuName, settings, plan.fps) }
+    : yield* resolveEncoder(options.encoder ?? "auto", settings, plan.fps, size, ffmpeg);
 
   // Each render works in its own folder (removed when it ends), so renders can run side by side.
   const renders = join(film.project.workDir, "render");
@@ -194,7 +206,7 @@ const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: Vide
   const work = yield* fs.makeTempDirectoryScoped({ directory: renders, prefix: "render-" });
   yield* fs.makeDirectory(dirname(out), { recursive: true });
 
-  const most = raster.maxWorkers ?? Infinity;
+  const most = resident ? 1 : raster.maxWorkers ?? Infinity;
   const segmentSize = options.segment ?? { min: Math.max(1, Math.round(plan.fps / 4)), max: Math.max(1, Math.round(plan.fps / 2)) };
   const segments: ReadonlyArray<Segment> = planSegments(from, to, Math.min(options.workers ?? defaultWorkers(), most), segmentSize).map((s, id) => ({ id, ...s }));
   const planned = budget({ requested: options.workers, most, segments: segments.length, frame: size, videos: yield* videoSizes(film), encoder: encoderFrames(encoder.name, settings.preset), available: availableMemory(), cores: logicalCores() });
@@ -236,7 +248,7 @@ const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: Vide
     },
   };
   const drawingFrom = performance.now();
-  yield* Effect.forEach(Array.from({ length: workers }, (_, i) => i), (i) => runWorker(i, job, film.project.root, runs, hooks, segments), { concurrency: "unbounded" });
+  yield* Effect.forEach(Array.from({ length: workers }, (_, i) => i), (i) => runWorker(i, job, film.project.root, runs, hooks, segments,resident), { concurrency: "unbounded" });
   yield* emit(progress(total));
   const drawn = performance.now();
   const { audio, sound: processed } = yield* Fiber.join(soundtrack);
@@ -253,7 +265,15 @@ const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: Vide
   if (count !== total) return yield* new RenderFailure({ message: `Expected ${total} frames in ${out}, found ${count}.` });
   if (width !== size.width || height !== size.height) return yield* new RenderFailure({ message: `${out} came out ${width}×${height}, not ${size.width}×${size.height} (the ${encoder.spec.name} encoder).` });
   const seconds = (performance.now() - started) / 1000;
+  const surfaces = resident
+    ? yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Struct({
+        starts: Schema.Int, imports: Schema.Int, outputs: Schema.Int, skipped: Schema.Int, rewinds: Schema.Int,
+      })))(yield* fs.readFileString(join(work, "surfaces.json"))).pipe(
+        Effect.mapError((e) => new RenderFailure({ message: e.message })),
+      )
+    : undefined;
   const profile: RenderProfile = {
+    ...(surfaces ? { surfaces } : {}),
     stages, decoders, pieces: ordered.length,
     wall: { setup: (drawingFrom - started) / 1000, drawing: (drawn - drawingFrom) / 1000, soundtrack: (soundReady - drawn) / 1000, join: (performance.now() - soundReady) / 1000 },
   };

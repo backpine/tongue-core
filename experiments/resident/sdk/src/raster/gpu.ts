@@ -1,7 +1,10 @@
 import { dlopen, FFIType, toArrayBuffer, type Pointer } from "bun:ffi";
 import { encodeVerbs, RasterError, type PathVerb, type RasterBackend } from "@tongue-core/engine";
 import type { DirectRasterBackend, PixelFormat } from "./direct.ts";
-import { hasRenderNode, rasterLibraryHint, rasterLibraryPath } from "./library.ts";
+import { hasRenderNode } from "./library.ts";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+const path = join(import.meta.dir, "../../../gpu-raster/target/release/libgpu_raster.so");
 
 // The GPU rasterizer (crates/gpu-raster: headless EGL + OpenGL ES 3.1 on a DRM render node, no
 // display server), behind the same calls as the wasm raster, through bun:ffi. For render servers.
@@ -14,6 +17,9 @@ const { ptr, u32, i32, u64 } = FFIType;
 
 function open(path: string) {
   return dlopen(path, {
+    tongue_resident_init: { args: [ptr, u32, u32], returns: i32 },
+    tongue_resident_root: { args: [ptr], returns: u32 },
+    tongue_resident_video: { args: [ptr, u32, u32, u32], returns: u32 },
     tongue_gpu_create: { args: [], returns: ptr },
     tongue_gpu_destroy: { args: [ptr], returns: FFIType.void },
     tongue_gpu_init: { args: [ptr, u32, u32], returns: i32 },
@@ -32,7 +38,7 @@ function open(path: string) {
 type GpuLibrary = ReturnType<typeof open>;
 
 /** Whether there is a GPU raster library and a render node for it (whether the driver answers is up to `create`). */
-export const gpuRasterAvailable = (): boolean => rasterLibraryPath("gpu") !== null && hasRenderNode();
+export const gpuRasterAvailable = (): boolean => existsSync(path) && hasRenderNode();
 
 export class GpuRaster implements RasterBackend, DirectRasterBackend {
   readonly name = "gpu";
@@ -43,8 +49,7 @@ export class GpuRaster implements RasterBackend, DirectRasterBackend {
 
   /** A GPU raster on this machine's render node; fails when there is no library or no GPU. */
   static async create(): Promise<GpuRaster> {
-    const path = rasterLibraryPath("gpu");
-    if (!path) throw new RasterError(`No GPU raster library here; ${rasterLibraryHint("gpu")}.`);
+    if (!existsSync(path)) throw new RasterError("Run bash build.sh in experiments/resident");
     const lib = open(path);
     const handle = lib.symbols.tongue_gpu_create();
     if (handle === null) throw new RasterError("No GPU context (EGL surfaceless + GLES 3.1) on this machine.");
@@ -67,6 +72,22 @@ export class GpuRaster implements RasterBackend, DirectRasterBackend {
     const len = Number(this.lib.symbols.tongue_gpu_error_len(h));
     const message = at === null || len === 0 ? "unknown error" : new TextDecoder().decode(new Uint8Array(toArrayBuffer(at, 0, len)));
     throw new RasterError(`${what} failed: ${message}`);
+  }
+
+  initResident(width: number, height: number): void {
+    this.check("initResident", this.lib.symbols.tongue_resident_init(this.live(), width, height));
+    this.width = width;
+    this.height = height;
+  }
+
+  composite(): number {
+    return this.lib.symbols.tongue_resident_root(this.live());
+  }
+
+  videoTexture(id: number, width: number, height: number): number {
+    const texture = this.lib.symbols.tongue_resident_video(this.live(), id, width, height);
+    if (!texture) throw new RasterError("Invalid video texture");
+    return texture;
   }
 
   init(width: number, height: number): void {

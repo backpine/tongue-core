@@ -41,6 +41,7 @@ const progress = (label: string, tty: boolean) => {
 
 export const render = Command.make("render", {
   film: filmArgument,
+  resident: Flag.Boolean("resident").pipe(Flag.withDescription("Require GPU-resident VAAPI and GLES"), Flag.withDefault(false)),
   out: Flag.String("out").pipe(Flag.withDescription("The MP4 to write (default: out/<film>.mp4)"), Flag.optional),
   scale: Flag.Finite("scale").pipe(Flag.withDescription("Of the film's size"), Flag.withDefault(1)),
   clip: Flag.String("clip").pipe(Flag.withDescription("Render one clip's frames, by id"), Flag.optional),
@@ -70,6 +71,7 @@ export const render = Command.make("render", {
   const say = json ? () => Effect.void : progress(outputName(film), process.stderr.isTTY === true);
   const last = yield* renderVideoEvents(film, {
     ...range,
+    resident: flags.resident,
     ...Option.match(flags.out, { onNone: () => ({}), onSome: (out) => ({ out }) }),
     ...Option.match(flags.workers, { onNone: () => ({}), onSome: (workers) => ({ workers }) }),
     scale: flags.scale, raster: flags.raster, encoder: flags.encoder,

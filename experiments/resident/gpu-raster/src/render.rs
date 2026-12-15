@@ -411,6 +411,64 @@ impl GpuRaster {
         Ok(Target { tex, _depth: depth, fbo, w, h })
     }
 
+    /// No mapped buffers or readback targets in the resident path.
+    pub fn init_resident(&mut self, width: u32, height: u32) -> Result<(), String> {
+        if self.root.is_some() || width == 0 || height == 0 {
+            return Err("expected one non-empty surface per session".into());
+        }
+        let w = i32::try_from(width).map_err(|_| "width overflow")?;
+        let h = i32::try_from(height).map_err(|_| "height overflow")?;
+        self.width = width;
+        self.height = height;
+        self.root = Some(self.target(w, h, self.surface)?);
+        Ok(())
+    }
+
+    pub fn composite_texture(&self) -> GLuint {
+        self.root.as_ref().map_or(0, |t| t.tex)
+    }
+
+    /// Each image slot owns a stable integer texture with the same levels as static images.
+    pub fn video_texture(&mut self, id: u32, width: u32, height: u32) -> GLuint {
+        let (Ok(mut w), Ok(mut h)) = (usize::try_from(width), usize::try_from(height)) else {
+            return 0;
+        };
+        if w == 0 || h == 0 || w > 16384 || h > 16384 {
+            return 0;
+        }
+        if let Some(image) = self.images.get(&id) {
+            return if image.levels.first() == Some(&(w, h)) {
+                image.tex
+            } else {
+                0
+            };
+        }
+        let mut levels = vec![(w, h)];
+        while w > 1 || h > 1 {
+            w = (w / 2).max(1);
+            h = (h / 2).max(1);
+            levels.push((w, h));
+        }
+        let (Ok(count), Ok(width), Ok(height)) = (
+            i32::try_from(levels.len()),
+            i32::try_from(width),
+            i32::try_from(height),
+        ) else {
+            return 0;
+        };
+        let mut tex = 0;
+        unsafe {
+            glGenTextures(1, &mut tex);
+            glBindTexture(TEXTURE_2D, tex);
+            glTexStorage2D(TEXTURE_2D, count, 0x8D7C, width, height);
+            glTexParameteri(TEXTURE_2D, TEXTURE_MIN_FILTER, NEAREST);
+            glTexParameteri(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
+            glTexParameteri(TEXTURE_2D, TEXTURE_MAX_LEVEL, count - 1);
+        }
+        self.images.insert(id, GpuImage { tex, levels });
+        tex
+    }
+
     pub fn init(&mut self, width: u32, height: u32) -> Result<(), String> {
         self.width = width;
         self.height = height;
