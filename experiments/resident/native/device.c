@@ -40,6 +40,8 @@ void resident_close(Device *d) {
     if (!d)
         return;
     glFinish();
+    glDeleteTextures(1, &d->scratch);
+    glDeleteProgram(d->resize);
     glDeleteProgram(d->unpack);
     glDeleteProgram(d->downsample);
     glDeleteProgram(d->output);

@@ -12,7 +12,8 @@
 
 typedef struct {
     AVBufferRef *va;
-    GLuint unpack, downsample, output, fbo, vao;
+    GLuint unpack, downsample, output, fbo, vao, resize, scratch;
+    int capacity_w, capacity_h;
     EGLContext context;
     EGLDisplay display;
 } Device;
@@ -33,5 +34,5 @@ const char *resident_error(void);
 int bind_planes(Device *d, AVFrame *frame, bool write, Planes *out);
 void release_planes(Planes *p);
 int resident_setup(Device *d);
-int unpack_nv12(Device *d, AVFrame *frame, GLuint target);
+int unpack_nv12(Device *d, AVFrame *frame, GLuint target, int w, int h);
 int pack_nv12(Device *d, GLuint root, AVFrame *frame);

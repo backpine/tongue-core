@@ -5,6 +5,7 @@
 
 typedef struct {
     Device *device;
+    int width, height;
     AVFormatContext *container;
     AVCodecContext *codec;
     AVStream *stream;
@@ -45,9 +46,11 @@ static int decoder_setup(Decoder *r, const char *path, int w, int h, double fps)
     if (!r->stream)
         return problem("missing video stream");
     AVCodecParameters *params = r->stream->codecpar;
-    if (params->width != w || params->height != h)
-        return problem("use source-size import, got %dx%d instead of %dx%d", w, h, params->width,
-                       params->height);
+    if (w <= 0 || h <= 0 || params->width < w || params->height < h ||
+        (params->width & 1) || (params->height & 1))
+        return problem("unsupported input or imported size");
+    r->width = w;
+    r->height = h;
     if (params->codec_id != AV_CODEC_ID_H264 && params->codec_id != AV_CODEC_ID_HEVC)
         return problem("requires H.264 or HEVC");
     if ((w & 1) || (h & 1) || params->color_range == AVCOL_RANGE_JPEG)
@@ -139,5 +142,5 @@ int decoder_draw(Decoder *r, int index, GLuint target) {
     while (r->current < index)
         if (next_picture(r) < 0)
             return -1;
-    return unpack_nv12(r->device, r->frame, target);
+    return unpack_nv12(r->device, r->frame, target, r->width, r->height);
 }
