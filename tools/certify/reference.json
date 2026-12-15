@@ -1,0 +1,198 @@
+{
+  "version": 1,
+  "digest": "3d6768f812073ef9b7d2ed9ceec36d0436fbbb0df72e5369519bfe7096bb4d4d",
+  "build": "524687e7408f5037c9facdcda76c09ab0680ed97",
+  "bun": "1.4.5",
+  "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers",
+  "ffprobe": "ffprobe version 6.1.1-3ubuntu5 Copyright (c) 2007-2023 the FFmpeg developers",
+  "hashes": {
+    "clock": {
+      "video": "e6a57420dfa53ea6bebe6f78f1b25f9148aa299731b3c5531ea736a0adffb9f1",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "wrap": {
+      "video": "de47a273d01add2de8824e8f61f4e5648863853f04bb0fc45aba0a7437fa2fd4",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "align": {
+      "video": "07a6daae75e43c13da2471987cd393c864f0affd6a65dd8333122b740983304b",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "gap": {
+      "video": "2b0e9cbde4f13b968a5e028899801ed5ed9a2e6292278c36e77f25ea23b56cd8",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "overflow": {
+      "video": "8a06a495d9dfc11f06a4f3b3d20997ee6daa2e74484a5fb65a399d44bb230836",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "weight": {
+      "video": "fbcb26d4b048614584239e2369257a917045cd2d3c37e2c371e133b5664712af",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "kerning": {
+      "video": "c1db54b9ad7e0168a0ce1f516bd81e3ed9d9b25663a7b49b8b7efcf3d1db248b",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "line-break": {
+      "video": "959c7ab7b48bb9ff1632c9adfee7ae52cc4f4b7faa161508f63996c17957c55a",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "caption": {
+      "video": "50754c0357d65057df2316bb499840d6a079a8a6f9457b819e255210a36d2f3f",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "path": {
+      "video": "b20e85b2968a8e89ccbd53444260addc643860f4797073fa35c945e2f994df64",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "border": {
+      "video": "f731d01ca4849a6cdf6475c4ccbc084185fc81fce82327ff3fd2687ce37ec834",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "linear": {
+      "video": "da4bf8084be16777e0d77b3e213eed14847a46b7ba6a2845870cad03afe20989",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "radial": {
+      "video": "30cbd04b835146592e79afcd40963a69ccdb74188c3e646b346204fd411c487a",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "rotate": {
+      "video": "d4ff4d5400e507e6b66ee2adca5d1061ff86d0d7b19d1a57e6ca8faf4963598c",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "scale": {
+      "video": "2e4c7c3376802f0694959f23be351ee13b77807c467cddacdc2b6e5d14c38a6c",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "ease": {
+      "video": "78098f03c2f4b9ba7f628e069bad39311a341730201bafd68364ebca3920ef24",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "opacity": {
+      "video": "e79b083509ae6a963545d78a13bf48de8706c8c48d7e4d921ec6aba8b4b0ece2",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "multiply": {
+      "video": "914a0c51ea4e5b6404f969f4bc7a96e235e48f7ffa24cbc575d23bab9724c9e4",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "screen": {
+      "video": "ff4fb1a1ec0388d101b15b351a7644a92a0937d4b8eeed701a1ec4b350fcec6e",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "overlay": {
+      "video": "08d11018f8b82aede1609b17cafa7d98312389b1c37dcdd045c0015b8cbb2d99",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "soft-light": {
+      "video": "869cce7a9b5b6efd569d1b6a6c36e5e14eaebc49ac7fae0a3cf4c99aec7224d4",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "color-dodge": {
+      "video": "3a46554e39fe4f996c10ed5d86fb041b09dcb6c77feb11899ce6709d0603805f",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "mask": {
+      "video": "1e6309f1eceb64a57941b6a1152e3c58cbd9d1375e5e6a661dc53ab927b21b3d",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "inverse": {
+      "video": "219cea06672a5452d4bd9937336efc04bdd7567a04327c87eccc7e34a76d62f8",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "blur": {
+      "video": "64796c14c021ef7e5b420dc2e6354709c3265801130db5504f33857e7fd58d21",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "shadow": {
+      "video": "a43dd3905582583a50732ff464e26c1a94b97b454f065b5d8ed45bec0fd2ac03",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "motion-blur": {
+      "video": "3ff3bb00613957c384af29d96b1dcc7eb2eb891c49a33424454b8ba6b4966382",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "cover": {
+      "video": "1b62a4c829a6f5280e29b9723cf9712f566debe19658b7f5182382834cb72fda",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "contain": {
+      "video": "2e122cd8450499da9b47a22ceb026f7a56e22d4869c0729c714b79fd9446c6d3",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "filters": {
+      "video": "2421f0db2bb86843128b3cb7c667051da69ab2fde92aa6ff3b096b592b0d3e9e",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "trim": {
+      "video": "25cec15b03a59c8c42fa1d4ecf513643fc0fab0812a4403f10a4b9cb1ababb31",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "fast": {
+      "video": "ea83925874d7db0ac4a16e5e2a082ef808dee1b33e43383edb56e77758ae69e8",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "reverse": {
+      "video": "85f852863f2547618222140b1eade1ed9dc078f39f35ecdf4c6ae5572b0165c9",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "freeze": {
+      "video": "11711f5bd760972854c8cd420c5cd046e56ac03c4e0e690de859db345a9270ff",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "variable": {
+      "video": "c2cdcc734bb00f983a511e64415163925da327f0de5783860a0825a841cf6f6a",
+      "audio": "c64388ca7e24d669c7007091839cf943b32a6860e3d4fd0140671a7eb1bf5f76"
+    },
+    "black": {
+      "video": "2c61b4957a589c9f8f55c531fa2fda2000490725dd7df20642d0cd2e2e6eac9c",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "white": {
+      "video": "6686a7ee5508d0267d3d34bffbacb1ecedb007b5349f58f08bcb4e485ac18eec",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "cut": {
+      "video": "421158526eafcb86ca63ee171246c0634ff9f77b6830fb11903669159b597f0a",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "push": {
+      "video": "5e6026e2bc012a4d51a12328f8e300eff6bf22acc58a74302f38abf8fe465c5e",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "wipe": {
+      "video": "9ec20d282e60ecfbc796e697422ea7462ed0ea5757ade9e3a79ceff6ab673ced",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "fade": {
+      "video": "8d71e0b4f4a7e118f4cd24f875d0375248abf300ec2b23ad5ec94d206481eedc",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "dissolve": {
+      "video": "7099cf2affc3a67351ae0f796fc72748e4fae1fa107f940c3800c2e5b5a45100",
+      "audio": "42f4a3160f4565985a34e9cba3a4c12b57a3a47308c8569938761bb8f4d01664"
+    },
+    "stereo": {
+      "video": "4a609cee8ff4fd8c8e243ac63255ced4875d53be264ff6094d9ae99cf8f34e19",
+      "audio": "868a5a95f48c9859e1b0a2bea53cd094839ad253a334cc0d0cf25984cc860470"
+    },
+    "mix": {
+      "video": "4a609cee8ff4fd8c8e243ac63255ced4875d53be264ff6094d9ae99cf8f34e19",
+      "audio": "57e1f362b8570f27f956ea937cfda05c28cf8199d2c2248e6fe6947a088a7383"
+    },
+    "fade-audio": {
+      "video": "4a609cee8ff4fd8c8e243ac63255ced4875d53be264ff6094d9ae99cf8f34e19",
+      "audio": "29c5e78261c654896f9a66857f955b35c3aed67bf2c67125d0ab9eb10a5c20df"
+    },
+    "resample": {
+      "video": "4a609cee8ff4fd8c8e243ac63255ced4875d53be264ff6094d9ae99cf8f34e19",
+      "audio": "31f1902384058c3bdcd23a4c3614a3627df0ddd39a95ac5c0af46bbb51594641"
+    },
+    "single": {
+      "video": "eb24cd24eecc2d83d499bedebc920adfcdbfe2eb8100f56669e10cb8d18f1002",
+      "audio": "188b85e807d5ae2dae870e7760fd08fde1243808711f9831323bca58c67fbb2c"
+    }
+  }
+}

@@ -1,6 +1,6 @@
 // Portable, trusted Tongue projects. A digest from the builder pins the definitions and input bytes.
 import { createHash } from "node:crypto";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { Effect, FileSystem, Schema } from "effect";
 
 export class SuiteError extends Schema.TaggedError<SuiteError>()("SuiteError", { message: Schema.String }) {}
@@ -41,10 +41,11 @@ export const createBundle = Effect.fn("certify.bundle")(function* (dir: string, 
     yield* fs.makeDirectory(join(dir, spec.id));
     if (!Object.hasOwn(files, "film.tsx")) return yield* new SuiteError({ message: "Missing film.tsx for " + spec.id });
     for (const [name, content] of Object.entries({ ...files, "package.json": '{"private":true,"type":"module"}' }).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) {
-      if (!safeName.test(name)) return yield* new SuiteError({ message: "Invalid filename " + name });
+      if (!name.split("/").every(p => safeName.test(p))) return yield* new SuiteError({ message: "Invalid filename " + name });
       const key = spec.id + "/" + name;
       const bytes = typeof content === "string" ? Buffer.from(content) : content;
       inputs[key] = sha(bytes);
+      yield* fs.makeDirectory(dirname(join(dir, key)), { recursive: true });
       yield* fs.writeFile(join(dir, key), bytes);
     }
   }
@@ -65,7 +66,7 @@ export const readBundle = Effect.fn("certify.readBundle")(function* (dir: string
   }
   for (const [key, hash] of Object.entries(manifest.inputs)) {
     const parts = key.split("/");
-    if (parts.length !== 2 || !parts.every(p => safeName.test(p))) return yield* new SuiteError({ message: "Invalid path " + key });
+    if (parts.length < 2 || !parts.every(p => safeName.test(p))) return yield* new SuiteError({ message: "Invalid path " + key });
     if (sha(yield* fs.readFile(join(dir, key))) !== hash) return yield* new SuiteError({ message: "Input changed: " + key });
   }
   return manifest;

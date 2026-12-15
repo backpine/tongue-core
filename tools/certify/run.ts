@@ -1,5 +1,5 @@
 // One fresh directory per run. A failed studio cannot produce a complete report.
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { platform, arch, cpus, release } from "node:os";
 import { openFilm, renderVideo, TongueServices } from "@tongue-core/sdk";
 import { Effect, FileSystem, Schema } from "effect";
@@ -15,7 +15,7 @@ export const Run = Schema.Struct({
   platform: Schema.String, bun: Schema.String, results: Schema.Array(render),
 });
 
-export const run = Effect.fn("certify.run")(function* (root: string, digest: string, out: string, build: string, raster: "native" | "wasm" | "gpu", only?: string) {
+export const run = Effect.fn("certify.run")(function* (root: string, digest: string, out: string, build: string, raster: "native" | "wasm" | "gpu" | "plan", only?: string) {
   const fs = yield* FileSystem.FileSystem;
   const bundle = yield* readBundle(root, digest);
   const selected = bundle.cases.filter(c => only === undefined || c.id === only);
@@ -27,9 +27,17 @@ export const run = Effect.fn("certify.run")(function* (root: string, digest: str
     const dir = join(work, c.id);
     yield* fs.makeDirectory(dir);
     for (const file of Object.keys(bundle.inputs).filter(p => p.startsWith(c.id + "/"))) {
+      yield* fs.makeDirectory(dirname(join(work, file)), { recursive: true });
       yield* fs.copyFile(join(root, file), join(work, file));
     }
     const film = yield* openFilm(join(dir, "film.tsx"));
+    const { length, fps, width, height } = film.plan;
+    if (length !== c.frames || fps !== c.fps || width !== c.width || height !== c.height)
+      return yield* new SuiteError({ message: "Unexpected timeline for " + c.id });
+    if (raster === "plan") {
+      yield* fs.writeFileString(join(out, c.id + ".json"), JSON.stringify({ length, fps, width, height }));
+      return null;
+    }
     const movie = join(out, c.id + ".mp4");
     const r = yield* renderVideo(film, { out: movie, workers: 1, raster, encoder: "x264", settings: { crf: 0, threads: 1 } });
     if (r.frames !== c.frames || r.width !== c.width || r.height !== c.height || r.raster !== raster || Math.abs(r.duration - c.frames / c.fps) > 1e-6)
@@ -39,17 +47,18 @@ export const run = Effect.fn("certify.run")(function* (root: string, digest: str
     yield* fs.writeFileString(join(out, c.id + ".json"), JSON.stringify({ ...row, profile: r.profile }, null, 2));
     return row;
   }));
-  const report: typeof Run.Type = { version: 1, digest, build, platform: [platform(), arch(), release(), cpus()[0]?.model].join(" "), bun: Bun.version, results };
-  yield* fs.writeFileString(join(out, "run.json"), JSON.stringify(report, null, 2) + "\n");
+  const report: typeof Run.Type = { version: 1, digest, build, platform: [platform(), arch(), release(), cpus()[0]?.model].join(" "), bun: Bun.version, results: results.filter(r => r !== null) };
+  yield* fs.writeFileString(join(out, raster === "plan" ? "plans.json" : "run.json"), JSON.stringify(report, null, 2) + "\n");
   return report;
 });
 
 const main = Effect.gen(function* () {
   const [action, root, digest, out, build, raster = "native", only] = process.argv.slice(2);
   if (action === "pack" && root) return yield* createBundle(resolve(root), catalog);
-  if (action !== "run" || !root || !digest || !out || !build || !["native", "gpu", "wasm"].includes(raster))
-    return yield* new SuiteError({ message: "Use pack DIR or run DIR DIGEST OUT BUILD [native|wasm|gpu] [ID]" });
-  const report = yield* run(resolve(root), digest, resolve(out), build, raster === "gpu" || raster === "wasm" ? raster : "native", only);
+  if (action !== "run" || !root || !digest || !out || !build || (raster !== "native" && raster !== "wasm" && raster !== "gpu" && raster !== "plan"))
+    return yield* new SuiteError({ message: "Use pack DIR or run DIR DIGEST OUT BUILD [native|wasm|gpu|plan] [ID]" });
+  const report = yield* run(resolve(root), digest, resolve(out), build, raster, only);
+  if (raster === "plan") return "All selected plans matched in " + out;
   return report.results.length + " studios rendered in " + out;
 });
 if (import.meta.main) console.log(await Effect.runPromise(main.pipe(Effect.provide(TongueServices.layer))));

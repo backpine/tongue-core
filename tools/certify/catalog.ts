@@ -1,8 +1,63 @@
-// Source modules are bundled verbatim, including assets. No network or clock reads during a frame.
+// One entry per assertion family. The TSX factories must also typecheck in the checkout.
 import { readFileSync } from "node:fs";
 import type { Definition } from "./bundle.ts";
 
-const source = (name: string) => readFileSync(import.meta.dir + "/studios/" + name);
+export const inventory = {
+  time: "Verify the binary frame ID and exact presentation times",
+  motion: "Compare transformed edges and endpoints with the CPU reference",
+  layout: "Compare wrapping, bounds, gaps and occlusion in the full image",
+  text: "Compare glyph coverage and placement against the pinned Inter build",
+  shapes: "Compare stroke, ramp, fill and edge samples",
+  composite: "Compare overlap regions on all frames for each blend and mask",
+  effects: "Compare effect spread and changing filter values",
+  image: "Compare footprint and aspect ratio of the same PNG",
+  video: "Check source frame order during trims, holds, speed and reverse",
+  opacity: "Check opaque and clear regions against black and white backgrounds",
+  timeline: "Check duration, first and last frames, and the transition window",
+  audio: "Check stereo PCM, sample positions, fading and mixing",
+  encoding: "Check output contract, duration and seekable keyframe",
+  preparation: "Compare prepared video and alpha behavior on cold import",
+};
+type Feature = keyof typeof inventory;
+const source = (name: string) => readFileSync(import.meta.dir + "/" + name);
+const base = { width: 320, height: 180, frames: 30, fps: 30 };
+const pictures = source("studios/picture.tsx");
+const clips = source("studios/media.tsx");
+const font = "../../packages/engine/test/fixtures/fonts/";
+function group(module: "picture" | "media", names: string, ...features: Feature[]): Definition[] {
+  return names.split(" ").map(id => {
+    const frames = id === "variable" ? 60 : id === "single" ? 1 : 30;
+    const files: Record<string, Uint8Array | string> = {
+      "film.tsx": 'import { ' + module + ' } from "./studio.tsx";\nexport default ' + module + '("' + id + '", ' + frames + ');\n',
+      "studio.tsx": module === "picture" ? pictures : clips,
+    };
+    if (features.includes("text")) {
+      for (const name of ["Inter.woff2", "OFL-Inter.txt"]) files[name] = source(font + name);
+    }
+    if (features.includes("image")) files["tile.png"] = source("assets/tile.png");
+    if (features.includes("video")) {
+      const name = id === "variable" ? "variable.mp4" : features.includes("opacity") ? "stripe.webm" : "pattern.mp4";
+      files[name] = source("assets/" + name);
+    }
+    if (features.includes("audio")) {
+      if (id !== "stereo") files["tones.wav"] = source("assets/tones.wav");
+      if (id === "mix" || id === "stereo") files["ticks.flac"] = source("assets/ticks.flac");
+    }
+    return { ...base, id, frames, features, files };
+  });
+}
 export const catalog: ReadonlyArray<Definition> = [
-  { id: "clock", features: ["time", "motion"], width: 320, height: 180, frames: 30, fps: 30, files: { "film.tsx": source("clock.tsx") } },
+  { ...base, id: "clock", features: ["time", "encoding"], files: { "film.tsx": source("studios/clock.tsx") } },
+  ...group("picture", "wrap align gap overflow", "layout"),
+  ...group("picture", "weight kerning line-break caption", "text"),
+  ...group("picture", "path border linear radial", "shapes"),
+  ...group("picture", "rotate scale ease", "motion"),
+  ...group("picture", "opacity multiply screen overlay soft-light color-dodge mask inverse", "composite"),
+  ...group("picture", "blur shadow motion-blur", "effects"),
+  ...group("picture", "cover contain filters", "image", "effects"),
+  ...group("media", "trim fast reverse freeze variable", "video", "preparation"),
+  ...group("media", "black white", "video", "preparation", "opacity"),
+  ...group("media", "cut push wipe fade dissolve", "timeline"),
+  ...group("media", "stereo mix fade-audio resample", "audio"),
+  ...group("media", "single", "encoding", "timeline"),
 ];
