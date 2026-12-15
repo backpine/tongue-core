@@ -1,0 +1,10 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "@tongue-core/film": ["../../../packages/film/src/index.ts"],
+      "@tongue-core/film/*": ["../../../packages/film/src/*"]
+    }
+  },
+  "include": ["*/film.tsx", "*/scenes/*.tsx", "*/lib/*.ts", "*/assets.ts", "../tests/clock.tsx"]
+}

@@ -192,6 +192,10 @@ const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: Vide
       requested?.crf !== undefined || requested?.preset !== undefined || requested?.gop != null || requested?.x264Params)) {
     return yield* new InvalidRequest({ message: "Resident requires one GPU worker with vaapi-h264. Use --qp for quality." });
   }
+  if (resident && requested?.qp != null &&
+      (!Number.isInteger(requested.qp) || requested.qp < 1 || requested.qp > 51)) {
+    return yield* new InvalidRequest({ message: "Resident H.264 requires an integer QP in [1, 51]." });
+  }
   const raster = yield* resolveRaster(resident ? "gpu" : options.raster ?? "auto");
   const settings: EncoderSettings = { ...DEFAULT_SETTINGS, ...requested, ...(resident ? { qp: requested?.qp ?? 8 } : {}) };
   const size = sizeAtScale(plan, scale);

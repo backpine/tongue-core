@@ -39,6 +39,7 @@ interface Request {
   readonly index: number;
 }
 interface Lane {
+  readonly file: string;
   readonly handle: Pointer;
   next: number;
 }
@@ -99,7 +100,7 @@ export class Resident implements RasterBackend, VideoFrameSource {
 
   frame(asset: VideoAsset, index: number) {
     const info = this.assets.videos.get(asset.name)?.info;
-    if (!info || info.alpha || !Number.isSafeInteger(index) || index < 0 || index >= info.frames)
+    if (!info || info.alpha || !Number.isSafeInteger(index) || index < 0 || index > 2147483647 || index >= info.frames)
       throw new Error("Unsupported or missing video frame " + asset.name + " #" + index);
     const token = new Uint8Array(YUV_HEADER);
     writeYuvHeader(token, "NV12", info.width, info.height);
@@ -118,10 +119,15 @@ export class Resident implements RasterBackend, VideoFrameSource {
     if (!info || !file) throw new Error("No original for " + asset.name);
     const { width, height, fps } = info;
     let lane = this.lanes.get(id);
+    if (lane && lane.file !== file) {
+      media.decoder_close(lane.handle);
+      this.lanes.delete(id);
+      lane = undefined;
+    }
     if (!lane) {
       const handle = media.decoder_open(this.live(), string0(file), width, height, fps);
       if (handle === null) throw error(asset.name);
-      lane = { handle, next: 0 };
+      lane = { file, handle, next: 0 };
       this.lanes.set(id, lane);
       this.stats.starts++;
     }

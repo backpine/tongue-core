@@ -1,4 +1,4 @@
-import { Fill, now, scene, Stage } from "@tongue-core/film";
+import { Fill, now, scene, Stage, type Style } from "@tongue-core/film";
 import { inter, orbit, signal } from "../assets.ts";
 import { camera } from "../lib/cut.ts";
 export default scene({
@@ -7,7 +7,7 @@ export default scene({
   render: () => {
     const f = now().frame;
     const label = { fontFamily: inter, fontWeight: 600, fontSize: 27, color: "#fff", letterSpacing: 3 };
-    const card = { borderRadius: 25, overflow: "hidden" };
+    const card: Style = { borderRadius: 25, overflow: "hidden" };
     const focus = now().progress(34, 99, "glide") - now().progress(157, 230, "glide");
     return (
       <Stage>

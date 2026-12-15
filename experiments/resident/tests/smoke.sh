@@ -16,4 +16,14 @@ if TONGUE_VAAPI_DEVICE=/dev/null "${render[@]}" --out "$run/bad.mp4" >"$run/nega
   exit 1
 fi
 test ! -s "$run/bad.mp4"
+grep -q 'Resident initialization' "$run/negative.log"
+for option in "--qp 0" "--qp 52" "--encoder x264" "--workers 2" "--raster native"; do
+  read -r flag value <<< "$option"
+  if bun cli/src/bin.ts render "$run/film.tsx" --resident --json "$flag" "$value" --out "$run/bad.mp4" >"$run/invalid.log" 2>&1; then
+    echo "Unexpected success with $option" >&2
+    exit 1
+  fi
+  grep -q 'InvalidRequest' "$run/invalid.log"
+  test ! -s "$run/bad.mp4"
+done
 echo "Verified output and device rejection in $run"
