@@ -10,20 +10,21 @@ import reference from "./reference.json";
 
 const Probe = Schema.Struct({
   streams: Schema.Tuple([
-    Schema.Struct({ codec_name: Schema.Literal("h264"), width: Schema.Int, height: Schema.Int, start_pts: Schema.Literal(0),
+    Schema.Struct({ codec_name: Schema.Literals(["h264","hevc"]), width: Schema.Int, height: Schema.Int, start_pts: Schema.Literal(0),
       color_space: Schema.Literal("bt709"), color_range: Schema.Literal("tv"), time_base: Schema.String, duration_ts: Schema.Int }),
     Schema.Struct({ codec_name: Schema.Literal("aac"), sample_rate: Schema.Literal("48000"), channels: Schema.Literal(2),
       start_pts: Schema.Literal(0), time_base: Schema.Literal("1/48000"), duration_ts: Schema.Int }),
   ]),
   frames: Schema.Array(Schema.Struct({ stream_index: Schema.Int, pts: Schema.Int, key_frame: Schema.Int })),
 });
-export const inspect = Effect.fn("certify.inspect")(function* (c: Studio, file: string) {
+export const inspect = Effect.fn("certify.inspect")(function* (c: Studio, file: string, codec = "h264") {
   const fields = "stream=codec_name,width,height,sample_rate,channels,time_base,duration_ts,color_space,color_range,start_pts:frame=stream_index,pts,key_frame";
   const probe = yield* runTool("ffprobe", ["-v", "error", "-show_entries", fields, "-of", "json", file]);
   const { streams: [v, a], frames } = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Probe))(probe.stdout);
   const video = frames.filter(f => f.stream_index === 0);
   const audio = frames.filter(f => f.stream_index === 1);
   const issues: string[] = [];
+  if (v.codec_name !== codec) issues.push("unexpected video codec");
   const time = checkTimeline(c, video.map(f => f.pts), v.time_base);
   if (time) issues.push(time);
   if (v.width !== c.width || v.height !== c.height || video[0]?.key_frame !== 1) issues.push("dimensions or keyframe");
@@ -52,8 +53,8 @@ const compare = Effect.fn("certify.compare")(function* (root: string, pin: strin
   const baseline = yield* readRun(source, digest, cases);
   const run = yield* readRun(dir, digest, cases);
   const experimental = raster === "experiment";
-  if (baseline.build !== reference.build || run.build !== build || !run.platform.trim() || !run.bun ||
-      baseline.results.some(r => r.raster !== "native") || run.results.some(r => r.raster !== raster || r.encoder !== (experimental ? "vaapi-h264 qp 12" : "x264 veryfast crf 0")))
+  if (run.build !== build || !run.platform.trim() || !run.bun ||
+      baseline.results.some(r => r.raster !== "native" || r.encoder !== "x264 veryfast crf 0") || run.results.some(r => r.raster !== raster || r.encoder !== (experimental ? "vaapi-h264 qp 12" : "x264 veryfast crf 0")))
     return yield* new SuiteError({ message: "Unexpected reference, candidate build, machine or backend" });
   const hashes = new Map(Object.entries(reference.hashes));
   const results = yield* Effect.forEach(cases, Effect.fnUntraced(function* (c) {
@@ -62,6 +63,11 @@ const compare = Effect.fn("certify.compare")(function* (root: string, pin: strin
     const audio = yield* fs.readFile(join(pin, c.id + ".pcm"));
     if (!expected || expected.video !== sha(raw) || expected.audio !== sha(audio))
       return yield* new SuiteError({ message: "Stale reference " + c.id });
+    // A replay can come from a different commit. Verify its media against the originally
+    // approved hashes too, so the embedded reference is exactly what was compared.
+    const replay = yield* decodeMovie(join(source, c.id + ".mp4"), c);
+    if (expected.video !== sha(replay.yuv) || expected.audio !== sha(replay.pcm))
+      return yield* new SuiteError({ message: "Reference movie differs from the pinned bytes " + c.id });
     const file = join(dir, c.id + ".mp4");
     const rerun = experimental ? ["bash", "tools/certify/experiment.sh", resolve(root), resolve(dir + "-retry")].map(quote).join(" ") : ["bun", "tools/certify/run.ts", "run", resolve(root), digest, resolve(dir + "-retry-" + c.id), build, raster, c.id].map(quote).join(" ");
     const base = { ...c, rerun, seconds: run.results.find(r => r.id === c.id)?.seconds };
@@ -76,7 +82,7 @@ const compare = Effect.fn("certify.compare")(function* (root: string, pin: strin
     });
     return yield* verify.pipe(Effect.catch(error => Effect.succeed({ ...base, issues: [String(error)] })));
   }));
-  const report = { build, raster, digest, bun: run.bun, platform: run.platform, source: relative(dir, source) || ".", results };
+  const report = { build, approvedBuild: reference.build, referenceBuild: baseline.build, raster, digest, bun: run.bun, platform: run.platform, source: relative(dir, source) || ".", results };
   const json = JSON.stringify(report, null, 2);
   yield* fs.writeFileString(join(dir, "checks.json"), json);
   const page = yield* fs.readFileString(join(import.meta.dir, "report.html"));

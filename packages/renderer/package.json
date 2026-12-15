@@ -1,0 +1,10 @@
+{
+  "name": "@tongue-core/renderer",
+  "version": "0.1.0-rc.14",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "build": "bash build.sh", "qualify": "bash qualify.sh" },
+  "dependencies": { "effect": "4.0.6" },
+  "devDependencies": { "@effect/platform-bun": "4.0.6" }
+}

@@ -4,7 +4,7 @@ import { dependencies, pathProblems } from "./validation.ts";
 import { SuiteError } from "./bundle.ts";
 
 const counters = Schema.Struct({
-  decoded: Schema.Int, encoded: Schema.Int, device: Schema.String, hostFrames: Schema.Int, fallback: Schema.Boolean,
+  decoded: Schema.Int, encoded: Schema.Int, device: Schema.String, hostFrames: Schema.Int, retainedSurfaces: Schema.Int, fallback: Schema.Boolean,
 });
 export const audit = Effect.fn("certify.audit")(function* (trace: string, device?: string, frames?: number) {
   const fs = yield* FileSystem.FileSystem;

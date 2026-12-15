@@ -98,6 +98,16 @@
       "name": "@tongue-core/raster-linux-x64",
       "version": "0.1.0-rc.14",
     },
+    "packages/renderer": {
+      "name": "@tongue-core/renderer",
+      "version": "0.1.0-rc.14",
+      "dependencies": {
+        "effect": "4.0.6",
+      },
+      "devDependencies": {
+        "@effect/platform-bun": "4.0.6",
+      },
+    },
     "packages/sdk": {
       "name": "@tongue-core/sdk",
       "version": "0.1.0-rc.14",
@@ -234,6 +244,8 @@
     "@tongue-core/project": ["@tongue-core/project@workspace:packages/project"],
 
     "@tongue-core/raster-linux-x64": ["@tongue-core/raster-linux-x64@workspace:packages/raster-linux-x64"],
+
+    "@tongue-core/renderer": ["@tongue-core/renderer@workspace:packages/renderer"],
 
     "@tongue-core/sdk": ["@tongue-core/sdk@workspace:packages/sdk"],
 

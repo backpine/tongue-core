@@ -85,12 +85,16 @@ export interface DeviceEvidence {
   readonly device: string;
   readonly hostFrames: number;
   readonly fallback: boolean;
+  readonly retainedSurfaces: number;
 }
 
 // Native residency requires both process evidence and measured surface counters.
 export function pathProblems(log: string, counters: DeviceEvidence | undefined, frames: number) {
   const issues = dependencies(log);
-  if (!counters?.device) return ["unverified"];
+  if (!counters?.device) return [...new Set([...issues, "unverified"])];
+  if (!log.split("\n").some(line => line.includes('"' + counters.device + '"') && /openat\(.* = [0-9]+/.test(line)))
+    issues.push("missing device open");
+  if (counters.retainedSurfaces !== 0) issues.push("retained surfaces");
   if (counters.decoded < 0 || counters.encoded !== frames) issues.push("surface count");
   if (counters.hostFrames !== 0) issues.push("host transfer");
   if (counters.fallback) issues.push("fallback");
