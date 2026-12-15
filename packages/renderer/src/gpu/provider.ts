@@ -8,6 +8,7 @@ import { digest, makeMedia } from "../index.ts";
 import { prepareMedia } from "../video/prepare.ts";
 import { profile } from "../video/profile.ts";
 import { renderer } from "../video/render.ts";
+import { gpuAccess } from "./access.ts";
 import { qualify } from "../video/probe.ts";
 
 const unavailable = (message: string) => new BackendUnavailable({ backend: profile, message });
@@ -20,6 +21,10 @@ export interface AMDOptions {
 /** Resolve the whole profile before any film import. A pinned device is never substituted. */
 const install = Effect.fn("AMD.install")(function* (options: AMDOptions) {
   if (process.platform !== "linux" || process.arch !== "x64") return yield* unavailable("Requires AMD Linux x86-64");
+  const { nodes } = yield* gpuAccess(options.device);
+  if (!nodes.length) return yield* unavailable("No AMD render node available" + (options.device ? " at " + options.device : ""));
+  const failures = nodes.filter(n => n.status !== "ready").map(n => n.message);
+  if (failures.length === nodes.length) return yield* unavailable(failures.join("\n"));
   const fs = yield* FileSystem.FileSystem;
   const bin = join(import.meta.dir, "../../target/bin");
   const manifest = yield* fs.readFileString(join(bin, "amd.sha256"));
@@ -28,17 +33,8 @@ const install = Effect.fn("AMD.install")(function* (options: AMDOptions) {
     if (!manifest.split("\n").includes(hash + "  " + file)) return yield* unavailable("Checksum mismatch for " + file);
   }
   const media = yield* makeMedia({ cache: options.cache ?? process.env["TONGUE_MEDIA_CACHE"] ?? join(homedir(), ".cache/tongue") });
-  const names = (yield* fs.readDirectory("/dev/dri")).filter(n => /^renderD\d+$/.test(n)).sort();
-  const failures: string[] = [];
-  for (const name of names) {
-    const device = join("/dev/dri", name);
-    if (options.device !== undefined && options.device !== device) continue;
-    const vendor = yield* fs.readFileString(join("/sys/class/drm", name, "device/vendor")).pipe(Effect.orElseSucceed(() => ""));
-    if (vendor.trim() !== "0x1002") continue;
-    if (!(yield* Effect.isSuccess(fs.access(device, { readable: true, writable: true })))) {
-      failures.push("Read/write access required on " + device);
-      continue;
-    }
+  for (const { device, status } of nodes) {
+    if (status !== "ready") continue;
     const qualification = yield* Effect.result(qualify(media, "amd", device));
     if (qualification._tag === "Failure") {
       failures.push(device + " · " + qualification.failure.message);
@@ -63,7 +59,7 @@ const install = Effect.fn("AMD.install")(function* (options: AMDOptions) {
     };
     return provider;
   }
-  return yield* unavailable(failures.join("\n") || "No AMD render node available" + (options.device ? " at " + options.device : ""));
+  return yield* unavailable(failures.join("\n"));
 }, Effect.mapError(e => unavailable(e.message)));
 
 export const amdRenderer = (options: AMDOptions = {}) => install(options);

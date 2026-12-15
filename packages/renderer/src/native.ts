@@ -9,6 +9,8 @@ import { cpuRenderer } from "./cpu/provider.ts";
 import { amdRenderer, type AMDOptions } from "./gpu/provider.ts";
 import { supportsAMD } from "./video/profile.ts";
 
+export { gpuAccess } from "./gpu/access.ts";
+
 export interface NativeOptions extends AMDOptions {
   readonly renderer?: "auto" | "amd" | "cpu";
   /** If known before import, respect explicit hardware or software requirements immediately. */

@@ -1,0 +1,57 @@
+#!/bin/bash
+# Optional local administrator setup for Tongue Renderer on Linux.
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+umask 022
+group=tongue-render
+file=/etc/udev/rules.d/99-tongue-render.rules
+rule='ACTION=="add|change", SUBSYSTEM=="drm", KERNEL=="renderD[0-9]*", ATTRS{vendor}=="0x1002", RUN+="/usr/bin/setfacl -n -m g:tongue-render:rw /dev/dri/%k"'
+fail() { echo "Tongue Renderer: $*" >&2; exit 1; }
+usage="Usage: tongue-render-access [--dry-run] grant|revoke USER"
+if [[ ${1:-} == --rule ]]; then echo "$rule"; exit 0; fi
+dry=false
+if [[ ${1:-} == --dry-run ]]; then dry=true; shift; fi
+[[ $# == 2 && ( $1 == grant || $1 == revoke ) ]] || fail "$usage"
+user=$2
+[[ $user =~ ^[a-zA-Z_][a-zA-Z0-9_.-]*$ ]] && uid=$(id -u "$user") && (( uid != 0 )) || fail "Specify a non-root local account."
+[[ ! -L $file ]] || fail "Refusing to replace a symlink at $file"
+exists=false
+if getent group "$group" >/dev/null; then exists=true; fi
+if [[ -e $file ]]; then
+  [[ -f $file ]] && cmp -s "$file" <(echo "$rule") || fail "Unrelated rule at $file"
+elif $exists; then
+  fail "Existing group $group is not managed by Tongue Renderer."
+fi
+member() { id -nG "$user" | tr ' ' '\n' | grep -Fxq "$group"; }
+echo "Tongue Renderer · $1 $user · group $group"
+if [[ $1 == grant ]]; then
+  [[ -x /usr/bin/setfacl ]] && command -v udevadm >/dev/null || fail "Install acl and udev first."
+  echo "$file"
+  echo "$rule"
+  nodes=()
+  for node in /dev/dri/renderD[0-9]*; do
+    vendor=/sys/class/drm/${node##*/}/device/vendor
+    [[ -c $node && ! -L $node && -r $vendor && $(cat "$vendor") == 0x1002 ]] || continue
+    [[ $(stat -c %A "$node") == ????rw* ]] || fail "Restrictive ACL mask on $node. Ask the device administrator."
+    nodes+=("$node")
+    echo "Add read/write ACL on $node"
+  done
+fi
+if $dry; then exit 0; fi
+(( EUID == 0 )) || fail "This operation requires an administrator."
+if [[ $1 == grant ]]; then
+  if [[ ! -e $file ]]; then
+    tmp=$(mktemp "$file.XXXXXX")
+    trap 'rm -f "$tmp"' EXIT
+    echo "$rule" >"$tmp"
+    chmod 0644 "$tmp"
+    ln "$tmp" "$file"
+  fi
+  if ! $exists; then groupadd --system "$group"; fi
+  udevadm control --reload-rules
+  for node in "${nodes[@]}"; do setfacl -n -m "g:$group:rw" "$node"; done
+  if ! member; then usermod --append --groups "$group" "$user"; fi
+elif $exists && member; then
+  gpasswd -d "$user" "$group"
+fi
+echo "Start a new login session and run tongue doctor. Existing sessions keep their groups."

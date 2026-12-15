@@ -144,3 +144,21 @@ const result = yield* Effect.gen(function* () {
 ```
 
 The layer covers media preparation for Studio, build, inspection and stills. Stills use a host RGBA readback for the requested image and the embedded raster for PNG. Sheet labels are drawn locally. The no-readback guarantee applies to AMD video exports. The SDK and CLI can still run a caller's own film code and sound processors, so external programs in those extensions require a separate audit.
+
+## Tongue Renderer access on Linux
+
+Run `tongue doctor` as the rendering user. A successful read/write open of the AMD render node is sufficient. Existing distribution groups and session ACLs work. For `refresh-session`, start a fresh login or SSH connection. For `blocked`, check device policies and container mappings. A container must receive the render device and a suitable supplementary group or ACL from the host.
+
+For a local account with `permission-denied`, an administrator can optionally grant the dedicated `tongue-render` group. Review the installed script and its dry run first. Use a trusted copy for privileged execution. The CLI never runs sudo.
+
+```sh
+helper=node_modules/@tongue-core/renderer/bin/tongue-render-access
+cat "$helper"
+"$helper" --dry-run grant "$(id -un)"
+sudo "$helper" grant "$(id -un)"
+# Reconnect, then run tongue doctor
+```
+
+This requires udev and the acl tools. It adds a named group ACL to AMD render nodes now and on device changes, preserving their owner, distribution group and ACL mask. This grants the account GPU access for all its applications. The rule excludes display control nodes. Restrictive ACL masks may require administrator review. To remove membership, run `sudo "$helper" revoke "$(id -un)"` and end existing sessions. The shared rule and group remain for other members. Access inherited through other groups or desktop sessions is independent.
+
+Run `bash tools/certify/access.sh` from the checkout on the Ubuntu test host to check the rule syntax, collision handling, membership changes and read/write permissions in disposable accounts.

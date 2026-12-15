@@ -28,6 +28,11 @@ interface Flags {
   readonly device: Option.Option<string>;
 }
 
+export const loadRenderer = (backend: string) => Effect.tryPromise({
+  try: () => import("@tongue-core/renderer/native"),
+  catch: cause => new BackendUnavailable({ backend, message: "Cannot load @tongue-core/renderer. " + String(cause) }),
+});
+
 export function withRenderer<A, E, R>(program: Effect.Effect<A, E, R>, flags: Flags, video?: VideoOptions) {
   return Effect.gen(function* () {
     const { renderer } = flags;
@@ -36,10 +41,7 @@ export function withRenderer<A, E, R>(program: Effect.Effect<A, E, R>, flags: Fl
       if (device !== undefined) return yield* new InvalidRequest({ message: "--device requires a native AMD renderer" });
       return yield* program;
     }
-    const plugin = yield* Effect.tryPromise({
-      try: () => import("@tongue-core/renderer/native"),
-      catch: cause => new BackendUnavailable({ backend: renderer, message: "Cannot load @tongue-core/renderer. " + String(cause) }),
-    });
+    const plugin = yield* loadRenderer(renderer);
     const provider = yield* plugin.nativeRenderer({ renderer, device, video });
     return yield* program.pipe(Effect.provide(rendererLayer({
       provider, policy: { native: true, gpuVideo: renderer === "amd" || device !== undefined, device },
