@@ -146,3 +146,26 @@ native("a six minute stem is streamed and an excessive request cannot overwrite 
   });
   await Effect.runPromise(program.pipe(Effect.scoped, Effect.provide(BunServices.layer)));
 }, 30000);
+
+native("a failed proxy batch publishes no segments and a complete retry is independently seekable", () =>
+  Effect.runPromise(Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const input = yield* fs.makeTempDirectoryScoped();
+    const dir = yield* fs.makeTempDirectoryScoped();
+    const media = yield* makeMedia({ cache: input });
+    const batch = { input, segment: 30, frames: 90, width: 160, height: 90 };
+    const add = (name: string) => fs.copyFile(join(packets, "264.bin"), join(input, name + ".bin"));
+    yield* add("00000");
+    yield* add("00001");
+    expect(yield* Effect.isFailure(media.packageProxy(batch, dir))).toBe(true);
+    expect(yield* fs.readDirectory(dir)).toEqual([]);
+    yield* add("00002");
+    yield* media.packageProxy(batch, dir);
+    const names = (yield* fs.readDirectory(dir)).sort();
+    expect(names).toEqual(["00000.mp4", "00001.mp4", "00002.mp4"]);
+    for (const name of names) {
+      const [track] = (yield* media.inspect(join(dir, name), 0)).streams;
+      expect(track?.nb_frames).toBe("30");
+      expect(track?.packets?.[0]?.key).toBe(true);
+    }
+  }).pipe(Effect.scoped, Effect.provide(BunServices.layer))), 15000);

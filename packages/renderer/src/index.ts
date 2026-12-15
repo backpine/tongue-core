@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
 import { Context, Effect, FileSystem, Layer, Schema, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import { Movie } from "./mp4.ts";
+import { Movie, type ProxyBatch, segmentName } from "./mp4.ts";
 
 export { Movie };
 export const MEDIA_PROTOCOL = 1;
@@ -128,10 +128,20 @@ export const makeMedia = Effect.fn("NativeMedia.install")(function* (options: Me
     publish(out, tmp => command(audio, ["mix", tmp, String(samples), ...stems.flatMap(s => [s.path, String(s.gain)])]));
   const encode = (wav: string, start: number, samples: number, out: string, bitrate = 192000) =>
     publish(out, tmp => command(audio, ["encode", wav, tmp, String(start), String(samples), String(bitrate)]));
+  const packer = join(import.meta.dir, import.meta.file.endsWith(".ts") ? "mp4.ts" : "mp4.js");
   const packageMovie = (movie: Movie, out: string) =>
-    publish(out, tmp => command(process.execPath, [join(import.meta.dir, import.meta.file.endsWith(".ts") ? "mp4.ts" : "mp4.js"), JSON.stringify(movie), tmp]));
+    publish(out, tmp => command(process.execPath, [packer, JSON.stringify(movie), tmp]));
 
-  return { runtime, cacheRoot: resolve(options.cache), inspect, demux, readRange, prepare, mix, encode, packageMovie };
+  const packageProxy = Effect.fn("NativeMedia.packageProxy")(function* (batch: ProxyBatch, directory: string) {
+    const tmp = yield* fs.makeTempDirectoryScoped({ directory, prefix: ".media-" });
+    yield* command(process.execPath, [packer, JSON.stringify(batch), tmp, "proxy"]);
+    for (let i = 0; i * batch.segment < batch.frames; i++) {
+      const file = segmentName(i) + ".mp4";
+      yield* fs.rename(join(tmp, file), join(directory, file));
+    }
+  }, Effect.scoped);
+
+  return { runtime, packageProxy, cacheRoot: resolve(options.cache), inspect, demux, readRange, prepare, mix, encode, packageMovie };
 });
 
 export class NativeMedia extends Context.Service<NativeMedia, Effect.Success<ReturnType<typeof makeMedia>>>()("@tongue-core/renderer/NativeMedia") {

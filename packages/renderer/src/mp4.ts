@@ -1,6 +1,7 @@
 // Standalone packaging worker for constant-rate, non-reordered access units and 48 kHz AAC-LC.
 // The parent scopes the job directory. Only one packet per stream and the sample tables stay in RAM.
-import { openSync, closeSync, readSync, fstatSync, writeFileSync } from "node:fs";
+import { openSync, closeSync, readSync, fstatSync, writeFileSync, unlinkSync } from "node:fs";
+import { join } from "node:path";
 import { Effect, Schema } from "effect";
 import assert from "node:assert/strict";
 
@@ -296,13 +297,33 @@ function writeMp4(movie: Movie, path: string) {
   }
   closeSync(temporary);
   closeSync(file);
+  unlinkSync(path + ".mdat");
+}
+
+// One process packages the entire proxy, one independently seekable segment at a time.
+const ProxyBatch = Schema.Struct({
+  input: Schema.String, frames: Schema.Int, segment: Schema.Int, width: Schema.Int, height: Schema.Int,
+});
+export type ProxyBatch = typeof ProxyBatch.Type;
+export const segmentName = (index: number) => String(index).padStart(5, "0");
+
+function writeProxy(batch: ProxyBatch, dir: string) {
+  const { input, frames, segment, width, height } = batch;
+  assert(frames > 0 && frames <= 30 * 7200 && segment > 0);
+  for (let i = 0; i * segment < frames; i++) {
+    const stem = segmentName(i);
+    writeMp4({ video: [join(input, stem + ".bin")], audio: null, width, height, fps: 30,
+      frames: Math.min(frames - i * segment, segment), codec: "h264" }, join(dir, stem + ".mp4"));
+  }
 }
 
 if (import.meta.main) {
-  const [spec, path] = process.argv.slice(2);
+  const [spec, path, mode] = process.argv.slice(2);
   if (!path) throw new Error("Missing packaging destination");
-  const job = Schema.decodeUnknownEffect(Schema.fromJsonString(Movie))(spec).pipe(
-    Effect.flatMap(movie => Effect.try(() => writeMp4(movie, path))),
-  );
+  const job = mode === "proxy"
+    ? Schema.decodeUnknownEffect(Schema.fromJsonString(ProxyBatch))(spec).pipe(
+        Effect.flatMap(batch => Effect.try(() => writeProxy(batch, path))))
+    : Schema.decodeUnknownEffect(Schema.fromJsonString(Movie))(spec).pipe(
+        Effect.flatMap(movie => Effect.try(() => writeMp4(movie, path))));
   await Effect.runPromise(job);
 }

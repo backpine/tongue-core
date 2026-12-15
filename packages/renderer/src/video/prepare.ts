@@ -5,11 +5,11 @@ import { AssetFailure } from "@tongue-core/sdk";
 import { fitEven, type MediaFacts, type Preparation, type ProxyInput } from "@tongue-core/sdk/renderer";
 import { MEDIA_PROTOCOL, type makeMedia } from "../index.ts";
 import type { Backend } from "./protocol.ts";
-import { runWorker } from "./run.ts";
+import { segmentName } from "../mp4.ts";
+import type { runWorker } from "./run.ts";
 
 export type Media = Effect.Success<ReturnType<typeof makeMedia>>;
 const segment = PROXY_SEGMENT_SECONDS * 30;
-const name = (i: number) => String(i).padStart(5, "0");
 const error = (asset: string, message: string) => new AssetFailure({ asset, message });
 const assetError = (cause: { readonly message: string }, file: string) => error(file, cause.message);
 
@@ -60,7 +60,7 @@ export function prepareMedia(media: Media, device: string, revision: string, bac
         const bytes = yield* media.readRange(path, 44 + offset, Math.min(size - offset, block));
         header.writeUInt32LE(36 + bytes.length, 4);
         header.writeUInt32LE(bytes.length, 40);
-        yield* fs.writeFile(join(segments, name(offset / block) + ".wav"), Buffer.concat([header, bytes]));
+        yield* fs.writeFile(join(segments, segmentName(offset / block) + ".wav"), Buffer.concat([header, bytes]));
       }
     }
     return size / (4 * 48000);
@@ -83,11 +83,7 @@ export function prepareMedia(media: Media, device: string, revision: string, bac
     const { width, height } = size;
     const { metrics } = yield* worker({ ...preview, protocol: MEDIA_PROTOCOL, kind: "proxy", codec: "h264", file, width, height,
       alpha: !!video.alpha, frame: 0, out });
-    for (let i = 0; i * segment < metrics.encoded; i++) {
-      yield* media.packageMovie({ video: [join(out, name(i) + ".bin")], audio: null,
-        width, height: video.alpha ? 2 * height : height, fps: 30,
-        frames: Math.min(metrics.encoded - i * segment, segment), codec: "h264" }, join(dir, name(i) + ".mp4"));
-    }
+    yield* media.packageProxy({ input: out, frames: metrics.encoded, segment, width, height: video.alpha ? 2 * height : height }, dir);
   }, Effect.scoped, (effect, file) => Effect.mapError(effect, cause => assetError(cause, file)));
   return { revision, inspect, audio, poster, proxy };
 }

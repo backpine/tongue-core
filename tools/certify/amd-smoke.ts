@@ -22,6 +22,16 @@ const run = Effect.gen(function* () {
     const cold = yield* openFilm(filmPath);
     const warm = yield* openFilm(filmPath);
     if (!cold.imported.imported.length || warm.imported.imported.length) return yield* fail("Prepared cache was not reused");
+    const asset = join(warm.project.assetsDir, "video/stripe");
+    for (const part of ["poster.qoi", "proxy/00000.mp4"]) {
+      const path = join(asset, part);
+      const size = (yield* fs.stat(path)).size;
+      if (part === "poster.qoi") yield* fs.remove(path);
+      else yield* fs.writeFileString(path, "truncated");
+      const repaired = yield* openFilm(filmPath);
+      if (!repaired.imported.imported.length || (yield* fs.stat(path)).size !== size)
+        return yield* fail("Did not repair cached " + part);
+    }
     const unsupported = yield* Effect.result(renderVideo(warm, { out, encoder: cpu ? "vaapi-h264" : "x264" }));
     if (unsupported._tag !== "Failure" || unsupported.failure._tag !== "InvalidRequest") return yield* fail("Accepted incompatible encoder");
     // Stop pulling at first progress. The SDK must interrupt child processes and
