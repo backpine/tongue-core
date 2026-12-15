@@ -1,0 +1,95 @@
+import { Effect } from "effect";
+import { sizeAtScale } from "@tongue-core/engine";
+import {
+  InvalidRequest, RenderFailure, type AssetFailure, type OpenFilm,
+  type RendererProvider, type VideoOptions, type VideoResult,
+} from "@tongue-core/sdk";
+import { type Preparation } from "@tongue-core/sdk/renderer";
+import { cpuRenderer } from "./cpu/provider.ts";
+import { amdRenderer, type AMDOptions } from "./gpu/provider.ts";
+import { supportsAMD } from "./video/profile.ts";
+
+export interface NativeOptions extends AMDOptions {
+  readonly renderer?: "auto" | "amd" | "cpu";
+  /** If known before import, respect explicit hardware or software requirements immediately. */
+  readonly video?: VideoOptions;
+}
+
+export function requiredBackend(options: VideoOptions) {
+  const { encoder, raster, settings } = options;
+  const software = encoder === "x264" || encoder === "x265" || raster === "native" || raster === "wasm" ||
+    (settings && Object.keys(settings).some(key => key !== "qp"));
+  const hardware = raster === "gpu" || settings?.qp != null || (encoder && !["x264", "x265", "auto"].includes(encoder));
+  if (hardware && software) return "conflict";
+  return hardware ? "amd" : software ? "cpu" : "auto";
+}
+
+function explain(result: VideoResult, fallbackReason: string): VideoResult {
+  const { profile } = result;
+  return profile.device
+    ? { ...result, profile: { ...profile, device: { ...profile.device, fallbackReason } } }
+    : result;
+}
+
+function fallback(cpu: RendererProvider, fallbackReason: string): RendererProvider {
+  return {
+    ...cpu, fallbackReason,
+    render: (film, options, emit) => cpu.render(film, options, emit).pipe(Effect.map(r => explain(r, fallbackReason))),
+  };
+}
+
+// Device choice is final before the first export worker starts. In particular,
+// a failed or interrupted export never starts a second render behind the caller's back.
+export const nativeRenderer = Effect.fn("Native.select")(function* (options: NativeOptions = {}) {
+  const request = options.renderer ?? "auto";
+  const hint = requiredBackend(options.video ?? {});
+  if (hint === "conflict" || (request !== "auto" && hint !== "auto" && hint !== request) ||
+      (options.device !== undefined && (request === "cpu" || hint === "cpu")))
+    return yield* new InvalidRequest({ message: "Conflicting device, raster or encoder options" });
+  if (request === "cpu" || hint === "cpu") return yield* cpuRenderer(options.cache);
+  if (request === "amd" || hint === "amd" || options.device !== undefined) return yield* amdRenderer(options);
+
+  const gpu = yield* Effect.result(amdRenderer(options));
+  if (gpu._tag === "Failure") return fallback(yield* cpuRenderer(options.cache), gpu.failure.message);
+  const primary = gpu.success;
+  const media = primary.preparation;
+  if (!media) return yield* new InvalidRequest({ message: "Missing GPU media implementation" });
+  const software = yield* Effect.cached(cpuRenderer(options.cache));
+  // Project builds and stills use preparation directly. Open films instead retry
+  // the entire import under the CPU revision so the asset cache stays coherent.
+  const retry = (error: AssetFailure) => software.pipe(
+    Effect.flatMap(cpu => cpu.preparation ? Effect.succeed(cpu.preparation) : Effect.fail(error)),
+    Effect.mapError(() => error),
+  );
+  const preparation: Preparation = {
+    ...media,
+    poster: (...args) => media.poster(...args).pipe(Effect.catch(error =>
+      Effect.flatMap(retry(error), cpu => cpu.poster(...args)))),
+    proxy: (...args) => media.proxy(...args).pipe(Effect.catch(error =>
+      Effect.flatMap(retry(error), cpu => cpu.proxy(...args)))),
+  };
+  const softwareFilms = new WeakMap<OpenFilm, string>();
+  const provider: RendererProvider = {
+    ...primary, gpuVideo: false, preparation,
+    open: (path, opts) => primary.open(path, opts).pipe(Effect.catchTag("AssetFailure", error =>
+      Effect.gen(function* () {
+        const cpu = yield* software.pipe(Effect.mapError(() => error));
+        const film = yield* cpu.open(path, opts);
+        softwareFilms.set(film, error.message);
+        return film;
+      }))),
+    render: (film, video, emit) => Effect.gen(function* () {
+      const need = requiredBackend(video);
+      const size = sizeAtScale(film.plan, video.scale ?? 1);
+      const issue = softwareFilms.get(film);
+      if (issue && need === "amd") return yield* new InvalidRequest({ message: "GPU import failed. " + issue });
+      const reason = issue ?? (need === "cpu" ? "Software settings requested" :
+        !supportsAMD(size, film.plan.fps, video.encoder === "vaapi-hevc") || (video.workers ?? 1) > 4
+          ? "Output is outside the AMD SDR30 profile" : undefined);
+      if (!reason || need === "amd" || need === "conflict") return yield* primary.render(film, video, emit);
+      const cpu = yield* software.pipe(Effect.mapError(e => new RenderFailure({ message: e.message })));
+      return yield* fallback(cpu, reason).render(film, video, emit);
+    }),
+  };
+  return provider;
+});

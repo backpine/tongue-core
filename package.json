@@ -15,6 +15,7 @@
     "verify:full": "bun scripts/verify.ts --full",
     "check:casts": "bun scripts/no-casts.ts packages apps scripts tools",
     "build:rasters": "bun scripts/build-rasters.ts",
+    "pack:native": "bun run build:rasters --no-wasm && bash packages/renderer/build-amd.sh && bash packages/renderer/build-cpu.sh && bun scripts/pack-native.ts",
     "release": "bun scripts/release.ts"
   },
   "patchedDependencies": {

@@ -1,3 +1,4 @@
+import { rendererFlags, withRenderer } from "../renderer.ts";
 import { checkFilm } from "@tongue-core/sdk";
 import { Console, Effect } from "effect";
 import { Command } from "effect/cli";
@@ -5,7 +6,7 @@ import { filmArgument } from "../arguments.ts";
 import { wantsJson } from "../root.ts";
 
 /** Exits 2 when the film has problems; warnings alone still pass. */
-export const check = Command.make("check", { film: filmArgument }, Effect.fn("check")(function* ({ film }) {
+export const check = Command.make("check", { ...rendererFlags, film: filmArgument }, Effect.fn("check")(function* ({ film }) {
   const result = yield* checkFilm(film);
   if (yield* wantsJson) {
     yield* Console.log(JSON.stringify({ ok: result.ok, problems: result.problems, warnings: result.warnings, summary: result.summary }));
@@ -18,6 +19,6 @@ export const check = Command.make("check", { film: filmArgument }, Effect.fn("ch
     yield* Console.log(lines.filter(Boolean).join("\n"));
   }
   if (!result.ok) process.exitCode = 2;
-})).pipe(
+}, withRenderer)).pipe(
   Command.withDescription("Check that the film builds (a project) or loads (a module), imports and plans, without rendering. Problems exit 2."),
 );

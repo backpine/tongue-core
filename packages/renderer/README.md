@@ -62,7 +62,7 @@ An 8 GiB sparse MP4 exercises seek and extent handling. A six-minute WAV exercis
 
 ## AMD Linux SDR30 provider
 
-Phase 6 adds an opt-in video backend in this workspace. The first tested device is AMD Renoir on Linux x86-64 with Mesa radeonsi. The default SDK and CLI path still uses FFmpeg. No markup changes are needed. This package is private while distribution and additional hardware profiles are pending.
+Phase 6 adds an opt-in video backend in this workspace. The first tested device is AMD Renoir on Linux x86-64 with Mesa radeonsi. The SDK retains its FFmpeg default. The native CLI probes the device automatically. No markup changes are needed. This package is private while distribution and additional hardware profiles are pending.
 
 On the Ubuntu build host above, also provide pkg-config, Python 3, libepoxy, GBM, libdrm and GStreamer codecparsers development files. The script extracts pinned VA headers locally. Runtime requirements include a writable AMD DRM render node, Mesa EGL/GLES 3.2, GBM, DMA-BUF import, libva-drm, the radeonsi VA driver and GStreamer codecparsers. Only the bitstream parsers from GStreamer are used. No GStreamer pipeline or codec plugin is involved.
 
@@ -113,3 +113,34 @@ Run `bash packages/renderer/build-cpu.sh` with a C++20 compiler and the shared l
 AVC and HEVC in MP4 and paired VP9 alpha in WebM share the packet index with the AMD implementation. All inputs are sampled at 30 Hz. Software workers decode on demand, retain a bounded set of pictures per slot, and seek from a keyframe on a reverse miss. The native or embedded WebAssembly CPU raster consumes I420 or I420A. Direct x264 and x265 bindings write ordered AVC or HEVC pieces for the shared AAC/MP4 path. The x264 quantizer is capped at CRF plus two to preserve small text. A single worker and x264 veryfast at CRF 14 are the defaults.
 
 Output requires even dimensions up to 4096×2304 (HEVC minimum 64×64) and integer frame rates up to 120 that divide the 48 kHz audio clock. Profiles are limited to 8-bit SDR. Each worker owns its decoder slots, encoder and raster. The preflight estimates memory, and up to 16 workers may be requested. Sources with unsupported media, layouts or color ranges fail explicitly. See [qualification](../../tools/certify/README.md) for the hardware-free execution and independent reference checks.
+
+## Install and verify the private CLI
+
+From the workspace root on the supported build host, build both providers, the Linux rasters, the CLI and its dependencies together. The existing public release command excludes the private renderer.
+
+```sh
+bun run pack:native
+install_dir=$(mktemp -d)
+cp -r dist/native-linux-x64/bundle/. "$install_dir"
+(
+  cd "$install_dir"
+  bun install --ignore-scripts
+  node_modules/.bin/tongue doctor --json
+  node_modules/.bin/tongue init sample --template promo
+  node_modules/.bin/tongue render sample --out sample.mp4 --json
+)
+```
+
+The bundle contains a package manifest with local overrides for all Tongue packages. Other Bun dependencies come from the normal cache or registry. Bun, the host video libraries listed above and compatible Linux drivers are prerequisites. The native package carries notices for its bundled audio libraries. The repository license covers Tongue code. Review third-party terms before distribution. This workflow does not publish packages or modify system drivers.
+
+For SDK integrations, import `nativeRenderer` from `@tongue-core/renderer/native`. Acquire a provider once per program in Effect, before importing any projects. Pass `renderer: "amd"` or `renderer: "cpu"` to pin a provider. Supply known export options as `video` to resolve software or hardware constraints before import. An explicit GPU policy requires the qualified AMD provider.
+
+```ts
+const provider = yield* nativeRenderer();
+const result = yield* Effect.gen(function* () {
+  const film = yield* openFilm("sample");
+  return yield* renderVideo(film, { out: "sample.mp4" });
+}).pipe(Effect.provide(rendererLayer({ provider, policy: { native: true } })));
+```
+
+The layer covers media preparation for Studio, build, inspection and stills. Stills use a host RGBA readback for the requested image and the embedded raster for PNG. Sheet labels are drawn locally. The no-readback guarantee applies to AMD video exports. The SDK and CLI can still run a caller's own film code and sound processors, so external programs in those extensions require a separate audit.

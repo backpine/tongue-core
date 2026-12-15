@@ -1,6 +1,7 @@
 import { Context, Effect, Layer } from "effect";
 import { listBackends } from "../backends.ts";
 import { BackendUnavailable } from "../errors.ts";
+import { MediaPreparation, type Preparation } from "../import/preparation.ts";
 import { openFilm } from "../project.ts";
 import { renderLegacy } from "./legacy.ts";
 import { RENDER_PROTOCOL } from "./protocol.ts";
@@ -13,6 +14,8 @@ export interface RendererProvider {
   readonly native: boolean;
   readonly gpuVideo: boolean;
   readonly device?: string;
+  readonly preparation?: Preparation;
+  readonly fallbackReason?: string;
   readonly open: typeof openFilm;
   readonly backends: typeof listBackends;
   readonly render: typeof renderLegacy;
@@ -41,11 +44,12 @@ export const Renderer = Context.Reference<RendererProvider>("@tongue-core/sdk/Re
 /** Provide around the whole program, including openFilm. Reject incompatible workers before import. */
 export function rendererLayer({ provider = legacyRenderer, policy = {} }: RendererSelection = {}) {
   const unavailable = (message: string) => new BackendUnavailable({ backend: provider.id, message });
-  return Layer.effect(Renderer, Effect.gen(function* () {
+  const layer = Layer.effect(Renderer, Effect.gen(function* () {
     if (provider.protocol !== RENDER_PROTOCOL) return yield* unavailable("Incompatible renderer protocol.");
     if ((policy.native || policy.gpuVideo) && !provider.native) return yield* unavailable("A native renderer is required.");
     if (policy.gpuVideo && (!provider.gpuVideo || !provider.device)) return yield* unavailable("A qualified GPU video device is required.");
     if (policy.device !== undefined && policy.device !== provider.device) return yield* unavailable("Unavailable device " + policy.device);
     return provider;
   }));
+  return Layer.merge(layer, Layer.succeed(MediaPreparation, provider.preparation));
 }

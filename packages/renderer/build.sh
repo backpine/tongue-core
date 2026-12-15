@@ -15,6 +15,10 @@ mkdir -p "$target"/{.deps,bin/lib}
   done <../../audio.sha256
 )
 lib="$target/.deps/usr/lib/x86_64-linux-gnu"
+mkdir -p "$target/bin/licenses"
+for package in libfdk-aac2 libsndfile1 libsoxr0; do
+  cp -L "$target/.deps/usr/share/doc/$package/copyright" "$target/bin/licenses/$package.txt"
+done
 for soname in libfdk-aac.so.2 libsndfile.so.1 libsoxr.so.0; do
   cp -L "$lib/$soname" "$target/bin/lib/$soname"
 done

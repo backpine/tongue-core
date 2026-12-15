@@ -1,3 +1,4 @@
+import { rendererFlags, withRenderer } from "../renderer.ts";
 import { relative } from "node:path";
 import { buildFilm } from "@tongue-core/sdk";
 import { Effect, Option } from "effect";
@@ -8,7 +9,7 @@ import { report } from "../root.ts";
 
 const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
-export const build = Command.make("build", {
+export const build = Command.make("build", { ...rendererFlags,
   project: Argument.String("project").pipe(Argument.withDescription("The film project folder (default: here)"), Argument.withDefault(".")),
   out: Flag.String("out").pipe(Flag.withDescription("Where to write the build (default: the project's dist/)"), Flag.optional),
 }, Effect.fn("build")(function* ({ project, out }) {
@@ -21,6 +22,6 @@ export const build = Command.make("build", {
     ...sizes.map((f) => `  ${f.path.padEnd(36)} ${(f.bytes / 1024).toFixed(1).padStart(7)} KB`),
     ...doc.warnings.map((w) => `! ${w}`),
   ].join("\n"));
-})).pipe(
+}, withRenderer)).pipe(
   Command.withDescription("Build a film project: film.json (the timeline as data), build.json and one bundle per scene."),
 );

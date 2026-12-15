@@ -18,13 +18,13 @@ export interface Packed {
   readonly files: number;
 }
 
-export function packAll(staged: ReadonlyArray<Staged>, version: string, log: (line: string) => void): ReadonlyArray<Packed> {
-  rmSync(TARBALLS, { recursive: true, force: true });
-  mkdirSync(TARBALLS, { recursive: true });
+export function packAll(staged: ReadonlyArray<Staged>, version: string, log: (line: string) => void, tarballs = TARBALLS): ReadonlyArray<Packed> {
+  rmSync(tarballs, { recursive: true, force: true });
+  mkdirSync(tarballs, { recursive: true });
   return staged.map((s) => {
     const name = s.workspace.name;
-    must(["bun", "pm", "pack", "--destination", TARBALLS, "--quiet"], { cwd: s.dir });
-    const tarball = join(TARBALLS, tarballName(name, version));
+    must(["bun", "pm", "pack", "--destination", tarballs, "--quiet"], { cwd: s.dir });
+    const tarball = join(tarballs, tarballName(name, version));
     if (!existsSync(tarball)) throw new ReleaseError(`packing ${name} didn't write ${tarball}`);
     const entries = must(["tar", "-tzf", tarball], { cwd: ROOT }).split("\n").map((l) => l.trim()).filter((l) => l.length > 0);
     const manifest = toJson(JSON.parse(must(["tar", "-xOzf", tarball, "package/package.json"], { cwd: ROOT })));

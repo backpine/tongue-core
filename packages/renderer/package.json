@@ -2,12 +2,17 @@
   "name": "@tongue-core/renderer",
   "version": "0.1.0-rc.14",
   "private": true,
+  "license": "MIT",
+  "os": ["linux"],
+  "cpu": ["x64"],
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./native": "./src/native.ts",
     "./cpu": "./src/cpu/provider.ts",
     "./amd": "./src/gpu/provider.ts"
   },
+  "files": ["src", "fixtures/probe.mp4", "target/bin", "README.md"],
   "scripts": {
     "build": "bash build.sh",
     "qualify": "bash qualify.sh",

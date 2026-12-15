@@ -8,21 +8,28 @@ shift
 device_args=()
 node=${AMD_RENDER_NODE:-}
 if [[ ${CPU_ONLY:-0} != 1 ]]; then
-if [[ -z "$node" ]]; then
-  for vendor in /sys/class/drm/renderD*/device/vendor; do
-    if [[ -r "$vendor" && $(cat "$vendor") == 0x1002 ]]; then
-      node="/dev/dri/$(basename "$(dirname "$(dirname "$vendor")")")"
-      break
-    fi
-  done
-fi
-[[ -c "$node" ]] || { echo 'AMD render device unavailable' >&2; exit 1; }
-device_args=(--device "$node" --group-add "$(stat -c %g "$node")")
+  if [[ -z "$node" ]]; then
+    for vendor in /sys/class/drm/renderD*/device/vendor; do
+      if [[ -r "$vendor" && $(cat "$vendor") == 0x1002 ]]; then
+        node="/dev/dri/$(basename "$(dirname "$(dirname "$vendor")")")"
+        break
+      fi
+    done
+  fi
+  [[ -c "$node" ]] || { echo 'AMD render device unavailable' >&2; exit 1; }
+  device_args=(--device "$node" --group-add "$(stat -c %g "$node")")
 else
   node=""
 fi
 mkdir -p .bench/gpu
+root=$PWD
 pkg=packages/renderer/target/bin
+if [[ -n ${TONGUE_PACKED_ROOT:-} ]]; then
+  root=$(realpath "$TONGUE_PACKED_ROOT")
+  pkg=$root/node_modules/@tongue-core/renderer/target/bin
+  test -x "$pkg/audio"
+  mkdir -p "$root/.bench/gpu"
+fi
 stage=$(mktemp -d "$PWD/.bench/amd-runtime.XXXXXX")
 trap 'find "$stage" -delete' EXIT
 mkdir -p "$stage"/{bin,lib/dri,lib/gbm}
@@ -41,7 +48,7 @@ docker run --rm "${device_args[@]}" --user "$(id -u):$(id -g)" \
   --network none --read-only --tmpfs /tmp --cap-drop=ALL --security-opt=no-new-privileges --shm-size 512m \
   -v "$stage/bin:/usr/bin:ro" -v "$stage/lib:/usr/lib/x86_64-linux-gnu:ro" \
   -v /usr/share/libdrm:/usr/share/libdrm:ro -v /usr/share/glvnd:/usr/share/glvnd:ro \
-  -v "$PWD:/workspace:ro" -v "$dir:/workspace/.bench/gpu:rw" --workdir /workspace \
+  -v "$root:/workspace:ro" -v "$dir:/workspace/.bench/gpu:rw" --workdir /workspace \
   -e PATH=/usr/bin -e HOME=/tmp -e XDG_CACHE_HOME=/tmp/.cache -e LIBVA_DRIVER_NAME=radeonsi \
   -e TONGUE_MEDIA_CACHE=/workspace/.bench/gpu/cache -e AMD_RENDER_NODE="$node" \
   --entrypoint /usr/bin/strace node@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392 \

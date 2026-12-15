@@ -146,3 +146,71 @@ bun tools/certify/check.ts "$base/bundle" "$base/capture" "$base/reference" "$ba
 ```
 
 The verifier requires software library opens, no GPU device opens, complete frame accounting, the same output thresholds and no FFmpeg activity in the trace. For the 51 private studios use the historical bundle and pass `cpu` as the last argument of amd-history.ts. Three of those movies exercise x265, the rest use x264. The two multi-worker cases exercise reassembly.
+
+## Local CLI and Studio
+
+Run `bun run pack:native` from the workspace root. Each test below creates or uses a fresh installation outside the repository. The container sees only that installation, the runtime libraries, temporary storage and its result directory. Give each invocation a new result directory.
+
+```sh
+installed=$(mktemp -d)
+cp -r dist/native-linux-x64/bundle/. "$installed/"
+(cd "$installed" && bun install --ignore-scripts)
+cp tools/certify/{installed,benchmark}.ts "$installed/"
+TONGUE_PACKED_ROOT="$installed" bash tools/certify/amd-env.sh "$base/cli-amd" installed.ts
+CPU_ONLY=1 TONGUE_PACKED_ROOT="$installed" bash tools/certify/amd-env.sh "$base/cli-cpu" installed.ts
+CPU_ONLY=1 bash tools/certify/amd-env.sh "$base/software-smoke" tools/certify/amd-smoke.ts "$base/bundle" cpu
+```
+
+The installed checks exercise doctor, init, build, info, check, contact sheets from actual footage, live Studio serving, trimmed exports from a build, two workers, the small-output fallback, software HEVC and strict device rejection. Both worker smoke tests check interruption, recovery, failed publication, staging cleanup and corrupt media. Inspect runtime.txt, process.trace and the JSON reports alongside the MP4s.
+
+### Comparable timings
+
+Use the same installed CLI on a machine with FFmpeg, ffprobe and access to the AMD node. Disable tracing for these measurements. Put clean 1080p30 studio directories containing film.tsx inside the installation so imports resolve to the installed packages. Use the same source for each variant. For the historical bundle, for example, run the following from the checkout.
+
+```sh
+cp -r "$history/bundle"/{bars,cuts,flight} "$installed/"
+(cd "$installed" && bun benchmark.ts results 90 3 bars cuts flight)
+```
+
+The runner makes independent copies, times the first import separately as run 0 and alternates the order of subsequent invocations. Compare the medians of runs 1–3 in results/measurements.json. The `wall` field covers CLI process creation through exit, including qualification, loading, soundtrack and packaging. The `seconds` field is the exporter's own interval. All variants use one worker. The two GPU paths use VAAPI H.264 at QP 12. The two software paths use the native CPU raster and x264 veryfast at CRF 14. Rate control and GOP implementation differ across the pipelines. Short export timings are workload-specific.
+
+## Local CLI results
+
+Measured on AMD Ryzen 7 7730U with integrated Radeon graphics, Ubuntu 24.04 x86-64, Mesa 25.2.8, Bun 1.4.5. Each sample used the installed CLI in a fresh process, with one worker, 90 frames at 1920×1080 and 30 fps, audio and MP4 packaging. The AMD node was /dev/dri/renderD128. No competing render tests or tracing were active during this pass. The FFmpeg comparison used explicit x264 and VAAPI configurations. Automatic FFmpeg settings can produce different results.
+
+### Warm CLI wall time
+
+| Studio | FFmpeg x264 | FFmpeg VAAPI | Native AMD | Native CPU |
+|---|---:|---:|---:|---:|
+| Animated chart | 1.70 s | 1.43 s | 1.87 s | 2.77 s |
+| Video transitions | 3.04 s | 2.21 s | 1.95 s | 4.33 s |
+| Talking head, WebM alpha and captions | 7.18 s | 4.87 s | 4.17 s | 9.64 s |
+| Total | 11.92 s | 8.51 s | 7.99 s | 16.74 s |
+
+Each entry is the median of three timed CLI invocations with previously imported media. Totals sum the three studio medians. Qualification and startup are included. The first case has no source video. The last case composites a camera, transparent speaker cutout, captions in front and behind, and speech.
+
+### Warm export time
+
+| Studio | FFmpeg x264 | FFmpeg VAAPI | Native AMD | Native CPU |
+|---|---:|---:|---:|---:|
+| Animated chart | 1.45 s | 1.18 s | 0.83 s | 1.87 s |
+| Video transitions | 2.79 s | 1.95 s | 0.92 s | 3.44 s |
+| Talking head, WebM alpha and captions | 6.92 s | 4.62 s | 3.17 s | 8.76 s |
+| Total | 11.16 s | 7.75 s | 4.92 s | 14.06 s |
+
+These are the CLI's reported export intervals. They exclude project opening and native provider qualification. Use wall time when estimating a single invocation.
+
+### First CLI invocation per project
+
+| Studio | FFmpeg x264 | FFmpeg VAAPI | Native AMD | Native CPU |
+|---|---:|---:|---:|---:|
+| Animated chart | 1.90 s | 1.71 s | 1.91 s | 2.83 s |
+| Video transitions | 5.03 s | 4.12 s | 6.15 s | 10.21 s |
+| Talking head, WebM alpha and captions | 13.21 s | 10.88 s | 9.35 s | 16.56 s |
+| Total | 20.14 s | 16.72 s | 17.41 s | 29.60 s |
+
+Each variant began with a separate copy of the source directory. Shared caches and filesystem pages may already have been warm. These single-run figures include proxy creation and should be treated as indicative.
+
+### Output checks
+
+Each native path passed 47 locked short cases and 51 longer 1080p cases. The short suite checks decoded pictures, timing, channel levels and audio events. The longer comparison checks delivery timing, audio length and every frame against the reference, with a 40 dB floor. The lowest observed frame scores were 50.07 dB on AMD and 43.18 dB in software. The AAC packet payloads matched across both native paths for all 98 studios. The AMD workers reported zero full-frame readbacks and zero retained surfaces at export completion. The software path uses host frames by design.

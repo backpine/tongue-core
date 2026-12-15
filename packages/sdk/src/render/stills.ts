@@ -1,10 +1,12 @@
 import { join } from "node:path";
-import { FilmRenderer, loadAssets, type LoadedAssets } from "@tongue-core/engine";
+import { FilmRenderer, loadAssets, encodeQoi, type VideoFrameSource, type LoadedAssets } from "@tongue-core/engine";
 import type { VideoAsset } from "@tongue-core/film";
 import { Effect, FileSystem, Path } from "effect";
 import { InvalidRequest, messageOf, RenderFailure } from "../errors.ts";
 import { defaultStillsDir, videoInputs, type OpenFilm } from "../project.ts";
-import { ffmpegPath, runTool } from "../tools.ts";
+import { MediaPreparation, type Preparation } from "../import/preparation.ts";
+import { writeSheet } from "./sheet.ts";
+import { ffmpegPath } from "../tools.ts";
 import { frameWithVideo } from "./frame.ts";
 import { checkVideoInputs } from "./inputs.ts";
 import { FfmpegVideoFrames } from "./video-frames.ts";
@@ -39,6 +41,33 @@ export interface Still {
   readonly path: string;
 }
 
+const nativeStill = Effect.fn("nativeStill")(function* (
+  renderer: FilmRenderer, assets: LoadedAssets, files: Readonly<Record<string, string>>,
+  media: Preparation, frame: number, scale: number,
+) {
+  const fail = (error: unknown) => new RenderFailure({ message: "Frame " + frame + " · " + messageOf(error) });
+  const images = new Map<string, Uint8Array>();
+  const key = (asset: VideoAsset, index: number) => asset.name + "/" + index;
+  const video: VideoFrameSource = { frame: (asset, index) => images.get(key(asset, index)) ?? null };
+  const compose = () => renderer.displayList(frame, { scale, video });
+  const drawing = yield* Effect.try({ try: compose, catch: fail });
+  for (const request of drawing.videoFrames) {
+    const { asset, frame: index } = request;
+    if (video.frame(asset, index)) continue;
+    const info = assets.videos.get(asset.name)?.info;
+    const file = files[asset.name];
+    if (!info || !file) return yield* fail("Missing video " + asset.name);
+    const image = yield* media.poster(file, index / info.fps, info.width, info.height, info.alpha);
+    images.set(key(asset, index), encodeQoi(image));
+  }
+  return yield* Effect.try({ try: () => {
+    const final = images.size ? compose() : drawing;
+    if (final.videoFrames.some(r => !video.frame(r.asset, r.frame))) throw new Error("Missing video frame");
+    renderer.draw(final);
+    return renderer.png();
+  }, catch: fail });
+});
+
 export const renderStills = Effect.fn("renderStills")(function* (film: OpenFilm, options: StillsOptions) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -47,18 +76,19 @@ export const renderStills = Effect.fn("renderStills")(function* (film: OpenFilm,
   const outside = options.frames.filter((f) => !(Number.isInteger(f) && f >= 0 && f < film.plan.length));
   if (outside.length) return yield* new InvalidRequest({ message: `${outside.length === 1 ? `Frame ${outside.join("")} is` : `Frames ${outside.join(", ")} are`} outside the film (0–${film.plan.length - 1}).` });
   const sources = Object.fromEntries(yield* checkVideoInputs(film));
-  const ffmpeg = yield* ffmpegPath;
+  const media = yield* MediaPreparation;
   const outDir = options.outDir ?? defaultStillsDir(film);
   yield* fs.makeDirectory(outDir, { recursive: true });
   const fail = (e: unknown) => new RenderFailure({ message: messageOf(e) });
   const assets = yield* Effect.tryPromise({ try: () => loadFilmAssets(film, { audio: false }), catch: fail });
   const renderer = yield* Effect.tryPromise({ try: () => FilmRenderer.create(film.plan, assets), catch: fail });
   const frames = yield* fs.makeTempDirectoryScoped({ prefix: "tongue-stills-" });
-  const video = yield* Effect.acquireRelease(Effect.sync(() => videoFramesFor({ ...film, sources }, assets, ffmpeg, frames)), (v) => Effect.promise(() => v.close()));
+  const video = media ? undefined : yield* Effect.acquireRelease(Effect.map(ffmpegPath, ffmpeg => videoFramesFor({ ...film, sources }, assets, ffmpeg, frames)), (v) => Effect.promise(() => v.close()));
   const stills: Array<Still> = [];
   for (const frame of options.frames) {
-    const png = yield* Effect.tryPromise({
+    const png = media ? yield* nativeStill(renderer, assets, sources, media, frame, scale) : yield* Effect.tryPromise({
       try: async () => {
+        if (!video) throw new Error("Missing video reader");
         renderer.draw(await frameWithVideo(renderer, frame, scale, video));
         return renderer.png();
       },
@@ -78,13 +108,6 @@ export const renderSheet = Effect.fn("renderSheet")(function* (film: OpenFilm, o
   const out = path.join(options.outDir ?? defaultStillsDir(film), "sheet.png");
   if (stills.length === 1) return { stills, sheet: stills[0]?.path ?? out };
   const columns = Math.max(1, Math.min(options.columns ?? 4, stills.length));
-  const at = (i: number) => {
-    const c = i % columns, r = Math.floor(i / columns);
-    return `${c === 0 ? "0" : Array.from({ length: c }, () => "w0").join("+")}_${r === 0 ? "0" : Array.from({ length: r }, () => "h0").join("+")}`;
-  };
-  const label = stills.map((s, i) => `[${i}]drawtext=text='${s.frame}':x=14:y=14:fontsize=24:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=6[l${i}]`).join(";");
-  const stack = `${stills.map((_, i) => `[l${i}]`).join("")}xstack=inputs=${stills.length}:layout=${stills.map((_, i) => at(i)).join("|")}:fill=black`;
-  const ffmpeg = yield* ffmpegPath;
-  yield* runTool(ffmpeg, ["-y", "-v", "error", ...stills.flatMap((s) => ["-i", s.path]), "-filter_complex", `${label};${stack}`, out]);
+  yield* writeSheet(stills, columns, out);
   return { stills, sheet: out };
 });

@@ -129,7 +129,7 @@ export const makeMedia = Effect.fn("NativeMedia.install")(function* (options: Me
   const encode = (wav: string, start: number, samples: number, out: string, bitrate = 192000) =>
     publish(out, tmp => command(audio, ["encode", wav, tmp, String(start), String(samples), String(bitrate)]));
   const packageMovie = (movie: Movie, out: string) =>
-    publish(out, tmp => command(process.execPath, [join(import.meta.dir, "mp4.ts"), JSON.stringify(movie), tmp]));
+    publish(out, tmp => command(process.execPath, [join(import.meta.dir, import.meta.file.endsWith(".ts") ? "mp4.ts" : "mp4.js"), JSON.stringify(movie), tmp]));
 
   return { runtime, inspect, demux, readRange, prepare, mix, encode, packageMovie };
 });

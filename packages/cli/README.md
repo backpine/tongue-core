@@ -52,17 +52,25 @@ frame; as the end of a range it is the film's length.
 
 `render` flags: `--out` (default `out/<film>.mp4`), `--scale`, `--clip`, `--scene` and `--props`
 (one scene of a project), `--source` (a build's footage), `--from`, `--to`, `--raster auto|native|wasm|gpu` (or
-`TONGUE_RASTER`), `--encoder auto|x264|vaapi-hevc|…`, `--workers`, `--crf`, `--preset` (x264),
-`--qp` (hardware). `auto` takes the fastest exact raster here and the first encoder that works at
-the render's size; naming one that can't run says what it needs.
+`TONGUE_RASTER`), `--encoder auto|x264|x265|vaapi-hevc|…`, `--workers`, `--crf`, `--preset` (x264),
+`--qp` (hardware). The FFmpeg reference uses the fastest exact raster and the first working encoder by default.
 
-The default pipeline is `--renderer ffmpeg`. In a source workspace with the
-[optional AMD renderer](../renderer/README.md) built, use
-`tongue render src/film.tsx --renderer amd --json` for native SDR30 export.
-It probes the GPU before importing the film. Use `--device /dev/dri/renderD129`
-to pin a render node by path. Incompatible hardware or input returns an error.
-The AMD profile defaults to one worker and H.264 QP 12. Its JSON report includes
-per-worker transfer and memory counters under `profile.device`.
+## Local native CLI
+
+With the [native package](../renderer/README.md) installed, `tongue doctor --json`
+reports the selected device, available codecs and any reason for using software.
+The stock CLI without the native package retains the FFmpeg default.
+
+- `--renderer auto` qualifies AMD first and uses native software when the device is unavailable or the output is outside the AMD profile. This is the native install's default. It never chooses FFmpeg.
+- `--renderer amd` requires AMD. Use `--device /dev/dri/renderD128` to require a specific node. A hardware encoder or GPU raster also requires hardware.
+- `--renderer cpu` uses the native software codecs with the native or WebAssembly raster. Explicit x264, x265, CRF or software raster settings select software in auto mode.
+- `--renderer ffmpeg` selects the reference pipeline with FFmpeg and ffprobe on PATH.
+
+The same selection applies to build, check, info, stills, render and studio.
+Native export defaults to one worker and H.264, QP 12 on AMD and CRF 14 in software.
+The JSON result includes the actual backend, transfers, memory counters and
+any fallback reason under `profile.device`. When an export worker fails the
+command stops and preserves any existing output.
 
 ## Local annotations
 

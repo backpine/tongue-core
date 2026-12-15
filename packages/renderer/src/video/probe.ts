@@ -7,7 +7,7 @@ import type { Backend, Codec } from "./protocol.ts";
 import { budgetMiB } from "./profile.ts";
 import { runWorker } from "./run.ts";
 
-export const probe = Effect.fn("NativeVideo.probe")(function* (media: Media, backend: Backend, device: string, codec: Codec) {
+const probe = Effect.fn("NativeVideo.probe")(function* (media: Media, backend: Backend, device: string, codec: Codec) {
   const fs = yield* FileSystem.FileSystem;
   const out = yield* fs.makeTempDirectoryScoped();
   const width = backend === "amd" && codec === "hevc" ? 1920 : 320;
@@ -21,3 +21,14 @@ export const probe = Effect.fn("NativeVideo.probe")(function* (media: Media, bac
     return yield* new RenderFailure({ message: "Invalid device probe output" });
   return metrics.driver;
 }, Effect.scoped);
+
+// The codec probes have disjoint worker processes, device contexts and scratch
+// directories. Qualify both before import without adding their startup times.
+export const qualify = Effect.fn("NativeVideo.qualify")(function* (media: Media, backend: Backend, device: string) {
+  const [avc, hevc] = yield* Effect.all([
+    probe(media, backend, device, "h264"), probe(media, backend, device, "hevc"),
+  ], { concurrency: 2 });
+  if (backend === "amd" && avc !== hevc)
+    return yield* new RenderFailure({ message: "GPU driver changed during qualification" });
+  return avc;
+});

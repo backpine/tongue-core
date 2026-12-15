@@ -8,7 +8,7 @@ import { digest, makeMedia } from "../index.ts";
 import { prepareMedia } from "../video/prepare.ts";
 import { cpuProfile } from "../video/profile.ts";
 import { renderer } from "../video/render.ts";
-import { probe } from "../video/probe.ts";
+import { qualify } from "../video/probe.ts";
 
 const unavailable = (message: string) => new BackendUnavailable({ backend: cpuProfile, message });
 const install = Effect.fn("CPU.install")(function* (cache: string) {
@@ -21,8 +21,7 @@ const install = Effect.fn("CPU.install")(function* (cache: string) {
     if (!manifest.split("\n").includes(hash + "  " + file)) return yield* unavailable("Checksum mismatch for " + file);
   }
   const media = yield* makeMedia({ cache });
-  yield* probe(media, "cpu", "cpu", "h264");
-  yield* probe(media, "cpu", "cpu", "hevc");
+  yield* qualify(media, "cpu", "cpu");
   const revision = createHash("sha256").update([cpuProfile, media.runtime, manifest].join("/")).digest("hex");
   const preparation = prepareMedia(media, "cpu", revision, "cpu");
   const native = nativeRasterAvailable();
@@ -38,7 +37,7 @@ const install = Effect.fn("CPU.install")(function* (cache: string) {
     ],
   };
   const provider: RendererProvider = {
-    id: cpuProfile, protocol: RENDER_PROTOCOL, native: true, gpuVideo: false,
+    id: cpuProfile, protocol: RENDER_PROTOCOL, preparation, native: true, gpuVideo: false,
     open: (path, opts) => legacyRenderer.open(path, opts).pipe(Effect.provideService(MediaPreparation, preparation)),
     backends: () => Effect.succeed(report),
     render: renderer(media, "cpu", preparation, "cpu"),

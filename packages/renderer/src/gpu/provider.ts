@@ -8,7 +8,7 @@ import { digest, makeMedia } from "../index.ts";
 import { prepareMedia } from "../video/prepare.ts";
 import { profile } from "../video/profile.ts";
 import { renderer } from "../video/render.ts";
-import { probe } from "../video/probe.ts";
+import { qualify } from "../video/probe.ts";
 
 const unavailable = (message: string) => new BackendUnavailable({ backend: profile, message });
 
@@ -35,11 +35,11 @@ const install = Effect.fn("AMD.install")(function* (options: AMDOptions) {
     if (options.device !== undefined && options.device !== device) continue;
     const vendor = yield* fs.readFileString(join("/sys/class/drm", name, "device/vendor")).pipe(Effect.orElseSucceed(() => ""));
     if (vendor.trim() !== "0x1002") continue;
-    const qualification = yield* Effect.result(Effect.gen(function* () {
-      const driver = yield* probe(media, "amd", device, "h264");
-      if ((yield* probe(media, "amd", device, "hevc")) !== driver) return yield* unavailable("Device changed during probe");
-      return driver;
-    }));
+    if (!(yield* Effect.isSuccess(fs.access(device, { readable: true, writable: true })))) {
+      failures.push("Read/write access required on " + device);
+      continue;
+    }
+    const qualification = yield* Effect.result(qualify(media, "amd", device));
     if (qualification._tag === "Failure") {
       failures.push(device + " · " + qualification.failure.message);
       continue;
@@ -56,7 +56,7 @@ const install = Effect.fn("AMD.install")(function* (options: AMDOptions) {
       ],
     };
     const provider: RendererProvider = {
-      id: profile, protocol: RENDER_PROTOCOL, native: true, gpuVideo: true, device,
+      id: profile, protocol: RENDER_PROTOCOL, preparation, native: true, gpuVideo: true, device,
       open: (path, opts) => legacyRenderer.open(path, opts).pipe(Effect.provideService(MediaPreparation, preparation)),
       backends: () => Effect.succeed(report),
       render: renderer(media, device, preparation, "amd"),

@@ -78,12 +78,17 @@ export function releaseVersion(): string {
 }
 
 /** The published packages, each after everything it depends on (ties by name). */
-export function workspaces(): ReadonlyArray<Workspace> {
+export function workspaces(mode: "public" | "native" = "public"): ReadonlyArray<Workspace> {
   const found = readdirSync(join(ROOT, "packages"))
     .map((short) => ({ short, dir: join(ROOT, "packages", short), manifestPath: join(ROOT, "packages", short, "package.json") }))
     .filter((w) => existsSync(w.manifestPath))
     .map((w) => ({ ...w, manifest: readJsonObject(w.manifestPath) }))
-    .filter((w) => w.manifest["private"] !== true);
+    .filter((w) => w.manifest["private"] !== true || (mode === "native" && w.short === "renderer"))
+    .map((w) => {
+      if (mode !== "native" || w.short !== "cli") return w;
+      const dependencies = { ...Object.fromEntries(strings(w.manifest, "dependencies")), "@tongue-core/renderer": "workspace:*" };
+      return { ...w, manifest: { ...w.manifest, dependencies, private: true } };
+    });
   const names = new Set(found.map((w) => text(w.manifest, "name") ?? ""));
   const all = found.map((w): Workspace => {
     const name = text(w.manifest, "name");

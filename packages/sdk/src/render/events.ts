@@ -68,7 +68,7 @@ export interface DeviceWorkerReport {
 /** Where a render's time went. */
 export interface RenderProfile {
   /** Hardware evidence provided by a native renderer, one record per worker. */
-  readonly device?: { readonly provider: string; readonly node: string; readonly workers: ReadonlyArray<DeviceWorkerReport> };
+  readonly device?: { readonly provider: string; readonly fallbackReason?: string; readonly node: string; readonly workers: ReadonlyArray<DeviceWorkerReport> };
   /** Milliseconds by stage, summed over every worker and frame (workers run side by side, so these
    *  add up to more than the render took). */
   readonly stages: Readonly<Record<Stage, number>>;

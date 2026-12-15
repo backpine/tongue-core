@@ -18,7 +18,7 @@ export interface Staged {
 }
 
 export const STAGE = join(OUT, "stage");
-const CONFIGS = join(OUT, "tsconfig");
+
 const TSC = join(ROOT, "node_modules/.bin/tsc");
 /** A relative import of a .ts or .tsx file: "from" or "import(" or a bare "import", the quote, the path. */
 const RELATIVE_TS = /(from\s*|import\s*\(\s*|import\s+)(["'])(\.{1,2}\/[^"']+)\.tsx?\2/g;
@@ -30,27 +30,29 @@ const jsPath = (target: string): string => {
   return base === null ? target : `./dist/${base}.js`;
 };
 
-export function stageAll(all: ReadonlyArray<Workspace>, version: string, log: (line: string) => void): ReadonlyArray<Staged> {
-  rmSync(STAGE, { recursive: true, force: true });
-  rmSync(CONFIGS, { recursive: true, force: true });
-  mkdirSync(CONFIGS, { recursive: true });
+export function stageAll(all: ReadonlyArray<Workspace>, version: string, log: (line: string) => void, out = OUT): ReadonlyArray<Staged> {
+  const stageDir = join(out, "stage");
+  const configs = join(out, "tsconfig");
+  rmSync(stageDir, { recursive: true, force: true });
+  rmSync(configs, { recursive: true, force: true });
+  mkdirSync(configs, { recursive: true });
   const staged: Array<Staged> = [];
   for (const w of all) {
     if (w.version !== version) throw new ReleaseError(`${w.name} is at ${w.version} but the release is ${version}: run \`bun run release version ${version}\`.`);
     const started = performance.now();
-    staged.push(stage(w, version, staged));
+    staged.push(stage(w, version, staged, stageDir, configs));
     log(`  built ${w.name}  (${Math.round(performance.now() - started)} ms)`);
   }
   return staged;
 }
 
-function stage(w: Workspace, version: string, built: ReadonlyArray<Staged>): Staged {
-  const dir = join(STAGE, w.short);
+function stage(w: Workspace, version: string, built: ReadonlyArray<Staged>, stageDir: string, configs: string): Staged {
+  const dir = join(stageDir, w.short);
   mkdirSync(dir, { recursive: true });
   // The package's own node_modules, so its declarations find what they import (React's types) when
   // the packages after it compile against them. Packing leaves node_modules out.
   if (existsSync(join(w.dir, "node_modules"))) symlinkSync(join(w.dir, "node_modules"), join(dir, "node_modules"));
-  compile(w, dir, built);
+  compile(w, dir, built, configs);
   for (const entry of filesOf(w)) {
     if (entry === "src") continue;
     const from = join(w.dir, entry);
@@ -67,7 +69,7 @@ function stage(w: Workspace, version: string, built: ReadonlyArray<Staged>): Sta
 
 /** tsc over the package's src/ with its own settings, emitting to dist/; Tongue packages it
  *  imports resolve to the declarations already built for them. */
-function compile(w: Workspace, dir: string, built: ReadonlyArray<Staged>): void {
+function compile(w: Workspace, dir: string, built: ReadonlyArray<Staged>, configs: string): void {
   const paths: Record<string, Json> = {};
   for (const s of built) {
     for (const [key, target] of exportTargets(s.workspace.manifest)) {
@@ -75,7 +77,7 @@ function compile(w: Workspace, dir: string, built: ReadonlyArray<Staged>): void 
       if (base !== null) paths[key === "." ? s.workspace.name : `${s.workspace.name}/${key.slice(2)}`] = [join(s.dir, "dist", `${base}.d.ts`)];
     }
   }
-  const config = join(CONFIGS, `${w.short}.json`);
+  const config = join(configs, `${w.short}.json`);
   writeJson(config, {
     extends: join(w.dir, "tsconfig.json"),
     compilerOptions: {
