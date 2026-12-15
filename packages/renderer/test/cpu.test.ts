@@ -57,7 +57,7 @@ test.skipIf(!built)("only successful, current qualifications are reusable and wo
   Effect.runPromise(Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const dir = yield* fs.makeTempDirectoryScoped();
-    const file = join(dir, "qualification/cpu-cpu.json");
+    const file = join(dir, "qualification/cpu-cpu.probe");
     const cpu = yield* cpuRenderer(dir);
     expect(cpu.qualification).toBe("fresh");
     if (!(yield* fs.exists(file))) return; // Custom library paths always qualify.

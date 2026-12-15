@@ -66,7 +66,7 @@ export const qualify = Effect.fn("NativeVideo.qualify")(function* (
 ) {
   const fs = yield* FileSystem.FileSystem;
   const dir = join(media.cacheRoot, "qualification");
-  const path = join(dir, backend + "-" + basename(device) + ".json");
+  const path = join(dir, backend + "-" + basename(device) + ".probe");
   const invalidate = fs.remove(path, { force: true }).pipe(Effect.ignore);
   const fixture = yield* digest(join(import.meta.dir, "../../fixtures/probe.mp4"));
   const key = yield* Effect.try(() => identity(backend, device, revision, fixture)).pipe(Effect.orElseSucceed(() => undefined));
