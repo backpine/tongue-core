@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
 import { Effect, Schema } from "effect";
-import { type VideoOptions } from "@tongue-core/sdk";
+import { ChildProcess } from "effect/process";
+import { TongueServices, type VideoOptions } from "@tongue-core/sdk";
 import { proxySize } from "../src/video/prepare.ts";
 import { planExport } from "../src/video/profile.ts";
 import { Job, type Metrics, type PreviewJob } from "../src/video/protocol.ts";
-import { checkResult } from "../src/video/run.ts";
+import { checkResult, supervise } from "../src/video/run.ts";
 import { noTimes } from "@tongue-core/sdk/renderer";
 
 const timeline = { width: 1920, height: 1080, fps: 30, length: 97 };
@@ -48,3 +49,19 @@ test("proxy sizing leaves space for packed alpha and respects the hardware minim
   expect(proxySize({ width: 160, height: 90, fps: 30 })).toEqual({ width: 240, height: 136 });
   expect(proxySize({ width: 2, height: 1024, fps: 30 })).toBeUndefined();
 });
+
+test("supervision bounds diagnostics, terminates stalled workers and rejects broken protocols", () =>
+  Effect.runPromise(Effect.gen(function* () {
+    const run = (code: string, timeout = 5000) => supervise(probe,
+      ChildProcess.make(process.execPath, ["-e", code], { forceKillAfter: "1 second" }), timeout).pipe(Effect.flip);
+    const crash = yield* run('console.error("x".repeat(100000) + "crash"); process.exit(42)');
+    expect(crash.message).toContain("42");
+    expect(crash.message).toContain("crash");
+    expect(crash.message.length).toBeLessThan(3200);
+    const hang = yield* run('setInterval(() => console.log("noise"), 10)', 200);
+    expect(hang.message).toContain("No progress");
+    const invalid = yield* run('console.log(\'tongue-video {"kind":"progress","frames":2}\')');
+    expect(invalid.message).toContain("Invalid Video worker progress");
+    const flood = yield* run('process.stdout.write("x".repeat(2000000))');
+    expect(flood.message).toContain("Oversized worker message");
+  }).pipe(Effect.provide(TongueServices.layer))), 15000);

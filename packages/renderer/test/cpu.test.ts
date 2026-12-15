@@ -76,3 +76,14 @@ test.skipIf(!built)("only successful, current qualifications are reusable and wo
     yield* fs.writeFileString(unwritable, "");
     expect((yield* cpuRenderer(unwritable)).qualification).toBe("fresh");
   }).pipe(Effect.scoped, Effect.provide(TongueServices.layer))), 20000);
+
+test("automatic scheduling accounts for duration, thread count, source geometry and memory", () => {
+  const long = { ...film, width: 1920, height: 1080, length: 900 };
+  const plan = (memory: number, inputs: number[], threads = 2) =>
+    Effect.runSync(planExport(long, { settings: { threads } }, memory, "cpu", inputs, 16));
+  expect(plan(16384, []).workers).toBe(4);
+  expect(plan(16384, [], 8).workers).toBe(2);
+  expect(plan(4096, [3840 * 2160, 3840 * 2160]).budget.limit).toBe("memory");
+  expect(plan(4096, [3840 * 2160, 3840 * 2160]).workers).toBe(1);
+  expect(Effect.runSync(planExport(film, {}, 8192, "cpu")).workers).toBe(1);
+});

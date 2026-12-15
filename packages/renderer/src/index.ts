@@ -35,9 +35,12 @@ const failed = (operation: string, message: string) => new MediaError({ operatio
 const command = Effect.fn("NativeMedia.command")(function* (file: string, args: string[]) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const proc = yield* spawner.spawn(ChildProcess.make(file, args, { forceKillAfter: "2 seconds" }));
-  const output = (stream: typeof proc.stdout) => stream.pipe(Stream.decodeText(), Stream.mkString);
-  const [stdout, stderr, code] = yield* Effect.all([output(proc.stdout), output(proc.stderr), proc.exitCode], { concurrency: 3 });
-  if (code !== 0) return yield* failed(file, stderr.trim().slice(-2048) || "Exited with " + code);
+  const output = proc.stdout.pipe(Stream.decodeText(), Stream.mkString);
+  const diagnostic = proc.stderr.pipe(Stream.decodeText(), Stream.runFold(() => "", (tail, chunk) => (tail + chunk).slice(-2048)));
+  const [stdout, stderr, code] = yield* Effect.all([output, diagnostic, proc.exitCode], { concurrency: 3 }).pipe(
+    Effect.timeoutOrElse({ duration: "2 hours", orElse: () => Effect.fail(failed(file, "Media worker timed out")) }),
+  );
+  if (code !== 0) return yield* failed(file, stderr.trim() || "Exited with " + code);
   return stdout;
 }, Effect.scoped);
 

@@ -1,3 +1,4 @@
+import { availableParallelism } from "node:os";
 import { Effect } from "effect";
 import { sizeAtScale } from "@tongue-core/engine";
 import { InvalidRequest, nativeRasterAvailable, type RasterName, type VideoOptions } from "@tongue-core/sdk";
@@ -23,16 +24,17 @@ export function supportsAMD(size: { width: number; height: number }, fps: number
 
 export const planExport = Effect.fn("NativeVideo.plan")(function* (
   timeline: Timeline, options: VideoOptions, available: number | null, backend: Backend = "amd",
+  inputPixels: readonly number[] = [], cores = availableParallelism(),
 ) {
   const scale = options.scale ?? 1;
   const from = options.from ?? 0;
   const to = options.to ?? timeline.length;
-  const requested = options.workers ?? 1;
+  const requested = options.workers;
   if (!(scale > 0 && scale <= 4) || !Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to <= from || to > timeline.length)
     return yield* invalid("Invalid scale or frame range");
   const amd = backend === "amd";
   const limit = amd ? 4 : 16;
-  if (!Number.isInteger(requested) || requested < 1 || requested > limit || options.segment)
+  if ((requested !== undefined && (!Number.isInteger(requested) || requested < 1 || requested > limit)) || options.segment)
     return yield* invalid("Expected 1–" + limit + " workers with contiguous ranges");
   const codec: Codec = options.encoder === "vaapi-hevc" || options.encoder === "x265" ? "hevc" : "h264";
   const { width, height } = sizeAtScale(timeline, scale);
@@ -72,10 +74,23 @@ export const planExport = Effect.fn("NativeVideo.plan")(function* (
   const bps = /^\d+k?$/.test(bitrate) ? Number(bitrate.replace("k", "000")) : 0;
   if (bps < 64000 || bps > 512000) return yield* invalid("Expected 64–512 kbps AAC");
   const frames = to - from;
-  const workers = Math.min(requested, frames);
-  const perWorker = amd ? budgetMiB + 1280 : 512 + Math.ceil(width * height * 96 / 1048576);
-  if (available !== null && available < workers * perWorker + 256) return yield* invalid("Insufficient memory for requested workers");
+  // Reserve for the two largest active decoders, a full raster working set
+  // and encoder lookahead. A single worker avoids startup costs on short clips.
+  const pixels = [...inputPixels].sort((a, b) => b - a).slice(0, 2).reduce((a, b) => a + b, 0);
+  const slow = ["slow", "slower", "veryslow"].includes(preset);
+  const perWorker = amd ? budgetMiB + 1280 :
+    512 + Math.ceil((width * height * (slow ? 832 : 512) + pixels * 64) / 1048576);
+  const parallel = Math.max(1, Math.min(amd ? 2 : 4, Math.floor(cores / (amd ? 4 : Math.max(2, threads)))));
+  const segments = Math.max(1, Math.floor(frames / (amd ? 180 : 90)));
+  const fit = available === null ? limit : Math.max(0, Math.floor((available - 256) / perWorker));
+  const workers = requested === undefined ? Math.min(segments, parallel, fit) : Math.min(requested, frames);
+  if (workers < 1 || workers > fit)
+    return yield* invalid("Insufficient memory for requested workers (" + perWorker + " MiB each plus 256 MiB reserve)");
+  const reason: "requested" | "segments" | "memory" | "cores" = requested !== undefined
+    ? workers < requested ? "segments" : "requested"
+    : workers === segments ? "segments" : workers === parallel ? "cores" : "memory";
+  const budget = { limit: reason, perWorker, available };
   const boundary = (i: number) => from + Math.floor(i * frames / workers);
   const pieces = Array.from({ length: workers }, (_, i) => ({ from: boundary(i), to: boundary(i + 1) }));
-  return { codec, width, height, from, to, frames, workers, scale, qp, bps, bitrate, pieces, perWorker, raster, encoder, preset, gop, threads, fps };
+  return { codec, width, height, from, to, frames, workers, scale, qp, bps, bitrate, pieces, perWorker, budget, raster, encoder, preset, gop, threads, fps };
 });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { availableMemory, budget, encoderFrames, perWorker, videoSize, type BudgetInput } from "../src/render/budget.ts";
+import { cgroupMemory, availableMemory, budget, encoderFrames, perWorker, videoSize, type BudgetInput } from "../src/render/budget.ts";
 
 // How many workers a render runs: one per physical core, fewer when memory is short.
 
@@ -56,4 +56,23 @@ describe("budget", () => {
   test("the machine's available memory is known here", () => {
     expect(availableMemory()).toBeGreaterThan(0);
   });
+});
+
+test("cgroup v2 uses the tightest ancestor, clamps exhausted limits and tolerates missing controllers", () => {
+  const files = new Map([
+    ["/sys/fs/cgroup/memory.max", "max"],
+    ["/sys/fs/cgroup/jobs/memory.max", "5368709120"],
+    ["/sys/fs/cgroup/jobs/memory.current", "2147483648"],
+    ["/sys/fs/cgroup/jobs/child/memory.max", "4294967296"],
+    ["/sys/fs/cgroup/jobs/child/memory.current", "0"],
+  ]);
+  const remaining = (host: number) => cgroupMemory(host, "0::/jobs/child/leaf", file => {
+    const value = files.get(file);
+    if (!value) throw new Error("no controller");
+    return value;
+  });
+  expect(remaining(8192)).toBe(3072);
+  expect(remaining(1024)).toBe(1024);
+  files.set("/sys/fs/cgroup/jobs/child/memory.current", "4294967297");
+  expect(remaining(8192)).toBe(0);
 });

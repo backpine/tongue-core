@@ -1,7 +1,7 @@
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { Effect, Fiber, FileSystem } from "effect";
 import {
-  checkVideoInputs, defaultVideoOut, RenderFailure, STAGES, type OpenFilm,
+  InvalidRequest, checkVideoInputs, defaultVideoOut, RenderFailure, STAGES, type OpenFilm,
   type RenderEvent, type VideoResult, type VideoOptions,
 } from "@tongue-core/sdk";
 import { availableMemory, noTimes, planSound, renderSoundtrack, type Preparation } from "@tongue-core/sdk/renderer";
@@ -9,28 +9,45 @@ import { MEDIA_PROTOCOL } from "../index.ts";
 import { type Media } from "./prepare.ts";
 import type { Backend } from "./protocol.ts";
 import { budgetMiB, planExport, profile, cpuProfile } from "./profile.ts";
-import { runWorker } from "./run.ts";
+import type { runWorker } from "./run.ts";
+
+// A failed or interrupted job releases its destination only after cleanup.
+const destinations = new Set<string>();
+const claim = (path: string) => Effect.acquireRelease(
+  Effect.suspend(() => {
+    if (destinations.has(path)) return Effect.fail(new InvalidRequest({ message: "Already rendering to " + path }));
+    destinations.add(path);
+    return Effect.void;
+  }),
+  () => Effect.sync(() => destinations.delete(path)),
+);
 
 export function renderer(media: Media, device: string, preparation: Preparation, backend: Backend, worker: typeof runWorker) {
   return Effect.fn("NativeVideo.render")(function* (film: OpenFilm, options: VideoOptions, emit: (event: RenderEvent) => Effect.Effect<void>) {
     const started = performance.now();
     const fs = yield* FileSystem.FileSystem;
-    const available = availableMemory();
-    const plan = yield* planExport(film.plan, options, available, backend);
-    const { from, to, width, height, frames, workers, pieces, scale, qp, codec, bitrate, bps, perWorker } = plan;
-    const { raster, encoder, preset, gop, threads, fps } = plan;
-    const samples = 48000 / fps;
     const out = options.out ?? defaultVideoOut(film);
     const inputs = Object.fromEntries(yield* checkVideoInputs(film));
+    const sources = [film.project.film, ...Object.values(inputs), ...film.assets.map(a => resolve(film.project.root, a.source))];
+    if (sources.some(path => resolve(path) === resolve(out)))
+      return yield* new InvalidRequest({ message: "The output would overwrite a project source" });
+    const pixels = [];
     for (const file of Object.values(inputs)) {
-      if (!(yield* preparation.inspect(file)).video) return yield* new RenderFailure({ message: "Missing video track in " + file });
+      const { video } = yield* preparation.inspect(file);
+      if (!video) return yield* new RenderFailure({ message: "Missing video track in " + file });
+      pixels.push(video.width * video.height * (video.alpha ? 2 : 1));
     }
+    const plan = yield* planExport(film.plan, options, availableMemory(), backend, pixels);
+    const { from, to, width, height, frames, workers, pieces, scale, qp, codec, bitrate, bps, budget } = plan;
+    const { raster, encoder, preset, gop, threads, fps } = plan;
+    const samples = 48000 / fps;
     const sound = yield* planSound(film.plan, options.sound ?? []);
     const directory = dirname(resolve(out));
     yield* fs.makeDirectory(directory, { recursive: true });
+    yield* claim(join(yield* fs.realPath(directory), basename(out)));
     const work = yield* fs.makeTempDirectoryScoped({ directory, prefix: ".gpu-" });
     yield* emit({ _tag: "Started", start: { width, height, frames, workers, raster, encoder,
-      budget: { limit: workers < (options.workers ?? 1) ? "segments" : "requested", perWorker, available } } });
+      budget } });
     const drawing = performance.now();
     const soundtrack = yield* Effect.gen(function* () {
       const mix = yield* renderSoundtrack(film, { from, to, work, sound, bitrate, ffmpeg: null, emit });
@@ -78,7 +95,7 @@ export function renderer(media: Media, device: string, preparation: Preparation,
     }
     const result: VideoResult = {
       out, width, height, frames, duration: frames / fps, raster, encoder, workers, seconds, fps: frames / seconds, sound: mixed.sound,
-      profile: { stages, decoders, pieces: results.length,
+      profile: { stages, decoders, budget, pieces: results.length,
         device: { provider: backend === "amd" ? profile : cpuProfile, node: device, workers: results.map(r => r.metrics) },
         wall: { setup: (drawing - started) / 1000, drawing: (drawn - drawing) / 1000,
           soundtrack: (ready - drawn) / 1000, join: (end - ready) / 1000 } },

@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { Effect, Fiber, Schema, Stream } from "effect";
+import { Effect, Fiber, Schema, Semaphore, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { RenderFailure } from "@tongue-core/sdk";
 import { type Job, prefix, Report, type Result } from "./protocol.ts";
@@ -23,16 +23,30 @@ export function checkResult(job: Job, { metrics: m }: Result) {
   return undefined;
 }
 
-export const runWorker = Effect.fn("NativeVideo.worker")(function* (job: Job, progress?: (frames: number) => Effect.Effect<void>) {
+export const supervise = Effect.fn("NativeVideo.supervise")(function* (
+  job: Job, command: ChildProcess.Command, idleMs: number, progress?: (frames: number) => Effect.Effect<void>,
+) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const handle = yield* spawner.spawn(ChildProcess.make(process.execPath, [
-    join(import.meta.dir, import.meta.file.endsWith(".ts") ? "worker.ts" : "worker.js"), JSON.stringify(job),
-  ], { forceKillAfter: "2 seconds" }));
-  const stderr = yield* handle.stderr.pipe(Stream.decodeText(), Stream.mkString, Effect.forkScoped);
+  const handle = yield* spawner.spawn(command);
+  const stderr = yield* handle.stderr.pipe(Stream.decodeText(),
+    Stream.runFold(() => "", (tail, chunk) => (tail + chunk).slice(-3000)), Effect.forkScoped);
+  let pending = 0;
   const results: Result[] = [];
   let frames = 0;
-  yield* handle.stdout.pipe(Stream.decodeText(), Stream.splitLines, Stream.runForEach(line => Effect.gen(function* () {
-    if (!line.startsWith(prefix)) return;
+  const messages = handle.stdout.pipe(
+    Stream.decodeText(),
+    Stream.tap(chunk => {
+      // Bound unterminated output from film code before splitting into lines.
+      const first = chunk.indexOf("\n");
+      const length = pending + (first < 0 ? chunk.length : first);
+      pending = first < 0 ? length : chunk.length - chunk.lastIndexOf("\n") - 1;
+      return length > 1048576 ? Effect.fail(fail("Oversized worker message")) : Effect.void;
+    }),
+    Stream.splitLines,
+    Stream.filter(line => line.startsWith(prefix)),
+    Stream.timeoutOrElse({ duration: idleMs, orElse: () => Stream.fail(fail("No progress from " + job.kind + " worker")) }),
+  );
+  yield* Stream.runForEach(messages, line => Effect.gen(function* () {
     const event = yield* parse(line.slice(prefix.length));
     if (results.length) return yield* fail("Unexpected message after completion");
     if (event.kind === "done") {
@@ -43,13 +57,24 @@ export const runWorker = Effect.fn("NativeVideo.worker")(function* (job: Job, pr
       return yield* fail("Invalid Video worker progress");
     frames = event.frames;
     if (progress) yield* progress(frames);
-  })));
-  const exit = yield* handle.exitCode;
-  const log = yield* Fiber.join(stderr);
+  }));
+  const [exit, log] = yield* Effect.all([handle.exitCode, Fiber.join(stderr)]).pipe(Effect.timeout("10 seconds"));
   const result = results[0];
-  if (exit !== 0 || !result) return yield* fail("Video worker exited " + exit + " · " + log.trim().slice(-3000));
+  if (exit !== 0 || !result) return yield* fail("Video worker exited " + exit + " · " + log.trim());
   if (job.kind === "export" && frames !== job.to - job.from) return yield* fail("Incomplete frame range");
   const error = checkResult(job, result);
   if (error) return yield* error;
   return result;
 }, Effect.scoped, Effect.mapError(error => fail(error.message)));
+
+// Bound the number of live device contexts across concurrent SDK calls.
+// Acquire one permit per child, including previews and qualification probes.
+const slots = { amd: Semaphore.makeUnsafe(4), cpu: Semaphore.makeUnsafe(16) };
+export const runWorker = Effect.fn("NativeVideo.worker")(function* (job: Job, progress?: (frames: number) => Effect.Effect<void>) {
+  const command = ChildProcess.make(process.execPath, [
+    join(import.meta.dir, import.meta.file.endsWith(".ts") ? "worker.ts" : "worker.js"), JSON.stringify(job),
+  ], { forceKillAfter: "2 seconds" });
+  // Exports report every 15 frames. A proxy reports only after the entire input.
+  const idleMs = job.kind === "proxy" ? 7200000 : job.kind === "export" ? 180000 : 60000;
+  return yield* supervise(job, command, idleMs, progress).pipe(slots[job.backend].withPermits(1));
+});
