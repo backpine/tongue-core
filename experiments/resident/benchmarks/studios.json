@@ -1,0 +1,6 @@
+[
+  {"key":"orbit","name":"Orbit","type":"Motion graphics","studio":"rqjx74kqmh2p","version":"4315156","frames":240,"sources":0,"detail":"Watch the thin rotating rings, the gradients on the sphere and the small degree counter."},
+  {"key":"signal","name":"Signal","type":"Audio sync","studio":"5q52w3h39m1g","version":"a4d148a","frames":240,"sources":0,"detail":"Listen for the 120 BPM accents. Each beat advances the bottom row by one step, every 15 frames."},
+  {"key":"camera","name":"Camera","type":"Talking head","studio":"psfj8rb9sa81","version":"4171d23","frames":244,"sources":1,"detail":"Compare skin tones, lip sync and individual word highlights in One Coherent Thought."},
+  {"key":"mosaic","name":"Mosaic","type":"Three videos","studio":"vcqgy0v6x2h9","version":"1962aee","frames":240,"sources":3,"detail":"Three H.264 sources play together. Check the moving crop, rounded corners and downscaled lettering."}
+]
