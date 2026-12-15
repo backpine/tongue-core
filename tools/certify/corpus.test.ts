@@ -1,3 +1,4 @@
+import { variants } from "./matrix.ts";
 import { Effect, FileSystem } from "effect";
 import { TongueServices } from "@tongue-core/sdk";
 import reference from "./reference.json";
@@ -26,4 +27,21 @@ test("reference inventory accounts for every case and pins the exact bundle", as
     expect(Object.keys(reference.hashes).sort()).toEqual(catalog.map(c => c.id).sort());
   });
   await Effect.runPromise(check.pipe(Effect.scoped, Effect.provide(TongueServices.layer)));
+});
+
+test("the render matrix pairs 750 distinct trims and encoding settings across both providers", () => {
+  const seen = new Set<string>();
+  for (const [index, studio] of catalog.entries()) {
+    const cpu = variants(studio, index, true);
+    for (const [i, request] of variants(studio, index, false).entries()) {
+      if (i * catalog.length + index >= 750) continue;
+      const { from, to, scale, audioBitrate, workers } = request;
+      expect(cpu[i]).toMatchObject({ from, to, scale, audioBitrate, workers });
+      expect(from).toBeGreaterThanOrEqual(0);
+      expect(to).toBeLessThanOrEqual(studio.frames);
+      expect(to).toBeGreaterThan(from ?? 0);
+      seen.add(JSON.stringify([studio.id, from, to, scale, audioBitrate]));
+    }
+  }
+  expect(seen.size).toBe(750);
 });

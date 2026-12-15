@@ -17,7 +17,18 @@ const run = Effect.gen(function* () {
   const cpu = process.argv[3] === "cpu";
   const unavailable = yield* Effect.result(nativeRenderer({ device: "/dev/dri/invalid" }));
   if (unavailable._tag !== "Failure") return yield* fail("Replaced the requested device");
-  const provider = yield* nativeRenderer({ renderer: cpu ? "cpu" : "amd" });
+  // Simulate losing the render node after the final progress event. No host
+  // devices, permissions or driver state are modified.
+  let disconnected = false;
+  const devices: FileSystem.FileSystem = {
+    ...fs,
+    open: (path, options) => fs.open(disconnected && path.startsWith("/dev/dri/renderD") ? join(root, "absent") : path, options),
+  };
+  const backend = cpu ? "cpu" : "amd";
+  const select = nativeRenderer({ renderer: backend }).pipe(Effect.provideService(FileSystem.FileSystem, devices));
+  const provider = yield* select;
+  if (provider.qualification !== "fresh" || (yield* select).qualification !== "cached")
+    return yield* fail("Qualification did not transition from fresh to cached");
   yield* Effect.gen(function* () {
     const cold = yield* openFilm(filmPath);
     const warm = yield* openFilm(filmPath);
@@ -34,9 +45,37 @@ const run = Effect.gen(function* () {
     }
     const unsupported = yield* Effect.result(renderVideo(warm, { out, encoder: cpu ? "vaapi-h264" : "x264" }));
     if (unsupported._tag !== "Failure" || unsupported.failure._tag !== "InvalidRequest") return yield* fail("Accepted incompatible encoder");
+    const collision = yield* Effect.result(renderVideo(warm, { out: join(folder, "stripe.webm"), to: 1 }));
+    if (collision._tag !== "Failure" || collision.failure._tag !== "InvalidRequest")
+      return yield* fail("Allowed export over a source");
+    let refused = false;
+    const parallel = yield* Effect.result(provider.render(warm, { out, to: 2 }, event => Effect.gen(function* () {
+      if (event._tag === "Started") {
+        const second = yield* Effect.result(provider.render(warm, { out, to: 1 }, () => Effect.void).pipe(Effect.provide(TongueServices.layer)));
+        refused = second._tag === "Failure" && second.failure._tag === "InvalidRequest";
+      }
+      if (event._tag === "Frames") disconnected = !cpu;
+    })));
+    disconnected = false;
+    if (!refused) return yield* fail("Two writers claimed the same output");
+    if (!cpu) {
+      if (parallel._tag !== "Failure" || !parallel.failure.message.includes("GPU or driver changed") ||
+          (yield* fs.readFileString(out)) !== "original" || (yield* select).qualification !== "fresh")
+        return yield* fail("Device loss published an output or retained a stale qualification");
+    } else if (parallel._tag !== "Success") return yield* fail("Original writer lost its claim");
+    yield* fs.writeFileString(out, "original");
+    const source = yield* fs.readFileString(filmPath);
+    const crash = 'if (process.argv[1]?.endsWith("/video/worker.ts")) process.exit(42);\n';
+    yield* fs.writeFileString(filmPath, crash + source);
+    const crashed = yield* Effect.result(renderVideo(warm, { out, to: 2 }));
+    yield* fs.writeFileString(filmPath, source);
+    if (crashed._tag !== "Failure" || !crashed.failure.message.includes("42") ||
+        (yield* fs.readFileString(out)) !== "original" || (yield* select).qualification !== "fresh")
+      return yield* fail("Worker crash did not protect the output and invalidate qualification");
     // Stop pulling at first progress. The SDK must interrupt child processes and
     // finish releasing their scopes before a subsequent render can publish.
-    yield* renderVideoEvents(warm, { out }).pipe(Stream.filter(e => e._tag === "Frames"), Stream.take(1), Stream.runDrain);
+    for (let attempt = 0; attempt < 3; attempt++)
+      yield* renderVideoEvents(warm, { out, workers: 2 }).pipe(Stream.filter(e => e._tag === "Frames"), Stream.take(1), Stream.runDrain);
     if ((yield* fs.readFileString(out)) !== "original") return yield* fail("Cancellation published a partial file");
     if ((yield* fs.readDirectory(root)).some(n => n.startsWith(".gpu-"))) return yield* fail("Leaked a staging directory");
     const clip = yield* renderVideo(warm, { out, from: 4, to: 24, workers: 2 });
@@ -55,7 +94,7 @@ const run = Effect.gen(function* () {
     const broken = yield* Effect.result(renderVideo(warm, { out }));
     if (broken._tag !== "Failure" || !Buffer.from(movie).equals(yield* fs.readFile(out)))
       return yield* fail("Corrupt input overwrote the previous movie");
-    console.log(provider.id, "cold/warm import, rejection, cancellation, recovery, alpha, trim and atomic output passed");
+    console.log(provider.id, "cache repair, qualification, collision, crash, cancellation, recovery, alpha, trim and atomic output passed");
   }).pipe(Effect.provide(rendererLayer({ provider, policy: { native: true, gpuVideo: !cpu } })));
 });
 await Effect.runPromise(run.pipe(Effect.provide(TongueServices.layer)));
