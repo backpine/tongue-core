@@ -20,8 +20,14 @@ const program = Effect.gen(function* () {
     yield* Console.log(args.join(" "), code);
     return status ? err : out;
   }, Effect.scoped);
+  const helper = "node_modules/@tongue-core/renderer/bin/tongue-render-access";
+  const mode = (yield* fs.stat(helper)).mode;
+  if (!(mode & 0o111) || !(yield* fs.readFileString(helper)).includes("group=tongue-render"))
+    return yield* Effect.fail(new Error("Missing Tongue Renderer access helper"));
   const doctor = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Struct({
-    native: Schema.Literal(true), provider: Schema.String, fallbackReason: Schema.optional(Schema.String),
+    native: Schema.Literal(true), qualification: Schema.Literal("fresh"),
+    access: Schema.Struct({ name: Schema.Literal("Tongue Renderer"), group: Schema.Literal("tongue-render") }),
+    provider: Schema.String, fallbackReason: Schema.optional(Schema.String),
   })))(yield* command(["doctor"]));
   if (doctor.provider !== (gpu ? "amd-linux-sdr30" : "cpu-linux-sdr") || (!gpu && !doctor.fallbackReason))
     return yield* Effect.fail(new Error("Unexpected selection " + JSON.stringify(doctor)));
