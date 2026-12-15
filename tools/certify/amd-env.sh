@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Minimal hardware test host. Only the requested node and the fresh result folder are writable.
+# Minimal hardware test host. Only the requested node, temporary filesystems and the fresh result folder are writable.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 dir=$(realpath "${1:?result directory}")
@@ -45,7 +45,7 @@ cp -L /lib64/ld-linux-x86-64.so.2 "$stage/lib/"
 find "$stage" "$pkg" -type f -printf '%f\n' |sort >"$dir/runtime.txt"
 if grep -Ei '^(ffmpeg|ffprobe|ffplay|lib(avcodec|avformat|avutil|avdevice|avfilter|swscale|swresample|postproc)\.)' "$dir/runtime.txt"; then exit 1; fi
 docker run --rm "${device_args[@]}" --user "$(id -u):$(id -g)" \
-  --network none --read-only --tmpfs /tmp --cap-drop=ALL --security-opt=no-new-privileges --shm-size 512m \
+  --network none --read-only --tmpfs /tmp --tmpfs /pressure:rw,size=64k,mode=1777 --cap-drop=ALL --security-opt=no-new-privileges --shm-size 512m \
   -v "$stage/bin:/usr/bin:ro" -v "$stage/lib:/usr/lib/x86_64-linux-gnu:ro" \
   -v /usr/share/libdrm:/usr/share/libdrm:ro -v /usr/share/glvnd:/usr/share/glvnd:ro \
   -v "$root:/workspace:ro" -v "$dir:/workspace/.bench/gpu:rw" --workdir /workspace \

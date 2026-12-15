@@ -74,6 +74,10 @@ export const planExport = Effect.fn("NativeVideo.plan")(function* (
   const bps = /^\d+k?$/.test(bitrate) ? Number(bitrate.replace("k", "000")) : 0;
   if (bps < 64000 || bps > 512000) return yield* invalid("Expected 64–512 kbps AAC");
   const frames = to - from;
+  // Reject work the MP4 writer cannot finish before starting any workers.
+  const audioPackets = Math.ceil(frames * (48000 / fps) / 1024) + 2;
+  if (frames > fps * 7200 || frames + audioPackets > 1_000_000)
+    return yield* invalid("MP4 output exceeds two hours or one million combined audio and video samples");
   // Reserve for the two largest active decoders, a full raster working set
   // and encoder lookahead. A single worker avoids startup costs on short clips.
   const pixels = [...inputPixels].sort((a, b) => b - a).slice(0, 2).reduce((a, b) => a + b, 0);

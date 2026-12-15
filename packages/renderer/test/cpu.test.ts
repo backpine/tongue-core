@@ -87,3 +87,10 @@ test("automatic scheduling accounts for duration, thread count, source geometry 
   expect(plan(4096, [3840 * 2160, 3840 * 2160]).workers).toBe(1);
   expect(Effect.runSync(planExport(film, {}, 8192, "cpu")).workers).toBe(1);
 });
+
+test("the packaging budget is checked before starting a long job", () => {
+  const twoHours = { ...film, fps: 30, length: 216000 };
+  expect(Effect.runSync(planExport(twoHours, {}, 8192, "cpu")).frames).toBe(216000);
+  expect(Effect.runSync(Effect.isFailure(planExport({ ...twoHours, length: 216001 }, {}, 8192, "cpu")))).toBe(true);
+  expect(Effect.runSync(Effect.isFailure(planExport({ ...twoHours, fps: 120, length: 864000 }, {}, 8192, "cpu")))).toBe(true);
+});

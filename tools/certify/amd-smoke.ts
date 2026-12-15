@@ -78,6 +78,14 @@ const run = Effect.gen(function* () {
       yield* renderVideoEvents(warm, { out, workers: 2 }).pipe(Stream.filter(e => e._tag === "Frames"), Stream.take(1), Stream.runDrain);
     if ((yield* fs.readFileString(out)) !== "original") return yield* fail("Cancellation published a partial file");
     if ((yield* fs.readDirectory(root)).some(n => n.startsWith(".gpu-"))) return yield* fail("Leaked a staging directory");
+    // The isolated runtime provides a 64 KiB scratch filesystem. A one-second
+    // stereo mix alone exceeds it. Then prove the next job can still publish.
+    const limited = "/pressure/target.mp4";
+    yield* fs.writeFileString(limited, "previous");
+    const full = yield* Effect.result(renderVideo(warm, { out: limited }));
+    if (full._tag !== "Failure" || (yield* fs.readFileString(limited)) !== "previous" ||
+        (yield* fs.readDirectory("/pressure")).length !== 1)
+      return yield* fail("Disk pressure published a partial movie or leaked staging files");
     const clip = yield* renderVideo(warm, { out, from: 4, to: 24, workers: 2 });
     const workers = clip.profile.device?.workers;
     if (!workers || workers.length !== 2 || workers.some(w => w.alphaFrames !== 10 || w.hostFrames !== (cpu ? 10 : 0)))
@@ -94,7 +102,7 @@ const run = Effect.gen(function* () {
     const broken = yield* Effect.result(renderVideo(warm, { out }));
     if (broken._tag !== "Failure" || !Buffer.from(movie).equals(yield* fs.readFile(out)))
       return yield* fail("Corrupt input overwrote the previous movie");
-    console.log(provider.id, "cache repair, qualification, collision, crash, cancellation, recovery, alpha, trim and atomic output passed");
+    console.log(provider.id, "cache repair, qualification, collision, crash, cancellation, disk pressure, recovery, alpha, trim and atomic output passed");
   }).pipe(Effect.provide(rendererLayer({ provider, policy: { native: true, gpuVideo: !cpu } })));
 });
 await Effect.runPromise(run.pipe(Effect.provide(TongueServices.layer)));

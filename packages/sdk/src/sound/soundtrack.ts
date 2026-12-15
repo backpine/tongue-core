@@ -10,6 +10,7 @@ import type { RenderEvent, SoundReport } from "../render/events.ts";
 import { workerMessage, type SoundJob } from "../render/protocol.ts";
 import { runTool } from "../tools.ts";
 import type { AudioProcessor, Processed, Stem } from "./AudioProcessor.ts";
+import { windowed } from "./windowed.ts";
 import { processes, type SoundPlan } from "./Sound.ts";
 
 // The soundtrack of a render, made while the workers draw. Without sound processing the soundtrack
@@ -33,7 +34,7 @@ export interface SoundtrackRequest {
   /** The render's own folder (removed when it ends). */
   readonly work: string;
   readonly bitrate: string;
-  /** null requests the full mixed PCM bus for a provider-owned audio encoder. */
+  /** null requests a mixed PCM bus for a provider-owned audio encoder. */
   readonly ffmpeg: string | null;
   readonly emit: (event: RenderEvent) => Effect.Effect<void>;
 }
@@ -170,7 +171,8 @@ export const renderSoundtrack = Effect.fn("renderSoundtrack")(function* (film: O
   if (!processes(sound)) {
     yield* soundtrackProcess(film, { mode: "mix", source: film.source, assetsDir: film.project.assetsDir, from, to, wav: join(work, "mix.wav"), out: audio, bitrate, ffmpeg });
     const none: ReadonlyArray<SoundReport> = [];
-    return { audio, sound: none };
+    const audioStart = ffmpeg === null && !windowed(film.plan) ? from : 0;
+    return { audio, sound: none, audioStart };
   }
   const stems = sound.stems.map((stem, i) => ({ ...stem, input: join(work, `stem-${i}.wav`) }));
   const bed = join(work, "bed.wav");
@@ -194,5 +196,5 @@ export const renderSoundtrack = Effect.fn("renderSoundtrack")(function* (film: O
   }
   yield* soundtrackProcess(film, { mode: "finish", inputs, fps: film.plan.fps, from, to, wav: join(work, "mix-16.wav"), out: audio, bitrate, ffmpeg });
   const out: ReadonlyArray<SoundReport> = reports;
-  return { audio, sound: out };
+  return { audio, sound: out, audioStart: ffmpeg === null ? from : 0 };
 });

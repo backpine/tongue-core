@@ -51,7 +51,7 @@ export function renderer(media: Media, device: string, preparation: Preparation,
     const drawing = performance.now();
     const soundtrack = yield* Effect.gen(function* () {
       const mix = yield* renderSoundtrack(film, { from, to, work, sound, bitrate, ffmpeg: null, emit });
-      const audio = yield* media.encode(mix.audio, from * samples, frames * samples, join(work, "audio.bin"), bps);
+      const audio = yield* media.encode(mix.audio, mix.audioStart * samples, frames * samples, join(work, "audio.bin"), bps);
       return { audio, sound: mix.sound };
     }).pipe(Effect.forkScoped);
 

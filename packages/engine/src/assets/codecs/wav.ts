@@ -131,12 +131,13 @@ export function writeFloatWav(audio: PcmAudio): Uint8Array {
   return out;
 }
 
-export function writeWav(audio: PcmAudio, seed = 0x5eed): Uint8Array {
+export function writeWav(audio: PcmAudio, seed = 0x5eed, startSample = 0): Uint8Array {
   const { view, out, frames } = header(audio, FORMAT_PCM, 16);
 
   // TPDF dither: the difference of two uniform variables spans ±1 LSB with a triangular
   // distribution, which decorrelates the rounding error from the signal.
-  const next = random(seed);
+  // Jump to the same dither sequence a complete mix uses at this sample.
+  const next = random(seed + Math.imul(startSample * audio.channels.length * 2, 0x6d2b79f5));
   let at = 44;
   for (let f = 0; f < frames; f++) {
     for (const channel of audio.channels) {

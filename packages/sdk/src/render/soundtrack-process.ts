@@ -1,6 +1,8 @@
+import { Effect } from "effect";
 import { join } from "node:path";
 import { audioClips, busWindow, collectSounds, limitAudio, loadAssets, mix, readWav, SAMPLE_RATE, writeFloatWav, writeWav, type PcmAudio } from "@tongue-core/engine";
 import type { FilmPlan } from "@tongue-core/film";
+import { windowed, writeMixWindows } from "../sound/windowed.ts";
 import { loadPlan } from "./film-loader.ts";
 import { parseSoundJob, type FilmSource } from "./protocol.ts";
 
@@ -62,7 +64,14 @@ async function encode(pcm: PcmAudio, options: { readonly fps: number; readonly f
 switch (job.mode) {
   case "mix": {
     const { plan, loaded } = await loadAudio(job.source, job.assetsDir);
-    const pcm = mix({ frames: plan.length, fps: plan.fps, clips: audioClips(plan, loaded), sounds: collectSounds(plan) });
+    const clips = audioClips(plan, loaded);
+    if (job.ffmpeg === null && windowed(plan)) {
+      const BunFileSystem = await import("@effect/platform-bun/BunFileSystem");
+      await Effect.runPromise(writeMixWindows(job.out, plan.fps, job.from, job.to, clips, range => collectSounds(plan, range))
+        .pipe(Effect.provide(BunFileSystem.layer)));
+      break;
+    }
+    const pcm = mix({ frames: plan.length, fps: plan.fps, clips, sounds: collectSounds(plan) });
     await encode(pcm, { ...job, fps: plan.fps });
     break;
   }
