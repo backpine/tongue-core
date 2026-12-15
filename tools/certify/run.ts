@@ -1,0 +1,55 @@
+// One fresh directory per run. A failed studio cannot produce a complete report.
+import { join, resolve } from "node:path";
+import { platform, arch, cpus, release } from "node:os";
+import { openFilm, renderVideo, TongueServices } from "@tongue-core/sdk";
+import { Effect, FileSystem, Schema } from "effect";
+import { createBundle, readBundle, sha, SuiteError } from "./bundle.ts";
+import { catalog } from "./catalog.ts";
+
+const render = Schema.Struct({
+  id: Schema.String, sha256: Schema.String, frames: Schema.Int, seconds: Schema.Number,
+  width: Schema.Int, height: Schema.Int, raster: Schema.String, encoder: Schema.String,
+});
+export const Run = Schema.Struct({
+  version: Schema.Literal(1), digest: Schema.String, build: Schema.String,
+  platform: Schema.String, bun: Schema.String, results: Schema.Array(render),
+});
+
+export const run = Effect.fn("certify.run")(function* (root: string, digest: string, out: string, build: string, raster: "native" | "wasm" | "gpu", only?: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const bundle = yield* readBundle(root, digest);
+  const selected = bundle.cases.filter(c => only === undefined || c.id === only);
+  if (!selected.length) return yield* new SuiteError({ message: "No matching studio " + only });
+  yield* fs.makeDirectory(out);
+  const work = join(out, "projects");
+  yield* fs.makeDirectory(work);
+  const results = yield* Effect.forEach(selected, Effect.fnUntraced(function* (c) {
+    const dir = join(work, c.id);
+    yield* fs.makeDirectory(dir);
+    for (const file of Object.keys(bundle.inputs).filter(p => p.startsWith(c.id + "/"))) {
+      yield* fs.copyFile(join(root, file), join(work, file));
+    }
+    const film = yield* openFilm(join(dir, "film.tsx"));
+    const movie = join(out, c.id + ".mp4");
+    const r = yield* renderVideo(film, { out: movie, workers: 1, raster, encoder: "x264", settings: { crf: 0, threads: 1 } });
+    if (r.frames !== c.frames || r.width !== c.width || r.height !== c.height || r.raster !== raster || Math.abs(r.duration - c.frames / c.fps) > 1e-6)
+      return yield* new SuiteError({ message: "Unexpected output for " + c.id });
+    const row = { id: c.id, sha256: sha(yield* fs.readFile(movie)), frames: r.frames, seconds: r.seconds,
+      width: r.width, height: r.height, raster: r.raster, encoder: r.encoder };
+    yield* fs.writeFileString(join(out, c.id + ".json"), JSON.stringify({ ...row, profile: r.profile }, null, 2));
+    return row;
+  }));
+  const report: typeof Run.Type = { version: 1, digest, build, platform: [platform(), arch(), release(), cpus()[0]?.model].join(" "), bun: Bun.version, results };
+  yield* fs.writeFileString(join(out, "run.json"), JSON.stringify(report, null, 2) + "\n");
+  return report;
+});
+
+const main = Effect.gen(function* () {
+  const [action, root, digest, out, build, raster = "native", only] = process.argv.slice(2);
+  if (action === "pack" && root) return yield* createBundle(resolve(root), catalog);
+  if (action !== "run" || !root || !digest || !out || !build || !["native", "gpu", "wasm"].includes(raster))
+    return yield* new SuiteError({ message: "Use pack DIR or run DIR DIGEST OUT BUILD [native|wasm|gpu] [ID]" });
+  const report = yield* run(resolve(root), digest, resolve(out), build, raster === "gpu" || raster === "wasm" ? raster : "native", only);
+  return report.results.length + " studios rendered in " + out;
+});
+if (import.meta.main) console.log(await Effect.runPromise(main.pipe(Effect.provide(TongueServices.layer))));

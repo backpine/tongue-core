@@ -30,7 +30,7 @@ const crates = dirsIn("crates").filter((d) => existsSync(join(root, d, "Cargo.to
 /** Code that runs while frames are drawn must give the same bytes in every JavaScript engine, so it
  *  uses the film package's deterministic math, never Math.sin/exp/pow… (JSC and V8 differ in the
  *  last bit). The math module itself and import-time code are exempt. */
-const DETERMINISTIC = ["packages/film/src", "packages/engine/src", "packages/templates/templates", "apps/demo/src", "tools/render-bench/films"];
+const DETERMINISTIC = ["packages/film/src", "packages/engine/src", "packages/templates/templates", "apps/demo/src", "tools/render-bench/films", "tools/certify/studios"];
 const DETERMINISM_EXEMPT = [/\/math\.ts$/, /\/codecs\//, /\/import\//];
 
 /** The TypeScript under `dir`, leaving out what a build made (dot folders such as a project's
@@ -98,6 +98,7 @@ for (const ws of workspaces) {
 }
 step("no casts", ["bun", "scripts/no-casts.ts", "packages", "apps", "scripts", "tools"]);
 determinism();
+step("renderer qualification tools", ["bun", "test", "tools/certify"]);
 for (const ws of workspaces) if (existsSync(join(root, ws, "test"))) step(`tests ${ws}`, ["bun", "test"], join(root, ws));
 for (const crate of crates) step(`cargo test ${crate}`, ["cargo", "test", "--quiet"], join(root, crate));
 for (const tier of WASM_TIERS) step(`wasm raster in ${tier.name} matches native`, ["bun", "test", "test/raster-parity.test.tsx", "-t", "native raster"], join(root, "packages/sdk"), tier.env);
