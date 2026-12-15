@@ -17,7 +17,7 @@ import { availableMemory, budget, encoderFrames, logicalCores, videoSize } from 
 import { STAGES, type RenderEvent, type RenderProfile, type RenderStart, type VideoResult } from "./events.ts";
 import { checkVideoInputs } from "./inputs.ts";
 import { parseReport, planSegments, type Segment, type WorkerJob, type WorkerStats } from "./protocol.ts";
-import { Runs } from "./runs.ts";
+import { contiguousRuns, Runs } from "./runs.ts";
 import { noTimes } from "./stopwatch.ts";
 
 export type { RenderEvent, RenderProfile, RenderStart, SoundReport, Stage, VideoResult } from "./events.ts";
@@ -113,7 +113,7 @@ const runWorker = Effect.fn("runWorker")(function* (index: number, job: WorkerJo
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const mine = yield* Queue.unbounded<Segment, Cause.Done>();
   const fail = (message: string) => new RenderFailure({ message: `Render worker ${index + 1}: ${message}` });
-  const handle = yield* spawner.spawn(ChildProcess.make(process.execPath, [entry(resident ? "resident-worker" : "worker"), JSON.stringify(job)], {
+  const handle = yield* spawner.spawn(ChildProcess.make(process.execPath, [entry(resident ? "resident-worker" : "worker"), JSON.stringify(job), String(index)], {
     cwd,
     stdin: Stream.fromQueue(mine).pipe(Stream.map((s) => `${JSON.stringify(s)}\n`), Stream.encodeText),
     forceKillAfter: "2 seconds",
@@ -163,6 +163,27 @@ const inOrder = (pieces: ReadonlyArray<Piece>, from: number, to: number): Effect
   return Effect.succeed(ordered);
 };
 
+const collectSurfaces = Effect.fn("collectSurfaces")(function* (pieces: ReadonlyArray<Piece>, total: number, workers: number) {
+  if (pieces.length !== workers) return yield* new RenderFailure({ message: "Expected one piece per GPU worker" });
+  const fs = yield* FileSystem.FileSystem;
+  const parse = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Struct({
+    starts: Schema.Int, imports: Schema.Int, outputs: Schema.Int, skipped: Schema.Int, rewinds: Schema.Int,
+  })));
+  const sum = { starts: 0, imports: 0, outputs: 0, skipped: 0, rewinds: 0 };
+  for (const piece of pieces) {
+    const entry = yield* parse(yield* fs.readFileString(piece.out + ".json")).pipe(
+      Effect.mapError((e) => new RenderFailure({ message: e.message })),
+    );
+    sum.starts += entry.starts;
+    sum.imports += entry.imports;
+    sum.outputs += entry.outputs;
+    sum.skipped += entry.skipped;
+    sum.rewinds += entry.rewinds;
+  }
+  if (sum.outputs !== total) return yield* new RenderFailure({ message: "Missing GPU frames" });
+  return sum;
+});
+
 /** Renders a film to video, telling `emit` how it goes. */
 const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: VideoOptions, emit: (event: RenderEvent) => Effect.Effect<void>) {
   const fs = yield* FileSystem.FileSystem;
@@ -186,20 +207,20 @@ const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: Vide
   const ffprobe = yield* ffprobePath;
   const resident = options.resident === true;
   const requested = options.settings;
-  if (resident && ((options.workers ?? 1) !== 1 ||
+  if (resident && ((options.workers ?? 1) > 4 ||
       (options.raster && !["gpu", "auto"].includes(options.raster)) ||
-      (options.encoder && !["vaapi-h264", "auto"].includes(options.encoder)) ||
+      (options.encoder && !["vaapi-h264", "vaapi-hevc", "auto"].includes(options.encoder)) ||
       requested?.crf !== undefined || requested?.preset !== undefined || requested?.gop != null || requested?.x264Params)) {
-    return yield* new InvalidRequest({ message: "Resident requires one GPU worker with vaapi-h264. Use --qp for quality." });
+    return yield* new InvalidRequest({ message: "Resident supports 1–4 GPU workers with vaapi-h264 or vaapi-hevc. Use --qp for quality." });
   }
   if (resident && requested?.qp != null &&
       (!Number.isInteger(requested.qp) || requested.qp < 1 || requested.qp > 51)) {
-    return yield* new InvalidRequest({ message: "Resident H.264 requires an integer QP in [1, 51]." });
+    return yield* new InvalidRequest({ message: "Resident VAAPI requires an integer QP in [1, 51]." });
   }
   const raster = yield* resolveRaster(resident ? "gpu" : options.raster ?? "auto");
   const settings: EncoderSettings = { ...DEFAULT_SETTINGS, ...requested, ...(resident ? { qp: requested?.qp ?? 8 } : {}) };
   const size = sizeAtScale(plan, scale);
-  const gpuName: EncoderName = "vaapi-h264";
+  const gpuName: EncoderName = options.encoder === "vaapi-hevc" ? "vaapi-hevc" : "vaapi-h264";
   const encoder = resident
     ? { name: gpuName, spec: encoderSpec(gpuName, settings, plan.fps) }
     : yield* resolveEncoder(options.encoder ?? "auto", settings, plan.fps, size, ffmpeg);
@@ -210,11 +231,17 @@ const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: Vide
   const work = yield* fs.makeTempDirectoryScoped({ directory: renders, prefix: "render-" });
   yield* fs.makeDirectory(dirname(out), { recursive: true });
 
-  const most = resident ? 1 : raster.maxWorkers ?? Infinity;
+  // Keep a single worker as the default. Independent devices and encoder
+  // pools are expensive and not every film benefits from parallel rendering.
+  const most = raster.maxWorkers ?? Infinity;
+  const requestedWorkers = options.workers ?? (resident ? 1 : undefined);
   const segmentSize = options.segment ?? { min: Math.max(1, Math.round(plan.fps / 4)), max: Math.max(1, Math.round(plan.fps / 2)) };
-  const segments: ReadonlyArray<Segment> = planSegments(from, to, Math.min(options.workers ?? defaultWorkers(), most), segmentSize).map((s, id) => ({ id, ...s }));
-  const planned = budget({ requested: options.workers, most, segments: segments.length, frame: size, videos: yield* videoSizes(film), encoder: encoderFrames(encoder.name, settings.preset), available: availableMemory(), cores: logicalCores() });
+  const split = planSegments(from, to, Math.min(requestedWorkers ?? defaultWorkers(), most), segmentSize);
+  const planned = budget({ requested: requestedWorkers, most, segments: resident ? to - from : split.length, frame: size, videos: yield* videoSizes(film), encoder: encoderFrames(encoder.name, settings.preset), available: availableMemory(), cores: logicalCores() });
   const workers = planned.workers;
+  const segments: ReadonlyArray<Segment> = resident
+    ? contiguousRuns(from, to, workers, segmentSize.max)
+    : split.map((s, id) => ({ id, ...s }));
   yield* emit({ _tag: "Started", start: { frames: to - from, width: size.width, height: size.height, raster: raster.name, encoder: encoder.spec.name, workers, budget: { limit: planned.limit, perWorker: planned.perWorker, available: planned.available } } });
   const job: WorkerJob = {
     source: film.source, work, videos, assetsDir: film.project.assetsDir, scale,
@@ -237,7 +264,7 @@ const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: Vide
     lastReport = now;
     return emit(progress(frames()));
   });
-  const runs = new Runs(segments, workers);
+  const runs = new Runs(segments, workers, !resident);
   // What every worker reported, added up: the render's profile, and the pieces to join.
   const stages = noTimes();
   const decoders = { starts: 0, skipped: 0 };
@@ -252,7 +279,7 @@ const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: Vide
     },
   };
   const drawingFrom = performance.now();
-  yield* Effect.forEach(Array.from({ length: workers }, (_, i) => i), (i) => runWorker(i, job, film.project.root, runs, hooks, segments,resident), { concurrency: "unbounded" });
+  yield* Effect.forEach(Array.from({ length: workers }, (_, i) => i), (i) => runWorker(i, job, film.project.root, runs, hooks, segments, resident), { concurrency: "unbounded" });
   yield* emit(progress(total));
   const drawn = performance.now();
   const { audio, sound: processed } = yield* Fiber.join(soundtrack);
@@ -263,19 +290,18 @@ const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: Vide
   const ordered = yield* inOrder(pieces, from, to);
   const list = join(work, "pieces.txt");
   yield* fs.writeFileString(list, ordered.map((p) => `file '${p.out}'`).join("\n") + "\n");
-  yield* runTool(ffmpeg, ["-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", list, "-i", audio, "-map", "0:v", "-map", "1:a", "-c", "copy", "-movflags", "+faststart", out]);
+  // HEVC Annex B lacks container PTS. Rebuild one continuous clock across
+  // pieces from frame indices. Resident encoders never reorder frames.
+  const timing = resident && (encoder.name === "vaapi-hevc" || workers > 1)
+    ? ["-bsf:v", `setts=pts=N:dts=N:duration=1:time_base=1/${plan.fps}`]
+    : [];
+  yield* runTool(ffmpeg, ["-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", list, "-i", audio, "-map", "0:v", "-map", "1:a", "-c", "copy", ...timing, "-movflags", "+faststart", out]);
   const { stdout } = yield* runTool(ffprobe, ["-v", "error", "-count_packets", "-select_streams", "v", "-show_entries", "stream=width,height,nb_read_packets", "-of", "csv=p=0", out]);
   const [width = 0, height = 0, count = 0] = stdout.trim().split(",").map(Number);
   if (count !== total) return yield* new RenderFailure({ message: `Expected ${total} frames in ${out}, found ${count}.` });
   if (width !== size.width || height !== size.height) return yield* new RenderFailure({ message: `${out} came out ${width}×${height}, not ${size.width}×${size.height} (the ${encoder.spec.name} encoder).` });
   const seconds = (performance.now() - started) / 1000;
-  const surfaces = resident
-    ? yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Struct({
-        starts: Schema.Int, imports: Schema.Int, outputs: Schema.Int, skipped: Schema.Int, rewinds: Schema.Int,
-      })))(yield* fs.readFileString(join(work, "surfaces.json"))).pipe(
-        Effect.mapError((e) => new RenderFailure({ message: e.message })),
-      )
-    : undefined;
+  const surfaces = resident ? yield* collectSurfaces(ordered, total, workers) : undefined;
   const profile: RenderProfile = {
     ...(surfaces ? { surfaces } : {}),
     stages, decoders, pieces: ordered.length,

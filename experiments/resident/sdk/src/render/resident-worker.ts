@@ -1,3 +1,4 @@
+import { muxHevc } from "../encode/encoders.ts";
 import { join } from "node:path";
 import { FilmRenderer, loadAssets } from "@tongue-core/engine";
 import { Resident } from "./resident.ts";
@@ -10,15 +11,19 @@ let frame: number | null = null;
 async function run() {
   const started = performance.now();
   const job = parseJob(process.argv[2] ?? "");
-  if (job.raster !== "gpu" || job.encoder !== "vaapi-h264") throw new Error("Expected GPU and H.264 VAAPI");
+  const hevc = job.encoder === "vaapi-hevc";
+  if (job.raster !== "gpu" || (!hevc && job.encoder !== "vaapi-h264")) throw new Error("Expected GPU and VAAPI");
+  const id = process.argv[3];
+  if (id === undefined || !/^\d+$/.test(id)) throw new Error("Missing worker index");
   const plan = await loadPlan(job.source, job.assetsDir);
   const loaded = await loadAssets(plan.assets, (path) => Bun.file(join(job.assetsDir, path)).bytes(), { audio: false });
   const session = await Resident.create(loaded, job.videos);
   try {
     const renderer = await FilmRenderer.create(plan, loaded, session);
     const { width, height } = renderer.sizeAt(job.scale);
-    const out = join(job.work, "resident.mp4");
-    session.start(out, width, height, plan.fps, job.settings.qp ?? 8);
+    const out = join(job.work, `resident-${id}.mp4`);
+    const path = hevc ? out + ".hevc" : out;
+    session.start(path, width, height, plan.fps, job.settings.qp ?? 8, hevc);
     say({ kind: "ready", ms: performance.now() - started });
     let from: number | undefined,
       to = 0;
@@ -51,10 +56,11 @@ async function run() {
     if (from === undefined) throw new Error("No resident frames");
     const t = performance.now();
     session.finish();
+    if (hevc) await muxHevc(job, path, { width, height, fps: plan.fps, out });
     clock.lap("finish", t);
     const { starts, skipped, outputs } = session.stats;
     if (outputs !== to - from) throw new Error("Resident frame count mismatch");
-    await Bun.write(join(job.work, "surfaces.json"), JSON.stringify(session.stats));
+    await Bun.write(out + ".json", JSON.stringify(session.stats));
     say({ kind: "piece", from, to, out });
     say({ kind: "stats", stats: { frames: outputs, times: clock.take(), decoderStarts: starts, framesSkipped: skipped } });
   } finally {

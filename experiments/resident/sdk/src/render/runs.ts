@@ -11,7 +11,7 @@ export class Runs {
   private readonly runs: ReadonlyArray<Array<Segment>>;
 
   /** `segments`, contiguous and in order, split into `workers` runs of (nearly) as many frames each. */
-  constructor(segments: ReadonlyArray<Segment>, workers: number) {
+  constructor(segments: ReadonlyArray<Segment>, workers: number, private readonly allowSteal = true) {
     const runs = Array.from({ length: Math.max(1, workers) }, (): Array<Segment> => []);
     const start = segments[0]?.from ?? 0;
     const frames = Math.max(1, (segments.at(-1)?.to ?? start) - start);
@@ -23,7 +23,7 @@ export class Runs {
   next(worker: number): Segment | null {
     const own = this.runs[worker];
     if (!own) return null;
-    if (own.length === 0) {
+    if (own.length === 0 && this.allowSteal) {
       const longest = this.longest();
       if (!longest) return null;
       own.push(...longest.splice(Math.floor(longest.length / 2)));
@@ -41,4 +41,19 @@ export class Runs {
     }
     return best;
   }
+}
+
+// Exact, disjoint ranges ensure a continuous bitstream per GPU worker.
+// Short segments inside each range preserve progress and cancellation.
+export function contiguousRuns(from: number, to: number, workers: number, max: number): Segment[] {
+  const segments: Segment[] = [];
+  const step = Math.max(1, Math.floor(max));
+  for (let i = 0; i < workers; i++) {
+    const start = from + Math.ceil((i * (to - from)) / workers);
+    const end = from + Math.ceil(((i + 1) * (to - from)) / workers);
+    for (let f = start; f < end; f += step) {
+      segments.push({ id: segments.length, from: f, to: Math.min(end, f + step) });
+    }
+  }
+  return segments;
 }

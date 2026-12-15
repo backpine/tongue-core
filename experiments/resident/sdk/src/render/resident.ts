@@ -19,7 +19,7 @@ const media = dlopen(join(import.meta.dir, "../../../.deps/media.so"), {
   decoder_open: { args: [ptr, ptr, i32, i32, f64], returns: ptr },
   decoder_draw: { args: [ptr, i32, u32], returns: i32 },
   decoder_close: { args: [ptr], returns: FFIType.void },
-  encoder_open: { args: [ptr, ptr, i32, i32, f64, i32], returns: ptr },
+  encoder_open: { args: [ptr, ptr, i32, i32, f64, i32, i32], returns: ptr },
   encoder_write: { args: [ptr, u32], returns: i32 },
   encoder_finish: { args: [ptr], returns: i32 },
   encoder_close: { args: [ptr], returns: FFIType.void },
@@ -142,10 +142,10 @@ export class Resident implements RasterBackend, VideoFrameSource {
     this.stats.imports++;
   }
 
-  start(out: string, w: number, h: number, fps: number, qp: number) {
+  start(out: string, w: number, h: number, fps: number, qp: number, hevc: boolean) {
     if (this.encoder !== null) throw new Error("Encoder already started");
-    this.encoder = media.encoder_open(this.live(), string0(out), w, h, fps, qp);
-    if (this.encoder === null) throw error("Open H.264 VAAPI");
+    this.encoder = media.encoder_open(this.live(), string0(out), w, h, fps, qp, hevc ? 1 : 0);
+    if (this.encoder === null) throw error("Open VAAPI encoder");
   }
   encode() {
     if (this.encoder === null) throw new Error("Encoder closed");

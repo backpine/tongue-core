@@ -66,7 +66,7 @@ async function run(cmd: ReadonlyArray<string>): Promise<{ readonly code: number;
 
 /** Muxes a raw HEVC stream into the MP4, setting the conformance window (no re-encode) when the
  *  driver padded the picture. Done on the raw stream: an MP4 already carries the unpadded size. */
-async function muxHevc(tools: Tools, raw: string, target: EncodeTarget): Promise<void> {
+export async function muxHevc(tools: Tools, raw: string, target: EncodeTarget): Promise<void> {
   // From the coded size, not the decoded one: hevc_metadata replaces the stream's window, and the
   // driver sometimes writes part of one (540 across is coded as 576 and windowed to 572).
   const probe = await run([tools.ffprobe, "-v", "error", "-select_streams", "v", "-show_entries", "stream=coded_width,coded_height", "-of", "csv=p=0", raw]);
