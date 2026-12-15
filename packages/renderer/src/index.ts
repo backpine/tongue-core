@@ -41,7 +41,7 @@ const command = Effect.fn("NativeMedia.command")(function* (file: string, args: 
   return stdout;
 }, Effect.scoped);
 
-const digest = Effect.fn("NativeMedia.digest")(function* (path: string) {
+export const digest = Effect.fn("NativeMedia.digest")(function* (path: string) {
   const fs = yield* FileSystem.FileSystem;
   const hash = createHash("sha256");
   yield* fs.stream(path).pipe(Stream.runForEach(chunk => Effect.sync(() => hash.update(chunk))));

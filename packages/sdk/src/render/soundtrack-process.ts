@@ -45,7 +45,11 @@ async function sum(inputs: ReadonlyArray<string>): Promise<PcmAudio> {
 }
 
 /** The 16-bit WAV of the whole film, cut to [from, to) and encoded to AAC. */
-async function encode(pcm: PcmAudio, options: { readonly fps: number; readonly from: number; readonly to: number; readonly wav: string; readonly out: string; readonly bitrate: string; readonly ffmpeg: string }): Promise<void> {
+async function encode(pcm: PcmAudio, options: { readonly fps: number; readonly from: number; readonly to: number; readonly wav: string; readonly out: string; readonly bitrate: string; readonly ffmpeg: string | null }): Promise<void> {
+  if (options.ffmpeg === null) {
+    await Bun.write(options.out, writeWav(pcm));
+    return;
+  }
   await Bun.write(options.wav, writeWav(pcm));
   const proc = Bun.spawn([options.ffmpeg, "-hide_banner", "-v", "error", "-y", "-ss", String(options.from / options.fps), "-t", String((options.to - options.from) / options.fps), "-i", options.wav, "-c:a", "aac", "-b:a", options.bitrate, options.out], { stdout: "ignore", stderr: "pipe" });
   const [stderr, code] = await Promise.all([new Response(proc.stderr).text(), proc.exited]);

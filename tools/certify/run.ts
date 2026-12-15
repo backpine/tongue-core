@@ -1,7 +1,7 @@
 // One fresh directory per run. A failed studio cannot produce a complete report.
 import { dirname, join, resolve } from "node:path";
 import { platform, arch, cpus, release } from "node:os";
-import { openFilm, renderVideo, TongueServices } from "@tongue-core/sdk";
+import { openFilm, renderVideo, TongueServices, type VideoOptions } from "@tongue-core/sdk";
 import { Effect, FileSystem, Schema } from "effect";
 import { createBundle, readBundle, sha, SuiteError } from "./bundle.ts";
 import { catalog } from "./catalog.ts";
@@ -15,7 +15,7 @@ export const Run = Schema.Struct({
   platform: Schema.String, bun: Schema.String, results: Schema.Array(render),
 });
 
-export const run = Effect.fn("certify.run")(function* (root: string, digest: string, out: string, build: string, raster: "native" | "wasm" | "gpu" | "plan", only?: string) {
+export const run = Effect.fn("certify.run")(function* (root: string, digest: string, out: string, build: string, raster: "native" | "wasm" | "gpu" | "plan", only?: string, hardware?: (id: string) => VideoOptions) {
   const fs = yield* FileSystem.FileSystem;
   const bundle = yield* readBundle(root, digest);
   const selected = bundle.cases.filter(c => only === undefined || c.id === only);
@@ -39,7 +39,7 @@ export const run = Effect.fn("certify.run")(function* (root: string, digest: str
       return null;
     }
     const movie = join(out, c.id + ".mp4");
-    const r = yield* renderVideo(film, { out: movie, workers: 1, raster, encoder: "x264", settings: { crf: 0, threads: 1 } });
+    const r = yield* renderVideo(film, hardware ? { ...hardware(c.id), out: movie } : { out: movie, workers: 1, raster, encoder: "x264", settings: { crf: 0, threads: 1 } });
     if (r.frames !== c.frames || r.width !== c.width || r.height !== c.height || r.raster !== raster || Math.abs(r.duration - c.frames / c.fps) > 1e-6)
       return yield* new SuiteError({ message: "Unexpected output for " + c.id });
     const row = { id: c.id, sha256: sha(yield* fs.readFile(movie)), frames: r.frames, seconds: r.seconds,

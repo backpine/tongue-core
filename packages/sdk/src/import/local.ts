@@ -1,3 +1,4 @@
+import { MediaPreparation } from "./preparation.ts";
 import type { ImportReport } from "./types.ts";
 import type { Asset } from "@tongue-core/film";
 import { importedPath, videoPosterPath, videoProxyDir } from "@tongue-core/engine";
@@ -42,7 +43,8 @@ export const importLocalAssets = Effect.fn("importLocalAssets")(function* (proje
     const source = path.resolve(project.root, asset.source);
     const stat = yield* fs.stat(source).pipe(Effect.mapError(() => new AssetFailure({ asset: key, message: `${asset.kind} "${asset.name}": no file at ${asset.source} (relative to ${project.root}).` })));
     const modified = stat.mtime._tag === "Some" ? stat.mtime.value.getTime() : 0;
-    const fingerprint = `${source}:${Number(stat.size)}:${modified}:${optionsOf(asset)}`;
+    const provider = yield* MediaPreparation;
+    const fingerprint = `${source}:${Number(stat.size)}:${modified}:${optionsOf(asset)}${provider?.revision ?? ""}`;
     const known = previous.assets[key];
     const output = path.join(project.assetsDir, importedPath(asset));
     if (known?.fingerprint === fingerprint && (yield* fs.exists(output).pipe(Effect.orElseSucceed(() => false)))) {
@@ -65,6 +67,11 @@ export const importLocalAssets = Effect.fn("importLocalAssets")(function* (proje
         break;
       }
       case "audio": {
+        if (provider) {
+          yield* fs.makeDirectory(path.dirname(output), { recursive: true });
+          duration = yield* provider.audio(source, output);
+          break;
+        }
         duration = (yield* probeMedia(key, source)).duration;
         yield* write(importedPath(asset), yield* audioToWav(source));
         break;

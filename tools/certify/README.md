@@ -13,7 +13,7 @@ bun tools/certify/run.ts run "$base/bundle" "$digest" "$base/candidate" "$build"
 
 Copy the entire bundle to a second checkout to test a different machine. Supply that checkout's build ID. Keep output under the checkout so the modules resolve the same film package. A final case ID restricts a run to a single studio. Use a new output directory on every run. Each run verifies the manifest and pinned source bytes, materializes isolated projects, then writes MP4s, per-case profiles and a final versioned run.json. A missing report means the run failed or was interrupted. The native, wasm and gpu names refer to the SDK raster used with lossless software x264. They provide controlled comparisons and make no claim of GPU residency.
 
-Keep production GPU changes on hold through the qualification, SDK contract and shared native media phases. The experiment at 9abbc19 is the initial device-specific comparison.
+Use the amd profile below for the native pipeline. The experiment at 9abbc19 remains a historical comparator.
 
 ## Reference profile v1
 
@@ -66,7 +66,7 @@ The verifier checks the bundle, case set, movie hashes and build identity before
 
 Open the candidate's index.html offline. It embeds both movies, profiles, frame stepping, a magnified RGB difference, decoded waveform envelopes and frame errors. Quantitative checks in checks.json use decoded YUV and PCM independently of browser playback. A corrupt run that fails integrity checks must be regenerated. The site is intended for trusted local evidence and may contain paths from the build machine.
 
-### Optional AMD comparison
+### Archived AMD comparison
 
 On the Renoir lab host with Docker, Bun, Rust, VA, GStreamer, EGL, gbm and WebP development packages, run the archived worker in its network-isolated environment. The adapter checks out the pinned lab in scratch space, allows 320×180 AVC in its SDK guard and requests 320×180 editing proxies for the 160×90 sources to meet the hardware encoder minimum. The original compressed inputs and output frame grid stay unchanged.
 
@@ -84,4 +84,53 @@ The 47-case profile rendered 1,411 presentation frames. Two independent CPU runs
 
 The isolated AMD worker rendered the same 47 inputs on the Radeon render node. Its execution traces passed the dependency gate, and the lowest observed frame PSNR against the CPU reference was approximately 51 dB. The QP 12 and stereo AAC results are for review. Software GLES, lossless x264 and traced hardware runs have different settings. Their timings are not a speedup estimate.
 
-[Native media qualification](../../packages/renderer/README.md) uses a separate, device-independent test matrix. The native reader also indexed all 145 CPU, AMD and historical outputs with correct frame counts and audio duration within the movie clock rounding tolerance. The first production GPU provider, its lifetime and transfer measurements, and broader delivery quality budgets remain future work.
+[Native media qualification](../../packages/renderer/README.md) uses a separate, device-independent test matrix. The native reader also indexed all 145 CPU, AMD and historical outputs with correct frame counts and audio duration within the movie clock rounding tolerance. This checkpoint predates the native AMD provider.
+
+## Native AMD qualification
+
+Build the [renderer](../../packages/renderer/README.md) on the host. The isolated runner needs Docker, strace, Mesa runtime libraries and permission to pass an AMD DRM render node to the container. Use a new evidence directory under this checkout. The source checkout, runtime and driver mounts are read-only. Only the selected device, temporary storage and results are writable. No private material is required for the short profile.
+
+With the short bundle and pinned capture from above, run the candidate in isolation, then compare on the host.
+
+```sh
+bash packages/renderer/build-amd.sh
+bash tools/certify/amd-env.sh "$base/amd" tools/certify/amd.ts "$base/bundle" "$digest" "$build"
+bun tools/certify/check.ts "$base/bundle" "$base/capture" "$base/reference" "$base/amd/movies" "$build" amd
+bash tools/certify/amd-env.sh "$base/smoke" tools/certify/amd-smoke.ts "$base/bundle"
+```
+
+Set AMD_RENDER_NODE to select a device. The runner exposes the chosen node, checks the runtime library list and traces actual process launches and opens. The verifier ties per-studio records to the movie hashes and checks the driver, successful device opens, worker counts, VA allocations and transfers. It rejects missing memory samples. The smoke test uses automatic discovery, checks the pinning failure path, reopens a warm project, interrupts a render, verifies cleanup and renders a trimmed two-worker alpha movie. Corrupting a private copy of the input must leave the previous movie intact.
+
+The short profile compares every decoded I420 frame against the original CPU hashes. Provisional delivery limits are at most 16 levels of error at any sample and at least 45 dB PSNR per frame. It checks frame IDs, cadence, cuts and opacity separately. Re-encoding a held frame may change pixels slightly. Mean squared change below four identifies a held frame in the two cadence fixtures.
+
+For 16-bit stereo AAC the provisional RMS error limit is 150 and the peak error limit is 2,048. The rectangular tick fixtures allow peak error up to 8,192 because the two codecs ring differently at abrupt edges. They must pass an exact per-channel pulse timing check at all eight positions. The verifier rejects clipping, channel RMS changes over one percent and errors above four codes on nominally silent fixtures. The original reference hashes are unchanged. Use the offline report to review differences before expanding these limits or the supported profile.
+
+For the private integration set, reuse the restored historical bundle and its digest. Keep these files local.
+
+```sh
+bun tools/certify/run.ts run "$history/bundle" "$pin" "$history/cpu" "$build" native
+bash tools/certify/amd-env.sh "$history/amd" tools/certify/amd.ts "$history/bundle" "$pin" "$build"
+bun tools/certify/amd-history.ts "$history/bundle" "$pin" "$history/cpu" "$history/amd/movies"
+```
+
+The historical check inspects frame and audio timestamps, duration, stream properties, device counters and every decoded picture against the CPU run. A frame below 40 dB fails. It measures decoded stereo PCM differences and verifies sample count. The historical soundtrack measurements are diagnostic. The short suite supplies the channel, click and level gates. All FFmpeg decoding for comparison runs separately on the verifier.
+
+### Phase 6 results on Renoir · 2026-12-15
+
+The amd-linux-sdr30 profile passed on Linux x86-64 with a Ryzen 7 7730U, Mesa 25.2.8 radeonsi and Bun 1.4.5. The 47 short studios came from the pinned bundle in reference.json. The SHA-256 for the 51 private projects was `6fe64bdc15272fabb35c65481778230384f1c44b359ffff76d9b473ec3f6df96`. The historical CPU comparison used efbba136dd992d1728cdcaa4da373821f4a8149a.
+
+| Measurement | Short studios | Full-HD studios |
+| --- | ---: | ---: |
+| Movies checked | 47 | 51 |
+| Frames encoded | 1,411 | 10,290 |
+| Workers measured | 47 | 55 |
+| Alpha slot updates | 60 | 1,696 |
+| Export readbacks | 0 | 0 |
+| VA surfaces retained at completion | 0 | 0 |
+| Lowest per-frame PSNR against CPU | 51.00 dB | 50.07 dB |
+
+The full-HD run used 48 H.264 and three HEVC outputs. The largest worker measurements were 168,233 KiB of nominal NV12 surfaces, 268,112 KiB process RSS, 483,448 KiB sampled VRAM and 538,988 KiB sampled GTT. These maxima can occur in different workers. The checks establish application behavior on this device. Driver-internal copies remain outside the instrumentation. Concurrent verification and syscall tracing make these runs unsuitable for speedup claims.
+
+The three-source montage caught decoder retention across cuts. The square VP9 fixture caught vertical overflow after rounding a stacked proxy. The animated ring studio exposed heavy driver allocation churn. Reusing the smallest fitting layer reduced its sampled GTT peak from 1,922,924 to 378,860 KiB and preserved the file hash. Across the two implementations, 50 full-HD files matched exactly. The transcript studio changed slightly and still passed at 50.72 dB against CPU. Its final output matched a second clean-checkout render byte for byte. All 47 final short files also matched between the working tree and the clean build.
+
+The first shared peak limit of 3,200 audio codes rejected the stereo and mixed tick cases. Inspection located the largest errors on pulse edges. All eight full-pulse matches landed at zero lag in the correct channels. The delivery gates above separate that case from sustained tones. They are provisional review criteria for these clips. The CPU reference hashes and existing exact checks did not change.

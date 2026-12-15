@@ -30,7 +30,9 @@ export function checkPicture(c: Studio, expected: Uint8Array, actual: Uint8Array
   let first: number | null = null;
   let max = 0, worst = 0, worstMse = 0;
   const errors = new Set<string>();
-  const limit = raster === "gpu" ? 6 : 0;
+  const delivery = raster === "amd";
+  const limit = delivery ? 16 : raster === "gpu" ? 6 : 0;
+  const maxMse = delivery ? 255 ** 2 / 10 ** 4.5 : 1;
   const curve: number[] = [];
   let previous: Buffer | undefined;
   for (let frame = 0; frame < c.frames; frame++) {
@@ -38,9 +40,17 @@ export function checkPicture(c: Studio, expected: Uint8Array, actual: Uint8Array
     const view = Buffer.from(actual.buffer, actual.byteOffset + start, stride);
     const problem = semantic(c, view, frame);
     if (problem) { first ??= frame; errors.add(problem); }
-    if (previous && raster !== "experiment" && (c.id === "variable" || c.id === "freeze")) {
+    if (previous && !delivery && raster !== "experiment" && (c.id === "variable" || c.id === "freeze")) {
       const held = c.id === "freeze" || (frame < 30 && frame % 3 !== 0);
       if (view.equals(previous) !== held) { first ??= frame; errors.add("source cadence"); }
+    }
+    // Re-encoding a hold can change individual samples. Check its distance
+    // to the last picture instead of requiring an identical encoded reconstruction.
+    if (delivery && previous && (c.id === "variable" || c.id === "freeze")) {
+      const held = c.id === "freeze" || (frame < 30 && frame % 3 !== 0);
+      let delta = 0;
+      for (let i = 0; i < stride; i++) delta += ((view[i] ?? 0) - (previous[i] ?? 0)) ** 2;
+      if ((delta / stride < 4) !== held) { first ??= frame; errors.add("source cadence"); }
     }
     previous = view;
     let sum = 0, peak = 0;
@@ -52,7 +62,7 @@ export function checkPicture(c: Studio, expected: Uint8Array, actual: Uint8Array
     const mse = sum / stride;
     curve.push(Math.sqrt(mse));
     if (mse > worstMse) { worstMse = mse; worst = frame; }
-    if (raster !== "experiment" && (peak > limit || mse > 1)) { first ??= frame; errors.add("picture"); }
+    if (raster !== "experiment" && (peak > limit || mse > maxMse)) { first ??= frame; errors.add("picture"); }
     max = Math.max(max, peak);
   }
   return { first, worst, max, curve, worstPsnr: worstMse === 0 ? null : 10 * Math.log10(255 ** 2 / worstMse), errors: [...errors] };
@@ -99,4 +109,41 @@ export function pathProblems(log: string, counters: DeviceEvidence | undefined, 
   if (counters.hostFrames !== 0) issues.push("host transfer");
   if (counters.fallback) issues.push("fallback");
   return issues;
+}
+
+// Compare delivery AAC on the presentation clock. The reference and candidate
+// use different psychoacoustic encoders. Check each channel and each known click.
+export function deliverySound(id: string, expected: Uint8Array, actual: Uint8Array) {
+  const { peak, rms } = checkSound(expected, actual);
+  const clicks = id === "stereo" || id === "mix";
+  const audio = clicks || id === "fade-audio" || id === "resample";
+  if (!audio) return peak > 4 ? "unexpected audio" : undefined;
+  if (rms > 150 || peak > (clicks ? 8192 : 2048)) return "audio error";
+  const source = new DataView(expected.buffer, expected.byteOffset, expected.length);
+  const candidate = new DataView(actual.buffer, actual.byteOffset, actual.length);
+  for (let ch = 0; ch < 2; ch++) {
+    let reference = 0, output = 0;
+    for (let i = ch * 2; i < actual.length; i += 4) {
+      const value = candidate.getInt16(i, true);
+      if (value === -32768 || value === 32767) return "audio clipping";
+      reference += source.getInt16(i, true) ** 2;
+      output += value ** 2;
+    }
+    if (!reference || Math.abs(Math.sqrt(output / reference) - 1) > 0.01) return "channel level";
+  }
+  if (!clicks) return;
+  if (actual.length !== 48000 * 4) return "click track duration";
+  // The fixture has alternating 96-sample rectangular pulses. Match the
+  // entire pulse, since ringing changes the first sample over a threshold.
+  for (let pulse = 0; pulse < 8; pulse++) {
+    const start = pulse * 6000;
+    let best = -Infinity, lag = 0;
+    for (let shift = start ? -8 : 0; shift <= 8; shift++) {
+      let sum = 0;
+      for (let j = 0; j < 96; j++) sum += candidate.getInt16((start + shift + j) * 4 + (pulse % 2) * 2, true);
+      if (sum > best) { best = sum; lag = shift; }
+    }
+    if (lag !== 0 || best < 96 * 12000) return "click alignment at sample " + start;
+  }
+  return undefined;
 }

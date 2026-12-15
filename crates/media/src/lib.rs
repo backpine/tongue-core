@@ -16,6 +16,8 @@ macro_rules! need {
 }
 mod audio;
 mod mp4;
+#[cfg(target_os = "linux")]
+mod packets;
 #[cfg(test)]
 mod tests;
 mod webm;

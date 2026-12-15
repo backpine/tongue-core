@@ -11,11 +11,11 @@ button,select{background:#23323b;color:white;cursor:pointer;padding:.6rem .9rem;
 output{color:#9deacf}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#1d2b32;padding:12px}
 </style>
 <h1>Render comparison <small id="count"></small></h1>
-<div id="machine"></div>
+<div id="machine"></div><small id="hardware"></small>
 <p><select aria-label="Studio" id="cases"></select> <output id="status"></output></p>
 <main>
-<figure>CPU reference<video muted playsinline></video><canvas height="54" width="320"></canvas></figure>
-<figure>Candidate<video muted playsinline></video><canvas height="54" width="320"></canvas></figure>
+<figure>CPU reference · FFmpeg<video muted playsinline></video><canvas height="54" width="320"></canvas></figure>
+<figure><span id="provider">Candidate</span><video muted playsinline></video><canvas height="54" width="320"></canvas></figure>
 <figure>Absolute RGB difference ×8<canvas id="diff" width="320" height="180"></canvas><canvas id="curve" width="320" height="54"></canvas><figcaption>Frame error · RMS in YUV</figcaption></figure>
 </main>
 <input aria-label="Frame" id="seek" type="range" min="0" value="0">
@@ -31,6 +31,11 @@ const [left,right]=document.querySelectorAll("figure video+canvas");
 const list=el("cases"), seek=el("seek"), ctx=el("diff").getContext("2d",{willReadFrequently:true});
 const rows=data.results, failed=rows.filter(r=>r.issues.length);
 el("machine").textContent=[data.platform,data.raster,data.build].join(" · ");
+if(data.device){
+ el("provider").textContent="AMD GPU · native H.264 and AAC";
+ el("hardware").textContent=[data.device.encoded+" frames",data.device.alphaFrames+" with alpha",
+  data.device.hostFrames+" export readbacks",data.device.retainedSurfaces+" retained surfaces",data.device.driver].join(" · ");
+}
 el("count").textContent=rows.length+" studios · "+failed.length+" failed";
 rows.forEach((r,i)=>list.add(new Option((r.issues.length?"× ":"· ")+r.id,i)));
 let row;
@@ -53,11 +58,13 @@ function jump(n){
  videos.forEach(v=>{v.pause();v.currentTime=(Number(seek.value)+.25)/row.fps});
 }
 function load(){
+ videos.forEach(v=>v.pause());
  row=rows[list.value];seek.max=row.frames-1;
  const media=data.media[list.value];ref.src="data:video/mp4;base64,"+media.reference;alt.src="data:video/mp4;base64,"+media.candidate;
  el("trace").textContent=media.profile;el("cmd").textContent=row.rerun;
  el("status").textContent=row.issues.join(" · ")||(data.raster==="experiment"?"Diagnostic only · compressed output, no quality verdict":"Pass");
- el("stats").textContent=row.picture?"Peak Δ "+row.picture.max+" · Worst frame "+row.picture.worst+" · First differing sample "+(row.sound.first??"none")+" · "+row.seconds.toFixed(3)+" s": "See diagnostics above";
+ el("first").disabled=!row.issues.length;
+ el("stats").textContent=row.picture?"Peak Δ "+row.picture.max+" · Worst frame "+row.picture.worst+" · "+(row.picture.worstPsnr===null?"Exact picture":row.picture.worstPsnr.toFixed(2)+" dB PSNR")+" · Audio RMS error "+row.sound.rms.toFixed(2)+" / 32768"+" · "+row.seconds.toFixed(3)+" s": "See diagnostics above";
  plot(left,row.waveform?.[0]||[],32768,"#87ceee");plot(right,row.waveform?.[1]||[],32768,"#87ceee");
  const curve=row.picture?.curve||[];plot(el("curve"),curve,Math.max(1,...curve),"#f3b677");
  jump(row.picture?.first??0);
@@ -69,7 +76,18 @@ function sync(){
  paint();requestAnimationFrame(sync);
 }
 ref.onended=()=>alt.pause();
-el("play").onclick=()=>{if(ref.paused){videos.forEach(v=>v.play());requestAnimationFrame(sync)}else videos.forEach(v=>v.pause())};
+el("play").onclick=async()=>{
+ if(!ref.paused){videos.forEach(v=>v.pause());return}
+ try{
+  await Promise.all(videos.map(v=>v.play()));
+  requestAnimationFrame(sync);
+ }catch(error){
+  // An immediate seek or a new studio cancels pending media playback.
+  if(error.name==="AbortError")return;
+  videos.forEach(v=>v.pause());
+  el("status").textContent=error.message;
+ }
+};
 el("listen").onclick=()=>{ref.muted=!ref.muted;alt.muted=!ref.muted;el("listen").textContent="Listen to "+(ref.muted?"reference":"candidate")};
 alt.muted=false;seek.oninput=()=>jump(seek.value);
 el("prev").onclick=()=>jump(+seek.value-1);el("next").onclick=()=>jump(+seek.value+1);

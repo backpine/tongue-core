@@ -5,7 +5,8 @@ import { TongueServices } from "@tongue-core/sdk";
 import { runTool } from "../../packages/sdk/src/tools.ts";
 import { SuiteError, readBundle, sha, type Studio } from "./bundle.ts";
 import { decodeMovie, readRun } from "./reference.ts";
-import { checkPicture, checkSound, checkTimeline } from "./validation.ts";
+import { checkPicture, checkSound, checkTimeline, deliverySound } from "./validation.ts";
+import { amdEvidence } from "./amd-evidence.ts";
 import reference from "./reference.json";
 
 const Probe = Schema.Struct({
@@ -52,9 +53,11 @@ const compare = Effect.fn("certify.compare")(function* (root: string, pin: strin
   const { cases } = yield* readBundle(root, digest);
   const baseline = yield* readRun(source, digest, cases);
   const run = yield* readRun(dir, digest, cases);
+  const amd = raster === "amd";
+  const device = amd ? yield* amdEvidence(dir, run) : undefined;
   const experimental = raster === "experiment";
   if (run.build !== build || !run.platform.trim() || !run.bun ||
-      baseline.results.some(r => r.raster !== "native" || r.encoder !== "x264 veryfast crf 0") || run.results.some(r => r.raster !== raster || r.encoder !== (experimental ? "vaapi-h264 qp 12" : "x264 veryfast crf 0")))
+      baseline.results.some(r => r.raster !== "native" || r.encoder !== "x264 veryfast crf 0") || run.results.some(r => r.raster !== (amd ? "gpu" : raster) || r.encoder !== (experimental || amd ? "vaapi-h264 qp 12" : "x264 veryfast crf 0")))
     return yield* new SuiteError({ message: "Unexpected reference, candidate build, machine or backend" });
   const hashes = new Map(Object.entries(reference.hashes));
   const results = yield* Effect.forEach(cases, Effect.fnUntraced(function* (c) {
@@ -69,7 +72,7 @@ const compare = Effect.fn("certify.compare")(function* (root: string, pin: strin
     if (expected.video !== sha(replay.yuv) || expected.audio !== sha(replay.pcm))
       return yield* new SuiteError({ message: "Reference movie differs from the pinned bytes " + c.id });
     const file = join(dir, c.id + ".mp4");
-    const rerun = experimental ? ["bash", "tools/certify/experiment.sh", resolve(root), resolve(dir + "-retry")].map(quote).join(" ") : ["bun", "tools/certify/run.ts", "run", resolve(root), digest, resolve(dir + "-retry-" + c.id), build, raster, c.id].map(quote).join(" ");
+    const rerun = amd ? ["bash", "tools/certify/amd-env.sh", resolve(dir + "-retry-" + c.id), "tools/certify/amd.ts", relative(process.cwd(), root), digest, build, c.id].map(quote).join(" ") : experimental ? ["bash", "tools/certify/experiment.sh", resolve(root), resolve(dir + "-retry")].map(quote).join(" ") : ["bun", "tools/certify/run.ts", "run", resolve(root), digest, resolve(dir + "-retry-" + c.id), build, raster, c.id].map(quote).join(" ");
     const base = { ...c, rerun, seconds: run.results.find(r => r.id === c.id)?.seconds };
     const verify = Effect.gen(function* () {
       const issues = yield* inspect(c, file);
@@ -77,12 +80,13 @@ const compare = Effect.fn("certify.compare")(function* (root: string, pin: strin
       const picture = checkPicture(c, raw, yuv, raster);
       const sound = checkSound(audio, pcm);
       issues.push(...picture.errors);
-      if (!experimental && sound.first !== null) issues.push("audio");
+      const problem = amd ? deliverySound(c.id, audio, pcm) : !experimental && sound.first !== null ? "audio" : undefined;
+      if (problem) issues.push(problem);
       return { ...base, picture, sound, issues, waveform: [waveform(audio), waveform(pcm)] };
     });
     return yield* verify.pipe(Effect.catch(error => Effect.succeed({ ...base, issues: [String(error)] })));
   }));
-  const report = { build, approvedBuild: reference.build, referenceBuild: baseline.build, raster, digest, bun: run.bun, platform: run.platform, source: relative(dir, source) || ".", results };
+  const report = { build, device, approvedBuild: reference.build, referenceBuild: baseline.build, raster, digest, bun: run.bun, platform: run.platform, source: relative(dir, source) || ".", results };
   const json = JSON.stringify(report, null, 2);
   yield* fs.writeFileString(join(dir, "checks.json"), json);
   const page = yield* fs.readFileString(join(import.meta.dir, "report.html"));
@@ -99,7 +103,7 @@ const compare = Effect.fn("certify.compare")(function* (root: string, pin: strin
 
 if (import.meta.main) {
   const [root, pin, source, dir, build, raster] = process.argv.slice(2);
-  if (!root || !pin || !source || !dir || !build || !["native", "gpu", "wasm", "experiment"].includes(raster ?? "") || !raster)
+  if (!root || !pin || !source || !dir || !build || !["native", "gpu", "wasm", "experiment", "amd"].includes(raster ?? "") || !raster)
     throw new Error("Expected BUNDLE PINNED_RAW REFERENCE_RUN CANDIDATE EXPECTED_BUILD EXPECTED_RASTER");
   await Effect.runPromise(compare(root, pin, source, dir, build, raster).pipe(Effect.provide(TongueServices.layer)));
 }

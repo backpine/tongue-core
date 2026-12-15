@@ -40,8 +40,35 @@ export interface SoundReport {
 export type Stage = "decode" | "compose" | "upload" | "raster" | "encode" | "finish";
 export const STAGES: ReadonlyArray<Stage> = ["decode", "compose", "upload", "raster", "encode", "finish"];
 
+/** Counts for one native video session. Memory values are per-worker high
+ * water marks in KiB. Driver memory samples may be unavailable (zero). */
+export interface DeviceWorkerReport {
+  readonly device: string;
+  readonly driver: string;
+  readonly decoded: number;
+  readonly encoded: number;
+  readonly alphaFrames: number;
+  readonly hostFrames: number;
+  readonly starts: number;
+  readonly seeks: number;
+  readonly hits: number;
+  readonly holds: number;
+  readonly skipped: number;
+  readonly surfaces: number;
+  readonly retainedSurfaces: number;
+  readonly peakSurfaces: number;
+  readonly imports: number;
+  readonly waits: number;
+  readonly peakSurfaceKiB: number;
+  readonly peakVramKiB: number;
+  readonly peakGttKiB: number;
+  readonly maxRssKiB: number;
+}
+
 /** Where a render's time went. */
 export interface RenderProfile {
+  /** Hardware evidence provided by a native renderer, one record per worker. */
+  readonly device?: { readonly provider: string; readonly node: string; readonly workers: ReadonlyArray<DeviceWorkerReport> };
   /** Milliseconds by stage, summed over every worker and frame (workers run side by side, so these
    *  add up to more than the render took). */
   readonly stages: Readonly<Record<Stage, number>>;

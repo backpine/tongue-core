@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { checkPicture, checkSound, checkTimeline, pathProblems } from "./validation.ts";
+import { checkPicture, checkSound, checkTimeline, deliverySound, pathProblems } from "./validation.ts";
 import type { Studio } from "./bundle.ts";
 
 const testCase: Studio = { id: "fixture", frames: 3, width: 8, height: 8, fps: 30, features: ["time"] };
@@ -48,4 +48,19 @@ test("frame identity and opacity fail independently of reference equality", () =
     expect(result.errors).toEqual([issue]);
     expect(result.first).toBe(0);
   }
+});
+
+test("delivery audio checks pulse timing, per-channel gain and near-silence", () => {
+  const input = new Int16Array(96000);
+  for (let n = 0; n < 8; n++) {
+    for (let j = 0; j < 96; j++) input[n * 12000 + 2 * j + n % 2] = 15000;
+  }
+  const bytes = new Uint8Array(input.buffer);
+  expect(deliverySound("stereo", bytes, bytes)).toBeUndefined();
+  const shifted = input.slice();
+  shifted[12001] = 7000;
+  shifted[12001 + 192] = 8000;
+  expect(deliverySound("stereo", bytes, new Uint8Array(shifted.buffer))).toContain("alignment");
+  expect(deliverySound("stereo", bytes, new Uint8Array(input.map(x => x * 0.95).buffer))).toBe("channel level");
+  expect(deliverySound("clock", new Uint8Array(4), Uint8Array.of(8, 0, 0, 0))).toBe("unexpected audio");
 });

@@ -73,7 +73,7 @@ function crop(sps: Buffer, w: number, h: number) {
 }
 
 export const Movie = Schema.Struct({
-  video: Schema.Array(Schema.String), audio: Schema.String,
+  video: Schema.Array(Schema.String), audio: Schema.NullOr(Schema.String),
   width: Schema.Int, height: Schema.Int, fps: Schema.Int, frames: Schema.Int,
   codec: Schema.Literals(["h264", "hevc"]),
 });
@@ -213,8 +213,8 @@ function writeMp4(movie: Movie, path: string) {
   const hevc = movie.codec === "hevc";
   const tick = rate / fps, duration = frames * tick;
   assert(Number.isInteger(tick), "frame rate must divide the audio clock");
-  const sound = openSync(movie.audio, "r");
-  const a = audio(sound);
+  const sound = movie.audio === null ? null : openSync(movie.audio, "r");
+  const a = sound === null ? { length: duration, packets: 0, delay: 0, entry: zero(0) } : audio(sound);
   assert.equal(a.length, duration);
   assert(frames + a.packets <= 1_000_000, "sample budget exceeded");
   const temporary = openSync(path + ".mdat", "wx+");
@@ -229,6 +229,7 @@ function writeMp4(movie: Movie, path: string) {
     writeFileSync(temporary, data);
   }
   function interleave(before: number) {
+    if (sound === null) return;
     while (sizes.audio.length < a.packets && sizes.audio.length * 1024 - a.delay < before) {
       const n = read(sound, 4).readUInt32BE(0);
       assert(n > 0 && n <= 8192, "invalid AAC access unit");
@@ -242,8 +243,10 @@ function writeMp4(movie: Movie, path: string) {
   });
   assert.equal(sizes.video.length, frames);
   interleave(Infinity);
-  assert.equal(readSync(sound, zero(1), 0, 1, null), 0, "trailing audio data");
-  closeSync(sound);
+  if (sound !== null) {
+    assert.equal(readSync(sound, zero(1), 0, 1, null), 0, "trailing audio data");
+    closeSync(sound);
+  }
   const track = (visual: boolean, base: number) => {
     const { entry } = visual ? v : a;
     const stream = visual ? "video" : "audio";
@@ -278,7 +281,7 @@ function writeMp4(movie: Movie, path: string) {
   };
   const ftyp = box("ftyp", text("isom"), words(512), text(hevc ? "isomiso6hvc1mp41" : "isomiso2avc1mp41"));
   const mvhd = full("mvhd", 0, words(0, 0, rate, duration, 65536, 0x01000000, 0, 0), matrix, zero(24), words(3));
-  const moov = (base: number) => box("moov", mvhd, track(true, base), track(false, base));
+  const moov = (base: number) => box("moov", mvhd, track(true, base), sound === null ? zero(0) : track(false, base));
   const header = cat(words(1), text("mdat"), zero(8));
   header.writeBigUInt64BE(BigInt(pos + 16), 8);
   const base = ftyp.length + moov(0).length + header.length;

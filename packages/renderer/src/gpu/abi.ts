@@ -1,0 +1,43 @@
+// Loaded only in the isolated GPU worker. Handles never cross a process or thread boundary.
+import { dlopen, FFIType } from "bun:ffi";
+import { join } from "node:path";
+
+const { ptr, u32, i32, f64, u64 } = FFIType;
+const bin = join(import.meta.dir, "../../target/bin");
+export function loadDriver() {
+  const device = dlopen(join(bin, "libtongue_amd.so"), {
+    gpu_protocol: { args: [], returns: i32 },
+    gpu_open: { args: [ptr, u32], returns: ptr },
+    gpu_driver: { args: [ptr], returns: ptr },
+    gpu_error: { args: [], returns: ptr },
+    gpu_close: { args: [ptr], returns: FFIType.void },
+    gpu_metrics: { args: [ptr, ptr, u32], returns: i32 },
+    gpu_preview: { args: [ptr, ptr, i32, i32, i32, i32, ptr, u64, ptr, i32, i32], returns: i32 },
+    decoder_open: { args: [ptr, ptr, i32, i32, f64, i32], returns: ptr },
+    decoder_draw: { args: [ptr, i32, u32, ptr, u32], returns: i32 },
+    decoder_close: { args: [ptr], returns: FFIType.void },
+    encoder_open: { args: [ptr, ptr, i32, i32, i32, i32, i32], returns: ptr },
+    encoder_write: { args: [ptr, u32], returns: i32 },
+    encoder_finish: { args: [ptr], returns: i32 },
+    encoder_close: { args: [ptr], returns: FFIType.void },
+  });
+  return device.symbols;
+}
+
+export function loadRaster() {
+  return dlopen(join(bin, "libgpu_raster.so"), {
+    tongue_gpu_attach: { args: [], returns: ptr },
+    tongue_gpu_destroy: { args: [ptr], returns: FFIType.void },
+    tongue_gpu_init: { args: [ptr, u32, u32], returns: i32 },
+    tongue_gpu_define_glyph: { args: [ptr, u32, u32, ptr, u64], returns: i32 },
+    tongue_gpu_has_glyph: { args: [ptr, u32, u32], returns: i32 },
+    tongue_gpu_load_image: { args: [ptr, u32, ptr, u64], returns: i32 },
+    tongue_gpu_has_image: { args: [ptr, u32], returns: i32 },
+    tongue_gpu_render: { args: [ptr, ptr, u64], returns: i32 },
+    tongue_gpu_release_video: { args: [ptr, u32], returns: FFIType.void },
+    tongue_gpu_video_texture: { args: [ptr, u32, u32, u32], returns: u32 },
+    tongue_gpu_output_texture: { args: [ptr], returns: u32 },
+    tongue_gpu_error_ptr: { args: [ptr], returns: ptr },
+    tongue_gpu_error_len: { args: [ptr], returns: u64 },
+  }).symbols;
+}

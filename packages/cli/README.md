@@ -56,6 +56,14 @@ frame; as the end of a range it is the film's length.
 `--qp` (hardware). `auto` takes the fastest exact raster here and the first encoder that works at
 the render's size; naming one that can't run says what it needs.
 
+The default pipeline is `--renderer ffmpeg`. In a source workspace with the
+[optional AMD renderer](../renderer/README.md) built, use
+`tongue render src/film.tsx --renderer amd --json` for native SDR30 export.
+It probes the GPU before importing the film. Use `--device /dev/dri/renderD129`
+to pin a render node by path. Incompatible hardware or input returns an error.
+The AMD profile defaults to one worker and H.264 QP 12. Its JSON report includes
+per-worker transfer and memory counters under `profile.device`.
+
 ## Local annotations
 
 Press **N** in Studio or right-click a track to annotate a frame. Notes live in the project's

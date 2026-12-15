@@ -68,6 +68,9 @@
         "@tongue-core/sdk": "workspace:*",
         "effect": "4.0.6",
       },
+      "devDependencies": {
+        "@tongue-core/renderer": "workspace:*",
+      },
     },
     "packages/engine": {
       "name": "@tongue-core/engine",
@@ -102,6 +105,9 @@
       "name": "@tongue-core/renderer",
       "version": "0.1.0-rc.14",
       "dependencies": {
+        "@tongue-core/engine": "workspace:*",
+        "@tongue-core/film": "workspace:*",
+        "@tongue-core/sdk": "workspace:*",
         "effect": "4.0.6",
       },
       "devDependencies": {

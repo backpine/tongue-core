@@ -1,3 +1,4 @@
+import { MediaPreparation } from "../import/preparation.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { copyFile, mkdir, readFile, readdir, rename, rm, symlink } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
@@ -58,9 +59,10 @@ export const publishMediaFile = (file: string, hash: string, bytes: number, opti
   return url;
 });
 
-const generated = (asset: Asset, original: { readonly file: string; readonly hash: string }, options: MediaOptions) => {
+const generated = Effect.fn("generatedMedia")(function* (asset: Asset, original: { readonly file: string; readonly hash: string }, options: MediaOptions) {
   const recipe = mediaRecipe(asset);
-  const root = join(mediaCacheDir(options), "prepared", createHash("sha256").update(`${original.hash}\0${recipe}`).digest("hex"));
+  const provider = yield* MediaPreparation;
+  const root = join(mediaCacheDir(options), "prepared", createHash("sha256").update(`${original.hash}\0${recipe}${provider?.revision ?? ""}`).digest("hex"));
   const readPrepared = async (): Promise<LocalPrepared | null> => {
     try {
       const json: unknown = JSON.parse(await readFile(join(root, "prepared.json"), "utf8"));
@@ -70,7 +72,7 @@ const generated = (asset: Asset, original: { readonly file: string; readonly has
       return parsed.value;
     } catch { return null; }
   };
-  return mediaLock(root, Effect.gen(function* () {
+  return yield* mediaLock(root, Effect.gen(function* () {
     const existing = yield* io(asset.name, asset.source, readPrepared);
     if (existing) return { root: join(root, "files"), media: existing, cached: true };
     const temporary = `${root}.${randomUUID()}.partial`;
@@ -81,13 +83,17 @@ const generated = (asset: Asset, original: { readonly file: string; readonly has
     const build = Effect.gen(function* () {
       let duration: number | undefined;
       if (asset.kind === "audio") {
-        duration = (yield* probeMedia(asset.name, original.file)).duration;
-        const ffmpeg = yield* ffmpegPath;
         const audioDir = join(files, "audio");
         yield* io(asset.name, asset.source, () => mkdir(join(audioDir, "asset"), { recursive: true }));
-        // File outputs keep long audio out of JS memory during preparation.
-        yield* runTool(ffmpeg, ["-v", "error", "-y", "-i", original.file, "-vn", "-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le", join(audioDir, "asset.wav")]);
-        yield* runTool(ffmpeg, ["-v", "error", "-y", "-i", join(audioDir, "asset.wav"), "-c:a", "copy", "-f", "segment", "-segment_time", "4", join(audioDir, "asset", "%05d.wav")]);
+        if (provider) {
+          duration = yield* provider.audio(original.file, join(audioDir, "asset.wav"), join(audioDir, "asset"));
+        } else {
+          duration = (yield* probeMedia(asset.name, original.file)).duration;
+          const ffmpeg = yield* ffmpegPath;
+          // File outputs keep long audio out of JS memory during preparation.
+          yield* runTool(ffmpeg, ["-v", "error", "-y", "-i", original.file, "-vn", "-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le", join(audioDir, "asset.wav")]);
+          yield* runTool(ffmpeg, ["-v", "error", "-y", "-i", join(audioDir, "asset.wav"), "-c:a", "copy", "-f", "segment", "-segment_time", "4", join(audioDir, "asset", "%05d.wav")]);
+        }
         const segments = yield* io(asset.name, asset.source, async () => {
           const names = (await readdir(join(audioDir, "asset"))).filter((name) => name.endsWith(".wav")).sort();
           const { readWav } = await import("@tongue-core/engine");
@@ -127,7 +133,7 @@ const generated = (asset: Asset, original: { readonly file: string; readonly has
     });
     return yield* build.pipe(Effect.ensuring(Effect.promise(() => rm(temporary, { recursive: true, force: true }))));
   }));
-};
+});
 
 /** Prepare once at ingestion; save this manifest at a stable URL for future builds. */
 export const prepareMedia = Effect.fn("prepareMedia")(function* (asset: Asset, configuration: MediaOptions = {}) {

@@ -1,0 +1,48 @@
+import { Schema } from "effect";
+import { MEDIA_PROTOCOL } from "../index.ts";
+
+// The renderer package negotiates this independently from the SDK worker protocol.
+const source = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("module"), film: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("build"), dir: Schema.String, manifest: Schema.String }),
+]);
+export const Codec = Schema.Literals(["h264", "hevc"]);
+export type Codec = typeof Codec.Type;
+const shared = {
+  protocol: Schema.Literal(MEDIA_PROTOCOL), device: Schema.String, budgetMiB: Schema.Int,
+  width: Schema.Int, height: Schema.Int, out: Schema.String, codec: Codec,
+};
+export const VideoJob = Schema.Struct({
+  ...shared, kind: Schema.Literal("export"), source, assetsDir: Schema.String,
+  inputs: Schema.Record(Schema.String, Schema.String),
+  scale: Schema.Number, from: Schema.Int, to: Schema.Int, qp: Schema.Int,
+});
+export type VideoJob = typeof VideoJob.Type;
+export const PreviewJob = Schema.Struct({
+  ...shared, kind: Schema.Literals(["poster", "proxy", "probe"]), file: Schema.String,
+  alpha: Schema.Boolean, frame: Schema.Int, segment: Schema.Int,
+});
+export type PreviewJob = typeof PreviewJob.Type;
+export const Job = Schema.Union([VideoJob, PreviewJob]);
+export type Job = typeof Job.Type;
+export const prefix = "tongue-gpu ";
+const counter = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
+export const Metrics = Schema.Struct({
+  driver: Schema.String, device: Schema.String, decoded: counter, encoded: counter, hostFrames: counter,
+  retainedSurfaces: counter, peakSurfaces: counter, surfaces: counter, imports: counter, waits: counter,
+  peakSurfaceKiB: counter, peakVramKiB: counter, peakGttKiB: counter, maxRssKiB: counter, alphaFrames: counter, seeks: counter, hits: counter,
+  holds: counter, skipped: counter, starts: counter,
+});
+export type Metrics = typeof Metrics.Type;
+export const Result = Schema.Struct({
+  metrics: Metrics, stages: Schema.Struct({
+    compose: Schema.Number, decode: Schema.Number, upload: Schema.Number,
+    raster: Schema.Number, encode: Schema.Number, finish: Schema.Number,
+  }),
+});
+export type Result = typeof Result.Type;
+export const Report = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("progress"), frames: counter }),
+  Schema.Struct({ kind: Schema.Literal("done"), result: Result }),
+]);
+export type Report = typeof Report.Type;

@@ -1,4 +1,4 @@
-import { ENCODER_NAMES, openFilm, outputName, parseRange, RASTER_NAMES, renderVideoEvents, type EncoderName, type RasterName, type RenderEvent } from "@tongue-core/sdk";
+import { BackendUnavailable, InvalidRequest, rendererLayer, ENCODER_NAMES, openFilm, outputName, parseRange, RASTER_NAMES, renderVideoEvents, type EncoderName, type RasterName, type RenderEvent } from "@tongue-core/sdk";
 import { Config, Console, Effect, Option, Schema, Stream } from "effect";
 import { Command, Flag } from "effect/cli";
 import { filmArgument, openOptions, propsFlag, sceneFlag, sourceFlag } from "../arguments.ts";
@@ -41,6 +41,8 @@ const progress = (label: string, tty: boolean) => {
 
 export const render = Command.make("render", {
   film: filmArgument,
+  renderer: Flag.Literals("renderer", ["ffmpeg", "amd"]).pipe(Flag.withDefault("ffmpeg"), Flag.withDescription("Render pipeline (amd requires the optional native renderer)")),
+  device: Flag.String("device").pipe(Flag.withDescription("Pin an AMD DRM render node"), Flag.optional),
   out: Flag.String("out").pipe(Flag.withDescription("The MP4 to write (default: out/<film>.mp4)"), Flag.optional),
   scale: Flag.Finite("scale").pipe(Flag.withDescription("Of the film's size"), Flag.withDefault(1)),
   clip: Flag.String("clip").pipe(Flag.withDescription("Render one clip's frames, by id"), Flag.optional),
@@ -88,6 +90,18 @@ export const render = Command.make("render", {
     `  ${result.seconds.toFixed(1)} s to render (${result.fps.toFixed(1)} fps) · ${result.raster} raster · ${result.encoder} · ${result.workers} worker${result.workers === 1 ? "" : "s"}`,
     ...result.sound.map((s) => `  sound: ${s.stem} through ${s.processor}${s.cached ? " (reused)" : ` (${s.seconds.toFixed(1)} s)`}`),
   ].join("\n"));
-})).pipe(
+}, (renderFilm, flags) => Effect.gen(function* () {
+  const device = Option.getOrUndefined(flags.device);
+  if (flags.renderer === "ffmpeg") {
+    if (device !== undefined) return yield* new InvalidRequest({ message: "--device requires --renderer amd" });
+    return yield* renderFilm;
+  }
+  const plugin = yield* Effect.tryPromise({
+    try: () => import("@tongue-core/renderer/amd"),
+    catch: cause => new BackendUnavailable({ backend: "amd", message: "Cannot load the optional AMD renderer. " + String(cause) }),
+  });
+  const provider = yield* plugin.amdRenderer(device === undefined ? {} : { device });
+  return yield* renderFilm.pipe(Effect.provide(rendererLayer({ provider, policy: { native: true, gpuVideo: true, device } })));
+}))).pipe(
   Command.withDescription("Render the film (or a range of it, or one scene of a project) to an MP4 with its sound. A build folder renders too; --source says where its footage is."),
 );

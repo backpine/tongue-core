@@ -3,8 +3,22 @@
   "version": "0.1.0-rc.14",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
-  "scripts": { "build": "bash build.sh", "qualify": "bash qualify.sh" },
-  "dependencies": { "effect": "4.0.6" },
-  "devDependencies": { "@effect/platform-bun": "4.0.6" }
+  "exports": {
+    ".": "./src/index.ts",
+    "./amd": "./src/gpu/provider.ts"
+  },
+  "scripts": {
+    "build": "bash build.sh",
+    "qualify": "bash qualify.sh",
+    "build:amd": "bash build-amd.sh"
+  },
+  "dependencies": {
+    "effect": "4.0.6",
+    "@tongue-core/sdk": "workspace:*",
+    "@tongue-core/engine": "workspace:*",
+    "@tongue-core/film": "workspace:*"
+  },
+  "devDependencies": {
+    "@effect/platform-bun": "4.0.6"
+  }
 }

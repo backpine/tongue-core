@@ -161,7 +161,7 @@ export type SoundJob =
       readonly wav: string;
       readonly out: string;
       readonly bitrate: string;
-      readonly ffmpeg: string;
+      readonly ffmpeg: string | null;
     }
   | {
       readonly mode: "stems";
@@ -182,7 +182,7 @@ export type SoundJob =
       readonly wav: string;
       readonly out: string;
       readonly bitrate: string;
-      readonly ffmpeg: string;
+      readonly ffmpeg: string | null;
     };
 
 export function parseSoundJob(text: string): SoundJob {
@@ -194,7 +194,7 @@ export function parseSoundJob(text: string): SoundJob {
     case "mix":
       return {
         mode, source: parseSource(r["source"], what), assetsDir: str(r, "assetsDir", what), from: num(r, "from", what), to: num(r, "to", what),
-        wav: str(r, "wav", what), out: str(r, "out", what), bitrate: str(r, "bitrate", what), ffmpeg: str(r, "ffmpeg", what),
+        wav: str(r, "wav", what), out: str(r, "out", what), bitrate: str(r, "bitrate", what), ffmpeg: r["ffmpeg"] === null ? null : str(r, "ffmpeg", what),
       };
     case "stems":
       return {
@@ -209,7 +209,7 @@ export function parseSoundJob(text: string): SoundJob {
     case "finish":
       return {
         mode, inputs: stringList(r, "inputs", what), fps: num(r, "fps", what), from: num(r, "from", what), to: num(r, "to", what),
-        wav: str(r, "wav", what), out: str(r, "out", what), bitrate: str(r, "bitrate", what), ffmpeg: str(r, "ffmpeg", what),
+        wav: str(r, "wav", what), out: str(r, "out", what), bitrate: str(r, "bitrate", what), ffmpeg: r["ffmpeg"] === null ? null : str(r, "ffmpeg", what),
       };
     default:
       throw new ProtocolError(`${what}: "mode" must be "mix", "stems", "sum" or "finish"`);

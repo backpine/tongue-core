@@ -33,7 +33,8 @@ export interface SoundtrackRequest {
   /** The render's own folder (removed when it ends). */
   readonly work: string;
   readonly bitrate: string;
-  readonly ffmpeg: string;
+  /** null requests the full mixed PCM bus for a provider-owned audio encoder. */
+  readonly ffmpeg: string | null;
   readonly emit: (event: RenderEvent) => Effect.Effect<void>;
 }
 
@@ -165,7 +166,7 @@ const runChain = Effect.fnUntraced(function* (
 /** The render's soundtrack as an AAC file of [from, to), and what sound processing ran. */
 export const renderSoundtrack = Effect.fn("renderSoundtrack")(function* (film: OpenFilm, request: SoundtrackRequest) {
   const { sound, work, from, to, bitrate, ffmpeg } = request;
-  const audio = join(work, "audio.m4a");
+  const audio = join(work, ffmpeg === null ? "mix.pcm.wav" : "audio.m4a");
   if (!processes(sound)) {
     yield* soundtrackProcess(film, { mode: "mix", source: film.source, assetsDir: film.project.assetsDir, from, to, wav: join(work, "mix.wav"), out: audio, bitrate, ffmpeg });
     const none: ReadonlyArray<SoundReport> = [];

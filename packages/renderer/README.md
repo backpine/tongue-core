@@ -59,3 +59,49 @@ await Effect.runPromise(inspect.pipe(
 | Packaging | Closed segments with fixed parameter sets, no reordered pictures, even dimensions, integral frame rates that divide 48,000, up to two hours and one million combined packets. The tested fixtures use 30 fps SDR. |
 
 An 8 GiB sparse MP4 exercises seek and extent handling. A six-minute WAV exercises streaming beyond the previous five-minute limit. The upper bounds are rejection limits. They do not certify sustained operation at the maximum. The source for the shared reader, audio encoder and box writer originated in the experimental branch at 9abbc19.
+
+## AMD Linux SDR30 provider
+
+Phase 6 adds an opt-in video backend in this workspace. The first tested device is AMD Renoir on Linux x86-64 with Mesa radeonsi. The default SDK and CLI path still uses FFmpeg. No markup changes are needed. This package is private while distribution and additional hardware profiles are pending.
+
+On the Ubuntu build host above, also provide pkg-config, Python 3, libepoxy, GBM, libdrm and GStreamer codecparsers development files. The script extracts pinned VA headers locally. Runtime requirements include a writable AMD DRM render node, Mesa EGL/GLES 3.2, GBM, DMA-BUF import, libva-drm, the radeonsi VA driver and GStreamer codecparsers. Only the bitstream parsers from GStreamer are used. No GStreamer pipeline or codec plugin is involved.
+
+```sh
+bash packages/renderer/build-amd.sh
+bun packages/cli/src/bin.ts render path/to/film.tsx --renderer amd --out out/film.mp4 --json
+```
+
+Use `--device /dev/dri/renderD129` to pin a particular node if that is its path on your system. Otherwise selection enumerates render nodes and checks their vendor and actual VA and EGL device identity. The provider verifies the local library manifest and runs AVC and HEVC probes before accepting a film. The probes decode a small committed AVC fixture, import the surfaces into GLES, composite, encode with VA, package and reopen the results. A provider instance reuses that qualification. Construct a new instance after a driver or runtime change.
+
+```ts
+import { Effect } from "effect";
+import { openFilm, rendererLayer, renderVideo, TongueServices } from "@tongue-core/sdk";
+import { amdRenderer } from "@tongue-core/renderer/amd";
+
+const main = Effect.gen(function* () {
+  const provider = yield* amdRenderer();
+  return yield* Effect.gen(function* () {
+    const film = yield* openFilm("path/to/film.tsx");
+    return yield* renderVideo(film, { out: "out/film.mp4", workers: 1 });
+  }).pipe(Effect.provide(rendererLayer({ provider, policy: { native: true, gpuVideo: true } })));
+});
+const result = await Effect.runPromise(main.pipe(Effect.provide(TongueServices.layer)));
+```
+
+### Scope and limits
+
+- The presentation grid is 30 fps. H.264 output supports 128–1920 pixels across in steps of 16 and even heights from 128–1080. HEVC output is restricted to 1920×1080. Both use limited-range SDR, 8-bit NV12 and a closed GOP, with QP 12 by default.
+- The direct decoders accept a subset of progressive AVC and HEVC MP4, plus paired VP9 WebM color and mask tracks. The codec parsers reject unsupported picture structures. Varying source timestamps map to the presentation clock. Each native video slot identifies a source and a requested frame. A hold can reuse its texture. Separate slots let a transition request two times from the same source.
+- Local and downloaded originals use the native inspector, PCM cache, poster and proxy operations during import. The engine's own image formats are available. Unsupported formats fail. A poster requires one CPU readback for the SDK's QOI still. Proxies stay on the device through encode and pack alpha below the picture.
+- One to four workers split the requested range into ordered, non-overlapping pieces. One is the default. The memory preflight is an estimate. Each worker separately enforces 256 MiB of nominal NV12 storage and 192 MiB of spare raster targets. Neither limit covers live layers, glyphs, driver padding or the driver's own allocations. The SDK soundtrack mixer still processes a full-length timeline, even for a trim.
+- CPU work includes project evaluation, compressed data, the SDK's audio effects, native AAC and MP4 assembly. The provider never calls an FFmpeg fallback. A caller-supplied sound processor or arbitrary film code can execute its own programs. Qualify those separately.
+
+### Ownership and failure handling
+
+1. The SDK owns film planning, sample mixing, progress and cancellation. Provide the renderer around both opening and rendering. The CLI only loads the optional package when selected.
+2. The renderer validates the profile and runs an isolated Bun worker for each contiguous piece. Effect scopes own subprocesses and output staging. The parent checks frame counts, counters and the packaged streams before replacing the destination.
+3. Each worker owns a single device. VA and GLES share the checked DRM node. The engine supplies typed frame requests and display lists. The Rust reader lends compressed packet views until the next read. The codec keeps reference pictures pinned, pairs VP9 alpha, and seeks from keyframes. VA surfaces are imported through DMA-BUF. Their exported file descriptors close immediately after import.
+4. The Rust raster borrows the current GLES context. An attached raster has no host readback targets. A clip leaving the frame releases both its decoder and texture. The encoder converts the composite directly to NV12 planes. Only coded output is mapped. Closing the job releases the encoder, decoders, raster, context and device. A cancelled process also loses its private driver handles on exit.
+5. The typed device report records application transfers, VA surface counts, waits, decoded frames and per-worker memory. Peak surface bytes use visible or codec-aligned NV12 extents. Driver VRAM and GTT values are samples of the single DRM client's fdinfo every 15 surface waits. Zero means the kernel may lack those fields. RSS is a separate process high-water mark. These figures can overlap. Do not add them together.
+
+The prototype informed the codec parameter builders and shaders. Device ownership, scheduling, compressed packet reads, import and worker contracts live in the maintained packages. A new backend should satisfy the SDK provider contract, supply its own qualification and device session, and reuse media operations and the [qualification suite](../../tools/certify/README.md). No experimental checkout is required to build or run this backend.

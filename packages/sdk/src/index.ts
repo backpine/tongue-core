@@ -22,7 +22,7 @@ export { renderStills, renderSheet, type StillsOptions, type Still } from "./ren
 export { Renderer, rendererLayer, legacyRenderer, type RendererSelection, type RendererProvider } from "./render/provider.ts";
 export { RENDER_PROTOCOL } from "./render/protocol.ts";
 export { openFilm, listBackends, renderVideo, renderVideoEvents, defaultWorkers, type VideoOptions } from "./render/pipeline.ts";
-export { STAGES, type RenderEvent, type RenderProfile, type RenderStart, type SoundReport, type Stage, type VideoResult } from "./render/events.ts";
+export { STAGES, type DeviceWorkerReport, type RenderEvent, type RenderProfile, type RenderStart, type SoundReport, type Stage, type VideoResult } from "./render/events.ts";
 export { checkVideoInputs } from "./render/inputs.ts";
 export { parsePoint, parseFrame, parseRange, clipRange, spreadFrames, everyFrames, type Planned } from "./points.ts";
 export { type BackendsReport } from "./backends.ts";
