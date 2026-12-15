@@ -25,7 +25,7 @@ const X264_FRAMES: Readonly<Record<string, number>> = { ultrafast: 60, superfast
 const GPU_ENCODER_FRAMES = 50;
 
 /** Frames the encoder `name` holds with x264 `preset`. */
-export const encoderFrames = (name: string, preset: string): number => (name === "x264" ? (X264_FRAMES[preset] ?? 300) : GPU_ENCODER_FRAMES);
+export const encoderFrames = (name: string, preset: string): number => (name === "x264" || name === "x265" ? (X264_FRAMES[preset] ?? 300) : GPU_ENCODER_FRAMES);
 /** Videos a worker decodes at once: the two clips of a transition, or a scene's two videos. */
 const VIDEOS_AT_ONCE = 2;
 /** Of the memory available when the render starts, the share its workers may use. */

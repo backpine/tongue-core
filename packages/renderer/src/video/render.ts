@@ -7,17 +7,19 @@ import {
 import { availableMemory, noTimes, planSound, renderSoundtrack, type Preparation } from "@tongue-core/sdk/renderer";
 import { MEDIA_PROTOCOL } from "../index.ts";
 import { type Media } from "./prepare.ts";
-import { budgetMiB, planExport, profile } from "./profile.ts";
+import type { Backend } from "./protocol.ts";
+import { budgetMiB, planExport, profile, cpuProfile } from "./profile.ts";
 import { runWorker } from "./run.ts";
 
-export function renderer(media: Media, device: string, preparation: Preparation) {
-  return Effect.fn("AMD.render")(function* (film: OpenFilm, options: VideoOptions, emit: (event: RenderEvent) => Effect.Effect<void>) {
+export function renderer(media: Media, device: string, preparation: Preparation, backend: Backend) {
+  return Effect.fn("NativeVideo.render")(function* (film: OpenFilm, options: VideoOptions, emit: (event: RenderEvent) => Effect.Effect<void>) {
     const started = performance.now();
     const fs = yield* FileSystem.FileSystem;
     const available = availableMemory();
-    const plan = yield* planExport(film.plan, options, available);
+    const plan = yield* planExport(film.plan, options, available, backend);
     const { from, to, width, height, frames, workers, pieces, scale, qp, codec, bitrate, bps, perWorker } = plan;
-    const encoder = "vaapi-" + codec + " qp " + qp;
+    const { raster, encoder, preset, gop, threads, fps } = plan;
+    const samples = 48000 / fps;
     const out = options.out ?? defaultVideoOut(film);
     const inputs = Object.fromEntries(yield* checkVideoInputs(film));
     for (const file of Object.values(inputs)) {
@@ -27,12 +29,12 @@ export function renderer(media: Media, device: string, preparation: Preparation)
     const directory = dirname(resolve(out));
     yield* fs.makeDirectory(directory, { recursive: true });
     const work = yield* fs.makeTempDirectoryScoped({ directory, prefix: ".gpu-" });
-    yield* emit({ _tag: "Started", start: { width, height, frames, workers, raster: "gpu", encoder,
+    yield* emit({ _tag: "Started", start: { width, height, frames, workers, raster, encoder,
       budget: { limit: workers < (options.workers ?? 1) ? "segments" : "requested", perWorker, available } } });
     const drawing = performance.now();
     const soundtrack = yield* Effect.gen(function* () {
       const mix = yield* renderSoundtrack(film, { from, to, work, sound, bitrate, ffmpeg: null, emit });
-      const audio = yield* media.encode(mix.audio, from * 1600, frames * 1600, join(work, "audio.bin"), bps);
+      const audio = yield* media.encode(mix.audio, from * samples, frames * samples, join(work, "audio.bin"), bps);
       return { audio, sound: mix.sound };
     }).pipe(Effect.forkScoped);
 
@@ -41,7 +43,7 @@ export function renderer(media: Media, device: string, preparation: Preparation)
     const results = yield* Effect.forEach(pieces, (piece, i) => Effect.gen(function* () {
       const path = join(work, i + ".bin");
       const result = yield* runWorker({
-        kind: "export", protocol: MEDIA_PROTOCOL, device, budgetMiB, width, height, codec, scale, qp, ...piece, out: path,
+        kind: "export", backend, fps, raster, preset, gop, threads, protocol: MEDIA_PROTOCOL, device, budgetMiB, width, height, codec, scale, qp, ...piece, out: path,
         source: film.source, assetsDir: film.project.assetsDir, inputs,
       }, n => {
         progress[i] = n;
@@ -58,7 +60,7 @@ export function renderer(media: Media, device: string, preparation: Preparation)
     const ready = performance.now();
     yield* emit({ _tag: "Joining" });
     const pending = join(work, "movie.mp4");
-    yield* media.packageMovie({ video: results.map(r => r.path), audio: mixed.audio, width, height, fps: 30, frames, codec }, pending);
+    yield* media.packageMovie({ video: results.map(r => r.path), audio: mixed.audio, width, height, fps, frames, codec }, pending);
     const index = yield* media.inspect(pending);
     const video = index.streams.find(s => s.codec_type === "video");
     if (!video || Number(video.nb_frames) !== frames || video.width !== width || video.height !== height ||
@@ -75,9 +77,9 @@ export function renderer(media: Media, device: string, preparation: Preparation)
       decoders.skipped += result.metrics.skipped;
     }
     const result: VideoResult = {
-      out, width, height, frames, duration: frames / 30, raster: "gpu", encoder, workers, seconds, fps: frames / seconds, sound: mixed.sound,
+      out, width, height, frames, duration: frames / fps, raster, encoder, workers, seconds, fps: frames / seconds, sound: mixed.sound,
       profile: { stages, decoders, pieces: results.length,
-        device: { provider: profile, node: device, workers: results.map(r => r.metrics) },
+        device: { provider: backend === "amd" ? profile : cpuProfile, node: device, workers: results.map(r => r.metrics) },
         wall: { setup: (drawing - started) / 1000, drawing: (drawn - drawing) / 1000,
           soundtrack: (ready - drawn) / 1000, join: (end - ready) / 1000 } },
     };

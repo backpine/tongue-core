@@ -32,9 +32,9 @@ const list=el("cases"), seek=el("seek"), ctx=el("diff").getContext("2d",{willRea
 const rows=data.results, failed=rows.filter(r=>r.issues.length);
 el("machine").textContent=[data.platform,data.raster,data.build].join(" · ");
 if(data.device){
- el("provider").textContent="AMD GPU · native H.264 and AAC";
+ el("provider").textContent=data.raster==="cpu"?"Native CPU · H.264 and AAC":"AMD GPU · native H.264 and AAC";
  el("hardware").textContent=[data.device.encoded+" frames",data.device.alphaFrames+" with alpha",
-  data.device.hostFrames+" export readbacks",data.device.retainedSurfaces+" retained surfaces",data.device.driver].join(" · ");
+  data.device.hostFrames+(data.raster==="cpu"?" CPU frames":" export readbacks"),data.device.retainedSurfaces+" retained surfaces",data.device.driver].join(" · ");
 }
 el("count").textContent=rows.length+" studios · "+failed.length+" failed";
 rows.forEach((r,i)=>list.add(new Option((r.issues.length?"× ":"· ")+r.id,i)));

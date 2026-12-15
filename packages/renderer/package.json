@@ -5,11 +5,13 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./cpu": "./src/cpu/provider.ts",
     "./amd": "./src/gpu/provider.ts"
   },
   "scripts": {
     "build": "bash build.sh",
     "qualify": "bash qualify.sh",
+    "build:cpu": "bash build-cpu.sh",
     "build:amd": "bash build-amd.sh"
   },
   "dependencies": {

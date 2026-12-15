@@ -134,3 +134,15 @@ The full-HD run used 48 H.264 and three HEVC outputs. The largest worker measure
 The three-source montage caught decoder retention across cuts. The square VP9 fixture caught vertical overflow after rounding a stacked proxy. The animated ring studio exposed heavy driver allocation churn. Reusing the smallest fitting layer reduced its sampled GTT peak from 1,922,924 to 378,860 KiB and preserved the file hash. Across the two implementations, 50 full-HD files matched exactly. The transcript studio changed slightly and still passed at 50.72 dB against CPU. Its final output matched a second clean-checkout render byte for byte. All 47 final short files also matched between the working tree and the clean build.
 
 The first shared peak limit of 3,200 audio codes rejected the stereo and mixed tick cases. Inspection located the largest errors on pulse edges. All eight full-pulse matches landed at zero lag in the correct channels. The delivery gates above separate that case from sustained tones. They are provisional review criteria for these clips. The CPU reference hashes and existing exact checks did not change.
+
+## Native CPU qualification
+
+Build the software provider and run the same locked short bundle without exposing the render node. Use the capture and reference paths from the short run. The verifier runs separately with FFmpeg available.
+
+```sh
+bash packages/renderer/build-cpu.sh
+CPU_ONLY=1 bash tools/certify/amd-env.sh "$base/software" tools/certify/cpu.ts "$base/bundle" "$digest" "$build"
+bun tools/certify/check.ts "$base/bundle" "$base/capture" "$base/reference" "$base/software/movies" "$build" cpu
+```
+
+The verifier requires software library opens, no GPU device opens, complete frame accounting, the same output thresholds and no FFmpeg activity in the trace. For the 51 private studios use the historical bundle and pass `cpu` as the last argument of amd-history.ts. Three of those movies exercise x265, the rest use x264. The two multi-worker cases exercise reassembly.

@@ -1,22 +1,11 @@
 // Device implementation used only by the worker. Keep pointer ownership local to
 // this file, including partially constructed decoders and interrupted sessions.
 import { CString, toArrayBuffer, type Pointer } from "bun:ffi";
-import { encodeVerbs, type LoadedAssets, type PathVerb, type RasterBackend, type VideoFrameRequest } from "@tongue-core/engine";
+import { encodeVerbs, type LoadedAssets, type PathVerb, type VideoFrameRequest } from "@tongue-core/engine";
 import { loadDriver, loadRaster } from "./abi.ts";
-import type { Job, Metrics, PreviewJob, VideoJob } from "./protocol.ts";
+import type { Job, VideoJob } from "../video/protocol.ts";
 
-export interface VideoSession extends RasterBackend {
-  readonly decodeMs: number;
-  beginFrame(images: ReadonlyMap<number, unknown>): void;
-  encode(): void;
-  finish(): void;
-}
-export interface VideoDevice {
-  preview(job: PreviewJob): Uint8Array | undefined;
-  start(job: VideoJob, assets: LoadedAssets): VideoSession;
-  metrics(): Metrics;
-  close(): void;
-}
+import type { VideoDevice, VideoSession } from "../video/device.ts";
 
 function string0(value: string) {
   if (value.includes("\0")) throw new Error("Invalid media path");

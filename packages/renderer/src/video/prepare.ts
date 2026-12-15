@@ -4,6 +4,7 @@ import { PROXY_SEGMENT_SECONDS, type VideoAlpha } from "@tongue-core/engine";
 import { AssetFailure } from "@tongue-core/sdk";
 import { fitEven, type MediaFacts, type Preparation, type ProxyInput } from "@tongue-core/sdk/renderer";
 import { MEDIA_PROTOCOL, type makeMedia } from "../index.ts";
+import type { Backend } from "./protocol.ts";
 import { runWorker } from "./run.ts";
 
 export type Media = Effect.Success<ReturnType<typeof makeMedia>>;
@@ -23,9 +24,9 @@ export function proxySize(video: ProxyInput) {
   return width <= 1920 && height >= 128 && height <= max ? { width, height } : undefined;
 }
 
-export function prepareMedia(media: Media, device: string, revision: string): Preparation {
-  const preview = { device, segment, budgetMiB: 256 };
-  const inspect = Effect.fn("GPU.inspect")(function* (file: string) {
+export function prepareMedia(media: Media, device: string, revision: string, backend: Backend): Preparation {
+  const preview = { backend, device, segment, budgetMiB: 256 };
+  const inspect = Effect.fn("NativeVideo.inspect")(function* (file: string) {
     const index = yield* media.inspect(file);
     const duration = Number(index.format.duration);
     if (!(duration > 0 && duration <= 7200)) return yield* error(file, "Unsupported media duration");
@@ -43,7 +44,7 @@ export function prepareMedia(media: Media, device: string, revision: string): Pr
     return facts;
   }, (effect, file) => Effect.mapError(effect, cause => assetError(cause, file)));
 
-  const audio = Effect.fn("GPU.audio")(function* (file: string, output: string, segments?: string) {
+  const audio = Effect.fn("NativeVideo.audio")(function* (file: string, output: string, segments?: string) {
     const fs = yield* FileSystem.FileSystem;
     const { path } = yield* media.prepare(file);
     // The native cache contains canonical stereo, 16-bit, 48 kHz WAV.
@@ -65,7 +66,7 @@ export function prepareMedia(media: Media, device: string, revision: string): Pr
     return size / (4 * 48000);
   }, (effect, file) => Effect.mapError(effect, cause => assetError(cause, file)));
 
-  const poster = Effect.fn("GPU.poster")(function* (file: string, seconds: number, width: number, height: number, alpha?: VideoAlpha) {
+  const poster = Effect.fn("NativeVideo.poster")(function* (file: string, seconds: number, width: number, height: number, alpha?: VideoAlpha) {
     const fs = yield* FileSystem.FileSystem;
     const out = join(yield* fs.makeTempDirectoryScoped(), "poster");
     yield* runWorker({ ...preview, protocol: MEDIA_PROTOCOL, kind: "poster", codec: "h264", file, width, height, alpha: !!alpha, frame: Math.round(seconds * 30), out });
@@ -74,7 +75,7 @@ export function prepareMedia(media: Media, device: string, revision: string): Pr
     return { width, height, data };
   }, Effect.scoped, (effect, file) => Effect.mapError(effect, cause => assetError(cause, file)));
 
-  const proxy = Effect.fn("GPU.proxy")(function* (file: string, video: ProxyInput, dir: string) {
+  const proxy = Effect.fn("NativeVideo.proxy")(function* (file: string, video: ProxyInput, dir: string) {
     const fs = yield* FileSystem.FileSystem;
     const out = yield* fs.makeTempDirectoryScoped();
     const size = proxySize(video);

@@ -1,6 +1,6 @@
 #pragma once
 #include "device.h"
-#include "input.h"
+#include "../input.h"
 #include <va/va.h>
 #include <stdlib.h>
 

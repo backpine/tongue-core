@@ -15,7 +15,7 @@ export const Run = Schema.Struct({
   platform: Schema.String, bun: Schema.String, results: Schema.Array(render),
 });
 
-export const run = Effect.fn("certify.run")(function* (root: string, digest: string, out: string, build: string, raster: "native" | "wasm" | "gpu" | "plan", only?: string, hardware?: (id: string) => VideoOptions) {
+export const run = Effect.fn("certify.run")(function* (root: string, digest: string, out: string, build: string, raster: "native" | "wasm" | "gpu" | "plan", only?: string, settings?: (id: string) => VideoOptions, concurrency = 1) {
   const fs = yield* FileSystem.FileSystem;
   const bundle = yield* readBundle(root, digest);
   const selected = bundle.cases.filter(c => only === undefined || c.id === only);
@@ -39,14 +39,14 @@ export const run = Effect.fn("certify.run")(function* (root: string, digest: str
       return null;
     }
     const movie = join(out, c.id + ".mp4");
-    const r = yield* renderVideo(film, hardware ? { ...hardware(c.id), out: movie } : { out: movie, workers: 1, raster, encoder: "x264", settings: { crf: 0, threads: 1 } });
+    const r = yield* renderVideo(film, settings ? { ...settings(c.id), out: movie } : { out: movie, workers: 1, raster, encoder: "x264", settings: { crf: 0, threads: 1 } });
     if (r.frames !== c.frames || r.width !== c.width || r.height !== c.height || r.raster !== raster || Math.abs(r.duration - c.frames / c.fps) > 1e-6)
       return yield* new SuiteError({ message: "Unexpected output for " + c.id });
     const row = { id: c.id, sha256: sha(yield* fs.readFile(movie)), frames: r.frames, seconds: r.seconds,
       width: r.width, height: r.height, raster: r.raster, encoder: r.encoder };
     yield* fs.writeFileString(join(out, c.id + ".json"), JSON.stringify({ ...row, profile: r.profile }, null, 2));
     return row;
-  }));
+  }), { concurrency });
   const report: typeof Run.Type = { version: 1, digest, build, platform: [platform(), arch(), release(), cpus()[0]?.model].join(" "), bun: Bun.version, results: results.filter(r => r !== null) };
   yield* fs.writeFileString(join(out, raster === "plan" ? "plans.json" : "run.json"), JSON.stringify(report, null, 2) + "\n");
   return report;

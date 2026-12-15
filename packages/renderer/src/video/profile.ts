@@ -1,0 +1,81 @@
+import { Effect } from "effect";
+import { sizeAtScale } from "@tongue-core/engine";
+import { InvalidRequest, nativeRasterAvailable, type RasterName, type VideoOptions } from "@tongue-core/sdk";
+import type { Backend, Codec } from "./protocol.ts";
+
+export const profile = "amd-linux-sdr30";
+export const cpuProfile = "cpu-linux-sdr";
+export const budgetMiB = 256;
+const invalid = (message: string) => new InvalidRequest({ message });
+
+interface Timeline {
+  readonly width: number;
+  readonly height: number;
+  readonly fps: number;
+  readonly length: number;
+}
+
+export function supportsAMD(size: { width: number; height: number }, fps: number, hevc: boolean) {
+  const { width, height } = size;
+  return fps === 30 && width % 16 === 0 && height % 2 === 0 && width >= 128 && width <= 1920 &&
+    height >= 128 && height <= 1080 && (!hevc || (width === 1920 && height === 1080));
+}
+
+export const planExport = Effect.fn("NativeVideo.plan")(function* (
+  timeline: Timeline, options: VideoOptions, available: number | null, backend: Backend = "amd",
+) {
+  const scale = options.scale ?? 1;
+  const from = options.from ?? 0;
+  const to = options.to ?? timeline.length;
+  const requested = options.workers ?? 1;
+  if (!(scale > 0 && scale <= 4) || !Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to <= from || to > timeline.length)
+    return yield* invalid("Invalid scale or frame range");
+  const amd = backend === "amd";
+  const limit = amd ? 4 : 16;
+  if (!Number.isInteger(requested) || requested < 1 || requested > limit || options.segment)
+    return yield* invalid("Expected 1–" + limit + " workers with contiguous ranges");
+  const codec: Codec = options.encoder === "vaapi-hevc" || options.encoder === "x265" ? "hevc" : "h264";
+  const { width, height } = sizeAtScale(timeline, scale);
+  const fps = timeline.fps;
+  const settings = options.settings ?? {};
+  const qp = amd ? settings.qp ?? 12 : settings.crf ?? 14;
+  const preset = settings.preset ?? "veryfast";
+  const threads = settings.threads ?? 2;
+  const gop = settings.gop ?? 2 * fps;
+  let raster: RasterName;
+  if (amd) {
+    raster = "gpu";
+    if (options.raster && options.raster !== "auto" && options.raster !== "gpu")
+      return yield* invalid("AMD requires the GPU raster");
+    if (options.encoder && !["auto", "vaapi-h264", "vaapi-hevc"].includes(options.encoder))
+      return yield* invalid("AMD requires a hardware H.264 or HEVC encoder");
+    if (!supportsAMD({ width, height }, fps, codec === "hevc"))
+      return yield* invalid("AMD SDR30 requires 30 fps, width 128–1920 in steps of 16 and even height 128–1080. HEVC requires 1920×1080.");
+    if (!Number.isInteger(qp) || qp < 1 || qp > 51 || Object.keys(settings).some(key => key !== "qp"))
+      return yield* invalid("AMD supports constant QP from 1 to 51");
+  } else {
+    if (options.raster === "gpu" || (options.encoder && !["auto", "x264", "x265"].includes(options.encoder)))
+      return yield* invalid("CPU rendering requires a software raster and x264 or x265");
+    raster = options.raster === "wasm" || !nativeRasterAvailable() ? "wasm" : "native";
+    if (options.raster === "native" && raster !== "native") return yield* invalid("Native CPU raster unavailable");
+    const min = codec === "hevc" ? 64 : 2;
+    if (width < min || height < min || width > 4096 || height > 2304 || width % 2 || height % 2 ||
+        !Number.isInteger(fps) || fps < 1 || fps > 120 || 48000 % fps !== 0)
+      return yield* invalid("CPU output needs even dimensions up to 4096×2304 and an integer frame rate dividing 48000");
+    if (settings.qp != null || settings.x264Params || !Number.isInteger(qp) || qp < 0 || qp > 51 ||
+        !Number.isInteger(threads) || threads < 1 || threads > 16 || !Number.isInteger(gop) || gop < 1 || gop > 65535 ||
+        !["ultrafast","superfast","veryfast","faster","fast","medium","slow","slower","veryslow"].includes(preset))
+      return yield* invalid("Invalid software settings. Use CRF 0–51, a supported preset, GOP and thread count.");
+  }
+  const encoder = amd ? "vaapi-" + codec + " qp " + qp : (codec === "hevc" ? "x265 " : "x264 ") + preset + " crf " + qp;
+  const bitrate = options.audioBitrate ?? "320k";
+  const bps = /^\d+k?$/.test(bitrate) ? Number(bitrate.replace("k", "000")) : 0;
+  if (bps < 64000 || bps > 512000) return yield* invalid("Expected 64–512 kbps AAC");
+  const frames = to - from;
+  const workers = Math.min(requested, frames);
+  const perWorker = amd ? budgetMiB + 1280 : 512 + Math.ceil(width * height * 96 / 1048576);
+  if (available !== null && available < workers * perWorker + 256) return yield* invalid("Insufficient memory for requested workers");
+  const boundary = (i: number) => from + Math.floor(i * frames / workers);
+  const pieces = Array.from({ length: workers }, (_, i) => ({ from: boundary(i), to: boundary(i + 1) }));
+  return { codec, width, height, from, to, frames, workers, scale, qp, bps, bitrate, pieces, perWorker, raster, encoder, preset, gop, threads, fps };
+});

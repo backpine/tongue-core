@@ -4,29 +4,13 @@ import { join } from "node:path";
 import { Effect, FileSystem } from "effect";
 import { BackendUnavailable, legacyRenderer, RENDER_PROTOCOL, type BackendsReport, type RendererProvider } from "@tongue-core/sdk";
 import { MediaPreparation } from "@tongue-core/sdk/renderer";
-import { digest, makeMedia, MEDIA_PROTOCOL } from "../index.ts";
-import { prepareMedia, type Media } from "./prepare.ts";
-import { budgetMiB, profile } from "./profile.ts";
-import type { Codec } from "./protocol.ts";
-import { renderer } from "./render.ts";
-import { runWorker } from "./run.ts";
+import { digest, makeMedia } from "../index.ts";
+import { prepareMedia } from "../video/prepare.ts";
+import { profile } from "../video/profile.ts";
+import { renderer } from "../video/render.ts";
+import { probe } from "../video/probe.ts";
 
 const unavailable = (message: string) => new BackendUnavailable({ backend: profile, message });
-
-const probe = Effect.fn("AMD.probe")(function* (media: Media, device: string, codec: Codec) {
-  const fs = yield* FileSystem.FileSystem;
-  const out = yield* fs.makeTempDirectoryScoped();
-  const width = codec === "hevc" ? 1920 : 320;
-  const height = codec === "hevc" ? 1080 : 180;
-  const { metrics } = yield* runWorker({ protocol: MEDIA_PROTOCOL, device, codec, budgetMiB, kind: "probe", width, height,
-    file: join(import.meta.dir, "../../fixtures/probe.mp4"), out, alpha: false, frame: 0, segment: 120 });
-  const path = join(out, "probe.mp4");
-  yield* media.packageMovie({ video: [join(out, "00000.bin")], audio: null, fps: 30, frames: 1, codec, width, height }, path);
-  const stream = (yield* media.inspect(path)).streams[0];
-  if (stream?.codec_name !== codec || stream.nb_frames !== "1" || stream.width !== width || stream.height !== height)
-    return yield* unavailable("Invalid device probe output");
-  return metrics.driver;
-}, Effect.scoped);
 
 export interface AMDOptions {
   readonly device?: string;
@@ -52,8 +36,8 @@ const install = Effect.fn("AMD.install")(function* (options: AMDOptions) {
     const vendor = yield* fs.readFileString(join("/sys/class/drm", name, "device/vendor")).pipe(Effect.orElseSucceed(() => ""));
     if (vendor.trim() !== "0x1002") continue;
     const qualification = yield* Effect.result(Effect.gen(function* () {
-      const driver = yield* probe(media, device, "h264");
-      if ((yield* probe(media, device, "hevc")) !== driver) return yield* unavailable("Device changed during probe");
+      const driver = yield* probe(media, "amd", device, "h264");
+      if ((yield* probe(media, "amd", device, "hevc")) !== driver) return yield* unavailable("Device changed during probe");
       return driver;
     }));
     if (qualification._tag === "Failure") {
@@ -62,7 +46,7 @@ const install = Effect.fn("AMD.install")(function* (options: AMDOptions) {
     }
     const driver = qualification.success;
     const revision = createHash("sha256").update([profile, media.runtime, manifest, driver].join("/")).digest("hex");
-    const preparation = prepareMedia(media, device, revision);
+    const preparation = prepareMedia(media, device, revision, "amd");
     const report: BackendsReport = {
       auto: { raster: "gpu", encoder: "vaapi-h264" },
       rasters: [{ name: "gpu", available: true, exact: false, summary: driver }],
@@ -75,7 +59,7 @@ const install = Effect.fn("AMD.install")(function* (options: AMDOptions) {
       id: profile, protocol: RENDER_PROTOCOL, native: true, gpuVideo: true, device,
       open: (path, opts) => legacyRenderer.open(path, opts).pipe(Effect.provideService(MediaPreparation, preparation)),
       backends: () => Effect.succeed(report),
-      render: renderer(media, device, preparation),
+      render: renderer(media, device, preparation, "amd"),
     };
     return provider;
   }

@@ -8,13 +8,18 @@ const source = Schema.Union([
 ]);
 export const Codec = Schema.Literals(["h264", "hevc"]);
 export type Codec = typeof Codec.Type;
+export const Backend = Schema.Literals(["cpu", "amd"]);
+export type Backend = typeof Backend.Type;
 const shared = {
+  backend: Backend,
   protocol: Schema.Literal(MEDIA_PROTOCOL), device: Schema.String, budgetMiB: Schema.Int,
   width: Schema.Int, height: Schema.Int, out: Schema.String, codec: Codec,
 };
 export const VideoJob = Schema.Struct({
   ...shared, kind: Schema.Literal("export"), source, assetsDir: Schema.String,
   inputs: Schema.Record(Schema.String, Schema.String),
+  fps: Schema.Int, raster: Schema.Literals(["gpu", "native", "wasm"]),
+  preset: Schema.String, gop: Schema.Int, threads: Schema.Int,
   scale: Schema.Number, from: Schema.Int, to: Schema.Int, qp: Schema.Int,
 });
 export type VideoJob = typeof VideoJob.Type;
@@ -25,7 +30,7 @@ export const PreviewJob = Schema.Struct({
 export type PreviewJob = typeof PreviewJob.Type;
 export const Job = Schema.Union([VideoJob, PreviewJob]);
 export type Job = typeof Job.Type;
-export const prefix = "tongue-gpu ";
+export const prefix = "tongue-video ";
 const counter = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 export const Metrics = Schema.Struct({
   driver: Schema.String, device: Schema.String, decoded: counter, encoded: counter, hostFrames: counter,

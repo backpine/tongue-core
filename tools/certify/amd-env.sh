@@ -5,7 +5,9 @@ cd "$(dirname "$0")/../.."
 dir=$(realpath "${1:?result directory}")
 mkdir -p "$dir"
 shift
+device_args=()
 node=${AMD_RENDER_NODE:-}
+if [[ ${CPU_ONLY:-0} != 1 ]]; then
 if [[ -z "$node" ]]; then
   for vendor in /sys/class/drm/renderD*/device/vendor; do
     if [[ -r "$vendor" && $(cat "$vendor") == 0x1002 ]]; then
@@ -15,6 +17,10 @@ if [[ -z "$node" ]]; then
   done
 fi
 [[ -c "$node" ]] || { echo 'AMD render device unavailable' >&2; exit 1; }
+device_args=(--device "$node" --group-add "$(stat -c %g "$node")")
+else
+  node=""
+fi
 mkdir -p .bench/gpu
 pkg=packages/renderer/target/bin
 stage=$(mktemp -d "$PWD/.bench/amd-runtime.XXXXXX")
@@ -31,7 +37,7 @@ ldd "$stage"/bin/* "$pkg"/{audio,inspect,*.so} "$stage"/lib/*.so* "$stage"/lib/d
 cp -L /lib64/ld-linux-x86-64.so.2 "$stage/lib/"
 find "$stage" "$pkg" -type f -printf '%f\n' |sort >"$dir/runtime.txt"
 if grep -Ei '^(ffmpeg|ffprobe|ffplay|lib(avcodec|avformat|avutil|avdevice|avfilter|swscale|swresample|postproc)\.)' "$dir/runtime.txt"; then exit 1; fi
-docker run --rm --device "$node" --group-add "$(stat -c %g "$node")" --user "$(id -u):$(id -g)" \
+docker run --rm "${device_args[@]}" --user "$(id -u):$(id -g)" \
   --network none --read-only --tmpfs /tmp --cap-drop=ALL --security-opt=no-new-privileges --shm-size 512m \
   -v "$stage/bin:/usr/bin:ro" -v "$stage/lib:/usr/lib/x86_64-linux-gnu:ro" \
   -v /usr/share/libdrm:/usr/share/libdrm:ro -v /usr/share/glvnd:/usr/share/glvnd:ro \
@@ -39,5 +45,5 @@ docker run --rm --device "$node" --group-add "$(stat -c %g "$node")" --user "$(i
   -e PATH=/usr/bin -e HOME=/tmp -e XDG_CACHE_HOME=/tmp/.cache -e LIBVA_DRIVER_NAME=radeonsi \
   -e TONGUE_MEDIA_CACHE=/workspace/.bench/gpu/cache -e AMD_RENDER_NODE="$node" \
   --entrypoint /usr/bin/strace node@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392 \
-  -f -qq -s 350 -e trace=execve,execveat,openat -o /workspace/.bench/gpu/process.trace /usr/bin/bun "$@"
+  -f --seccomp-bpf -qq -s 350 -e trace=execve,execveat,openat -o /workspace/.bench/gpu/process.trace /usr/bin/bun "$@"
 bun tools/certify/audit.ts "$dir/process.trace"

@@ -5,13 +5,13 @@ import { Effect, FileSystem } from "effect";
 import { TongueServices } from "@tongue-core/sdk";
 import { runTool, runToolBytes } from "../../packages/sdk/src/tools.ts";
 import { readBundle, SuiteError } from "./bundle.ts";
-import { amdEvidence } from "./amd-evidence.ts";
+import { nativeEvidence } from "./native-evidence.ts";
 import { inspect } from "./check.ts";
 import { readRun } from "./reference.ts";
 import { checkSound } from "./validation.ts";
 
 const check = Effect.gen(function* () {
-  const [bundle, digest, cpu, dir] = process.argv.slice(2);
+  const [bundle, digest, cpu, dir, backend] = process.argv.slice(2);
   if (!bundle || !digest || !cpu || !dir) return yield* new SuiteError({ message: "Expected bundle digest CPU_RUN AMD_RUN" });
   const fs = yield* FileSystem.FileSystem;
   const { cases } = yield* readBundle(bundle, digest);
@@ -19,7 +19,7 @@ const check = Effect.gen(function* () {
   const run = yield* readRun(dir, digest, cases);
   if (baseline.results.some(r => r.raster !== "native" || !r.encoder.startsWith("x264")) || cases.length !== 51)
     return yield* new SuiteError({ message: "Expected the 51 original CPU masters" });
-  const device = yield* amdEvidence(dir, run);
+  const device = yield* nativeEvidence(dir, run, backend === "cpu");
   const rows = yield* Effect.forEach(cases, Effect.fnUntraced(function* (studio) {
     const { id, frames } = studio;
     const file = join(dir, id + ".mp4");

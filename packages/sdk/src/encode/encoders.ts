@@ -161,16 +161,17 @@ const vaapiDevice = () => process.env["TONGUE_VAAPI_DEVICE"] ?? "/dev/dri/render
 type Upload = "gpu" | "cpu";
 
 export type EncoderName =
-  | "x264" | "vaapi-hevc" | "vaapi-h264" | "vaapi-hevc-cpuconv" | "vaapi-h264-cpuconv"
+  | "x264" | "x265" | "vaapi-hevc" | "vaapi-h264" | "vaapi-hevc-cpuconv" | "vaapi-h264-cpuconv"
   | "nvenc-hevc" | "nvenc-h264" | "qsv-hevc" | "qsv-h264";
 
-export const ENCODER_NAMES: ReadonlyArray<EncoderName> = ["x264", "vaapi-hevc", "vaapi-h264", "vaapi-hevc-cpuconv", "vaapi-h264-cpuconv", "nvenc-hevc", "nvenc-h264", "qsv-hevc", "qsv-h264"];
+export const ENCODER_NAMES: ReadonlyArray<EncoderName> = ["x264", "x265", "vaapi-hevc", "vaapi-h264", "vaapi-hevc-cpuconv", "vaapi-h264-cpuconv", "nvenc-hevc", "nvenc-h264", "qsv-hevc", "qsv-h264"];
 export const isEncoderName = (v: string): v is EncoderName => ENCODER_NAMES.some((n) => n === v);
 
 /** What "auto" tries, in order: a GPU's encoder when one works, else x264. */
 export const AUTO_ENCODERS: ReadonlyArray<EncoderName> = ["nvenc-hevc", "vaapi-hevc", "vaapi-hevc-cpuconv", "qsv-hevc", "x264"];
 
 export const ENCODER_SUMMARIES: Readonly<Record<EncoderName, string>> = {
+  "x265": "HEVC in software",
   "x264": "H.264 in software; veryfast at crf 14 matches preset slow at crf 16 for a quarter of the CPU",
   "vaapi-hevc": "HEVC on an AMD or Intel GPU (Linux VAAPI)",
   "vaapi-h264": "H.264 on an AMD or Intel GPU (Linux VAAPI); prefer HEVC, which holds quality at a smaller size",
@@ -208,6 +209,13 @@ const qsv = (codec: VideoCodec, qp: number, gop: number): EncoderSpec => ({
 export function encoderSpec(name: EncoderName, settings: EncoderSettings, fps: number): EncoderSpec {
   const gop = settings.gop ?? Math.round(fps * 2);
   switch (name) {
+    case "x265": {
+      if (!X264_PRESETS.includes(settings.preset)) throw new EncoderError("Unknown HEVC preset");
+      return {
+        name: "x265 " + settings.preset + " crf " + settings.crf, codec: "hevc", hardware: false, tested: true, device: [], filter: null, fixCrop: false,
+        encode: ["-c:v", "libx265", "-preset", settings.preset, "-crf", String(settings.crf), "-g", String(gop), "-x265-params", "pools=none:frame-threads=1"],
+      };
+    }
     case "x264": {
       if (!X264_PRESETS.includes(settings.preset)) throw new EncoderError(`Unknown x264 preset "${settings.preset}" (one of ${X264_PRESETS.join(", ")}).`);
       if (!/^([a-z0-9-]+=[a-z0-9.,-]+(:|$))*$/.test(settings.x264Params)) throw new EncoderError(`x264 params must look like "subme=1:partitions=none" (got "${settings.x264Params}").`);

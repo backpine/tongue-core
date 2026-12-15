@@ -4,7 +4,9 @@ import { join } from "node:path";
 import { Effect, Schema } from "effect";
 import { FilmRenderer, loadAssets } from "@tongue-core/engine";
 import { loadPlan, Stopwatch } from "@tongue-core/sdk/renderer";
-import { openDevice, type VideoDevice } from "./device.ts";
+import type { VideoDevice } from "./device.ts";
+import { openDevice } from "../gpu/device.ts";
+import { openSoftware } from "../cpu/device.ts";
 import { Job, prefix, type Report, type Result } from "./protocol.ts";
 
 const report = (event: Report) => console.log(prefix + JSON.stringify(event));
@@ -17,7 +19,7 @@ async function execute(job: Job, device: VideoDevice): Promise<Result> {
     return { metrics: device.metrics(), stages: clock.take() };
   }
   const plan = await loadPlan(job.source, job.assetsDir);
-  if (plan.fps !== 30 || job.from < 0 || job.to > plan.length || job.from >= job.to) throw new Error("Invalid render range");
+  if (plan.fps !== job.fps || job.from < 0 || job.to > plan.length || job.from >= job.to) throw new Error("Invalid render range");
   const assets = await loadAssets(plan.assets, path => Bun.file(join(job.assetsDir, path)).bytes(), { audio: false });
   const session = device.start(job, assets);
   const renderer = await FilmRenderer.create(plan, assets, session);
@@ -47,7 +49,7 @@ const run = Effect.gen(function* () {
   if (job.width < 2 || job.height < 2 || job.width > 4096 || job.height > 2304 || job.budgetMiB < 1 || job.budgetMiB > 2048)
     return yield* Effect.fail(new Error("Invalid device limits"));
   const result = yield* Effect.acquireUseRelease(
-    Effect.try(() => openDevice(job)),
+    Effect.tryPromise(async () => job.backend === "cpu" ? openSoftware(job) : openDevice(job)),
     device => Effect.tryPromise(() => execute(job, device)),
     device => Effect.sync(() => device.close()),
   );

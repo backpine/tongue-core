@@ -30,7 +30,7 @@ export function checkPicture(c: Studio, expected: Uint8Array, actual: Uint8Array
   let first: number | null = null;
   let max = 0, worst = 0, worstMse = 0;
   const errors = new Set<string>();
-  const delivery = raster === "amd";
+  const delivery = raster === "amd" || raster === "cpu";
   const limit = delivery ? 16 : raster === "gpu" ? 6 : 0;
   const maxMse = delivery ? 255 ** 2 / 10 ** 4.5 : 1;
   const curve: number[] = [];

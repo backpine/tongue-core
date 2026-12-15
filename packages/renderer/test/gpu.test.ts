@@ -1,14 +1,14 @@
 import { expect, test } from "bun:test";
 import { Effect, Schema } from "effect";
 import { type VideoOptions } from "@tongue-core/sdk";
-import { proxySize } from "../src/gpu/prepare.ts";
-import { planExport } from "../src/gpu/profile.ts";
-import { Job, type Metrics, type PreviewJob } from "../src/gpu/protocol.ts";
-import { checkResult } from "../src/gpu/run.ts";
+import { proxySize } from "../src/video/prepare.ts";
+import { planExport } from "../src/video/profile.ts";
+import { Job, type Metrics, type PreviewJob } from "../src/video/protocol.ts";
+import { checkResult } from "../src/video/run.ts";
 import { noTimes } from "@tongue-core/sdk/renderer";
 
 const timeline = { width: 1920, height: 1080, fps: 30, length: 97 };
-const probe: PreviewJob = { kind: "probe", device: "/dev/dri/renderD130", codec: "h264", width: 320, height: 180, file: "in",
+const probe: PreviewJob = { backend: "amd", kind: "probe", device: "/dev/dri/renderD130", codec: "h264", width: 320, height: 180, file: "in",
   out: "out", protocol: 1, alpha: false, frame: 0, segment: 120, budgetMiB: 256 };
 const metrics: Metrics = { device: probe.device, driver: "test", decoded: 1, encoded: 1, retainedSurfaces: 0, peakSurfaces: 8,
   surfaces: 8, hostFrames: 0, imports: 4, waits: 2, peakSurfaceKiB: 500, peakVramKiB: 900, peakGttKiB: 800, maxRssKiB: 2000,
