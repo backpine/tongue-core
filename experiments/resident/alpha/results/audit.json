@@ -1,0 +1,90 @@
+{
+  "flight": {
+    "decoded": 581,
+    "alphaDecoded": 244,
+    "alphaImports": 244,
+    "seeks": 0,
+    "cacheHits": 2,
+    "holds": 0,
+    "resized": 0,
+    "imports": 508,
+    "outputs": 294,
+    "skipped": 35,
+    "rewinds": 0,
+    "starts": 3,
+    "vp9": [
+      244,
+      244
+    ],
+    "probes": 6,
+    "exports": 1046,
+    "pictures": 1122,
+    "sha256": "2f8c142b1546888ff16d3c1bea67580901d1b4e0407dc79a0a3c8e3af3759aea"
+  },
+  "iris": {
+    "decoded": 180,
+    "alphaDecoded": 180,
+    "alphaImports": 180,
+    "seeks": 0,
+    "cacheHits": 1,
+    "holds": 0,
+    "resized": 0,
+    "imports": 180,
+    "outputs": 180,
+    "skipped": 0,
+    "rewinds": 0,
+    "starts": 1,
+    "vp9": [
+      180,
+      180
+    ],
+    "probes": 4,
+    "exports": 540,
+    "pictures": 540,
+    "sha256": "0e13666bf243117e8768694c6fc8110482c0c7696da88d9f8b50bd6bfcbe9011"
+  },
+  "ladder": {
+    "decoded": 180,
+    "alphaDecoded": 180,
+    "alphaImports": 180,
+    "seeks": 0,
+    "cacheHits": 1,
+    "holds": 0,
+    "resized": 0,
+    "imports": 180,
+    "outputs": 180,
+    "skipped": 0,
+    "rewinds": 0,
+    "starts": 1,
+    "vp9": [
+      180,
+      180
+    ],
+    "probes": 4,
+    "exports": 540,
+    "pictures": 540,
+    "sha256": "5aeafeb4de11e802a5adf48530caeb048082d5327bdc259e2d81208ce0e41d7a"
+  },
+  "broadcast": {
+    "decoded": 361,
+    "alphaDecoded": 180,
+    "alphaImports": 180,
+    "seeks": 0,
+    "cacheHits": 1,
+    "holds": 0,
+    "resized": 180,
+    "imports": 360,
+    "outputs": 180,
+    "skipped": 0,
+    "rewinds": 0,
+    "starts": 2,
+    "vp9": [
+      180,
+      180
+    ],
+    "probes": 5,
+    "exports": 720,
+    "pictures": 724,
+    "sha256": "715bc38ec975478da8bf6349706b974f2cd735f7cb267734191c1835313fd9c4"
+  }
+}

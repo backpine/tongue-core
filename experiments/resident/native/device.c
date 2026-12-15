@@ -1,7 +1,9 @@
 // Hardware AVFrames remain referenced until all EGL consumers have finished.
 // GL and VA must refer to the same render node. Reject implicit graphics fallback.
 #include "device.h"
+#ifndef TONGUE_VLD
 #include <libavutil/hwcontext_drm.h>
+#endif
 #include <drm_fourcc.h>
 #include <sys/stat.h>
 #include <stdarg.h>
@@ -47,7 +49,9 @@ void resident_close(Device *d) {
     glDeleteProgram(d->output);
     glDeleteFramebuffers(1, &d->fbo);
     glDeleteVertexArrays(1, &d->vao);
+#ifndef TONGUE_VLD
     av_buffer_unref(&d->va);
+#endif
     free(d);
 }
 Device *resident_open(const char *node) {
@@ -65,17 +69,26 @@ Device *resident_open(const char *node) {
     }
     if (same_device(d->display, node) < 0)
         goto fail;
-    int rc = av_hwdevice_ctx_create(&d->va, AV_HWDEVICE_TYPE_VAAPI, node, NULL, 0);
-    if (rc < 0) {
-        problem("VAAPI %s: %s", node, av_err2str(rc));
+    if (strlen(node) >= sizeof d->node) {
+        problem("render node path too long");
         goto fail;
     }
+    strcpy(d->node, node);
     if (resident_setup(d) < 0)
         goto fail;
     return d;
 fail:
     resident_close(d);
     return NULL;
+}
+
+#ifndef TONGUE_VLD
+// Phase 3 owns its display. Only video input or the legacy encoder needs libavutil's VA device.
+int ensure_av_device(Device *d) {
+    if (d->va)
+        return 0;
+    int rc = av_hwdevice_ctx_create(&d->va, AV_HWDEVICE_TYPE_VAAPI, d->node, NULL, 0);
+    return rc < 0 ? problem("VAAPI %s: %s", d->node, av_err2str(rc)) : 0;
 }
 
 void release_planes(Planes *p) {
@@ -95,24 +108,33 @@ static int import_plane(Device *d, const AVDRMFrameDescriptor *drm, int i, int w
     const AVDRMObjectDescriptor *o = &drm->objects[p->object_index];
     if (p->pitch <= 0 || p->pitch > INT_MAX || p->offset < 0 || p->offset > INT_MAX)
         return problem("unsupported pitch/offset");
+    return import_dma_plane(d, i, w, h, texture, l->format, o->fd, p->pitch, p->offset, o->format_modifier);
+}
+
+#endif
+
+int import_dma_plane(Device *d, int i, int w, int h, GLuint texture, uint32_t format, int fd, int pitch,
+                     int offset, uint64_t modifier) {
+    if (fd < 0 || pitch <= 0 || offset < 0 || format != (i ? DRM_FORMAT_GR88 : DRM_FORMAT_R8))
+        return problem("unsupported DMA plane %d", i);
     EGLint attrs[] = {EGL_WIDTH,
                       w,
                       EGL_HEIGHT,
                       h,
                       EGL_LINUX_DRM_FOURCC_EXT,
-                      l->format,
+                      format,
                       EGL_DMA_BUF_PLANE0_FD_EXT,
-                      o->fd,
+                      fd,
                       EGL_DMA_BUF_PLANE0_OFFSET_EXT,
-                      p->offset,
+                      offset,
                       EGL_DMA_BUF_PLANE0_PITCH_EXT,
-                      p->pitch,
+                      pitch,
                       EGL_DMA_BUF_PLANE0_MODIFIER_LO_EXT,
-                      o->format_modifier & UINT32_MAX,
+                      modifier & UINT32_MAX,
                       EGL_DMA_BUF_PLANE0_MODIFIER_HI_EXT,
-                      o->format_modifier >> 32,
+                      modifier >> 32,
                       EGL_NONE};
-    if (o->format_modifier == DRM_FORMAT_MOD_INVALID)
+    if (modifier == DRM_FORMAT_MOD_INVALID)
         attrs[12] = EGL_NONE;
     EGLImageKHR image = eglCreateImageKHR(d->display, EGL_NO_CONTEXT, EGL_LINUX_DMA_BUF_EXT, NULL, attrs);
     if (image == EGL_NO_IMAGE_KHR)
@@ -128,6 +150,7 @@ static int import_plane(Device *d, const AVDRMFrameDescriptor *drm, int i, int w
     return 0;
 }
 
+#ifndef TONGUE_VLD
 int bind_planes(Device *d, AVFrame *frame, bool write, Planes *out) {
     if (eglGetCurrentContext() != d->context || frame->format != AV_PIX_FMT_VAAPI || !frame->hw_frames_ctx)
         return problem("lost device context or non-hardware frame");
@@ -162,3 +185,4 @@ fail:
     release_planes(out);
     return -1;
 }
+#endif

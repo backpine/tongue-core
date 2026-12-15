@@ -1,0 +1,44 @@
+{
+  "scope": "existing-sdk",
+  "raster": "gpu",
+  "encoder": "vaapi-h264",
+  "verifiedResident": false,
+  "physicalDeviceVerified": false,
+  "version": "0.1.0-rc.14",
+  "fixtureSource": "5958a4b59839a15c1cc55c866b2ed76ea932be36e4eb5dcc921a7dfc21cbb952",
+  "status": "pass",
+  "sdk": {
+    "out": "clock-out.mp4",
+    "width": 320,
+    "height": 192,
+    "frames": 96,
+    "duration": 3.2,
+    "raster": "gpu",
+    "encoder": "vaapi-h264 qp 16",
+    "workers": 1,
+    "seconds": 0.703656281,
+    "fps": 136.43024668744482,
+    "sound": [],
+    "profile": {
+      "stages": {
+        "decode": 90.23840499999977,
+        "compose": 8.737816000000322,
+        "upload": 65.24488899999969,
+        "raster": 48.85904300000024,
+        "encode": 21.95862199999999,
+        "finish": 9.865554999999972
+      },
+      "decoders": {
+        "starts": 1,
+        "skipped": 0
+      },
+      "pieces": 1,
+      "wall": {
+        "setup": 0.100905637,
+        "drawing": 0.46390127,
+        "soundtrack": 0.04671899899999994,
+        "join": 0.09213583500000004
+      }
+    }
+  }
+}

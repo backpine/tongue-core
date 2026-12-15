@@ -1,0 +1,40 @@
+bun test v1.4.5 (a7733435c)
+
+packages/sdk/test/raster-parity.test.tsx:
+(pass) native raster > a busy page: byte-identical to wasm at 1× and 2×, every band setting, fused or not [743.26ms]
+(pass) native raster > a morph: byte-identical to wasm at 1× and 2×, every band setting, fused or not [690.24ms]
+(pass) native raster > fade, wipe and push under an overlay: byte-identical to wasm at 1× and 2×, every band setting, fused or not [667.73ms]
+(pass) native raster > dissolves, clip blends, shadows and strokes: byte-identical to wasm at 1× and 2×, every band setting, fused or not [4625.49ms]
+(pass) native raster > motion blur: byte-identical to wasm at 1× and 2×, every band setting, fused or not [707.47ms]
+(pass) native raster > perspective, hinges and corners: byte-identical to wasm at 1× and 2×, every band setting, fused or not [661.02ms]
+(pass) native raster > blend modes: byte-identical to wasm at 1× and 2×, every band setting, fused or not [359.82ms]
+(pass) native raster > color filters: byte-identical to wasm at 1× and 2×, every band setting, fused or not [406.35ms]
+(pass) native raster > masks: byte-identical to wasm at 1× and 2×, every band setting, fused or not [1919.26ms]
+(pass) native raster > errors come back as RasterErrors with the library's message [0.35ms]
+(pass) GPU raster > within a few levels of the wasm raster [714.57ms]
+
+packages/sdk/test/encoders.test.ts:
+(pass) encoder specs > x264 carries its settings [1.31ms]
+(pass) encoder specs > the keyframe interval defaults to two seconds [0.02ms]
+(pass) encoder specs > bad x264 settings are refused before ffmpeg runs [0.10ms]
+(pass) encoder specs > VAAPI HEVC uses constant QP and fixes AMD's padded height [0.08ms]
+(pass) encoder specs > every encoder has a spec and a summary; auto ends in software [0.14ms]
+(pass) x264 works here, and a broken ffmpeg path doesn't throw [47.74ms]
+(pass) every encoder that works here writes exactly the size it was given [3637.85ms]
+
+packages/sdk/test/video-alpha.test.ts:
+(pass) WebM alpha survives probing, poster import, proxy encoding, and original-footage rendering [449.11ms]
+
+packages/sdk/test/video-frames.test.ts:
+(pass) FfmpegVideoFrames > frames are I420 images of the imported size, each one different [57.19ms]
+(pass) FfmpegVideoFrames > a clip playing backwards is decoded a window at a time, frame for frame what forward gives [248.58ms]
+(pass) FfmpegVideoFrames > two clips of one video play side by side without restarting each other [105.63ms]
+(pass) FfmpegVideoFrames > a frame one clip holds stays while another clip of the same video plays on [101.58ms]
+(pass) FfmpegVideoFrames > one film frame can show more frames of one video than are kept between film frames [55.21ms]
+(pass) FfmpegVideoFrames > a decoder nothing asks for is closed, and a later frame starts a new one [94.20ms]
+(pass) FfmpegVideoFrames > an open decoder that isn't read from holds no more than its queue [1549.33ms]
+
+ 26 pass
+ 0 fail
+ 514 expect() calls
+Ran 26 tests across 4 files. [18.05s]

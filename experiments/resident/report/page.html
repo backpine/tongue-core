@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tongue · GPU render lab</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b1d19'/%3E%3Cpath d='M7 8H25V13H18V24H13V13H7Z' fill='%23ffc952'/%3E%3C/svg%3E">
 <style>
 @font-face{font-family:Inter;src:url(data:font/woff2;base64,__FONT__) format('woff2');font-weight:100 900;font-display:swap}
 :root{--ink:#20231f;--paper:#f7f8f4;--line:#d9ddd5;--muted:#5a6359;--green:#bbf55c;--accent:#416520;--dark:#171a17}
@@ -74,12 +75,13 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 42px;gap:16px}footer butt
 <body>
 <header><div class="wrap"><div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true" style="stroke:none"><rect width="32" height="32" rx="9" fill="#1b1d19"/><path fill="#bbf55c" d="M7 8H25V13H18V24H13V13H7Z"/></svg>Tongue<span>Rendering experiments</span></div><div class="hardware mono">AMD Radeon<span class="extra"> · Ryzen 7 7730U · Linux</span></div></div></header>
 <main class="wrap">
-<div class="row headline"><h1>GPU render lab</h1><div class="settings"><span class="mono">1920 × 1080</span><b>/</b><span class="mono">30 FPS</span><b>/</b><span class="mono">H.264 · QP 8</span></div></div>
+<div class="row headline"><h1>GPU render lab</h1><div class="settings"><span class="mono">1920 × 1080</span><b>/</b><span class="mono">30 FPS</span><b>/</b><span class="mono" id="codec">H.264 · QP 8</span></div></div>
 <nav id="films" aria-label="Choose a studio"></nav>
 <div class="row toolbar">
 <div class="hint" id="hint"></div>
 <div class="views" aria-label="Comparison mode"><button id="pair" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="8" height="14" rx="1"/><rect x="14" y="5" width="8" height="14" rx="1"/></svg>Side by side</button><button id="wipe" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 2V22M8 5H2V19H8M16 5H22V19H16"/></svg>Wipe</button></div>
 </div>
+<div id="playbackInfo" role="status"></div>
 <section id="stage" aria-label="Video comparison">
 <div class="labels"><div class="label"><span><span class="id">A</span>Current renderer</span><span class="mono" id="leftStats"></span></div><div class="label"><span><span class="id b">B</span>GPU resident</span><span class="mono" id="rightStats"></span></div></div>
 <div class="screen">
@@ -107,6 +109,7 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 42px;gap:16px}footer butt
 <div class="tablewrap">
 <table><thead><tr><th>Studio</th><th>A · Current</th><th>B · Resident</th><th>Speedup</th><th>SSIM</th><th>PSNR</th><th>Audio</th></tr></thead><tbody id="times"></tbody></table>
 </div>
+<!-- method -->
 <details open><summary>How to read these results</summary>
 <div class="notes">
 <p><strong>Same films and encode settings</strong>A uses eight native Rust workers and FFmpeg’s VAAPI encoder. B uses one GLES worker and FFmpeg’s VAAPI libraries with direct DMA-BUF sharing. Both produce high-quality H.264 at QP 8 with BT.709 limited-range color, stereo AAC at 48 kHz and fast-start MP4.</p>
@@ -119,6 +122,7 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 42px;gap:16px}footer butt
 <div class="tablewrap"><table><thead><tr><th>Studio</th><th>Current · seconds</th><th>Staged GPU · seconds</th><th>Resident · seconds</th><th>Staged / resident</th></tr></thead><tbody id="raw"></tbody></table></div>
 <p id="machine"></p>
 </details>
+<!-- end method -->
 <footer><span>Tongue Core · <a href="https://github.com/backpine/tongue-core/tree/experiment/gpu-resident/experiments/resident" target="_blank" rel="noopener">Experiment source ↗</a></span><button id="download">Save measurements ↓</button></footer>
 </main>
 <script>

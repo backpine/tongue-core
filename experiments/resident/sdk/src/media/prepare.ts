@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { copyFile, mkdir, readFile, readdir, rename, rm, symlink } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
@@ -59,8 +60,10 @@ export const publishMediaFile = (file: string, hash: string, bytes: number, opti
 });
 
 const generated = (asset: Asset, original: { readonly file: string; readonly hash: string }, options: MediaOptions) => {
+  const native = asset.kind === "audio" && process.env["TONGUE_NATIVE_AV"] === "1";
+  const inspect = asset.kind === "video" && process.env["TONGUE_NATIVE_INPUT"] === "1";
   const recipe = mediaRecipe(asset);
-  const root = join(mediaCacheDir(options), "prepared", createHash("sha256").update(`${original.hash}\0${recipe}`).digest("hex"));
+  const root = join(mediaCacheDir(options), "prepared", createHash("sha256").update(`${original.hash}\0${recipe}${native ? "-native-v1" : inspect ? (process.env["TONGUE_NATIVE_PREP"] === "1" ? "-direct-prep-v1" : "-inspect-v1") : ""}`).digest("hex"));
   const readPrepared = async (): Promise<LocalPrepared | null> => {
     try {
       const json: unknown = JSON.parse(await readFile(join(root, "prepared.json"), "utf8"));
@@ -81,13 +84,17 @@ const generated = (asset: Asset, original: { readonly file: string; readonly has
     const build = Effect.gen(function* () {
       let duration: number | undefined;
       if (asset.kind === "audio") {
-        duration = (yield* probeMedia(asset.name, original.file)).duration;
-        const ffmpeg = yield* ffmpegPath;
         const audioDir = join(files, "audio");
         yield* io(asset.name, asset.source, () => mkdir(join(audioDir, "asset"), { recursive: true }));
-        // File outputs keep long audio out of JS memory during preparation.
-        yield* runTool(ffmpeg, ["-v", "error", "-y", "-i", original.file, "-vn", "-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le", join(audioDir, "asset.wav")]);
-        yield* runTool(ffmpeg, ["-v", "error", "-y", "-i", join(audioDir, "asset.wav"), "-c:a", "copy", "-f", "segment", "-segment_time", "4", join(audioDir, "asset", "%05d.wav")]);
+        if (native) {
+          duration = yield* io(asset.name, asset.source, async () => Number(execFileSync(join(import.meta.dir, "../../../.deps/audio"), ["decode", original.file, join(audioDir, "asset.wav"), join(audioDir, "asset")]).toString()));
+        } else {
+          duration = (yield* probeMedia(asset.name, original.file)).duration;
+          const ffmpeg = yield* ffmpegPath;
+          // File outputs keep long audio out of JS memory during preparation.
+          yield* runTool(ffmpeg, ["-v", "error", "-y", "-i", original.file, "-vn", "-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le", join(audioDir, "asset.wav")]);
+          yield* runTool(ffmpeg, ["-v", "error", "-y", "-i", join(audioDir, "asset.wav"), "-c:a", "copy", "-f", "segment", "-segment_time", "4", join(audioDir, "asset", "%05d.wav")]);
+        }
         const segments = yield* io(asset.name, asset.source, async () => {
           const names = (await readdir(join(audioDir, "asset"))).filter((name) => name.endsWith(".wav")).sort();
           const { readWav } = await import("@tongue-core/engine");

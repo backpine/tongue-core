@@ -4,11 +4,21 @@ import { readFileSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 process.chdir(import.meta.dir + "/..");
 const site = "https://idea.backpine.com";
-const marker = "tongue-core-amd-resident-v1";
-const file = readFileSync("out/index.html");
+const features = process.argv.includes("--features");
+const alpha = process.argv.includes("--alpha");
+assert(!(alpha && features));
+const marker = alpha
+  ? "tongue-core-amd-alpha-v3"
+  : features
+    ? "tongue-core-amd-features-v2"
+    : "tongue-core-amd-resident-v1";
+const file = readFileSync(alpha ? "out/alpha/index.html" : features ? "out/features/index.html" : "out/index.html");
 const sha256 = createHash("sha256").update(file).digest("hex");
-const description =
-  "Four full HD Tongue studios rendered by the current and GPU-resident pipelines, with synchronized playback, timings and decoded output checks.";
+const description = alpha
+  ? "Transparent VP9 WebM composited by both Tongue pipelines. Includes One Coherent Thought — Orbit, eight full HD movies, original overlays, hardware trace counts and opacity checks."
+  : features
+    ? "Five AMD render tests covering variable timing, resizing, reverse playback, HEVC and parallel workers. Includes ten original videos and frame checks."
+    : "Four full HD Tongue studios rendered by the current and GPU-resident pipelines, with synchronized playback, timings and decoded output checks.";
 async function request(path, init) {
   const response = await fetch(site + path, { ...init, signal: AbortSignal.timeout(60000) });
   if (!response.ok) throw Error(path + " HTTP " + response.status);
@@ -28,7 +38,11 @@ const idea = valid(
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        title: "Tongue · GPU render lab",
+        title: alpha
+          ? "Tongue · WebM transparency"
+          : features
+            ? "Tongue · AMD render tests"
+            : "Tongue · GPU render lab",
         kind: "render-comparison",
         description,
         metadata: { study: marker },
@@ -48,4 +62,11 @@ if (!published) {
 }
 const url = site + "/files/" + valid(published.id) + "/content";
 console.log(url);
-writeFileSync("results/publication.json", JSON.stringify({ idea, url, sha256 }, null, 2) + "\n");
+writeFileSync(
+  alpha
+    ? "alpha/results/publication.json"
+    : features
+      ? "features/results/publication.json"
+      : "results/publication.json",
+  JSON.stringify({ idea, url, sha256 }, null, 2) + "\n",
+);

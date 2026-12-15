@@ -1,3 +1,5 @@
+import { writeMp4 } from "./mp4.ts";
+import { accumulate, emptySurfaceStats } from "./surfaces.ts";
 import { dirname, join } from "node:path";
 import { sizeAtScale, type FrameSize } from "@tongue-core/engine";
 import { Cause, Deferred, Effect, Fiber, FileSystem, Queue, Stream, Schema } from "effect";
@@ -167,18 +169,19 @@ const collectSurfaces = Effect.fn("collectSurfaces")(function* (pieces: Readonly
   if (pieces.length !== workers) return yield* new RenderFailure({ message: "Expected one piece per GPU worker" });
   const fs = yield* FileSystem.FileSystem;
   const parse = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Struct({
+    alphaDecoded: Schema.Int, alphaImports: Schema.Int,
+    decoded: Schema.Int, seeks: Schema.Int, cacheHits: Schema.Int, holds: Schema.Int, resized: Schema.Int,
     starts: Schema.Int, imports: Schema.Int, outputs: Schema.Int, skipped: Schema.Int, rewinds: Schema.Int,
   })));
-  const sum = { starts: 0, imports: 0, outputs: 0, skipped: 0, rewinds: 0 };
+  const sum = emptySurfaceStats();
   for (const piece of pieces) {
     const entry = yield* parse(yield* fs.readFileString(piece.out + ".json")).pipe(
       Effect.mapError((e) => new RenderFailure({ message: e.message })),
     );
-    sum.starts += entry.starts;
-    sum.imports += entry.imports;
-    sum.outputs += entry.outputs;
-    sum.skipped += entry.skipped;
-    sum.rewinds += entry.rewinds;
+    if (entry.outputs !== piece.to - piece.from) {
+      return yield* new RenderFailure({ message: "Worker output count does not match its assigned range" });
+    }
+    accumulate(sum, entry);
   }
   if (sum.outputs !== total) return yield* new RenderFailure({ message: "Missing GPU frames" });
   return sum;
@@ -206,6 +209,10 @@ const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: Vide
   const ffmpeg = yield* ffmpegPath;
   const ffprobe = yield* ffprobePath;
   const resident = options.resident === true;
+  const direct = process.env["TONGUE_DIRECT_VA"] === "1";
+  if (direct && (!resident || process.env["TONGUE_NATIVE_AV"] !== "1")) {
+    return yield* new InvalidRequest({ message: "Direct VA requires --resident and TONGUE_NATIVE_AV=1." });
+  }
   const requested = options.settings;
   if (resident && ((options.workers ?? 1) > 4 ||
       (options.raster && !["gpu", "auto"].includes(options.raster)) ||
@@ -220,6 +227,9 @@ const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: Vide
   const raster = yield* resolveRaster(resident ? "gpu" : options.raster ?? "auto");
   const settings: EncoderSettings = { ...DEFAULT_SETTINGS, ...requested, ...(resident ? { qp: requested?.qp ?? 8 } : {}) };
   const size = sizeAtScale(plan, scale);
+  if (direct && (size.width !== 1920 || size.height !== 1080 || plan.fps !== 30)) {
+    return yield* new InvalidRequest({ message: "Direct VA currently supports 1920×1080 at 30 fps." });
+  }
   const gpuName: EncoderName = options.encoder === "vaapi-hevc" ? "vaapi-hevc" : "vaapi-h264";
   const encoder = resident
     ? { name: gpuName, spec: encoderSpec(gpuName, settings, plan.fps) }
@@ -249,6 +259,7 @@ const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: Vide
   };
 
   // The soundtrack, alongside the video (and its sound processing, if any).
+  if (!resident && process.env["TONGUE_NATIVE_AV"] === "1") return yield* new RenderFailure({ message: "Native AV requires --resident" });
   const soundtrack = yield* renderSoundtrack(film, { sound, from, to, work, bitrate: options.audioBitrate ?? "320k", ffmpeg, emit }).pipe(Effect.forkScoped);
 
   // The pool. Progress is reported at most twice a second, and once when every frame is drawn.
@@ -288,18 +299,26 @@ const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: Vide
   // Join without re-encoding, then check what came out.
   yield* emit({ _tag: "Joining" });
   const ordered = yield* inOrder(pieces, from, to);
-  const list = join(work, "pieces.txt");
-  yield* fs.writeFileString(list, ordered.map((p) => `file '${p.out}'`).join("\n") + "\n");
-  // HEVC Annex B lacks container PTS. Rebuild one continuous clock across
-  // pieces from frame indices. Resident encoders never reorder frames.
-  const timing = resident && (encoder.name === "vaapi-hevc" || workers > 1)
-    ? ["-bsf:v", `setts=pts=N:dts=N:duration=1:time_base=1/${plan.fps}`]
-    : [];
-  yield* runTool(ffmpeg, ["-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", list, "-i", audio, "-map", "0:v", "-map", "1:a", "-c", "copy", ...timing, "-movflags", "+faststart", out]);
-  const { stdout } = yield* runTool(ffprobe, ["-v", "error", "-count_packets", "-select_streams", "v", "-show_entries", "stream=width,height,nb_read_packets", "-of", "csv=p=0", out]);
-  const [width = 0, height = 0, count = 0] = stdout.trim().split(",").map(Number);
-  if (count !== total) return yield* new RenderFailure({ message: `Expected ${total} frames in ${out}, found ${count}.` });
-  if (width !== size.width || height !== size.height) return yield* new RenderFailure({ message: `${out} came out ${width}×${height}, not ${size.width}×${size.height} (the ${encoder.spec.name} encoder).` });
+  let width = size.width, height = size.height, count = total;
+  if (resident && process.env["TONGUE_NATIVE_AV"] === "1") {
+    yield* Effect.try({
+      try: () => writeMp4(ordered.map(p => p.out), audio, out, width, height, plan.fps, total, encoder.name === "vaapi-hevc"),
+      catch: e => new RenderFailure({ message: String(e) }),
+    });
+  } else {
+    const list = join(work, "pieces.txt");
+    yield* fs.writeFileString(list, ordered.map((p) => `file '${p.out}'`).join("\n") + "\n");
+    // HEVC Annex B lacks container PTS. Rebuild one continuous clock across
+    // pieces from frame indices. Resident encoders never reorder frames.
+    const timing = resident && (encoder.name === "vaapi-hevc" || workers > 1)
+      ? ["-bsf:v", `setts=pts=N:dts=N:duration=1:time_base=1/${plan.fps}`]
+      : [];
+    yield* runTool(ffmpeg, ["-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", list, "-i", audio, "-map", "0:v", "-map", "1:a", "-c", "copy", ...timing, "-movflags", "+faststart", out]);
+    const { stdout } = yield* runTool(ffprobe, ["-v", "error", "-count_packets", "-select_streams", "v", "-show_entries", "stream=width,height,nb_read_packets", "-of", "csv=p=0", out]);
+    [width = 0, height = 0, count = 0] = stdout.trim().split(",").map(Number);
+    if (count !== total) return yield* new RenderFailure({ message: `Expected ${total} frames in ${out}, found ${count}.` });
+    if (width !== size.width || height !== size.height) return yield* new RenderFailure({ message: `${out} came out ${width}×${height}, not ${size.width}×${size.height} (the ${encoder.spec.name} encoder).` });
+  }
   const seconds = (performance.now() - started) / 1000;
   const surfaces = resident ? yield* collectSurfaces(ordered, total, workers) : undefined;
   const profile: RenderProfile = {

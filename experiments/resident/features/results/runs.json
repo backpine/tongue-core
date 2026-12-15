@@ -1,0 +1,1889 @@
+[
+  {
+    "suite": "comparison",
+    "round": 0,
+    "key": "cadence",
+    "side": "native",
+    "sha256": "405da0e4ed7afcb297f3cf4cd65990b4f9c65c9f8c2e4b757eb3ba531bbbb73f",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 180,
+      "duration": 6,
+      "raster": "native",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 1,
+      "seconds": 4.675952341,
+      "fps": 38.494832041317416,
+      "sound": [],
+      "profile": {
+        "stages": {
+          "decode": 876.7125920000052,
+          "compose": 169.22620499999684,
+          "upload": 476.8040960000002,
+          "raster": 2494.114650000001,
+          "encode": 141.35788399999996,
+          "finish": 16.59492500000033
+        },
+        "decoders": {
+          "starts": 1,
+          "skipped": 0
+        },
+        "pieces": 1,
+        "wall": {
+          "setup": 0.155919352,
+          "drawing": 4.383524874000001,
+          "soundtrack": 0.00006638699999984965,
+          "join": 0.13644639699999972
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 1,
+    "key": "cadence",
+    "side": "native",
+    "sha256": "405da0e4ed7afcb297f3cf4cd65990b4f9c65c9f8c2e4b757eb3ba531bbbb73f",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 180,
+      "duration": 6,
+      "raster": "native",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 1,
+      "seconds": 4.787544693000001,
+      "fps": 37.59756024067679,
+      "sound": [],
+      "profile": {
+        "stages": {
+          "decode": 863.1686169999998,
+          "compose": 172.0959119999995,
+          "upload": 495.0820499999988,
+          "raster": 2587.3003360000016,
+          "encode": 147.24689699999777,
+          "finish": 17.77466000000004
+        },
+        "decoders": {
+          "starts": 1,
+          "skipped": 0
+        },
+        "pieces": 1,
+        "wall": {
+          "setup": 0.148146588,
+          "drawing": 4.498963852,
+          "soundtrack": 0.000053291000000172065,
+          "join": 0.14038589199999932
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 2,
+    "key": "cadence",
+    "side": "native",
+    "sha256": "405da0e4ed7afcb297f3cf4cd65990b4f9c65c9f8c2e4b757eb3ba531bbbb73f",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 180,
+      "duration": 6,
+      "raster": "native",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 1,
+      "seconds": 4.730519456,
+      "fps": 38.05078949029483,
+      "sound": [],
+      "profile": {
+        "stages": {
+          "decode": 856.9196189999989,
+          "compose": 165.6494999999992,
+          "upload": 479.056246999997,
+          "raster": 2556.990402000002,
+          "encode": 146.39630599999998,
+          "finish": 17.600468999999975
+        },
+        "decoders": {
+          "starts": 1,
+          "skipped": 0
+        },
+        "pieces": 1,
+        "wall": {
+          "setup": 0.15205258099999996,
+          "drawing": 4.437492449,
+          "soundtrack": 0.00005123700000058307,
+          "join": 0.14092813799999931
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 0,
+    "key": "cadence",
+    "side": "resident",
+    "sha256": "89b2491891393937337741a55ca9b94ab58639d7cc77bf6948ce894678c4e37f",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 180,
+      "duration": 6,
+      "raster": "gpu",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 1,
+      "seconds": 1.425019605,
+      "fps": 126.31405165825772,
+      "sound": [],
+      "profile": {
+        "surfaces": {
+          "decoded": 131,
+          "seeks": 0,
+          "cacheHits": 50,
+          "holds": 50,
+          "resized": 0,
+          "starts": 1,
+          "imports": 180,
+          "outputs": 180,
+          "skipped": 0,
+          "rewinds": 0
+        },
+        "stages": {
+          "decode": 0,
+          "compose": 91.75638000000058,
+          "upload": 280.21601699999985,
+          "raster": 5.554050000000359,
+          "encode": 619.7822039999999,
+          "finish": 2.9937009999998736
+        },
+        "decoders": {
+          "starts": 1,
+          "skipped": 0
+        },
+        "pieces": 1,
+        "wall": {
+          "setup": 0.0036564429999999676,
+          "drawing": 1.2827706129999998,
+          "soundtrack": 0.00006114600000000792,
+          "join": 0.13947615300000007
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 1,
+    "key": "cadence",
+    "side": "resident",
+    "sha256": "89b2491891393937337741a55ca9b94ab58639d7cc77bf6948ce894678c4e37f",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 180,
+      "duration": 6,
+      "raster": "gpu",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 1,
+      "seconds": 1.432876235,
+      "fps": 125.62145676175585,
+      "sound": [],
+      "profile": {
+        "surfaces": {
+          "decoded": 131,
+          "seeks": 0,
+          "cacheHits": 50,
+          "holds": 50,
+          "resized": 0,
+          "starts": 1,
+          "imports": 180,
+          "outputs": 180,
+          "skipped": 0,
+          "rewinds": 0
+        },
+        "stages": {
+          "decode": 0,
+          "compose": 91.26555699999938,
+          "upload": 277.50989400000145,
+          "raster": 5.62609999999961,
+          "encode": 616.5627399999995,
+          "finish": 4.463598000000047
+        },
+        "decoders": {
+          "starts": 1,
+          "skipped": 0
+        },
+        "pieces": 1,
+        "wall": {
+          "setup": 0.003881038999999987,
+          "drawing": 1.288916209,
+          "soundtrack": 0.00007259900000008202,
+          "join": 0.14093430499999998
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 2,
+    "key": "cadence",
+    "side": "resident",
+    "sha256": "89b2491891393937337741a55ca9b94ab58639d7cc77bf6948ce894678c4e37f",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 180,
+      "duration": 6,
+      "raster": "gpu",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 1,
+      "seconds": 1.423637879,
+      "fps": 126.43664702602368,
+      "sound": [],
+      "profile": {
+        "surfaces": {
+          "decoded": 131,
+          "seeks": 0,
+          "cacheHits": 50,
+          "holds": 50,
+          "resized": 0,
+          "starts": 1,
+          "imports": 180,
+          "outputs": 180,
+          "skipped": 0,
+          "rewinds": 0
+        },
+        "stages": {
+          "decode": 0,
+          "compose": 82.31453300000061,
+          "upload": 272.6792339999997,
+          "raster": 4.835482999999556,
+          "encode": 625.4866990000014,
+          "finish": 3.8943520000000262
+        },
+        "decoders": {
+          "starts": 1,
+          "skipped": 0
+        },
+        "pieces": 1,
+        "wall": {
+          "setup": 0.0038066349999999714,
+          "drawing": 1.275406293,
+          "soundtrack": 0.000052640000000110376,
+          "join": 0.14535263699999995
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 0,
+    "key": "detail",
+    "side": "native",
+    "sha256": "0ccf8f81bd12d9232a1f43b8cb9cd64535b8f732369934f07efb1c0ffa8428d9",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 240,
+      "duration": 8,
+      "raster": "native",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 8,
+      "seconds": 2.5510416499999997,
+      "fps": 94.07921662117904,
+      "sound": [],
+      "profile": {
+        "stages": {
+          "decode": 3767.2927400000003,
+          "compose": 2398.7612209999966,
+          "upload": 997.6087640000007,
+          "raster": 4505.889816000001,
+          "encode": 723.1657839999974,
+          "finish": 325.10669099999996
+        },
+        "decoders": {
+          "starts": 10,
+          "skipped": 28
+        },
+        "pieces": 11,
+        "wall": {
+          "setup": 0.14798927500000003,
+          "drawing": 2.138519744,
+          "soundtrack": 0.00009464000000025407,
+          "join": 0.2644427409999998
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 1,
+    "key": "detail",
+    "side": "native",
+    "sha256": "9d7010889e49b184ea7bca3201ffde7e80910dd02a7377e26dc790d4bd038034",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 240,
+      "duration": 8,
+      "raster": "native",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 8,
+      "seconds": 2.560253123,
+      "fps": 93.74073127534274,
+      "sound": [],
+      "profile": {
+        "stages": {
+          "decode": 3960.3684249999988,
+          "compose": 2406.5294690000005,
+          "upload": 1081.190764999999,
+          "raster": 4600.0992320000005,
+          "encode": 671.3072569999998,
+          "finish": 345.51694399999974
+        },
+        "decoders": {
+          "starts": 11,
+          "skipped": 0
+        },
+        "pieces": 11,
+        "wall": {
+          "setup": 0.15302027899999995,
+          "drawing": 2.1424487180000003,
+          "soundtrack": 0.00010773500000004788,
+          "join": 0.2646848970000001
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 2,
+    "key": "detail",
+    "side": "native",
+    "sha256": "eaa8fac99e9bea5380d0c1242fc78b280f4024e72a814ac14f2800b3cc2fb8bd",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 240,
+      "duration": 8,
+      "raster": "native",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 8,
+      "seconds": 2.459747305,
+      "fps": 97.57099825341612,
+      "sound": [],
+      "profile": {
+        "stages": {
+          "decode": 3634.9925540000004,
+          "compose": 2262.2613949999995,
+          "upload": 950.0790379999966,
+          "raster": 4494.314446000002,
+          "encode": 649.145676999998,
+          "finish": 325.1794559999996
+        },
+        "decoders": {
+          "starts": 10,
+          "skipped": 0
+        },
+        "pieces": 10,
+        "wall": {
+          "setup": 0.152037638,
+          "drawing": 2.058342822,
+          "soundtrack": 0.00009843700000010357,
+          "join": 0.24928104200000006
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 0,
+    "key": "detail",
+    "side": "resident",
+    "sha256": "e4d9a8f61758925e6e6b6be52cb3bb6106daf9e45dc0ac9439945a9a4975a798",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 240,
+      "duration": 8,
+      "raster": "gpu",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 1,
+      "seconds": 1.9487754439999998,
+      "fps": 123.15426117407503,
+      "sound": [],
+      "profile": {
+        "surfaces": {
+          "decoded": 240,
+          "seeks": 0,
+          "cacheHits": 1,
+          "holds": 0,
+          "resized": 240,
+          "starts": 1,
+          "imports": 240,
+          "outputs": 240,
+          "skipped": 0,
+          "rewinds": 0
+        },
+        "stages": {
+          "decode": 0,
+          "compose": 207.30483700000067,
+          "upload": 457.0064279999996,
+          "raster": 20.33366799999817,
+          "encode": 816.0470620000042,
+          "finish": 2.3603250000001026
+        },
+        "decoders": {
+          "starts": 1,
+          "skipped": 0
+        },
+        "pieces": 1,
+        "wall": {
+          "setup": 0.004582005999999979,
+          "drawing": 1.7999399279999997,
+          "soundtrack": 0.00006672700000035547,
+          "join": 0.14506894299999976
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 1,
+    "key": "detail",
+    "side": "resident",
+    "sha256": "e4d9a8f61758925e6e6b6be52cb3bb6106daf9e45dc0ac9439945a9a4975a798",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 240,
+      "duration": 8,
+      "raster": "gpu",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 1,
+      "seconds": 1.961054765,
+      "fps": 122.38311967794534,
+      "sound": [],
+      "profile": {
+        "surfaces": {
+          "decoded": 240,
+          "seeks": 0,
+          "cacheHits": 1,
+          "holds": 0,
+          "resized": 240,
+          "starts": 1,
+          "imports": 240,
+          "outputs": 240,
+          "skipped": 0,
+          "rewinds": 0
+        },
+        "stages": {
+          "decode": 0,
+          "compose": 235.33186399999897,
+          "upload": 450.3300969999996,
+          "raster": 21.94688300000007,
+          "encode": 784.0237220000013,
+          "finish": 1.0691560000000209
+        },
+        "decoders": {
+          "starts": 1,
+          "skipped": 0
+        },
+        "pieces": 1,
+        "wall": {
+          "setup": 0.003690034999999966,
+          "drawing": 1.801856603,
+          "soundtrack": 0.000057949999999891586,
+          "join": 0.15647417600000016
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 2,
+    "key": "detail",
+    "side": "resident",
+    "sha256": "e4d9a8f61758925e6e6b6be52cb3bb6106daf9e45dc0ac9439945a9a4975a798",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 240,
+      "duration": 8,
+      "raster": "gpu",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 1,
+      "seconds": 1.914268658,
+      "fps": 125.3742514129383,
+      "sound": [],
+      "profile": {
+        "surfaces": {
+          "decoded": 240,
+          "seeks": 0,
+          "cacheHits": 1,
+          "holds": 0,
+          "resized": 240,
+          "starts": 1,
+          "imports": 240,
+          "outputs": 240,
+          "skipped": 0,
+          "rewinds": 0
+        },
+        "stages": {
+          "decode": 0,
+          "compose": 200.4351599999994,
+          "upload": 425.4319239999994,
+          "raster": 19.201892000000385,
+          "encode": 822.9118260000012,
+          "finish": 2.2415159999998195
+        },
+        "decoders": {
+          "starts": 1,
+          "skipped": 0
+        },
+        "pieces": 1,
+        "wall": {
+          "setup": 0.003876066999999978,
+          "drawing": 1.76200678,
+          "soundtrack": 0.00005126799999993636,
+          "join": 0.14917941100000007
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 0,
+    "key": "rewind",
+    "side": "native",
+    "sha256": "c1eb33ab02a35a40f171c8589fbf072a373da9dabaaf47d8e682b39bd45ec9d0",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 240,
+      "duration": 8,
+      "raster": "native",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 8,
+      "seconds": 4.413551536,
+      "fps": 54.37797611342994,
+      "sound": [],
+      "profile": {
+        "stages": {
+          "decode": 12946.657347000002,
+          "compose": 964.5203759999977,
+          "upload": 1906.5774949999995,
+          "raster": 6748.556895,
+          "encode": 989.2530679999988,
+          "finish": 414.8953870000005
+        },
+        "decoders": {
+          "starts": 24,
+          "skipped": 0
+        },
+        "pieces": 11,
+        "wall": {
+          "setup": 0.15548339400000002,
+          "drawing": 3.817574227,
+          "soundtrack": 0.00012489800000003016,
+          "join": 0.44037433700000017
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 1,
+    "key": "rewind",
+    "side": "native",
+    "sha256": "0fed574c1fe824af74c4d1acde962800425e9cfe01b4030622fcb459ae9fe20a",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 240,
+      "duration": 8,
+      "raster": "native",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 8,
+      "seconds": 4.076559833999999,
+      "fps": 58.87316997001056,
+      "sound": [],
+      "profile": {
+        "stages": {
+          "decode": 11475.221632,
+          "compose": 984.279043999995,
+          "upload": 2031.7106769999982,
+          "raster": 6200.724201000002,
+          "encode": 1047.964351,
+          "finish": 367.1066579999997
+        },
+        "decoders": {
+          "starts": 21,
+          "skipped": 11
+        },
+        "pieces": 10,
+        "wall": {
+          "setup": 0.14869721499999997,
+          "drawing": 3.467429071,
+          "soundtrack": 0.00008822800000007192,
+          "join": 0.46035334499999997
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 2,
+    "key": "rewind",
+    "side": "native",
+    "sha256": "63388ec9f805b4c2db59068e71668b170ecad7fd3a30c1c32bca49bf72270e14",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 240,
+      "duration": 8,
+      "raster": "native",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 8,
+      "seconds": 4.4885258939999995,
+      "fps": 53.46967037013601,
+      "sound": [],
+      "profile": {
+        "stages": {
+          "decode": 13198.215671,
+          "compose": 954.8568619999984,
+          "upload": 1845.0905990000012,
+          "raster": 6367.570374999998,
+          "encode": 1021.1326969999985,
+          "finish": 398.05255899999975
+        },
+        "decoders": {
+          "starts": 21,
+          "skipped": 124
+        },
+        "pieces": 11,
+        "wall": {
+          "setup": 0.15191914299999995,
+          "drawing": 3.8890125019999995,
+          "soundtrack": 0.00010190400000010413,
+          "join": 0.44749696399999994
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 0,
+    "key": "rewind",
+    "side": "resident",
+    "sha256": "02583c6af660aa7c92c007e51ce6827ea82ed2aec555793d40763e7a520ed22e",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 240,
+      "duration": 8,
+      "raster": "gpu",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 1,
+      "seconds": 2.774584393,
+      "fps": 86.49944135975683,
+      "sound": [],
+      "profile": {
+        "surfaces": {
+          "decoded": 381,
+          "seeks": 8,
+          "cacheHits": 231,
+          "holds": 0,
+          "resized": 0,
+          "starts": 1,
+          "imports": 239,
+          "outputs": 240,
+          "skipped": 140,
+          "rewinds": 7
+        },
+        "stages": {
+          "decode": 0,
+          "compose": 126.75928799999934,
+          "upload": 1474.8741570000007,
+          "raster": 8.101215000002526,
+          "encode": 684.4302229999962,
+          "finish": 3.631825999999819
+        },
+        "decoders": {
+          "starts": 1,
+          "skipped": 140
+        },
+        "pieces": 1,
+        "wall": {
+          "setup": 0.0039013100000000237,
+          "drawing": 2.5821197149999997,
+          "soundtrack": 0.00005335199999990437,
+          "join": 0.18944617900000002
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 1,
+    "key": "rewind",
+    "side": "resident",
+    "sha256": "02583c6af660aa7c92c007e51ce6827ea82ed2aec555793d40763e7a520ed22e",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 240,
+      "duration": 8,
+      "raster": "gpu",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 1,
+      "seconds": 2.8268214099999995,
+      "fps": 84.90101254751713,
+      "sound": [],
+      "profile": {
+        "surfaces": {
+          "decoded": 381,
+          "seeks": 8,
+          "cacheHits": 231,
+          "holds": 0,
+          "resized": 0,
+          "starts": 1,
+          "imports": 239,
+          "outputs": 240,
+          "skipped": 140,
+          "rewinds": 7
+        },
+        "stages": {
+          "decode": 0,
+          "compose": 119.30363300000073,
+          "upload": 1468.5635279999956,
+          "raster": 7.44662600000288,
+          "encode": 683.6069230000014,
+          "finish": 3.913691000000199
+        },
+        "decoders": {
+          "starts": 1,
+          "skipped": 140
+        },
+        "pieces": 1,
+        "wall": {
+          "setup": 0.00370586499999996,
+          "drawing": 2.572492318,
+          "soundtrack": 0.00005500499999970998,
+          "join": 0.25160327200000027
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 2,
+    "key": "rewind",
+    "side": "resident",
+    "sha256": "02583c6af660aa7c92c007e51ce6827ea82ed2aec555793d40763e7a520ed22e",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 240,
+      "duration": 8,
+      "raster": "gpu",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 1,
+      "seconds": 2.774935086,
+      "fps": 86.48850966310496,
+      "sound": [],
+      "profile": {
+        "surfaces": {
+          "decoded": 381,
+          "seeks": 8,
+          "cacheHits": 231,
+          "holds": 0,
+          "resized": 0,
+          "starts": 1,
+          "imports": 239,
+          "outputs": 240,
+          "skipped": 140,
+          "rewinds": 7
+        },
+        "stages": {
+          "decode": 0,
+          "compose": 122.40526300000136,
+          "upload": 1466.4855239999993,
+          "raster": 7.433310000001086,
+          "encode": 684.6044549999999,
+          "finish": 3.641671000000315
+        },
+        "decoders": {
+          "starts": 1,
+          "skipped": 140
+        },
+        "pieces": 1,
+        "wall": {
+          "setup": 0.0038186469999999984,
+          "drawing": 2.5761951819999998,
+          "soundtrack": 0.000056828000000223256,
+          "join": 0.19576292799999964
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 0,
+    "key": "hevc",
+    "side": "native",
+    "sha256": "61510db49e13820024f5e2c1e5252557e87bee3dd670e19eb14c77083c30ad3e",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 244,
+      "duration": 8.133333333333333,
+      "raster": "native",
+      "encoder": "vaapi-hevc qp 6",
+      "workers": 8,
+      "seconds": 4.674597193,
+      "fps": 52.197010763917596,
+      "sound": [],
+      "profile": {
+        "stages": {
+          "decode": 12765.753130000001,
+          "compose": 1793.553681,
+          "upload": 1921.920372999998,
+          "raster": 7591.13698,
+          "encode": 647.6271170000007,
+          "finish": 3608.288508000001
+        },
+        "decoders": {
+          "starts": 9,
+          "skipped": 136
+        },
+        "pieces": 11,
+        "wall": {
+          "setup": 0.156779535,
+          "drawing": 4.381593015,
+          "soundtrack": 0.00008063300000048912,
+          "join": 0.1361488589999999
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 1,
+    "key": "hevc",
+    "side": "native",
+    "sha256": "7c3165a1d8afc7fcea4eac7bb706880dede7c35a304c09f980bde15c3a140bf1",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 244,
+      "duration": 8.133333333333333,
+      "raster": "native",
+      "encoder": "vaapi-hevc qp 6",
+      "workers": 8,
+      "seconds": 5.07975612,
+      "fps": 48.0338020637101,
+      "sound": [],
+      "profile": {
+        "stages": {
+          "decode": 13941.528832999991,
+          "compose": 2186.3528970000116,
+          "upload": 2031.132780000001,
+          "raster": 8269.088712,
+          "encode": 762.206774999999,
+          "finish": 3454.441475
+        },
+        "decoders": {
+          "starts": 10,
+          "skipped": 0
+        },
+        "pieces": 10,
+        "wall": {
+          "setup": 0.16728903300000003,
+          "drawing": 4.7607190180000005,
+          "soundtrack": 0.00013716099999965082,
+          "join": 0.15161586699999952
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 2,
+    "key": "hevc",
+    "side": "native",
+    "sha256": "61510db49e13820024f5e2c1e5252557e87bee3dd670e19eb14c77083c30ad3e",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 244,
+      "duration": 8.133333333333333,
+      "raster": "native",
+      "encoder": "vaapi-hevc qp 6",
+      "workers": 8,
+      "seconds": 4.76600052,
+      "fps": 51.1959658787448,
+      "sound": [],
+      "profile": {
+        "stages": {
+          "decode": 13309.277314999992,
+          "compose": 1761.1673930000038,
+          "upload": 1814.1005180000002,
+          "raster": 7290.792595000001,
+          "encode": 644.9723860000026,
+          "finish": 3480.213532
+        },
+        "decoders": {
+          "starts": 10,
+          "skipped": 80
+        },
+        "pieces": 11,
+        "wall": {
+          "setup": 0.152615743,
+          "drawing": 4.466539193000001,
+          "soundtrack": 0.00010002999999960594,
+          "join": 0.14675084400000013
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 0,
+    "key": "hevc",
+    "side": "resident",
+    "sha256": "a3a099f1f78d71d996d7c52b75f28a7191c596bd8051aab0417a79dfea5bd968",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 244,
+      "duration": 8.133333333333333,
+      "raster": "gpu",
+      "encoder": "vaapi-hevc qp 6",
+      "workers": 1,
+      "seconds": 2.3222419440000004,
+      "fps": 105.07087800667162,
+      "sound": [],
+      "profile": {
+        "surfaces": {
+          "decoded": 244,
+          "seeks": 0,
+          "cacheHits": 1,
+          "holds": 0,
+          "resized": 0,
+          "starts": 1,
+          "imports": 244,
+          "outputs": 244,
+          "skipped": 0,
+          "rewinds": 0
+        },
+        "stages": {
+          "decode": 0,
+          "compose": 159.2582259999993,
+          "upload": 363.002045000002,
+          "raster": 13.384495999997853,
+          "encode": 1041.759796000001,
+          "finish": 321.60162000000014
+        },
+        "decoders": {
+          "starts": 1,
+          "skipped": 0
+        },
+        "pieces": 1,
+        "wall": {
+          "setup": 0.004059249000000023,
+          "drawing": 2.185900283,
+          "soundtrack": 0.0000520289999999477,
+          "join": 0.13313930299999993
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 1,
+    "key": "hevc",
+    "side": "resident",
+    "sha256": "a3a099f1f78d71d996d7c52b75f28a7191c596bd8051aab0417a79dfea5bd968",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 244,
+      "duration": 8.133333333333333,
+      "raster": "gpu",
+      "encoder": "vaapi-hevc qp 6",
+      "workers": 1,
+      "seconds": 2.423280857,
+      "fps": 100.68993831035739,
+      "sound": [],
+      "profile": {
+        "surfaces": {
+          "decoded": 244,
+          "seeks": 0,
+          "cacheHits": 1,
+          "holds": 0,
+          "resized": 0,
+          "starts": 1,
+          "imports": 244,
+          "outputs": 244,
+          "skipped": 0,
+          "rewinds": 0
+        },
+        "stages": {
+          "decode": 0,
+          "compose": 166.47235700000132,
+          "upload": 372.82309699999854,
+          "raster": 13.80583699999869,
+          "encode": 1035.6787780000016,
+          "finish": 342.810301
+        },
+        "decoders": {
+          "starts": 1,
+          "skipped": 0
+        },
+        "pieces": 1,
+        "wall": {
+          "setup": 0.0037296399999999607,
+          "drawing": 2.22212408,
+          "soundtrack": 0.00005276000000003478,
+          "join": 0.1982914619999997
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 2,
+    "key": "hevc",
+    "side": "resident",
+    "sha256": "a3a099f1f78d71d996d7c52b75f28a7191c596bd8051aab0417a79dfea5bd968",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 244,
+      "duration": 8.133333333333333,
+      "raster": "gpu",
+      "encoder": "vaapi-hevc qp 6",
+      "workers": 1,
+      "seconds": 2.3500592130000006,
+      "fps": 103.82717109860326,
+      "sound": [],
+      "profile": {
+        "surfaces": {
+          "decoded": 244,
+          "seeks": 0,
+          "cacheHits": 1,
+          "holds": 0,
+          "resized": 0,
+          "starts": 1,
+          "imports": 244,
+          "outputs": 244,
+          "skipped": 0,
+          "rewinds": 0
+        },
+        "stages": {
+          "decode": 0,
+          "compose": 168.23046899999912,
+          "upload": 370.44369599999965,
+          "raster": 13.749904000001834,
+          "encode": 1032.4894949999998,
+          "finish": 322.62529900000004
+        },
+        "decoders": {
+          "starts": 1,
+          "skipped": 0
+        },
+        "pieces": 1,
+        "wall": {
+          "setup": 0.0037467809999999985,
+          "drawing": 2.2106087469999998,
+          "soundtrack": 0.00005100700000002689,
+          "join": 0.13657847000000037
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 0,
+    "key": "parallel",
+    "side": "native",
+    "sha256": "4a3d986b6b5f2dd8a2dc614dcade9944866b262b56b9019ea5f6f69869230f4d",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 240,
+      "duration": 8,
+      "raster": "native",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 8,
+      "seconds": 6.443149795999999,
+      "fps": 37.24886237302685,
+      "sound": [],
+      "profile": {
+        "stages": {
+          "decode": 21179.855231999987,
+          "compose": 2535.445333000011,
+          "upload": 4852.238846999995,
+          "raster": 7410.452623000005,
+          "encode": 805.0604490000007,
+          "finish": 331.6330130000006
+        },
+        "decoders": {
+          "starts": 27,
+          "skipped": 252
+        },
+        "pieces": 10,
+        "wall": {
+          "setup": 0.14787155400000002,
+          "drawing": 5.861849504,
+          "soundtrack": 0.00009396899999956077,
+          "join": 0.433340741
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 1,
+    "key": "parallel",
+    "side": "native",
+    "sha256": "f95ba82149e4eee9d40abcede56a997ba742be09976c0e609d75c4278b0f5082",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 240,
+      "duration": 8,
+      "raster": "native",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 8,
+      "seconds": 6.772847469,
+      "fps": 35.43561273135177,
+      "sound": [],
+      "profile": {
+        "stages": {
+          "decode": 23890.935007,
+          "compose": 2319.776965999996,
+          "upload": 4784.749732999997,
+          "raster": 7233.355045000003,
+          "encode": 809.2244359999947,
+          "finish": 341.92749899999944
+        },
+        "decoders": {
+          "starts": 33,
+          "skipped": 168
+        },
+        "pieces": 12,
+        "wall": {
+          "setup": 0.15239959599999997,
+          "drawing": 6.120651407,
+          "soundtrack": 0.00009881799999948272,
+          "join": 0.4997032490000001
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 2,
+    "key": "parallel",
+    "side": "native",
+    "sha256": "f95ba82149e4eee9d40abcede56a997ba742be09976c0e609d75c4278b0f5082",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 240,
+      "duration": 8,
+      "raster": "native",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 8,
+      "seconds": 6.916938312,
+      "fps": 34.697432472923865,
+      "sound": [],
+      "profile": {
+        "stages": {
+          "decode": 24269.953988,
+          "compose": 2355.0499420000024,
+          "upload": 4745.494702000006,
+          "raster": 7190.596889999998,
+          "encode": 834.6514409999984,
+          "finish": 406.65143100000205
+        },
+        "decoders": {
+          "starts": 27,
+          "skipped": 600
+        },
+        "pieces": 12,
+        "wall": {
+          "setup": 0.152420946,
+          "drawing": 6.263559394,
+          "soundtrack": 0.00009092299999974784,
+          "join": 0.5008722290000005
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 0,
+    "key": "parallel",
+    "side": "resident",
+    "sha256": "247534e5c437d4b036c12f7e496f4303e133cf241214cb9777cd42ac735881ee",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 240,
+      "duration": 8,
+      "raster": "gpu",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 4,
+      "seconds": 5.4756277010000005,
+      "fps": 43.83059132310427,
+      "sound": [],
+      "profile": {
+        "surfaces": {
+          "decoded": 1330,
+          "seeks": 6,
+          "cacheHits": 2,
+          "holds": 0,
+          "resized": 0,
+          "starts": 12,
+          "imports": 720,
+          "outputs": 240,
+          "skipped": 600,
+          "rewinds": 0
+        },
+        "stages": {
+          "decode": 0,
+          "compose": 405.5129209999984,
+          "upload": 13678.691494000006,
+          "raster": 23.53169799999847,
+          "encode": 1172.324942000003,
+          "finish": 51.70181900000034
+        },
+        "decoders": {
+          "starts": 12,
+          "skipped": 600
+        },
+        "pieces": 4,
+        "wall": {
+          "setup": 0.00423604499999999,
+          "drawing": 5.200919725,
+          "soundtrack": 0.0001109309999992547,
+          "join": 0.2714817730000004
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 1,
+    "key": "parallel",
+    "side": "resident",
+    "sha256": "247534e5c437d4b036c12f7e496f4303e133cf241214cb9777cd42ac735881ee",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 240,
+      "duration": 8,
+      "raster": "gpu",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 4,
+      "seconds": 5.3972980779999995,
+      "fps": 44.466693618102596,
+      "sound": [],
+      "profile": {
+        "surfaces": {
+          "decoded": 1330,
+          "seeks": 6,
+          "cacheHits": 2,
+          "holds": 0,
+          "resized": 0,
+          "starts": 12,
+          "imports": 720,
+          "outputs": 240,
+          "skipped": 600,
+          "rewinds": 0
+        },
+        "stages": {
+          "decode": 0,
+          "compose": 465.12779899999606,
+          "upload": 13306.050238000003,
+          "raster": 27.686522000001446,
+          "encode": 1247.9871289999974,
+          "finish": 54.78368000000091
+        },
+        "decoders": {
+          "starts": 12,
+          "skipped": 600
+        },
+        "pieces": 4,
+        "wall": {
+          "setup": 0.004429541000000029,
+          "drawing": 5.099692827000001,
+          "soundtrack": 0.00012475699999959033,
+          "join": 0.29430728400000045
+        }
+      }
+    }
+  },
+  {
+    "suite": "comparison",
+    "round": 2,
+    "key": "parallel",
+    "side": "resident",
+    "sha256": "247534e5c437d4b036c12f7e496f4303e133cf241214cb9777cd42ac735881ee",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 240,
+      "duration": 8,
+      "raster": "gpu",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 4,
+      "seconds": 5.420658291,
+      "fps": 44.27506533634035,
+      "sound": [],
+      "profile": {
+        "surfaces": {
+          "decoded": 1330,
+          "seeks": 6,
+          "cacheHits": 2,
+          "holds": 0,
+          "resized": 0,
+          "starts": 12,
+          "imports": 720,
+          "outputs": 240,
+          "skipped": 600,
+          "rewinds": 0
+        },
+        "stages": {
+          "decode": 0,
+          "compose": 401.2002559999993,
+          "upload": 13574.54851,
+          "raster": 22.868363999998337,
+          "encode": 1076.4037780000072,
+          "finish": 49.653213000000505
+        },
+        "decoders": {
+          "starts": 12,
+          "skipped": 600
+        },
+        "pieces": 4,
+        "wall": {
+          "setup": 0.0042428540000000224,
+          "drawing": 5.137558445999999,
+          "soundtrack": 0.00011332500000025902,
+          "join": 0.2800026720000005
+        }
+      }
+    }
+  },
+  {
+    "suite": "worker scaling",
+    "round": 0,
+    "key": "parallel",
+    "side": "resident",
+    "sha256": "33c7b5be6096fff0b4d40061ea4a627b7bac8f69004281a9cffb8ba82a680bfd",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 240,
+      "duration": 8,
+      "raster": "gpu",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 1,
+      "seconds": 3.6921517799999997,
+      "fps": 65.00274482215356,
+      "sound": [],
+      "profile": {
+        "surfaces": {
+          "decoded": 721,
+          "seeks": 0,
+          "cacheHits": 2,
+          "holds": 0,
+          "resized": 0,
+          "starts": 3,
+          "imports": 720,
+          "outputs": 240,
+          "skipped": 0,
+          "rewinds": 0
+        },
+        "stages": {
+          "decode": 0,
+          "compose": 193.84923399999906,
+          "upload": 1777.7606189999988,
+          "raster": 17.182532000002197,
+          "encode": 1184.4146439999981,
+          "finish": 3.034845000000132
+        },
+        "decoders": {
+          "starts": 3,
+          "skipped": 0
+        },
+        "pieces": 1,
+        "wall": {
+          "setup": 0.004140960000000007,
+          "drawing": 3.488496726,
+          "soundtrack": 0.00005714799999987008,
+          "join": 0.20027368999999998
+        }
+      }
+    }
+  },
+  {
+    "suite": "worker scaling",
+    "round": 1,
+    "key": "parallel",
+    "side": "resident",
+    "sha256": "33c7b5be6096fff0b4d40061ea4a627b7bac8f69004281a9cffb8ba82a680bfd",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 240,
+      "duration": 8,
+      "raster": "gpu",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 1,
+      "seconds": 3.844484709,
+      "fps": 62.427091838382445,
+      "sound": [],
+      "profile": {
+        "surfaces": {
+          "decoded": 721,
+          "seeks": 0,
+          "cacheHits": 2,
+          "holds": 0,
+          "resized": 0,
+          "starts": 3,
+          "imports": 720,
+          "outputs": 240,
+          "skipped": 0,
+          "rewinds": 0
+        },
+        "stages": {
+          "decode": 0,
+          "compose": 200.20290500000223,
+          "upload": 1798.6427820000017,
+          "raster": 18.14127199999922,
+          "encode": 1218.034889999999,
+          "finish": 6.469348000000082
+        },
+        "decoders": {
+          "starts": 3,
+          "skipped": 0
+        },
+        "pieces": 1,
+        "wall": {
+          "setup": 0.005073312000000044,
+          "drawing": 3.572952701,
+          "soundtrack": 0.00007602499999984502,
+          "join": 0.2677054579999999
+        }
+      }
+    }
+  },
+  {
+    "suite": "worker scaling",
+    "round": 2,
+    "key": "parallel",
+    "side": "resident",
+    "sha256": "33c7b5be6096fff0b4d40061ea4a627b7bac8f69004281a9cffb8ba82a680bfd",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 240,
+      "duration": 8,
+      "raster": "gpu",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 1,
+      "seconds": 3.8206748079999997,
+      "fps": 62.81612857955641,
+      "sound": [],
+      "profile": {
+        "surfaces": {
+          "decoded": 721,
+          "seeks": 0,
+          "cacheHits": 2,
+          "holds": 0,
+          "resized": 0,
+          "starts": 3,
+          "imports": 720,
+          "outputs": 240,
+          "skipped": 0,
+          "rewinds": 0
+        },
+        "stages": {
+          "decode": 0,
+          "compose": 217.28298100000092,
+          "upload": 1779.779232999999,
+          "raster": 18.095969000000366,
+          "encode": 1204.0644529999972,
+          "finish": 7.733371000000261
+        },
+        "decoders": {
+          "starts": 3,
+          "skipped": 0
+        },
+        "pieces": 1,
+        "wall": {
+          "setup": 0.004505191000000025,
+          "drawing": 3.613571951,
+          "soundtrack": 0.00006612500000028376,
+          "join": 0.20345745299999954
+        }
+      }
+    }
+  },
+  {
+    "suite": "worker scaling",
+    "round": 0,
+    "key": "parallel",
+    "side": "resident",
+    "sha256": "4fc242c56bb6d01b1c27b4353cbfaf52121276bdb36163fcafdc8cca87bdc880",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 240,
+      "duration": 8,
+      "raster": "gpu",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 2,
+      "seconds": 4.2616648999999995,
+      "fps": 56.31601865271013,
+      "sound": [],
+      "profile": {
+        "surfaces": {
+          "decoded": 904,
+          "seeks": 3,
+          "cacheHits": 2,
+          "holds": 0,
+          "resized": 0,
+          "starts": 6,
+          "imports": 720,
+          "outputs": 240,
+          "skipped": 180,
+          "rewinds": 0
+        },
+        "stages": {
+          "decode": 0,
+          "compose": 271.33629399999495,
+          "upload": 4753.790970000004,
+          "raster": 20.126761000000613,
+          "encode": 1092.3965629999993,
+          "finish": 15.730171000000155
+        },
+        "decoders": {
+          "starts": 6,
+          "skipped": 180
+        },
+        "pieces": 2,
+        "wall": {
+          "setup": 0.004252702,
+          "drawing": 4.029892669,
+          "soundtrack": 0.00009817699999985052,
+          "join": 0.22841853900000023
+        }
+      }
+    }
+  },
+  {
+    "suite": "worker scaling",
+    "round": 1,
+    "key": "parallel",
+    "side": "resident",
+    "sha256": "4fc242c56bb6d01b1c27b4353cbfaf52121276bdb36163fcafdc8cca87bdc880",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 240,
+      "duration": 8,
+      "raster": "gpu",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 2,
+      "seconds": 4.262911676,
+      "fps": 56.29954787737901,
+      "sound": [],
+      "profile": {
+        "surfaces": {
+          "decoded": 904,
+          "seeks": 3,
+          "cacheHits": 2,
+          "holds": 0,
+          "resized": 0,
+          "starts": 6,
+          "imports": 720,
+          "outputs": 240,
+          "skipped": 180,
+          "rewinds": 0
+        },
+        "stages": {
+          "decode": 0,
+          "compose": 263.4437440000015,
+          "upload": 4792.608719000001,
+          "raster": 19.682925999998474,
+          "encode": 1077.3992739999985,
+          "finish": 15.097905000000083
+        },
+        "decoders": {
+          "starts": 6,
+          "skipped": 180
+        },
+        "pieces": 2,
+        "wall": {
+          "setup": 0.004300231999999994,
+          "drawing": 4.0294535950000006,
+          "soundtrack": 0.0001006119999992734,
+          "join": 0.23007156699999995
+        }
+      }
+    }
+  },
+  {
+    "suite": "worker scaling",
+    "round": 2,
+    "key": "parallel",
+    "side": "resident",
+    "sha256": "4fc242c56bb6d01b1c27b4353cbfaf52121276bdb36163fcafdc8cca87bdc880",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 240,
+      "duration": 8,
+      "raster": "gpu",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 2,
+      "seconds": 4.207027952000001,
+      "fps": 57.04739848136858,
+      "sound": [],
+      "profile": {
+        "surfaces": {
+          "decoded": 904,
+          "seeks": 3,
+          "cacheHits": 2,
+          "holds": 0,
+          "resized": 0,
+          "starts": 6,
+          "imports": 720,
+          "outputs": 240,
+          "skipped": 180,
+          "rewinds": 0
+        },
+        "stages": {
+          "decode": 0,
+          "compose": 316.9543739999999,
+          "upload": 4574.156024999999,
+          "raster": 24.34840000000122,
+          "encode": 1138.5110039999993,
+          "finish": 16.572767999999996
+        },
+        "decoders": {
+          "starts": 6,
+          "skipped": 180
+        },
+        "pieces": 2,
+        "wall": {
+          "setup": 0.004445577000000014,
+          "drawing": 3.959953237,
+          "soundtrack": 0.00010791499999959342,
+          "join": 0.2435158449999999
+        }
+      }
+    }
+  },
+  {
+    "suite": "worker scaling",
+    "round": 0,
+    "key": "parallel",
+    "side": "resident",
+    "sha256": "247534e5c437d4b036c12f7e496f4303e133cf241214cb9777cd42ac735881ee",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 240,
+      "duration": 8,
+      "raster": "gpu",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 4,
+      "seconds": 5.430344296,
+      "fps": 44.196092718611666,
+      "sound": [],
+      "profile": {
+        "surfaces": {
+          "decoded": 1330,
+          "seeks": 6,
+          "cacheHits": 2,
+          "holds": 0,
+          "resized": 0,
+          "starts": 12,
+          "imports": 720,
+          "outputs": 240,
+          "skipped": 600,
+          "rewinds": 0
+        },
+        "stages": {
+          "decode": 0,
+          "compose": 380.2434999999952,
+          "upload": 13681.487846000004,
+          "raster": 22.550915999997642,
+          "encode": 1086.1493460000017,
+          "finish": 48.21153199999935
+        },
+        "decoders": {
+          "starts": 12,
+          "skipped": 600
+        },
+        "pieces": 4,
+        "wall": {
+          "setup": 0.004878512999999998,
+          "drawing": 5.150093040000001,
+          "soundtrack": 0.00009799699999985023,
+          "join": 0.27657235500000027
+        }
+      }
+    }
+  },
+  {
+    "suite": "worker scaling",
+    "round": 1,
+    "key": "parallel",
+    "side": "resident",
+    "sha256": "247534e5c437d4b036c12f7e496f4303e133cf241214cb9777cd42ac735881ee",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 240,
+      "duration": 8,
+      "raster": "gpu",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 4,
+      "seconds": 5.5240221510000005,
+      "fps": 43.44660347832845,
+      "sound": [],
+      "profile": {
+        "surfaces": {
+          "decoded": 1330,
+          "seeks": 6,
+          "cacheHits": 2,
+          "holds": 0,
+          "resized": 0,
+          "starts": 12,
+          "imports": 720,
+          "outputs": 240,
+          "skipped": 600,
+          "rewinds": 0
+        },
+        "stages": {
+          "decode": 0,
+          "compose": 437.35664200000383,
+          "upload": 13405.969874999993,
+          "raster": 33.204837000005,
+          "encode": 1227.3414800000007,
+          "finish": 55.197585999999774
+        },
+        "decoders": {
+          "starts": 12,
+          "skipped": 600
+        },
+        "pieces": 4,
+        "wall": {
+          "setup": 0.0042129259999999814,
+          "drawing": 5.145939993999999,
+          "soundtrack": 0.0001860340000002907,
+          "join": 0.37486222100000033
+        }
+      }
+    }
+  },
+  {
+    "suite": "worker scaling",
+    "round": 2,
+    "key": "parallel",
+    "side": "resident",
+    "sha256": "247534e5c437d4b036c12f7e496f4303e133cf241214cb9777cd42ac735881ee",
+    "render": {
+      "ok": true,
+      "width": 1920,
+      "height": 1080,
+      "frames": 240,
+      "duration": 8,
+      "raster": "gpu",
+      "encoder": "vaapi-h264 qp 8",
+      "workers": 4,
+      "seconds": 5.435548885,
+      "fps": 44.15377454562254,
+      "sound": [],
+      "profile": {
+        "surfaces": {
+          "decoded": 1330,
+          "seeks": 6,
+          "cacheHits": 2,
+          "holds": 0,
+          "resized": 0,
+          "starts": 12,
+          "imports": 720,
+          "outputs": 240,
+          "skipped": 600,
+          "rewinds": 0
+        },
+        "stages": {
+          "decode": 0,
+          "compose": 402.91232299999973,
+          "upload": 13532.230625999997,
+          "raster": 22.828727999997625,
+          "encode": 1062.875682000007,
+          "finish": 62.02106100000037
+        },
+        "decoders": {
+          "starts": 12,
+          "skipped": 600
+        },
+        "pieces": 4,
+        "wall": {
+          "setup": 0.005402447999999993,
+          "drawing": 5.120693386,
+          "soundtrack": 0.00010310599999957049,
+          "join": 0.3104832409999999
+        }
+      }
+    }
+  }
+]

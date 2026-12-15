@@ -48,17 +48,7 @@ for (const [round, order] of orders.entries())
       const filename = directory + "/" + studio.key + "-" + path;
       const trace = filename + "-" + round + ".json";
       const output = filename + ".mp4";
-      const args = [
-        cli,
-        "render",
-        "films/" + studio.key + "/film.tsx",
-        ...options,
-        "--qp",
-        "8",
-        "--json",
-        "--out",
-        output,
-      ];
+      const args = [cli, "render", "films/" + studio.key + "/film.tsx", ...options, "--qp", "8", "--json", "--out", output];
       const result = JSON.parse(
         execFileSync("/usr/bin/time", ["-f", "%e %U %S %M", "-o", directory + "/time.txt", "bun", ...args], {
           encoding: "utf8",
@@ -80,13 +70,14 @@ for (const [round, order] of orders.entries())
       assert.equal(result.raster, path === "native" ? "native" : "gpu");
       assert.equal(result.workers, path === "native" ? 8 : 1);
       if (path === "resident")
-        assert.deepEqual(result.profile.surfaces, {
+        for (const [metric, expected] of Object.entries({
           starts: studio.sources,
           imports: studio.frames * studio.sources,
           outputs: studio.frames,
           skipped: 0,
           rewinds: 0,
-        });
+        }))
+          assert.equal(result.profile.surfaces[metric], expected);
       const sha256 = createHash("sha256").update(readFileSync(output)).digest("hex");
       const { out, ...render } = result;
       writeFileSync(

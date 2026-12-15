@@ -1,8 +1,20 @@
 # Tongue GPU render lab
 
+**[Start with the complete handoff](HANDOFF.md)** · [51-film gallery](https://idea.backpine.com/files/5f505a65-9c6a-45ba-8787-45d4b10d82d8/content) · [Final native runbook](phase78/README.md) · [Architecture proposal](HANDOFF.md#proposed-product-structure-for-multiple-hardware-families)
+
+The lab reached cold import, export and review without FFmpeg for the tested AMD corpus. The sections below document the earlier comparison pipeline and its original prerequisites. See [Phases 4 and 5](phase45/README.md) and [Phase 6](phase6/README.md) for the native reader and decoder.
+
+[Phase 3 direct VAAPI encoder](phase3/README.md) adds native H.264 and HEVC submission on the AMD test machine.
+
+[Native MP4 and audio experiment](av/README.md) covers 14 comparisons, including a stereo listening room and the Prism stress test.
+
 [Compare the eight published videos](https://idea.backpine.com/files/be08997a-f462-476d-b410-d75b972cff94/content) · [Editable studios](https://tongue.dev/workspaces/qmrj86gzp5f6/folders/dvkfc22mc2at) · [MP4 links](results/urls.json) · [All 36 runs](results/runs.json)
 
 This isolated experiment starts from tongue-core `efbba13` (0.1.0-rc.14). The private CLI, SDK and Rust GLES raster are copies under this directory. The film language, display list engine, CPU raster and installed dependencies come from the pinned checkout. No production package or workspace registration changes are required.
+
+## Later studies
+
+[WebM transparency and Orbit](alpha/README.md) covers transparent VP9 input, the independent alpha tests and four side-by-side comparisons. [AMD feature comparisons](https://idea.backpine.com/files/892c8442-b5aa-4209-8607-199fd256bca1/content) cover variable timing, GPU resizing, reverse playback, HEVC output and parallel workers. The measurements and limitations below describe the original four-film study.
 
 ## Results
 

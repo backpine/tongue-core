@@ -1,0 +1,449 @@
+{
+  "processes": {
+    "bun": 49,
+    "audio": 15
+  },
+  "libav": false,
+  "control": "av_hwdevice_ctx_create rejected",
+  "replay": {
+    "broadcast": {
+      "contexts": {
+        "encode-h264": 1,
+        "decode-h264": 1,
+        "decode-vp9": 2
+      },
+      "pictures": {
+        "decode-h264": 183,
+        "decode-vp9": 360,
+        "encode-h264": 180
+      },
+      "exports": {
+        "encode-h264": 3,
+        "decode-h264": 32,
+        "decode-vp9": 96
+      },
+      "sha256": "7f3f040315cda20ac0437d040cc91e082e4e66ff16b1a42f7ada4dc4b21fe633",
+      "stats": {
+        "decoded": 363,
+        "alphaDecoded": 180,
+        "alphaImports": 180,
+        "seeks": 0,
+        "cacheHits": 38,
+        "holds": 0,
+        "resized": 180,
+        "imports": 360,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 2
+      }
+    },
+    "cadence": {
+      "contexts": {
+        "encode-h264": 1,
+        "decode-h264": 1
+      },
+      "pictures": {
+        "decode-h264": 134,
+        "encode-h264": 180
+      },
+      "exports": {
+        "encode-h264": 3,
+        "decode-h264": 32
+      },
+      "sha256": "910d02a5a48d2386df21788b18907acd6639e9efe4a0094f1595d6d925bac169",
+      "stats": {
+        "decoded": 134,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 103,
+        "holds": 50,
+        "resized": 0,
+        "imports": 180,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 1
+      }
+    },
+    "camera": {
+      "contexts": {
+        "encode-h264": 1,
+        "decode-h264": 1
+      },
+      "pictures": {
+        "decode-h264": 244,
+        "encode-h264": 244
+      },
+      "exports": {
+        "encode-h264": 3,
+        "decode-h264": 32
+      },
+      "sha256": "2f2b8d3f41a5d589372b725a0cac4186aa4a2cf3ddfb1e7b82de47ac296a2dda",
+      "stats": {
+        "decoded": 244,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 63,
+        "holds": 0,
+        "resized": 0,
+        "imports": 244,
+        "outputs": 244,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 1
+      }
+    },
+    "detail": {
+      "contexts": {
+        "encode-h264": 1,
+        "decode-h264": 1
+      },
+      "pictures": {
+        "decode-h264": 240,
+        "encode-h264": 240
+      },
+      "exports": {
+        "encode-h264": 3,
+        "decode-h264": 32
+      },
+      "sha256": "54cab55319e8a40fec04fac324087fb785cbc55c925a40f3c2aaa25304f45e36",
+      "stats": {
+        "decoded": 240,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 3,
+        "holds": 0,
+        "resized": 240,
+        "imports": 240,
+        "outputs": 240,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 1
+      }
+    },
+    "flight": {
+      "contexts": {
+        "encode-h264": 1,
+        "decode-h264": 2,
+        "decode-vp9": 2
+      },
+      "pictures": {
+        "decode-h264": 340,
+        "decode-vp9": 488,
+        "encode-h264": 294
+      },
+      "exports": {
+        "encode-h264": 3,
+        "decode-h264": 52,
+        "decode-vp9": 32
+      },
+      "sha256": "697fee8ad0ac3df2de5135d0484ad861872bdf118e42132753e029dfd9d3d610",
+      "stats": {
+        "decoded": 584,
+        "alphaDecoded": 244,
+        "alphaImports": 244,
+        "seeks": 0,
+        "cacheHits": 73,
+        "holds": 0,
+        "resized": 0,
+        "imports": 508,
+        "outputs": 294,
+        "skipped": 38,
+        "rewinds": 0,
+        "starts": 3
+      }
+    },
+    "hevc": {
+      "contexts": {
+        "encode-hevc": 1,
+        "decode-h264": 1
+      },
+      "pictures": {
+        "decode-h264": 244,
+        "encode-hevc": 244
+      },
+      "exports": {
+        "encode-hevc": 3,
+        "decode-h264": 32
+      },
+      "sha256": "e5e8c5607c1a60b3e4679c0ae3e86d81ef7690c66feebe7e83af6752e1152ba7",
+      "stats": {
+        "decoded": 244,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 63,
+        "holds": 0,
+        "resized": 0,
+        "imports": 244,
+        "outputs": 244,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 1
+      }
+    },
+    "iris": {
+      "contexts": {
+        "encode-h264": 1,
+        "decode-vp9": 2
+      },
+      "pictures": {
+        "decode-vp9": 360,
+        "encode-h264": 180
+      },
+      "exports": {
+        "encode-h264": 3,
+        "decode-vp9": 56
+      },
+      "sha256": "ef272f14d87653d213312ae96a523c41e078ec3c0bcf53fbff20fe26ac982ebd",
+      "stats": {
+        "decoded": 180,
+        "alphaDecoded": 180,
+        "alphaImports": 180,
+        "seeks": 0,
+        "cacheHits": 3,
+        "holds": 0,
+        "resized": 0,
+        "imports": 180,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 1
+      }
+    },
+    "ladder": {
+      "contexts": {
+        "encode-h264": 1,
+        "decode-vp9": 2
+      },
+      "pictures": {
+        "decode-vp9": 360,
+        "encode-h264": 180
+      },
+      "exports": {
+        "encode-h264": 3,
+        "decode-vp9": 68
+      },
+      "sha256": "c0e24e5ed36bfb37e8e4c3ee6707b156f3e726cf611e854b7b2e4b42c3cacc22",
+      "stats": {
+        "decoded": 180,
+        "alphaDecoded": 180,
+        "alphaImports": 180,
+        "seeks": 0,
+        "cacheHits": 3,
+        "holds": 0,
+        "resized": 0,
+        "imports": 180,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 1
+      }
+    },
+    "mosaic": {
+      "contexts": {
+        "encode-h264": 1,
+        "decode-h264": 3
+      },
+      "pictures": {
+        "decode-h264": 724,
+        "encode-h264": 240
+      },
+      "exports": {
+        "encode-h264": 3,
+        "decode-h264": 96
+      },
+      "sha256": "9bccdc42bc77b2ca064383a39ff711a778587f6fe7e8c1fb47b8ab5398f05d9b",
+      "stats": {
+        "decoded": 724,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 65,
+        "holds": 0,
+        "resized": 0,
+        "imports": 720,
+        "outputs": 240,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 3
+      }
+    },
+    "orbit": {
+      "contexts": {
+        "encode-h264": 1
+      },
+      "pictures": {
+        "encode-h264": 240
+      },
+      "exports": {
+        "encode-h264": 3
+      },
+      "sha256": "09a3ba6198116daebba826b5fd1a30cc942e0a6c5d0c6d4d812b65b497d75f55",
+      "stats": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 240,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      }
+    },
+    "parallel": {
+      "contexts": {
+        "encode-h264": 4,
+        "decode-h264": 12
+      },
+      "pictures": {
+        "decode-h264": 1351,
+        "encode-h264": 240
+      },
+      "exports": {
+        "encode-h264": 12,
+        "decode-h264": 384
+      },
+      "sha256": "9bccdc42bc77b2ca064383a39ff711a778587f6fe7e8c1fb47b8ab5398f05d9b",
+      "stats": {
+        "decoded": 1351,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 6,
+        "cacheHits": 65,
+        "holds": 0,
+        "resized": 0,
+        "imports": 720,
+        "outputs": 240,
+        "skipped": 600,
+        "rewinds": 0,
+        "starts": 12
+      }
+    },
+    "prism": {
+      "contexts": {
+        "encode-h264": 1
+      },
+      "pictures": {
+        "encode-h264": 240
+      },
+      "exports": {
+        "encode-h264": 3
+      },
+      "sha256": "5eed4b7967137eac9ebe58ce40830927d34a76b60e19f16452abaa929d5b2366",
+      "stats": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 240,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      }
+    },
+    "rewind": {
+      "contexts": {
+        "encode-h264": 1,
+        "decode-h264": 1
+      },
+      "pictures": {
+        "decode-h264": 353,
+        "encode-h264": 240
+      },
+      "exports": {
+        "encode-h264": 3,
+        "decode-h264": 32
+      },
+      "sha256": "371cd5523216783598ec2874fdd6e18341447e1425df2e9156f2e81f107654a0",
+      "stats": {
+        "decoded": 353,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 8,
+        "cacheHits": 231,
+        "holds": 0,
+        "resized": 0,
+        "imports": 239,
+        "outputs": 240,
+        "skipped": 113,
+        "rewinds": 7,
+        "starts": 1
+      }
+    },
+    "signal": {
+      "contexts": {
+        "encode-h264": 1
+      },
+      "pictures": {
+        "encode-h264": 240
+      },
+      "exports": {
+        "encode-h264": 3
+      },
+      "sha256": "029fe7d8d978d9842ad6cfa40e96fc715a18334bcd2350ca0c76a3b649009ab6",
+      "stats": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 240,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      }
+    },
+    "loop": {
+      "contexts": {
+        "encode-h264": 1,
+        "decode-hevc": 1
+      },
+      "pictures": {
+        "decode-hevc": 244,
+        "encode-h264": 244
+      },
+      "exports": {
+        "encode-h264": 3,
+        "decode-hevc": 32
+      },
+      "sha256": "68fc26c88d530f2b9c000bb8aaecde9aa9d56908bc070e534f9ef9ff33e73c10",
+      "stats": {
+        "decoded": 244,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 3,
+        "holds": 0,
+        "resized": 0,
+        "imports": 244,
+        "outputs": 244,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 1
+      }
+    }
+  },
+  "pictures": {
+    "decode-h264": 3813,
+    "decode-vp9": 1568,
+    "encode-h264": 3182,
+    "encode-hevc": 244,
+    "decode-hevc": 244
+  }
+}

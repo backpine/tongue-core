@@ -1,0 +1,71 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>Tongue · Studio gallery</title>
+<style>
+@font-face{font-family:Inter;font-weight:100 900;src:url(data:font/woff2;base64,__FONT__) format('woff2')}
+:root{color-scheme:dark;--ink:#101112;--text:#f5f5f3;--muted:#aaadb1;--line:#323438;--lime:#d8fe78;--panel:#1a1c1e}
+*{box-sizing:border-box}body{margin:0;background:var(--ink);color:var(--text);font:15px/1.5 Inter,Arial,sans-serif;-webkit-font-smoothing:antialiased}button,input{color:inherit;font:inherit}
+button,a{cursor:pointer;-webkit-tap-highlight-color:transparent}button{border:0;background:transparent;padding:0;text-align:left}button:hover,a:hover{color:var(--lime)}button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--lime);outline-offset:4px}button:disabled{cursor:default;opacity:.4}
+a{color:inherit;text-underline-offset:4px}svg{display:block;flex-shrink:0}#shell{max-width:1580px;padding:0 clamp(18px,4.4vw,78px);margin:auto}.row,header,.brand,.tools,.circle,.link,.mark{display:flex;align-items:center}
+header{justify-content:space-between;height:82px;border-bottom:1px solid var(--line)}.brand{gap:12px;font-size:23px;font-weight:750;letter-spacing:-1.1px}.brand span{font-size:16px;font-weight:480;letter-spacing:-.4px;border-left:1px solid #515358;padding-left:18px;margin-left:6px;color:#c2c4c4}
+.mark{color:var(--lime);gap:3px;height:29px}.mark i{background:currentColor;width:4px;border-radius:4px;height:48%}.mark i:nth-child(2){height:86%}.mark i:nth-child(3){height:100%}.mark i:nth-child(4){height:68%}.mark i:nth-child(5){height:28%}
+.link{gap:9px;color:#d6d8d9;font-size:13px;font-weight:530}.link svg{color:var(--lime)}
+#stage{display:grid;grid-template-columns:minmax(0,2.32fr) minmax(308px,1fr);gap:clamp(26px,3.8vw,70px);margin:34px 0 40px;align-items:center}
+#screen{position:relative;background:#08090a;isolation:isolate;border-radius:15px;overflow:hidden;aspect-ratio:16/9}
+video{display:block;width:100%;height:100%;object-fit:contain}#status{position:absolute;left:14px;top:12px;background:#131417df;padding:5px 12px;border-radius:7px;font-size:13px}
+[hidden]{display:none!important}aside{min-width:0;padding-right:6%}.eyebrow,.small{font:570 12px/1.4 Inter,Arial,sans-serif;letter-spacing:1.6px;text-transform:uppercase;color:var(--lime)}.eyebrow .num{color:var(--muted);letter-spacing:1px;font-variant-numeric:tabular-nums}.eyebrow .num:after{content:"/";margin:0 10px;color:#656568}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(33px,3.55vw,60px);line-height:1.04;font-weight:640;letter-spacing:-.06em;margin:14px 0 18px;text-wrap:balance}p{font-size:clamp(15px,1.14vw,18px);line-height:1.55;color:#bfc1c3;letter-spacing:-.018em;max-width:42ch}
+#facts{font-size:13px;color:#dedfe1;font-weight:520;letter-spacing:-.1px;margin:20px 0 28px}#facts span+span:before{content:"·";margin:0 9px;color:#818287}
+.tools{gap:10px;flex-wrap:wrap}.circle{height:46px;width:46px;justify-content:center;border:1px solid #404245;border-radius:100%}.circle:hover{background:#252728;border-color:#717171}
+#playAll{display:flex;gap:9px;align-items:center;justify-content:center;border-radius:30px;padding:0 21px;height:46px;font-size:14px;text-align:center;font-weight:660;background:var(--lime);color:var(--ink);min-width:145px;margin-right:4px}#playAll:hover{background:#edffbf}#playAll[aria-pressed=true]{background:#454a3c;color:#ecffb9}
+#meta{display:flex;gap:12px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);margin-top:28px;padding-top:17px;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+#meta strong{color:var(--text);font-weight:560}#meta a{font-size:12px;text-decoration:none;display:flex;gap:5px;align-items:center}#meta a:hover{text-decoration:underline}
+#browse{border-top:1px solid var(--line);padding:28px 0 50px}h2{font-size:28px;letter-spacing:-1.1px;line-height:1.2;font-weight:640}#total{font-size:14px;color:var(--muted);font-weight:500;letter-spacing:0;margin-left:10px}
+#searchbox{gap:10px;color:#b1b2b5;margin-left:auto;border:1px solid var(--line);background:#191a1c;border-radius:30px;padding:0 15px;height:39px}input{border:none;background:none;font-size:14px;width:164px;outline:none;color:var(--text)}input::placeholder{color:#a2a4a8}
+#filters{display:flex;gap:8px;margin:22px 0 23px;flex-wrap:wrap}#filters button{border-radius:22px;background:#212325;padding:8px 15px;font-weight:510;font-size:13px;color:#c4c6ca}
+#filters button:hover{background:#34363a}#filters button[aria-pressed=true]{color:var(--ink);background:var(--text)}
+#grid{display:grid;gap:28px 20px;grid-template-columns:repeat(4,minmax(0,1fr))}.card{position:relative;min-width:0}.thumb{position:relative;aspect-ratio:16/9;border-radius:11px;overflow:hidden;display:block;background:#19191b}
+img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .22s}.card:hover img{transform:scale(1.035)}.card[aria-current=true] .thumb{outline:2px solid var(--lime);outline-offset:3px}.card[aria-current=true] .caption{color:var(--lime)}
+.badge{position:absolute;right:9px;bottom:8px;background:#08090ad9;color:white;border-radius:5px;font-size:11px;font-weight:590;font-variant-numeric:tabular-nums;padding:2px 6px}.caption{display:flex;align-items:baseline;justify-content:space-between;gap:5px;margin:12px 1px 0;font-size:16px;line-height:1.25;font-weight:600;letter-spacing:-.45px}.genre{color:var(--muted);letter-spacing:0;font-weight:460;font-size:12px}
+footer{border-top:1px solid var(--line);padding:22px 0 36px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:13px}dialog{max-width:min(560px,94vw);max-height:90dvh;background:#1b1c1f;color:var(--text);border:1px solid #414346;border-radius:18px;padding:30px}dialog::backdrop{background:#050505c9}dialog h2{margin-bottom:23px}dialog h3{font-size:16px;letter-spacing:-.4px;margin:20px 0 6px}dialog p{font-size:14px;max-width:100%}dialog .circle{position:absolute;right:19px;top:19px;height:35px;width:35px;font-size:22px}#proof{color:var(--lime)}
+@media(min-width:1460px){#grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:1120px){#stage{gap:24px;margin:28px 0 32px;grid-template-columns:minmax(0,2fr) minmax(280px,1fr)}aside{padding-right:0}h1{margin:10px 0 12px}#facts{margin:13px 0 18px}#meta{margin-top:18px;padding-top:13px}.tools{gap:7px}#grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:840px){#stage{display:block;margin:22px 0 26px}aside{padding-top:22px}header{height:67px}.brand{font-size:20px;gap:9px}.brand span{padding-left:11px;margin-left:3px;font-size:14px}p{max-width:none}#grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 14px}.caption{display:block;font-size:15px}.genre{display:block;margin-top:4px}#browse{padding:22px 0 30px}h2{font-size:23px}#screen{border-radius:10px}#playAll{flex:1;max-width:200px}.link{font-size:12px;gap:5px}#filters{gap:6px;margin:17px 0 20px}#filters button{font-size:12px;padding:7px 12px}}
+@media(max-width:560px){.brand span{display:none}#searchbox{gap:6px;padding:0 10px;height:35px}input{width:112px;font-size:13px}.caption{font-size:14px;margin-top:10px}.thumb{border-radius:7px}.badge{font-size:10px;right:5px;bottom:5px}#meta{font-size:12px}#total{margin-left:5px}#facts{font-size:12px}h1{font-size:32px}#filters button{padding:6px 10px}dialog{padding:24px 20px}}
+@media(max-width:360px){#searchbox input{width:84px}h2{font-size:20px}}
+@media(prefers-reduced-motion:reduce){img{transition:none}}
+</style></head><body>
+<div id="shell">
+<header id="top"><div class="brand"><div class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>Tongue<span>Studio gallery</span></div>
+<button id="info" class="link"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="8"/><path d="M6 10l3 3 5-6"/></svg>Render checks</button></header>
+<main>
+<section id="stage" aria-label="Selected film">
+<div id="screen"><video id="movie" controls playsinline preload="auto"></video><span id="status" role="status" hidden>Loading…</span></div>
+<aside><div aria-live="polite"><div class="eyebrow"><span class="num" id="num"></span><span id="group"></span></div>
+<h1 id="name"></h1><p id="detail"></p></div>
+<div id="facts"><span id="length"></span><span>30 fps</span><span>48 kHz stereo</span></div>
+<div class="tools"><button id="playAll" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 1.2v13.6L14.5 8z"/></svg><span>Play all</span></button>
+<button id="back" class="circle" aria-label="Previous film"><svg width="19" height="19" fill="currentColor" viewBox="0 0 20 20"><path d="M3 3h2v14H3zm14 0L6 10l11 7z"/></svg></button>
+<button id="next" class="circle" aria-label="Next film"><svg width="19" height="19" fill="currentColor" viewBox="0 0 20 20"><path d="M15 3h2v14h-2zM3 3v14l11-7z"/></svg></button></div>
+<div id="meta"><span id="render"></span><a id="save" download>Save 540p <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 1v9M4 6l4 4 4-4M2 10v4h12v-4"/></svg></a></div>
+</aside></section>
+<section id="browse" aria-label="Film library">
+<div class="row"><h2>Library <span id="total"></span></h2>
+<label class="row" id="searchbox"><svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" fill="none"><circle cx="6.5" cy="6.5" r="5"/><path d="M10 10l5 5"/></svg><input id="search" type="search" placeholder="Search films" aria-label="Search films"/></label></div>
+<nav id="filters" aria-label="Filter by collection"></nav>
+<div id="grid"></div><p id="empty" hidden>No matching films. Try a different search or collection.</p></section></main>
+<footer><span>36 new studios · 15 benchmark renders · 1080p masters</span><a href="#top">Back to top ↑</a></footer>
+</div>
+<dialog id="checks"><button id="close" class="circle" aria-label="Close">×</button>
+<h2>Render checks</h2>
+<p id="proof"></p>
+<h3>From an empty media cache</h3>
+<p>The AMD test machine prepared the source videos, posters and editing copies, then rendered all 51 films and generated the previews. We traced process launches and file opens. The isolated renderer ran without FFmpeg tools or libraries.</p>
+<h3>Picture and sound</h3>
+<p>GPU hardware decoded, composited and encoded the video. The CPU handled audio, still images and MP4 packaging. Every 540p preview carries the exact stereo AAC from its 1080p master. Data animations use simulated values.</p>
+<h3>Benchmark comparison</h3>
+<p id="compare"></p>
+<h3>Frame controls</h3><p>With the player unfocused, press ← or → to step through individual frames. Press Space to play or pause.</p><h3>Timing</h3><p id="timing"></p>
+<p style="margin-top:18px">The result covers these inputs and this machine. The production renderer is unchanged.</p></dialog>
+<script>const films=__FILMS__,totals=__TOTALS__;</script>
+<script>__PLAYER__</script></body></html>

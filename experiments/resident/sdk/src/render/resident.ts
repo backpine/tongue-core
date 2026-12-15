@@ -1,3 +1,4 @@
+import { emptySurfaceStats } from "./surfaces.ts";
 import { CString, dlopen, FFIType, type Pointer } from "bun:ffi";
 import { join } from "node:path";
 import {
@@ -12,12 +13,16 @@ import type { VideoAsset } from "@tongue-core/film";
 import { GpuRaster } from "../raster/gpu.ts";
 
 const { ptr, i32, f64, u32 } = FFIType;
-const media = dlopen(join(import.meta.dir, "../../../.deps/media.so"), {
+const decode = process.env["TONGUE_DIRECT_DECODE"] === "1";
+if (decode && ["TONGUE_NATIVE_INPUT", "TONGUE_NATIVE_AV", "TONGUE_DIRECT_VA"].some(k => process.env[k] !== "1"))
+  throw new Error("Direct decode requires native input, audio, MP4 and direct VA encoding");
+const media = dlopen(join(import.meta.dir, "../../../.deps", decode ? "vld.so" : "media.so"), {
   resident_open: { args: [ptr], returns: ptr },
   resident_error: { args: [], returns: ptr },
   resident_close: { args: [ptr], returns: FFIType.void },
-  decoder_open: { args: [ptr, ptr, i32, i32, f64], returns: ptr },
-  decoder_draw: { args: [ptr, i32, u32], returns: i32 },
+  decoder_ticks: { args: [ptr, f64], returns: i32 },
+  decoder_open: { args: [ptr, ptr, i32, i32, f64, i32], returns: ptr },
+  decoder_draw: { args: [ptr, i32, u32, ptr, u32], returns: i32 },
   decoder_close: { args: [ptr], returns: FFIType.void },
   encoder_open: { args: [ptr, ptr, i32, i32, f64, i32, i32], returns: ptr },
   encoder_write: { args: [ptr, u32], returns: i32 },
@@ -34,14 +39,29 @@ function string0(s: string) {
   return Buffer.from(s + "\0");
 }
 
+// Preserve the complete duration of sparse sources in the shared engine's
+// frameAtSeconds clamp. Leave source metadata and production imports alone.
+export function timelineAssets(assets: LoadedAssets, sources: Readonly<Record<string, string>>): LoadedAssets {
+  const videos = new Map(assets.videos);
+  for (const [name, video] of videos) {
+    const { info } = video;
+    const path = sources[name];
+    if (!path || Math.round(info.duration * info.fps) === info.frames) continue;
+    const frames = media.decoder_ticks(string0(path), info.fps);
+    if (frames < 0) throw error(name);
+    if (frames > 0) videos.set(name, { ...video, info: { ...info, frames } });
+  }
+  return { ...assets, videos };
+}
+
 interface Request {
   readonly asset: VideoAsset;
   readonly index: number;
 }
 interface Lane {
   readonly file: string;
+  readonly assetName: string;
   readonly handle: Pointer;
-  next: number;
 }
 
 /** One thread and context own all native handles. Hand the engine only dimensions
@@ -52,7 +72,8 @@ export class Resident implements RasterBackend, VideoFrameSource {
   private readonly lanes = new Map<number, Lane>();
   private device: Pointer | null;
   private encoder: Pointer | null = null;
-  readonly stats = { imports: 0, outputs: 0, skipped: 0, rewinds: 0, starts: 0 };
+  private readonly counters = new Uint32Array(7);
+  readonly stats = emptySurfaceStats();
   private constructor(
     private gpu: GpuRaster,
     device: Pointer,
@@ -100,10 +121,12 @@ export class Resident implements RasterBackend, VideoFrameSource {
 
   frame(asset: VideoAsset, index: number) {
     const info = this.assets.videos.get(asset.name)?.info;
-    if (!info || info.alpha || !Number.isSafeInteger(index) || index < 0 || index > 2147483647 || index >= info.frames)
+    if (!info || !Number.isSafeInteger(index) || index < 0 || index > 2147483647 || index >= info.frames)
       throw new Error("Unsupported or missing video frame " + asset.name + " #" + index);
+    if (info.alpha && info.alpha !== "vp9")
+      throw new Error("GPU transparency requires VP9 WebM, got " + info.alpha + " for " + asset.name);
     const token = new Uint8Array(YUV_HEADER);
-    writeYuvHeader(token, "NV12", info.width, info.height);
+    writeYuvHeader(token, info.alpha ? "I420A" : "NV12", info.width, info.height);
     this.requests.set(token, { asset, index });
     return token;
   }
@@ -119,26 +142,33 @@ export class Resident implements RasterBackend, VideoFrameSource {
     if (!info || !file) throw new Error("No original for " + asset.name);
     const { width, height, fps } = info;
     let lane = this.lanes.get(id);
-    if (lane && lane.file !== file) {
+    if (lane && (lane.file !== file || lane.assetName !== asset.name)) {
       media.decoder_close(lane.handle);
       this.lanes.delete(id);
       lane = undefined;
     }
     if (!lane) {
-      const handle = media.decoder_open(this.live(), string0(file), width, height, fps);
+      const handle = media.decoder_open(this.live(), string0(file), width, height, fps, info.alpha ? 1 : 0);
       if (handle === null) throw error(asset.name);
-      lane = { file, handle, next: 0 };
+      lane = { file, assetName: asset.name, handle };
       this.lanes.set(id, lane);
       this.stats.starts++;
     }
-    if (index < lane.next - 1) {
-      this.stats.rewinds++;
-      lane.next = 0;
-    }
-    this.stats.skipped += Math.max(0, index - lane.next);
     const target = this.gpu.videoTexture(id, width, height);
-    if (media.decoder_draw(lane.handle, index, target) < 0) throw error(asset.name + " #" + index);
-    lane.next = index + 1;
+    if (media.decoder_draw(lane.handle, index, target, this.counters, this.counters.length) < 0)
+      throw error(asset.name + " #" + index);
+    const [decoded = 0, seeks = 0, rewinds = 0, hits = 0, holds = 0, skipped = 0, resized = 0] = this.counters;
+    if (info.alpha) {
+      this.stats.alphaDecoded += decoded;
+      this.stats.alphaImports++;
+    }
+    this.stats.decoded += decoded;
+    this.stats.seeks += seeks;
+    this.stats.rewinds += rewinds;
+    this.stats.cacheHits += hits;
+    this.stats.holds += holds;
+    this.stats.skipped += skipped;
+    this.stats.resized += resized;
     this.stats.imports++;
   }
 
@@ -154,7 +184,7 @@ export class Resident implements RasterBackend, VideoFrameSource {
   }
   finish() {
     if (this.encoder === null) throw new Error("No active encode");
-    if (media.encoder_finish(this.encoder) < 0) throw error("Drain H.264 VAAPI");
+    if (media.encoder_finish(this.encoder) < 0) throw error("Drain VAAPI");
     media.encoder_close(this.encoder);
     this.encoder = null;
   }

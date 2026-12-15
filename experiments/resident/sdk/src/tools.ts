@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { Config, Effect, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { messageOf, ToolFailure } from "./errors.ts";
@@ -6,9 +7,11 @@ import { messageOf, ToolFailure } from "./errors.ts";
 // muxing) goes through effect/process; large binary output (decoded audio and video) through
 // Bun.spawn wrapped as a scoped resource, which is faster and safe with reused buffers.
 
-/** ffmpeg, from TONGUE_FFMPEG or the PATH. */
-export const ffmpegPath = Config.String("TONGUE_FFMPEG").pipe(Config.withDefault(Bun.which("ffmpeg") ?? "ffmpeg"));
-export const ffprobePath = Config.String("TONGUE_FFPROBE").pipe(Config.withDefault(Bun.which("ffprobe") ?? "ffprobe"));
+// Preserve legacy PATH resolution outside the isolated native preparation path.
+const legacyTool = (name: string) =>
+  process.env["TONGUE_NATIVE_PREP"] === "1" ? "/unavailable/" + name : Bun.which(name) ?? name;
+export const ffmpegPath = Config.String("TONGUE_FFMPEG").pipe(Config.withDefault(legacyTool("ffmpeg")));
+export const ffprobePath = Config.String("TONGUE_FFPROBE").pipe(Config.withDefault(legacyTool("ffprobe")));
 
 export interface ToolResult {
   readonly stdout: string;
@@ -52,6 +55,11 @@ export const runToolBytes = (tool: string, args: ReadonlyArray<string>): Effect.
 
 /** ffprobe's JSON for a media file: format and streams. */
 export const probeJson = Effect.fn("probeJson")(function* (file: string) {
+  if (process.env["TONGUE_NATIVE_INPUT"] === "1") {
+    const { stdout } = yield* runTool(join(import.meta.dir, "../../.deps/inspect"), [file]);
+    const value: unknown = JSON.parse(stdout);
+    return value;
+  }
   const ffprobe = yield* ffprobePath;
   const { stdout } = yield* runTool(ffprobe, ["-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height,r_frame_rate,nb_frames,duration,pix_fmt,sample_rate,channels:stream_tags=alpha_mode:format=duration", "-of", "json", file]);
   const value: unknown = JSON.parse(stdout);

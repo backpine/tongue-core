@@ -1,0 +1,88 @@
+{
+  "passed": [
+    {
+      "codec": "h264",
+      "frames": 1,
+      "firstFrame": 17
+    },
+    {
+      "codec": "h264",
+      "frames": 2,
+      "firstFrame": 17
+    },
+    {
+      "codec": "h264",
+      "frames": 3,
+      "firstFrame": 17
+    },
+    {
+      "codec": "h264",
+      "frames": 4,
+      "firstFrame": 17
+    },
+    {
+      "codec": "h264",
+      "frames": 61,
+      "firstFrame": 17
+    },
+    {
+      "codec": "hevc",
+      "frames": 1,
+      "firstFrame": 17
+    },
+    {
+      "codec": "hevc",
+      "frames": 2,
+      "firstFrame": 17
+    },
+    {
+      "codec": "hevc",
+      "frames": 3,
+      "firstFrame": 17
+    },
+    {
+      "codec": "hevc",
+      "frames": 4,
+      "firstFrame": 17
+    },
+    {
+      "codec": "hevc",
+      "frames": 61,
+      "firstFrame": 17
+    }
+  ],
+  "ranges": [
+    {
+      "key": "camera",
+      "from": 101,
+      "to": 112
+    },
+    {
+      "key": "loop",
+      "from": 117,
+      "to": 125
+    },
+    {
+      "key": "cadence",
+      "from": 121,
+      "to": 129
+    },
+    {
+      "key": "iris",
+      "from": 137,
+      "to": 144
+    },
+    {
+      "key": "rewind",
+      "from": 104,
+      "to": 113
+    },
+    {
+      "key": "flight",
+      "from": 260,
+      "to": 268
+    }
+  ],
+  "rejectedHalfSize": true,
+  "rejectedDevice": true
+}

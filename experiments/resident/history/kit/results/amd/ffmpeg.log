@@ -1,0 +1,95 @@
+[AVHWDeviceContext @ 0x590c0fa06180] libva: VA-API version 1.20.0
+[AVHWDeviceContext @ 0x590c0fa06180] libva: Trying to open /usr/lib/x86_64-linux-gnu/dri/radeonsi_drv_video.so
+[AVHWDeviceContext @ 0x590c0fa06180] libva: Found init function __vaDriverInit_1_20
+[AVHWDeviceContext @ 0x590c0fa06180] libva: va_openDriver() returns 0
+[AVHWDeviceContext @ 0x590c0fa06180] Initialised VAAPI connection: version 1.20
+[AVHWDeviceContext @ 0x590c0fa06180] VAAPI driver: Mesa Gallium driver 25.2.8-0ubuntu0.24.04.4 for AMD Radeon Graphics (radeonsi, renoir, ACO, DRM 3.64, 7.0.0-44-generic).
+[AVHWDeviceContext @ 0x590c0fa06180] Driver not found in known nonstandard list, using standard behaviour.
+[h264 @ 0x590c0fbb6b40] Reinit context to 640x384, pix_fmt: yuv420p
+Selecting decoder 'h264' because of requested hwaccel method vaapi
+Input #0, mov,mp4,m4a,3gp,3g2,mj2, from '<kit>/clock.mp4':
+  Metadata:
+    major_brand     : isom
+    minor_version   : 512
+    compatible_brands: isomiso2avc1mp41
+    encoder         : Lavf60.16.100
+  Duration: 00:00:03.20, start: 0.000000, bitrate: 26 kb/s
+  Stream #0:0[0x1](und): Video: h264 (High), 1 reference frame (avc1 / 0x31637661), yuv420p(tv, bt709, progressive, left), 640x384, 23 kb/s, 30 fps, 30 tbr, 15360 tbn (default)
+    Metadata:
+      handler_name    : VideoHandler
+      vendor_id       : [0][0][0][0]
+      encoder         : Lavc60.31.102 libx264
+[s16le @ 0x590c0fc6ae40] Estimating duration from bitrate, this may be inaccurate
+[aist#1:0/pcm_s16le @ 0x590c0fc7afc0] Guessed Channel Layout: stereo
+Input #1, s16le, from '<kit>/clicks.s16':
+  Duration: 00:00:03.20, bitrate: 1536 kb/s
+  Stream #1:0: Audio: pcm_s16le, 48000 Hz, 2 channels, s16, 1536 kb/s
+[out#0/mp4 @ 0x590c0fc7bd40] Adding streams from explicit maps...
+[vost#0:0/h264_vaapi @ 0x590c0fbbb380] Created video stream from input stream 0:0
+[aost#0:1/aac @ 0x590c0fbdec40] Created audio stream from input stream 1:0
+Stream mapping:
+  Stream #0:0 -> #0:0 (h264 (native) -> h264 (h264_vaapi))
+  Stream #1:0 -> #0:1 (pcm_s16le (native) -> aac (native))
+[h264 @ 0x590c0fc63e80] Reinit context to 640x384, pix_fmt: vaapi
+[graph 0 input from stream 0:0 @ 0x590c0fbe5840] w:640 h:384 pixfmt:vaapi tb:1/15360 fr:30/1 sar:0/1
+[h264_vaapi @ 0x590c0fc60880] Using input frames context (format vaapi) with h264_vaapi encoder.
+[h264_vaapi @ 0x590c0fc60880] Input surface format is nv12.
+[h264_vaapi @ 0x590c0fc60880] Using VAAPI profile VAProfileH264High (7).
+[h264_vaapi @ 0x590c0fc60880] Using VAAPI entrypoint VAEntrypointEncSlice (6).
+[h264_vaapi @ 0x590c0fc60880] Using VAAPI render target format YUV420 (0x1).
+[h264_vaapi @ 0x590c0fc60880] RC mode: CQP.
+[h264_vaapi @ 0x590c0fc60880] RC quality: 16.
+[h264_vaapi @ 0x590c0fc60880] RC framerate: 30/1 (30.00 fps).
+[h264_vaapi @ 0x590c0fc60880] Driver does not report any additional prediction constraints.
+[h264_vaapi @ 0x590c0fc60880] Using intra and P-frames (supported references: 1 / 0).
+[h264_vaapi @ 0x590c0fc60880] All wanted packed headers available (wanted 0xd, found 0x1f).
+[h264_vaapi @ 0x590c0fc60880] Using level 1.3.
+[graph_1_in_1_0 @ 0x590c10048580] tb:1/48000 samplefmt:s16 samplerate:48000 chlayout:stereo
+[format_out_0_1 @ 0x590c0ffd16c0] auto-inserting filter 'auto_aresample_0' between the filter 'Parsed_anull_0' and the filter 'format_out_0_1'
+[auto_aresample_0 @ 0x590c0ffd2740] ch:2 chl:stereo fmt:s16 r:48000Hz -> ch:2 chl:stereo fmt:fltp r:48000Hz
+Output #0, mp4, to '<kit>/results/amd/clock-out.mp4':
+  Metadata:
+    major_brand     : isom
+    minor_version   : 512
+    compatible_brands: isomiso2avc1mp41
+    encoder         : Lavf60.16.100
+  Stream #0:0(und): Video: h264 (High), 1 reference frame (avc1 / 0x31637661), vaapi(tv, bt709, progressive, left), 320x192 (0x0), q=2-31, 30 fps, 15360 tbn (default)
+    Metadata:
+      handler_name    : VideoHandler
+      vendor_id       : [0][0][0][0]
+      encoder         : Lavc60.31.102 h264_vaapi
+  Stream #0:1: Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, stereo, fltp, delay 1024, 320 kb/s
+    Metadata:
+      encoder         : Lavc60.31.102 aac
+frame=    0 fps=0.0 q=0.0 size=       0kB time=N/A bitrate=N/A speed=N/A
+[in#0/mov,mp4,m4a,3gp,3g2,mj2 @ 0x590c0fbb5b40] EOF while reading input
+[in#0/mov,mp4,m4a,3gp,3g2,mj2 @ 0x590c0fbb5b40] Terminating demuxer thread
+[in#1/s16le @ 0x590c0fbb8200] EOF while reading input
+[in#1/s16le @ 0x590c0fbb8200] Terminating demuxer thread
+[vist#0:0/h264 @ 0x590c0fbb7e80] Decoder thread received EOF packet
+[vist#0:0/h264 @ 0x590c0fbb7e80] Decoder returned EOF, finishing
+[vist#0:0/h264 @ 0x590c0fbb7e80] Terminating decoder thread
+[aist#1:0/pcm_s16le @ 0x590c0fc7afc0] Decoder thread received EOF packet
+[aist#1:0/pcm_s16le @ 0x590c0fc7afc0] Decoder returned EOF, finishing
+[aist#1:0/pcm_s16le @ 0x590c0fc7afc0] Terminating decoder thread
+No more output streams to write to, finishing.
+[out#0/mp4 @ 0x590c0fc7bd40] All streams finished
+[out#0/mp4 @ 0x590c0fc7bd40] Terminating muxer thread
+[mp4 @ 0x590c0fbbad40] Starting second pass: moving the moov atom to the beginning of the file
+[AVIOContext @ 0x590c0fc70400] Statistics: 13657 bytes read, 0 seeks
+[AVIOContext @ 0x590c0fbe1740] Statistics: 31427 bytes written, 4 seeks, 5 writeouts
+[out#0/mp4 @ 0x590c0fc7bd40] Output file #0 (<kit>/results/amd/clock-out.mp4):
+[out#0/mp4 @ 0x590c0fc7bd40]   Output stream #0:0 (video): 96 frames encoded; 96 packets muxed (9950 bytes);
+[out#0/mp4 @ 0x590c0fc7bd40]   Output stream #0:1 (audio): 150 frames encoded (153600 samples); 151 packets muxed (3659 bytes);
+[out#0/mp4 @ 0x590c0fc7bd40]   Total: 247 packets (13609 bytes) muxed
+[out#0/mp4 @ 0x590c0fc7bd40] video:10kB audio:4kB subtitle:0kB other streams:0kB global headers:0kB muxing overhead: 30.781101%
+frame=   96 fps=0.0 q=-0.0 Lsize=      17kB time=00:00:03.17 bitrate=  44.8kbits/s speed=14.8x
+[aac @ 0x590c0fbdf000] Qavg: 65536.000
+[in#0/mov,mp4,m4a,3gp,3g2,mj2 @ 0x590c0fbb5b40] Input file #0 (<kit>/clock.mp4):
+[in#0/mov,mp4,m4a,3gp,3g2,mj2 @ 0x590c0fbb5b40]   Input stream #0:0 (video): 96 packets read (9325 bytes); 96 frames decoded; 0 decode errors;
+[in#0/mov,mp4,m4a,3gp,3g2,mj2 @ 0x590c0fbb5b40]   Total: 96 packets (9325 bytes) demuxed
+[AVIOContext @ 0x590c0fbbe700] Statistics: 10658 bytes read, 0 seeks
+[in#1/s16le @ 0x590c0fbb8200] Input file #1 (<kit>/clicks.s16):
+[in#1/s16le @ 0x590c0fbb8200]   Input stream #1:0 (audio): 150 packets read (614400 bytes); 150 frames decoded; 0 decode errors (153600 samples);
+[in#1/s16le @ 0x590c0fbb8200]   Total: 150 packets (614400 bytes) demuxed
+[AVIOContext @ 0x590c0fbbe400] Statistics: 614400 bytes read, 0 seeks

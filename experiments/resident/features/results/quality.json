@@ -1,0 +1,142 @@
+{
+  "cadence": {
+    "native": {
+      "maxPtsError": 3.33333333379926e-7,
+      "sha256": "405da0e4ed7afcb297f3cf4cd65990b4f9c65c9f8c2e4b757eb3ba531bbbb73f",
+      "bytes": 2448706,
+      "peak": 22169,
+      "audioSha256": "33acebe133bb5432de955804dbf1c171d126490f7d80384888eaf0d2019abb14",
+      "decodedSamples": 288768
+    },
+    "resident": {
+      "maxPtsError": 3.33333333379926e-7,
+      "sha256": "89b2491891393937337741a55ca9b94ab58639d7cc77bf6948ce894678c4e37f",
+      "bytes": 2765815,
+      "peak": 22169,
+      "audioSha256": "33acebe133bb5432de955804dbf1c171d126490f7d80384888eaf0d2019abb14",
+      "decodedSamples": 288768
+    },
+    "ssim": 0.99974,
+    "psnr": 63.193672,
+    "lowSSIM": {
+      "min": 0.999445,
+      "frame": 152
+    },
+    "lowPSNR": {
+      "min": 61.06,
+      "frame": 150
+    }
+  },
+  "detail": {
+    "native": {
+      "maxPtsError": 3.33333333379926e-7,
+      "sha256": "9d7010889e49b184ea7bca3201ffde7e80910dd02a7377e26dc790d4bd038034",
+      "bytes": 9052639,
+      "peak": 22169,
+      "audioSha256": "a5222077daeef31b11220ac24e7bead6a682243cb6b4f380014b3c9af49ebd83",
+      "decodedSamples": 384000
+    },
+    "resident": {
+      "maxPtsError": 3.33333333379926e-7,
+      "sha256": "e4d9a8f61758925e6e6b6be52cb3bb6106daf9e45dc0ac9439945a9a4975a798",
+      "bytes": 6364996,
+      "peak": 22169,
+      "audioSha256": "a5222077daeef31b11220ac24e7bead6a682243cb6b4f380014b3c9af49ebd83",
+      "decodedSamples": 384000
+    },
+    "ssim": 0.998727,
+    "psnr": 57.084083,
+    "lowSSIM": {
+      "min": 0.998662,
+      "frame": 192
+    },
+    "lowPSNR": {
+      "min": 56.54,
+      "frame": 226
+    }
+  },
+  "rewind": {
+    "native": {
+      "maxPtsError": 3.33333333379926e-7,
+      "sha256": "0fed574c1fe824af74c4d1acde962800425e9cfe01b4030622fcb459ae9fe20a",
+      "bytes": 28810056,
+      "peak": 22169,
+      "audioSha256": "a5222077daeef31b11220ac24e7bead6a682243cb6b4f380014b3c9af49ebd83",
+      "decodedSamples": 384000
+    },
+    "resident": {
+      "maxPtsError": 3.33333333379926e-7,
+      "sha256": "02583c6af660aa7c92c007e51ce6827ea82ed2aec555793d40763e7a520ed22e",
+      "bytes": 28027928,
+      "peak": 22169,
+      "audioSha256": "a5222077daeef31b11220ac24e7bead6a682243cb6b4f380014b3c9af49ebd83",
+      "decodedSamples": 384000
+    },
+    "ssim": 0.999095,
+    "psnr": 57.94878,
+    "lowSSIM": {
+      "min": 0.998888,
+      "frame": 180
+    },
+    "lowPSNR": {
+      "min": 56.35,
+      "frame": 180
+    }
+  },
+  "hevc": {
+    "native": {
+      "maxPtsError": 0.00007699999999921658,
+      "sha256": "f1b8f54d7dabf01d9e665f7a5416f1b17120ed1d5c85f0236a374b9266cbd339",
+      "bytes": 29694579,
+      "peak": 6231,
+      "audioSha256": "023807244d5737275378f8dd3755a58c864c29cf089f9f7776650ba1d66d1c9a",
+      "decodedSamples": 391168
+    },
+    "resident": {
+      "maxPtsError": 3.333333342681044e-7,
+      "sha256": "a3a099f1f78d71d996d7c52b75f28a7191c596bd8051aab0417a79dfea5bd968",
+      "bytes": 27156319,
+      "peak": 6231,
+      "audioSha256": "023807244d5737275378f8dd3755a58c864c29cf089f9f7776650ba1d66d1c9a",
+      "decodedSamples": 391168
+    },
+    "ssim": 0.99544,
+    "psnr": 51.972611,
+    "lowSSIM": {
+      "min": 0.993993,
+      "frame": 101
+    },
+    "lowPSNR": {
+      "min": 50.47,
+      "frame": 101
+    }
+  },
+  "parallel": {
+    "native": {
+      "maxPtsError": 3.33333333379926e-7,
+      "sha256": "103299aee5b59fc5660ab46bed79c0f436b54a8d3a0c281b23bd425d0b45500e",
+      "bytes": 27434716,
+      "peak": 6231,
+      "audioSha256": "fd56d72354ca983769afbf10d97218e15e4400e9b7ab850cbec38aed07f5e358",
+      "decodedSamples": 384000
+    },
+    "resident": {
+      "maxPtsError": 3.33333333379926e-7,
+      "sha256": "247534e5c437d4b036c12f7e496f4303e133cf241214cb9777cd42ac735881ee",
+      "bytes": 25991003,
+      "peak": 6231,
+      "audioSha256": "fd56d72354ca983769afbf10d97218e15e4400e9b7ab850cbec38aed07f5e358",
+      "decodedSamples": 384000
+    },
+    "ssim": 0.997865,
+    "psnr": 55.05018,
+    "lowSSIM": {
+      "min": 0.9975,
+      "frame": 230
+    },
+    "lowPSNR": {
+      "min": 54.33,
+      "frame": 230
+    }
+  }
+}

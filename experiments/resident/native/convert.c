@@ -45,42 +45,43 @@ int resident_setup(Device *d) {
 }
 
 // One grow-only intermediate per worker. No per-frame CPU pixel buffer.
-static void resize_planes(Device *d, AVFrame *frame, int w, int h) {
-    if (d->capacity_w < w || d->capacity_h < frame->height) {
-        d->capacity_w = FFMAX(w, d->capacity_w);
-        d->capacity_h = FFMAX(frame->height, d->capacity_h);
+static void resize_planes(Device *d, int src_width, int src_height, int w, int h) {
+    if (d->capacity_w < w || d->capacity_h < src_height) {
+        d->capacity_w = w > d->capacity_w ? w : d->capacity_w;
+        d->capacity_h = src_height > d->capacity_h ? src_height : d->capacity_h;
         glDeleteTextures(1, &d->scratch);
         glGenTextures(1, &d->scratch);
-        glActiveTexture(GL_TEXTURE2);
+        glActiveTexture(GL_TEXTURE3);
         glBindTexture(GL_TEXTURE_2D, d->scratch);
         glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA16F, d->capacity_w, d->capacity_h);
     }
-    glUseProgram(d->resize);
     glBindImageTexture(1, d->scratch, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA16F);
     glBindImageTexture(2, d->scratch, 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA16F);
-    glUniform2i(glGetUniformLocation(d->resize, "sourceSize"), frame->width, frame->height);
+    glUniform2i(glGetUniformLocation(d->resize, "sourceSize"), src_width, src_height);
     GLint axis = glGetUniformLocation(d->resize, "horizontal");
     glUniform1i(axis, GL_TRUE);
-    glDispatchCompute((w + 15) / 16, (frame->height + 15) / 16, 1);
+    glDispatchCompute((w + 15) / 16, (src_height + 15) / 16, 1);
     glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
     glUniform1i(axis, GL_FALSE);
     glDispatchCompute((w + 15) / 16, (h + 15) / 16, 1);
 }
 
-int unpack_nv12(Device *d, AVFrame *frame, GLuint target, int w, int h) {
-    Planes p = {0};
-    if (bind_planes(d, frame, false, &p) < 0)
-        return -1;
-    glUseProgram(d->unpack);
+int unpack_textures(Device *d, int src_width, int src_height, const GLuint color[2], const GLuint *alpha,
+                    GLuint target, int w, int h) {
+    glActiveTexture(GL_TEXTURE2);
+    glBindTexture(GL_TEXTURE_2D, alpha ? alpha[0] : color[0]);
+    GLuint program = w == src_width && h == src_height ? d->unpack : d->resize;
+    glUseProgram(program);
+    glUniform1i(glGetUniformLocation(program, "hasAlpha"), alpha != NULL);
     for (int i = 0; i < 2; i++) {
         glActiveTexture(GL_TEXTURE0 + i);
-        glBindTexture(GL_TEXTURE_2D, p.textures[i]);
+        glBindTexture(GL_TEXTURE_2D, color[i]);
     }
     glBindImageTexture(0, target, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA8UI);
-    if (w == frame->width && h == frame->height)
+    if (program == d->unpack)
         glDispatchCompute((w + 15) / 16, (h + 15) / 16, 1);
     else
-        resize_planes(d, frame, w, h);
+        resize_planes(d, src_width, src_height, w, h);
     glUseProgram(d->downsample);
     for (int level = 1; w > 1 || h > 1; level++) {
         glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
@@ -92,11 +93,27 @@ int unpack_nv12(Device *d, AVFrame *frame, GLuint target, int w, int h) {
     }
     glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT | GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
     glActiveTexture(GL_TEXTURE0);
-    // Hold the decoder's AVFrame until its imported textures are no longer in use.
+    // The decoder may reuse this surface once its GLES consumers finish.
     glFinish();
-    release_planes(&p);
     GLenum e = glGetError();
     return e ? problem("NV12 compute error %#x", e) : 0;
+}
+
+#ifndef TONGUE_VLD
+int unpack_nv12(Device *d, AVFrame *frame, AVFrame *alpha, GLuint target, int w, int h) {
+    Planes p = {0};
+    if (bind_planes(d, frame, false, &p) < 0)
+        return -1;
+    Planes mask = {0};
+    if (alpha && bind_planes(d, alpha, false, &mask) < 0) {
+        release_planes(&p);
+        return -1;
+    }
+    int rc = unpack_textures(d, frame->width, frame->height, p.textures, alpha ? mask.textures : NULL, target, w, h);
+    release_planes(&p);
+    if (alpha)
+        release_planes(&mask);
+    return rc;
 }
 
 int pack_nv12(Device *d, GLuint root, AVFrame *frame) {
@@ -105,6 +122,17 @@ int pack_nv12(Device *d, GLuint root, AVFrame *frame) {
         return problem("no composite texture");
     if (bind_planes(d, frame, true, &p) < 0)
         return -1;
+    int rc = draw_nv12(d, root, p.textures, frame->width, frame->height);
+    release_planes(&p);
+    return rc;
+}
+
+#endif
+
+int draw_nv12(Device *d, GLuint root, const GLuint textures[2], int width, int height) {
+    if (!root || eglGetCurrentContext() != d->context)
+        return problem("no composite or lost GLES context");
+    glActiveTexture(GL_TEXTURE0);
     glDisable(GL_BLEND);
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_SCISSOR_TEST);
@@ -116,13 +144,13 @@ int pack_nv12(Device *d, GLuint root, AVFrame *frame) {
     glBindTexture(GL_TEXTURE_2D, root);
     int rc = 0;
     for (int i = 0; i < 2; i++) {
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, p.textures[i], 0);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, textures[i], 0);
         GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
         if (status != GL_FRAMEBUFFER_COMPLETE) {
             rc = problem("VA plane %d incomplete FBO %#x", i, status);
             break;
         }
-        glViewport(0, 0, frame->width >> i, frame->height >> i);
+        glViewport(0, 0, width >> i, height >> i);
         glUniform1i(glGetUniformLocation(d->output, "plane"), i);
         glDrawArrays(GL_TRIANGLES, 0, 3);
     }
@@ -130,7 +158,6 @@ int pack_nv12(Device *d, GLuint root, AVFrame *frame) {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glBindVertexArray(0);
     glFinish();
-    release_planes(&p);
     GLenum e = glGetError();
     return e ? problem("NV12 pack error %#x", e) : rc;
 }

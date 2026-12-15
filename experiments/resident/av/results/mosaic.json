@@ -1,0 +1,31 @@
+{
+  "a": {
+    "pcm": "fd56d72354ca9837",
+    "peak": -14.4178,
+    "rms": -39.1544,
+    "sha256": "f95ba82149e4eee9d40abcede56a997ba742be09976c0e609d75c4278b0f5082",
+    "duration": 8.0,
+    "seconds": 6.569701762
+  },
+  "b": {
+    "pcm": "177bc572cd8fe301",
+    "peak": -14.5146,
+    "rms": -39.2062,
+    "sha256": "b084b4af47d95b05cb8a7c49d0712e01ee19b6bb7810d1965ecbc4852fa8c309",
+    "duration": 8.0,
+    "seconds": 3.54109234
+  },
+  "frames": 240,
+  "level": -0.0518,
+  "correlation": 0.9994145,
+  "lag": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "ssim": 0.997865,
+  "worst": 0.9975
+}

@@ -1,0 +1,7 @@
+[
+ {"key":"cadence","name":"Cadence","type":"Variable FPS","film":"cadence","studio":"pyp01w11d74y","frames":180,"workers":1,"codec":"h264","detail":"The dial switches between 10, 15 and 30 fps. Step through the first second to see the source tick hold as the output clock advances."},
+ {"key":"detail","name":"Detail","type":"GPU resizing","film":"detail","studio":"mx9bsy1h8750","frames":240,"workers":1,"codec":"h264","detail":"The 1080p source is imported at 960 × 540. The lens enlarges the selected area three times to expose edge and color differences."},
+ {"key":"rewind","name":"Rewind","type":"Reverse playback","film":"rewind","studio":"x5wrvhcnrctk","frames":240,"workers":1,"codec":"h264","detail":"Watch the source counter run backwards while the score continues forward. Check the ring edges through the keyframe boundaries."},
+ {"key":"hevc","name":"Portrait","type":"HEVC encoding","film":"camera","studio":"psfj8rb9sa81","frames":244,"workers":1,"codec":"hevc","qp":6,"detail":"Compare skin tones, fine hair and word highlights. Both original files are 1080p HEVC Main with stereo AAC."},
+ {"key":"parallel","name":"Mosaic","type":"Four workers","film":"mosaic","studio":"vcqgy0v6x2h9","frames":240,"workers":4,"codec":"h264","detail":"Three videos play together. Four resident workers join their output at 2, 4 and 6 seconds. Look for duplicated frames or audio jumps."}
+]

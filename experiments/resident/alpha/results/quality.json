@@ -1,0 +1,114 @@
+{
+  "flight": {
+    "native": {
+      "maxPtsError": 3.333333342681044e-7,
+      "sha256": "8605e7417e436335b4bb87b5eb5967d562da471b2a0c57e4cc5dea4174e6596f",
+      "bytes": 35591193,
+      "peak": 25939,
+      "audioSha256": "1da17aea871840a951946b2ed5835b035b15e1a2180600396c6e5a768f542685",
+      "decodedSamples": 471040
+    },
+    "resident": {
+      "maxPtsError": 3.333333342681044e-7,
+      "sha256": "2f8c142b1546888ff16d3c1bea67580901d1b4e0407dc79a0a3c8e3af3759aea",
+      "bytes": 34095124,
+      "peak": 25939,
+      "audioSha256": "1da17aea871840a951946b2ed5835b035b15e1a2180600396c6e5a768f542685",
+      "decodedSamples": 471040
+    },
+    "ssim": 0.997238,
+    "psnr": 54.090651,
+    "lowSSIM": {
+      "min": 0.995407,
+      "frame": 222
+    },
+    "lowPSNR": {
+      "min": 51.85,
+      "frame": 222
+    }
+  },
+  "iris": {
+    "native": {
+      "maxPtsError": 3.33333333379926e-7,
+      "sha256": "f2984a34c74992435d214948670a5eee735e7e7fc373a804b7f09254451e40a2",
+      "bytes": 31385915,
+      "peak": 22169,
+      "audioSha256": "44b9959c260fbdaebff012e00613013f3a497ac4e281d7555e883c2842bf9831",
+      "decodedSamples": 288768
+    },
+    "resident": {
+      "maxPtsError": 3.33333333379926e-7,
+      "sha256": "0e13666bf243117e8768694c6fc8110482c0c7696da88d9f8b50bd6bfcbe9011",
+      "bytes": 30493576,
+      "peak": 22169,
+      "audioSha256": "44b9959c260fbdaebff012e00613013f3a497ac4e281d7555e883c2842bf9831",
+      "decodedSamples": 288768
+    },
+    "ssim": 0.998679,
+    "psnr": 56.588033,
+    "lowSSIM": {
+      "min": 0.998191,
+      "frame": 116
+    },
+    "lowPSNR": {
+      "min": 55.28,
+      "frame": 43
+    }
+  },
+  "ladder": {
+    "native": {
+      "maxPtsError": 3.33333333379926e-7,
+      "sha256": "970afd60e1be257e179b2ba00a9c69eea4076c1b625eeeacfb2ea6f07a6cea0b",
+      "bytes": 6524565,
+      "peak": 22169,
+      "audioSha256": "44b9959c260fbdaebff012e00613013f3a497ac4e281d7555e883c2842bf9831",
+      "decodedSamples": 288768
+    },
+    "resident": {
+      "maxPtsError": 3.33333333379926e-7,
+      "sha256": "5aeafeb4de11e802a5adf48530caeb048082d5327bdc259e2d81208ce0e41d7a",
+      "bytes": 5557387,
+      "peak": 22169,
+      "audioSha256": "44b9959c260fbdaebff012e00613013f3a497ac4e281d7555e883c2842bf9831",
+      "decodedSamples": 288768
+    },
+    "ssim": 0.998212,
+    "psnr": 56.64077,
+    "lowSSIM": {
+      "min": 0.998073,
+      "frame": 113
+    },
+    "lowPSNR": {
+      "min": 56.32,
+      "frame": 113
+    }
+  },
+  "broadcast": {
+    "native": {
+      "maxPtsError": 3.33333333379926e-7,
+      "sha256": "867f987d6a8b710a4868c98f9c1c13feb31bfcdf2c916f78b8727e2587b780f3",
+      "bytes": 26899620,
+      "peak": 6231,
+      "audioSha256": "c3393d28734d63ac16b7c33ce7b7c864ba75550c572a43c749dd5b59abc7df9a",
+      "decodedSamples": 288768
+    },
+    "resident": {
+      "maxPtsError": 3.33333333379926e-7,
+      "sha256": "715bc38ec975478da8bf6349706b974f2cd735f7cb267734191c1835313fd9c4",
+      "bytes": 24325976,
+      "peak": 6231,
+      "audioSha256": "c3393d28734d63ac16b7c33ce7b7c864ba75550c572a43c749dd5b59abc7df9a",
+      "decodedSamples": 288768
+    },
+    "ssim": 0.996092,
+    "psnr": 52.619759,
+    "lowSSIM": {
+      "min": 0.99535,
+      "frame": 164
+    },
+    "lowPSNR": {
+      "min": 51.91,
+      "frame": 116
+    }
+  }
+}

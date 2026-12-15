@@ -97,6 +97,45 @@ function mode(wipe) {
   mark("wipe", wipe);
   mark("pair", !wipe);
 }
+let avc = false;
+function streams(preview) {
+  const s = current();
+  avc = preview;
+  const notice = $("playbackInfo");
+  notice.replaceChildren();
+  for (const cue of s.cues ?? []) {
+    const jump = document.createElement("button");
+    const stamp = document.createElement("span");
+    stamp.textContent = fmt(cue.frame / 30) + " s";
+    jump.append(stamp, cue.name);
+    jump.title = "Pause both videos at frame " + (cue.frame + 1);
+    jump.addEventListener("click", () => {
+      pause(false);
+      setFrame(cue.frame);
+    });
+    notice.append(jump);
+  }
+  if (s.codec === "hevc") {
+    notice.textContent = avc
+      ? "Playing high-quality H.264 copies. The metrics and original links use HEVC."
+      : "Playing the original HEVC files.";
+    const change = document.createElement("button");
+    change.textContent = avc ? "Try HEVC originals" : "Use H.264 copies";
+    change.onclick = () => {
+      pause(false);
+      clock(0);
+      text("message", "");
+      streams(!avc);
+    };
+    notice.append(change);
+  }
+  videos.forEach((v, index) => {
+    const id = s.key + (index ? "-resident" : "-native") + (avc ? "-avc" : "");
+    v.poster = posters[s.key][index];
+    v.src = urls[id];
+    v.load();
+  });
+}
 function pick(i) {
   pause(false);
   selected = i;
@@ -105,11 +144,14 @@ function pick(i) {
   const a = urls[s.key + "-native"],
     b = urls[s.key + "-resident"];
   text("message", "");
-  videos.forEach((v, index) => {
-    v.poster = posters[s.key][index];
-    v.src = index ? b : a;
-    v.load();
-  });
+  streams(s.codec === "hevc" && !left.canPlayType('video/mp4; codecs="hvc1.1.6.L120.B0"'));
+  text("codec", (s.codec === "hevc" ? "HEVC" : "H.264") + " · QP " + (s.qp ?? 8));
+  if (data.scaling || data.transparency) {
+    $("tab" + i).scrollIntoView({ block: "nearest", inline: "nearest" });
+    const ext = s.codec === "hevc" ? "HEVC" : "MP4";
+    text("fileA", "A · Original " + ext + " ↗");
+    text("fileB", "B · Original " + ext + " ↗");
+  }
   $("seek").max = s.frames - 1;
   clock(0);
   text("hint", s.detail);
@@ -117,6 +159,7 @@ function pick(i) {
   text("leftStats", stamp(s.native));
   text("rightStats", stamp(s.resident));
   $("studio").href = "https://tongue.dev/accounts/52bg3j69fq7y/studios/" + s.studio;
+  if (data.transparency) $("webm").href = s.source;
   $("fileA").href = a;
   $("fileB").href = b;
   text(
@@ -183,17 +226,93 @@ studios.forEach((s, i) => {
     pick(i);
     $("films").scrollIntoView({ block: "start" });
   };
-  addRow(
-    "raw",
-    "<td>" +
-      s.name +
-      "</td>" +
-      [s.native, s.staged, s.resident].map((m) => "<td>" + m.times.map(fmt).join(" · ") + "</td>").join("") +
+  if (data.scaling || data.transparency) {
+    addRow(
+      "raw",
       "<td>" +
-      fmt(s.staged.seconds / s.resident.seconds) +
-      "×</td>",
-  );
+        s.name +
+        "</td>" +
+        [s.native, s.resident].map((m) => "<td>" + m.times.map(fmt).join(" · ") + "</td>").join("") +
+        "<td>" +
+        s.native.workers +
+        " / " +
+        s.resident.workers +
+        "</td><td>" +
+        q.lowSSIM.min.toFixed(6) +
+        "</td>",
+    );
+  } else
+    addRow(
+      "raw",
+      "<td>" +
+        s.name +
+        "</td>" +
+        [s.native, s.staged, s.resident].map((m) => "<td>" + m.times.map(fmt).join(" · ") + "</td>").join("") +
+        "<td>" +
+        fmt(s.staged.seconds / s.resident.seconds) +
+        "×</td>",
+    );
 });
+if (data.scaling) {
+  const ordered = [...data.scaling].sort((a, b) => a.seconds - b.seconds);
+  const best = ordered[0],
+    max = ordered.at(-1).seconds;
+  const count = (n) => n + " worker" + (n === 1 ? "" : "s");
+  text(
+    "scalingNote",
+    "The fastest median was " +
+      time(best.seconds) +
+      " with " +
+      count(best.workers) +
+      ". Shorter bars mean faster renders.",
+  );
+  for (const s of data.scaling) {
+    const row = document.createElement("div");
+    row.innerHTML =
+      "<span>" +
+      count(s.workers) +
+      "</span><div class='bar " +
+      (s === best ? "fast" : "") +
+      "'><span style='width:" +
+      (100 * s.seconds) / max +
+      "%'></span></div><b>" +
+      time(s.seconds) +
+      "</b>";
+    $("scalingRows").append(row);
+  }
+  text(
+    "exports",
+    Object.values(data.audit)
+      .reduce((sum, item) => sum + item.exports, 0)
+      .toLocaleString("en-US"),
+  );
+  text(
+    "checks",
+    "Independent clock tests verified " +
+      data.markers.reduce((sum, item) => sum + item.count, 0) +
+      " frame IDs and timestamps across " +
+      data.markers.length +
+      " cases, including an uneven partial render with reverse playback, resizing, variable timing, three workers and HEVC together.",
+  );
+}
+if (data.transparency) {
+  const patches = data.markers.reduce((n, x) => n + x.samples, 0);
+  const worst = Math.max(...data.markers.map((x) => x.maxError));
+  text(
+    "checks",
+    "Across " +
+      patches.toLocaleString("en-US") +
+      " patch checks on black and white backgrounds, the largest mean brightness error was " +
+      worst.toFixed(2) +
+      " on a 0–255 scale.",
+  );
+  text(
+    "exports",
+    Object.values(data.audit)
+      .reduce((n, x) => n + x.exports, 0)
+      .toLocaleString("en-US"),
+  );
+}
 text("machine", [hardware.cpu, hardware.gpu, hardware.ffmpeg].join(" · "));
 $("download").onclick = () => {
   const { posters, thumbs, ...metrics } = data;
@@ -246,6 +365,11 @@ videos.forEach((v) => {
   };
   v.onerror = () => {
     pause(false);
+    if (current().codec === "hevc" && !avc) {
+      clock(0);
+      streams(true);
+      return;
+    }
     text("message", "Video could not load. Use the original MP4 links to open the files directly.");
   };
 });

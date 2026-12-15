@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import type { ImportReport } from "./types.ts";
 import type { Asset } from "@tongue-core/film";
 import { importedPath, videoPosterPath, videoProxyDir } from "@tongue-core/engine";
@@ -42,7 +43,9 @@ export const importLocalAssets = Effect.fn("importLocalAssets")(function* (proje
     const source = path.resolve(project.root, asset.source);
     const stat = yield* fs.stat(source).pipe(Effect.mapError(() => new AssetFailure({ asset: key, message: `${asset.kind} "${asset.name}": no file at ${asset.source} (relative to ${project.root}).` })));
     const modified = stat.mtime._tag === "Some" ? stat.mtime.value.getTime() : 0;
-    const fingerprint = `${source}:${Number(stat.size)}:${modified}:${optionsOf(asset)}`;
+    const native = asset.kind === "audio" && process.env["TONGUE_NATIVE_AV"] === "1";
+    const inspect = asset.kind === "video" && process.env["TONGUE_NATIVE_INPUT"] === "1";
+    const fingerprint = `${source}:${Number(stat.size)}:${modified}:${optionsOf(asset)}${native ? "-native-v1" : inspect ? (process.env["TONGUE_NATIVE_PREP"] === "1" ? "-direct-prep-v1" : "-inspect-v1") : ""}`;
     const known = previous.assets[key];
     const output = path.join(project.assetsDir, importedPath(asset));
     if (known?.fingerprint === fingerprint && (yield* fs.exists(output).pipe(Effect.orElseSucceed(() => false)))) {
@@ -65,6 +68,14 @@ export const importLocalAssets = Effect.fn("importLocalAssets")(function* (proje
         break;
       }
       case "audio": {
+        if (native) {
+          yield* fs.makeDirectory(path.dirname(output), { recursive: true });
+          duration = yield* Effect.try({
+            try: () => Number(execFileSync(path.join(import.meta.dir, "../../../.deps/audio"), ["decode", source, output]).toString()),
+            catch: e => new AssetFailure({ asset: key, message: messageOf(e) }),
+          });
+          break;
+        }
         duration = (yield* probeMedia(key, source)).duration;
         yield* write(importedPath(asset), yield* audioToWav(source));
         break;

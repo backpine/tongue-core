@@ -1,7 +1,7 @@
 import { muxHevc } from "../encode/encoders.ts";
 import { join } from "node:path";
 import { FilmRenderer, loadAssets } from "@tongue-core/engine";
-import { Resident } from "./resident.ts";
+import { Resident, timelineAssets } from "./resident.ts";
 import { loadPlan } from "./film-loader.ts";
 import { formatReport, parseJob, parseSegment, type WorkerReport } from "./protocol.ts";
 import { Stopwatch } from "./stopwatch.ts";
@@ -16,13 +16,15 @@ async function run() {
   const id = process.argv[3];
   if (id === undefined || !/^\d+$/.test(id)) throw new Error("Missing worker index");
   const plan = await loadPlan(job.source, job.assetsDir);
-  const loaded = await loadAssets(plan.assets, (path) => Bun.file(join(job.assetsDir, path)).bytes(), { audio: false });
+  const assets = await loadAssets(plan.assets, (path) => Bun.file(join(job.assetsDir, path)).bytes(), { audio: false });
+  const loaded = timelineAssets(assets, job.videos);
   const session = await Resident.create(loaded, job.videos);
   try {
     const renderer = await FilmRenderer.create(plan, loaded, session);
     const { width, height } = renderer.sizeAt(job.scale);
     const out = join(job.work, `resident-${id}.mp4`);
-    const path = hevc ? out + ".hevc" : out;
+    const remux = hevc && process.env["TONGUE_NATIVE_AV"] !== "1";
+    const path = remux ? out + ".hevc" : out;
     session.start(path, width, height, plan.fps, job.settings.qp ?? 8, hevc);
     say({ kind: "ready", ms: performance.now() - started });
     let from: number | undefined,
@@ -56,7 +58,7 @@ async function run() {
     if (from === undefined) throw new Error("No resident frames");
     const t = performance.now();
     session.finish();
-    if (hevc) await muxHevc(job, path, { width, height, fps: plan.fps, out });
+    if (remux) await muxHevc(job, path, { width, height, fps: plan.fps, out });
     clock.lap("finish", t);
     const { starts, skipped, outputs } = session.stats;
     if (outputs !== to - from) throw new Error("Resident frame count mismatch");

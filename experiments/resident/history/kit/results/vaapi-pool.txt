@@ -1,0 +1,30 @@
+[vf#0:0 @ 0x58f44d049a80] Error while filtering: Cannot allocate memory
+Failed to inject frame into filter network: Cannot allocate memory
+Error while filtering: Cannot allocate memory
+Options default exit 244 frames 79
+[vf#0:0 @ 0x5e3309b47640] Error while filtering: Cannot allocate memory
+Failed to inject frame into filter network: Cannot allocate memory
+Error while filtering: Cannot allocate memory
+Options -extra_hw_frames 16 exit 244 frames 79
+Options -threads 2 exit 0 frames 96
+Options -extra_hw_frames 16 -threads 2 exit 0 frames 96
+Options -extra_hw_frames 16 -threads 2 exit 0 frames 96
+Options -threads 2 exit 0 frames 96
+[vf#0:0 @ 0x635435776bc0] Error while filtering: Cannot allocate memory
+Failed to inject frame into filter network: Cannot allocate memory
+Error while filtering: Cannot allocate memory
+Options -extra_hw_frames 16 exit 244 frames 79
+[vf#0:0 @ 0x5ffcc2899ac0] Error while filtering: Cannot allocate memory
+Failed to inject frame into filter network: Cannot allocate memory
+Error while filtering: Cannot allocate memory
+Options default exit 244 frames 79
+[vf#0:0 @ 0x60da467a8a00] Error while filtering: Cannot allocate memory
+Failed to inject frame into filter network: Cannot allocate memory
+Error while filtering: Cannot allocate memory
+Options -extra_hw_frames 16 exit 244 frames 79
+[vf#0:0 @ 0x5e1bf98e1a40] Error while filtering: Cannot allocate memory
+Failed to inject frame into filter network: Cannot allocate memory
+Error while filtering: Cannot allocate memory
+Options default exit 244 frames 79
+Options -extra_hw_frames 16 -threads 2 exit 0 frames 96
+Options -threads 2 exit 0 frames 96

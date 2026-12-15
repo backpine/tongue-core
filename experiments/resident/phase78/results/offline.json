@@ -1,0 +1,15 @@
+{
+  "location": "offline",
+  "checked": 51,
+  "sha256Matches": 51,
+  "loadedImages": 51,
+  "widths": [
+    1440,
+    390
+  ],
+  "frameStep": true,
+  "filters": 8,
+  "playlist": true,
+  "seek": true,
+  "errors": []
+}

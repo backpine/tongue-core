@@ -1,0 +1,321 @@
+{
+  "scope": "GLES live texture names on one idle image slot",
+  "width": 320,
+  "height": 192,
+  "updates": 96,
+  "samples": [
+    {
+      "uploads": 1,
+      "uniqueNames": 1,
+      "liveNames": 1,
+      "drm": [
+        [
+          "drm-driver:\tamdgpu",
+          "drm-pdev:\t0000:03:00.0",
+          "drm-resident-cpu:\t0",
+          "drm-resident-gtt:\t26640 KiB",
+          "drm-resident-vram:\t22552 KiB",
+          "drm-resident-gds:\t0",
+          "drm-resident-gws:\t0",
+          "drm-resident-oa:\t0",
+          "drm-resident-doorbell:\t0",
+          "drm-resident-mmioremap:\t0",
+          "drm-memory-vram:\t22552 KiB",
+          "drm-memory-gtt: \t26640 KiB",
+          "drm-memory-cpu: \t0 KiB"
+        ],
+        [
+          "drm-driver:\tamdgpu",
+          "drm-pdev:\t0000:03:00.0",
+          "drm-resident-cpu:\t0",
+          "drm-resident-gtt:\t26640 KiB",
+          "drm-resident-vram:\t22552 KiB",
+          "drm-resident-gds:\t0",
+          "drm-resident-gws:\t0",
+          "drm-resident-oa:\t0",
+          "drm-resident-doorbell:\t0",
+          "drm-resident-mmioremap:\t0",
+          "drm-memory-vram:\t22552 KiB",
+          "drm-memory-gtt: \t26640 KiB",
+          "drm-memory-cpu: \t0 KiB"
+        ],
+        [
+          "drm-driver:\tamdgpu",
+          "drm-pdev:\t0000:03:00.0",
+          "drm-resident-cpu:\t0",
+          "drm-resident-gtt:\t26640 KiB",
+          "drm-resident-vram:\t22552 KiB",
+          "drm-resident-gds:\t0",
+          "drm-resident-gws:\t0",
+          "drm-resident-oa:\t0",
+          "drm-resident-doorbell:\t0",
+          "drm-resident-mmioremap:\t0",
+          "drm-memory-vram:\t22552 KiB",
+          "drm-memory-gtt: \t26640 KiB",
+          "drm-memory-cpu: \t0 KiB"
+        ]
+      ]
+    },
+    {
+      "uploads": 8,
+      "uniqueNames": 8,
+      "liveNames": 8,
+      "drm": [
+        [
+          "drm-driver:\tamdgpu",
+          "drm-pdev:\t0000:03:00.0",
+          "drm-resident-cpu:\t0",
+          "drm-resident-gtt:\t26640 KiB",
+          "drm-resident-vram:\t24600 KiB",
+          "drm-resident-gds:\t0",
+          "drm-resident-gws:\t0",
+          "drm-resident-oa:\t0",
+          "drm-resident-doorbell:\t0",
+          "drm-resident-mmioremap:\t0",
+          "drm-memory-vram:\t24600 KiB",
+          "drm-memory-gtt: \t26640 KiB",
+          "drm-memory-cpu: \t0 KiB"
+        ],
+        [
+          "drm-driver:\tamdgpu",
+          "drm-pdev:\t0000:03:00.0",
+          "drm-resident-cpu:\t0",
+          "drm-resident-gtt:\t26640 KiB",
+          "drm-resident-vram:\t24600 KiB",
+          "drm-resident-gds:\t0",
+          "drm-resident-gws:\t0",
+          "drm-resident-oa:\t0",
+          "drm-resident-doorbell:\t0",
+          "drm-resident-mmioremap:\t0",
+          "drm-memory-vram:\t24600 KiB",
+          "drm-memory-gtt: \t26640 KiB",
+          "drm-memory-cpu: \t0 KiB"
+        ],
+        [
+          "drm-driver:\tamdgpu",
+          "drm-pdev:\t0000:03:00.0",
+          "drm-resident-cpu:\t0",
+          "drm-resident-gtt:\t26640 KiB",
+          "drm-resident-vram:\t24600 KiB",
+          "drm-resident-gds:\t0",
+          "drm-resident-gws:\t0",
+          "drm-resident-oa:\t0",
+          "drm-resident-doorbell:\t0",
+          "drm-resident-mmioremap:\t0",
+          "drm-memory-vram:\t24600 KiB",
+          "drm-memory-gtt: \t26640 KiB",
+          "drm-memory-cpu: \t0 KiB"
+        ]
+      ]
+    },
+    {
+      "uploads": 24,
+      "uniqueNames": 24,
+      "liveNames": 24,
+      "drm": [
+        [
+          "drm-driver:\tamdgpu",
+          "drm-pdev:\t0000:03:00.0",
+          "drm-resident-cpu:\t0",
+          "drm-resident-gtt:\t28688 KiB",
+          "drm-resident-vram:\t30744 KiB",
+          "drm-resident-gds:\t0",
+          "drm-resident-gws:\t0",
+          "drm-resident-oa:\t0",
+          "drm-resident-doorbell:\t0",
+          "drm-resident-mmioremap:\t0",
+          "drm-memory-vram:\t30744 KiB",
+          "drm-memory-gtt: \t28688 KiB",
+          "drm-memory-cpu: \t0 KiB"
+        ],
+        [
+          "drm-driver:\tamdgpu",
+          "drm-pdev:\t0000:03:00.0",
+          "drm-resident-cpu:\t0",
+          "drm-resident-gtt:\t28688 KiB",
+          "drm-resident-vram:\t30744 KiB",
+          "drm-resident-gds:\t0",
+          "drm-resident-gws:\t0",
+          "drm-resident-oa:\t0",
+          "drm-resident-doorbell:\t0",
+          "drm-resident-mmioremap:\t0",
+          "drm-memory-vram:\t30744 KiB",
+          "drm-memory-gtt: \t28688 KiB",
+          "drm-memory-cpu: \t0 KiB"
+        ],
+        [
+          "drm-driver:\tamdgpu",
+          "drm-pdev:\t0000:03:00.0",
+          "drm-resident-cpu:\t0",
+          "drm-resident-gtt:\t28688 KiB",
+          "drm-resident-vram:\t30744 KiB",
+          "drm-resident-gds:\t0",
+          "drm-resident-gws:\t0",
+          "drm-resident-oa:\t0",
+          "drm-resident-doorbell:\t0",
+          "drm-resident-mmioremap:\t0",
+          "drm-memory-vram:\t30744 KiB",
+          "drm-memory-gtt: \t28688 KiB",
+          "drm-memory-cpu: \t0 KiB"
+        ]
+      ]
+    },
+    {
+      "uploads": 48,
+      "uniqueNames": 48,
+      "liveNames": 48,
+      "drm": [
+        [
+          "drm-driver:\tamdgpu",
+          "drm-pdev:\t0000:03:00.0",
+          "drm-resident-cpu:\t0",
+          "drm-resident-gtt:\t30736 KiB",
+          "drm-resident-vram:\t40984 KiB",
+          "drm-resident-gds:\t0",
+          "drm-resident-gws:\t0",
+          "drm-resident-oa:\t0",
+          "drm-resident-doorbell:\t0",
+          "drm-resident-mmioremap:\t0",
+          "drm-memory-vram:\t40984 KiB",
+          "drm-memory-gtt: \t30736 KiB",
+          "drm-memory-cpu: \t0 KiB"
+        ],
+        [
+          "drm-driver:\tamdgpu",
+          "drm-pdev:\t0000:03:00.0",
+          "drm-resident-cpu:\t0",
+          "drm-resident-gtt:\t30736 KiB",
+          "drm-resident-vram:\t40984 KiB",
+          "drm-resident-gds:\t0",
+          "drm-resident-gws:\t0",
+          "drm-resident-oa:\t0",
+          "drm-resident-doorbell:\t0",
+          "drm-resident-mmioremap:\t0",
+          "drm-memory-vram:\t40984 KiB",
+          "drm-memory-gtt: \t30736 KiB",
+          "drm-memory-cpu: \t0 KiB"
+        ],
+        [
+          "drm-driver:\tamdgpu",
+          "drm-pdev:\t0000:03:00.0",
+          "drm-resident-cpu:\t0",
+          "drm-resident-gtt:\t30736 KiB",
+          "drm-resident-vram:\t40984 KiB",
+          "drm-resident-gds:\t0",
+          "drm-resident-gws:\t0",
+          "drm-resident-oa:\t0",
+          "drm-resident-doorbell:\t0",
+          "drm-resident-mmioremap:\t0",
+          "drm-memory-vram:\t40984 KiB",
+          "drm-memory-gtt: \t30736 KiB",
+          "drm-memory-cpu: \t0 KiB"
+        ]
+      ]
+    },
+    {
+      "uploads": 72,
+      "uniqueNames": 72,
+      "liveNames": 72,
+      "drm": [
+        [
+          "drm-driver:\tamdgpu",
+          "drm-pdev:\t0000:03:00.0",
+          "drm-resident-cpu:\t0",
+          "drm-resident-gtt:\t30736 KiB",
+          "drm-resident-vram:\t51224 KiB",
+          "drm-resident-gds:\t0",
+          "drm-resident-gws:\t0",
+          "drm-resident-oa:\t0",
+          "drm-resident-doorbell:\t0",
+          "drm-resident-mmioremap:\t0",
+          "drm-memory-vram:\t51224 KiB",
+          "drm-memory-gtt: \t30736 KiB",
+          "drm-memory-cpu: \t0 KiB"
+        ],
+        [
+          "drm-driver:\tamdgpu",
+          "drm-pdev:\t0000:03:00.0",
+          "drm-resident-cpu:\t0",
+          "drm-resident-gtt:\t30736 KiB",
+          "drm-resident-vram:\t51224 KiB",
+          "drm-resident-gds:\t0",
+          "drm-resident-gws:\t0",
+          "drm-resident-oa:\t0",
+          "drm-resident-doorbell:\t0",
+          "drm-resident-mmioremap:\t0",
+          "drm-memory-vram:\t51224 KiB",
+          "drm-memory-gtt: \t30736 KiB",
+          "drm-memory-cpu: \t0 KiB"
+        ],
+        [
+          "drm-driver:\tamdgpu",
+          "drm-pdev:\t0000:03:00.0",
+          "drm-resident-cpu:\t0",
+          "drm-resident-gtt:\t30736 KiB",
+          "drm-resident-vram:\t51224 KiB",
+          "drm-resident-gds:\t0",
+          "drm-resident-gws:\t0",
+          "drm-resident-oa:\t0",
+          "drm-resident-doorbell:\t0",
+          "drm-resident-mmioremap:\t0",
+          "drm-memory-vram:\t51224 KiB",
+          "drm-memory-gtt: \t30736 KiB",
+          "drm-memory-cpu: \t0 KiB"
+        ]
+      ]
+    },
+    {
+      "uploads": 96,
+      "uniqueNames": 96,
+      "liveNames": 96,
+      "drm": [
+        [
+          "drm-driver:\tamdgpu",
+          "drm-pdev:\t0000:03:00.0",
+          "drm-resident-cpu:\t0",
+          "drm-resident-gtt:\t30736 KiB",
+          "drm-resident-vram:\t61464 KiB",
+          "drm-resident-gds:\t0",
+          "drm-resident-gws:\t0",
+          "drm-resident-oa:\t0",
+          "drm-resident-doorbell:\t0",
+          "drm-resident-mmioremap:\t0",
+          "drm-memory-vram:\t61464 KiB",
+          "drm-memory-gtt: \t30736 KiB",
+          "drm-memory-cpu: \t0 KiB"
+        ],
+        [
+          "drm-driver:\tamdgpu",
+          "drm-pdev:\t0000:03:00.0",
+          "drm-resident-cpu:\t0",
+          "drm-resident-gtt:\t30736 KiB",
+          "drm-resident-vram:\t61464 KiB",
+          "drm-resident-gds:\t0",
+          "drm-resident-gws:\t0",
+          "drm-resident-oa:\t0",
+          "drm-resident-doorbell:\t0",
+          "drm-resident-mmioremap:\t0",
+          "drm-memory-vram:\t61464 KiB",
+          "drm-memory-gtt: \t30736 KiB",
+          "drm-memory-cpu: \t0 KiB"
+        ],
+        [
+          "drm-driver:\tamdgpu",
+          "drm-pdev:\t0000:03:00.0",
+          "drm-resident-cpu:\t0",
+          "drm-resident-gtt:\t30736 KiB",
+          "drm-resident-vram:\t61464 KiB",
+          "drm-resident-gds:\t0",
+          "drm-resident-gws:\t0",
+          "drm-resident-oa:\t0",
+          "drm-resident-doorbell:\t0",
+          "drm-resident-mmioremap:\t0",
+          "drm-memory-vram:\t61464 KiB",
+          "drm-memory-gtt: \t30736 KiB",
+          "drm-memory-cpu: \t0 KiB"
+        ]
+      ]
+    }
+  ],
+  "status": "unbounded-growth-suspected"
+}

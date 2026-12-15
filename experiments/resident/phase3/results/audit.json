@@ -1,0 +1,130 @@
+{
+  "programs": {
+    "bun": 46,
+    "audio": 14
+  },
+  "legacyControl": "avcodec_find_encoder_by_name rejected",
+  "encoderImports": [
+    "_GLOBAL_OFFSET_TABLE_",
+    "__stack_chk_fail",
+    "calloc",
+    "close",
+    "draw_nv12",
+    "epoxy_glActiveTexture",
+    "epoxy_glDeleteTextures",
+    "epoxy_glGenTextures",
+    "fclose",
+    "fopen",
+    "free",
+    "fwrite",
+    "import_dma_plane",
+    "open",
+    "problem",
+    "vaBeginPicture",
+    "vaCreateBuffer",
+    "vaCreateConfig",
+    "vaCreateContext",
+    "vaCreateSurfaces",
+    "vaDestroyBuffer",
+    "vaDestroyConfig",
+    "vaDestroyContext",
+    "vaDestroySurfaces",
+    "vaEndPicture",
+    "vaErrorStr",
+    "vaExportSurfaceHandle",
+    "vaGetConfigAttributes",
+    "vaGetDisplayDRM",
+    "vaInitialize",
+    "vaMapBuffer",
+    "vaRenderPicture",
+    "vaSyncSurface",
+    "vaTerminate",
+    "vaUnmapBuffer"
+  ],
+  "cases": {
+    "broadcast": {
+      "workers": 1,
+      "pictures": 180,
+      "exportedSurfaces": 3,
+      "sameFile": true
+    },
+    "cadence": {
+      "workers": 1,
+      "pictures": 180,
+      "exportedSurfaces": 3,
+      "sameFile": true
+    },
+    "camera": {
+      "workers": 1,
+      "pictures": 244,
+      "exportedSurfaces": 3,
+      "sameFile": true
+    },
+    "detail": {
+      "workers": 1,
+      "pictures": 240,
+      "exportedSurfaces": 3,
+      "sameFile": true
+    },
+    "flight": {
+      "workers": 1,
+      "pictures": 294,
+      "exportedSurfaces": 3,
+      "sameFile": false
+    },
+    "hevc": {
+      "workers": 1,
+      "pictures": 244,
+      "exportedSurfaces": 3,
+      "sameFile": true
+    },
+    "iris": {
+      "workers": 1,
+      "pictures": 180,
+      "exportedSurfaces": 3,
+      "sameFile": true
+    },
+    "ladder": {
+      "workers": 1,
+      "pictures": 180,
+      "exportedSurfaces": 3,
+      "sameFile": true
+    },
+    "mosaic": {
+      "workers": 1,
+      "pictures": 240,
+      "exportedSurfaces": 3,
+      "sameFile": true
+    },
+    "orbit": {
+      "workers": 1,
+      "pictures": 240,
+      "exportedSurfaces": 3,
+      "sameFile": true
+    },
+    "parallel": {
+      "workers": 4,
+      "pictures": 240,
+      "exportedSurfaces": 12,
+      "sameFile": true
+    },
+    "prism": {
+      "workers": 1,
+      "pictures": 240,
+      "exportedSurfaces": 3,
+      "sameFile": true
+    },
+    "rewind": {
+      "workers": 1,
+      "pictures": 240,
+      "exportedSurfaces": 3,
+      "sameFile": true
+    },
+    "signal": {
+      "workers": 1,
+      "pictures": 240,
+      "exportedSurfaces": 3,
+      "sameFile": true
+    }
+  }
+}

@@ -1,0 +1,12 @@
+[
+  {
+    "fixture": "missing",
+    "reason": "WebM alpha metadata and mask disagree",
+    "wroteOutput": false
+  },
+  {
+    "fixture": "vp8",
+    "reason": "expected a single unencrypted VP9 video track",
+    "wroteOutput": false
+  }
+]

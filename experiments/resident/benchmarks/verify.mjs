@@ -9,7 +9,9 @@ import assert from "node:assert/strict";
 import studios from "./studios.json" with { type: "json" };
 const dir = resolve(process.argv[2] ?? "out");
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
-function inspect(file, studio) {
+function inspect(file, studio, reference) {
+  const codec = studio.codec ?? "h264";
+  const legacyClock = reference && codec === "hevc";
   const data = readFileSync(file);
   const probe = JSON.parse(
     execFileSync(
@@ -31,26 +33,22 @@ function inspect(file, studio) {
   const [v, a] = probe.streams;
   assert.equal(probe.streams.length, 2);
   assert.deepEqual(
-    [
-      v.codec_name,
-      v.pix_fmt,
-      v.width,
-      v.height,
-      v.avg_frame_rate,
-      v.color_range,
-      v.color_space,
-      v.color_primaries,
-      v.color_transfer,
-    ],
-    ["h264", "yuv420p", 1920, 1080, "30/1", "tv", "bt709", "bt709", "bt709"],
+    [v.codec_name, v.pix_fmt, v.width, v.height, v.color_range, v.color_space, v.color_primaries, v.color_transfer],
+    [codec, "yuv420p", 1920, 1080, "tv", "bt709", "bt709", "bt709"],
   );
   assert.equal(v.has_b_frames, 0);
+  if (codec === "hevc") assert.equal(v.codec_tag_string, "hvc1");
+  if (!legacyClock) assert.equal(v.avg_frame_rate, "30/1");
   assert.deepEqual([a.codec_name, a.sample_rate, a.channels], ["aac", "48000", 2]);
   assert(data.indexOf("moov") >= 0 && data.indexOf("moov") < data.indexOf("mdat"));
   const video = probe.packets.filter((p) => p.stream_index === v.index);
   assert.equal(video.length, studio.frames);
+  let maxPtsError = 0;
   for (const [i, p] of video.entries()) {
-    assert(Math.abs(p.pts_time - i / 30) < 0.000001);
+    maxPtsError = Math.max(maxPtsError, Math.abs(p.pts_time - i / 30));
+    // The unchanged HEVC CLI copies the Annex B demuxer's rounded timestamps.
+    // Enforce the exact clock on every resident render, including HEVC.
+    assert(maxPtsError < (legacyClock ? 0.0001 : 0.000001));
     assert.equal(p.pts_time, p.dts_time);
   }
   for (const stream of [v, a]) {
@@ -65,11 +63,18 @@ function inspect(file, studio) {
   let peak = 0;
   for (let i = 0; i < pcm.length; i += 2) peak = Math.max(peak, Math.abs(pcm.readInt16LE(i)));
   assert(studio.key === "orbit" ? peak <= 4 : peak > 500);
-  return { sha256: hash(data), bytes: data.length, peak, audioSha256: hash(pcm), decodedSamples: pcm.length / 4 };
+  return {
+    maxPtsError,
+    sha256: hash(data),
+    bytes: data.length,
+    peak,
+    audioSha256: hash(pcm),
+    decodedSamples: pcm.length / 4,
+  };
 }
-function compare(studio) {
-  const paths = ["native", "resident"].map((mode) => join(dir, studio.key + "-" + mode + ".mp4"));
-  const [native, resident] = paths.map((p) => inspect(p, studio));
+export function compare(studio, directory = dir) {
+  const paths = ["native", "resident"].map((mode) => join(directory, studio.key + "-" + mode + ".mp4"));
+  const [native, resident] = paths.map((p, i) => inspect(p, studio, i === 0));
   assert.equal(native.audioSha256, resident.audioSha256);
   const work = mkdtempSync(join(tmpdir(), "tongue-"));
   try {
@@ -84,7 +89,7 @@ function compare(studio) {
         "-i",
         paths[1],
         "-filter_complex",
-        "[0:v]split[a][c];[1:v]split[b][d];[a][b]ssim=stats_file=s.log[s];[c][d]psnr=stats_file=p.log[p]",
+        "[0:v]settb=1/30,setpts=N,split[a][c];[1:v]settb=1/30,setpts=N,split[b][d];[a][b]ssim=stats_file=s.log[s];[c][d]psnr=stats_file=p.log[p]",
         "-map",
         "[s]",
         "-map",
@@ -115,5 +120,7 @@ function compare(studio) {
     rmSync(work, { recursive: true, force: true });
   }
 }
-const report = Object.fromEntries(studios.map(compare));
-writeFileSync(join(dir, "quality.json"), JSON.stringify(report, null, 2) + "\n");
+if (import.meta.main) {
+  const report = Object.fromEntries(studios.map((studio) => compare(studio)));
+  writeFileSync(join(dir, "quality.json"), JSON.stringify(report, null, 2) + "\n");
+}

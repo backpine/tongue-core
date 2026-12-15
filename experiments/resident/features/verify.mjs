@@ -1,0 +1,10 @@
+import { writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { compare } from "../benchmarks/verify.mjs";
+import features from "./cases.json" with { type: "json" };
+import transparency from "../alpha/cases.json" with { type: "json" };
+const alpha = process.env.TONGUE_SUITE === "alpha";
+const cases = alpha ? transparency : features;
+const dir = resolve(process.argv[2] || (alpha ? "out/alpha" : "out/features"));
+const data = Object.fromEntries(cases.map((c) => compare(c, dir)));
+writeFileSync(dir + "/quality.json", JSON.stringify(data, null, 2) + "\n");

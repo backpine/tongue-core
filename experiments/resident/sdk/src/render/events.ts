@@ -1,3 +1,4 @@
+import type { SurfaceStats } from "./surfaces.ts";
 import type { Json } from "@tongue-core/film";
 import type { RasterName } from "../raster/rasters.ts";
 
@@ -42,7 +43,7 @@ export const STAGES: ReadonlyArray<Stage> = ["decode", "compose", "upload", "ras
 
 /** Where a render's time went. */
 export interface RenderProfile {
-  readonly surfaces?: { readonly imports: number; readonly outputs: number; readonly skipped: number; readonly starts: number; readonly rewinds: number };
+  readonly surfaces?: Readonly<SurfaceStats>;
   /** Milliseconds by stage, summed over every worker and frame (workers run side by side, so these
    *  add up to more than the render took). */
   readonly stages: Readonly<Record<Stage, number>>;

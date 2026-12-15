@@ -381,10 +381,31 @@ impl GpuRaster {
         self._ctx.string(RENDERER)
     }
 
+    // Animated perspective layers can have a different exact extent on every
+    // frame. Keep a bounded LRU of unused targets while the GL context is live.
+    // Live targets and the root are never members of the pool.
+    fn recycle(&mut self, target: Target) {
+        const MAX_BYTES: u64 = 192 * 1024 * 1024;
+        const MAX_TARGETS: usize = 48;
+        // RGBA16F plus DEPTH_COMPONENT32F. Conservative for RGBA8 surfaces.
+        let bytes = |t: &Target| t.w.max(1) as u64 * t.h.max(1) as u64 * 12;
+        self.pool.push(target);
+        let mut resident: u64 = self.pool.iter().map(bytes).sum();
+        while resident > MAX_BYTES || self.pool.len() > MAX_TARGETS {
+            let old = self.pool.remove(0);
+            resident -= bytes(&old);
+            unsafe {
+                glDeleteFramebuffers(1, &old.fbo);
+                glDeleteTextures(1, &old.tex);
+                glDeleteTextures(1, &old._depth);
+            }
+        }
+    }
+
     fn target(&mut self, w: i32, h: i32, format: GLenum) -> Result<Target, String> {
         if format == self.surface {
             if let Some(i) = self.pool.iter().position(|t| t.w == w && t.h == h) {
-                return Ok(self.pool.swap_remove(i));
+                return Ok(self.pool.remove(i));
             }
         }
         let (mut tex, mut fbo, mut depth) = (0, 0, 0);
@@ -1098,7 +1119,7 @@ impl GpuRaster {
         self.submit_ms = t0.elapsed().as_secs_f64() * 1000.0 - self.build_ms;
         self.root = targets[0].take();
         for t in targets.into_iter().flatten() {
-            self.pool.push(t);
+            self.recycle(t);
         }
         result
     }
@@ -1249,11 +1270,11 @@ impl GpuRaster {
                     if let Some(t) = &targets[*target] {
                         self.blur(t, &tmp, local, *sigma);
                     }
-                    self.pool.push(tmp);
+                    self.recycle(tmp);
                 }
                 Cmd::Release { target } => {
                     if let Some(t) = targets[*target].take() {
-                        self.pool.push(t);
+                        self.recycle(t);
                     }
                 }
             }

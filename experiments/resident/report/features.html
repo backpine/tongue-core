@@ -1,0 +1,18 @@
+<section class="scaleBlock">
+<div class="row"><h2>Do more workers help?</h2><span class="kicker">Mosaic · 240 frames</span></div>
+<p id="scalingNote"></p>
+<div id="scalingRows"></div>
+<p class="subnote">Each worker decodes its own range from a preceding keyframe. More workers can repeat decoding work and compete for the same hardware encoder.</p>
+</section>
+<details open><summary>How the five comparisons were measured</summary>
+<div class="notes">
+<p><strong>Same source and codec</strong>A is the existing native renderer with FFmpeg and VAAPI. B uses the experimental GLES renderer and FFmpeg’s VAAPI libraries with direct surface sharing. The H.264 pairs use QP 8 and Portrait uses HEVC Main at QP 6. All ten originals are 1080p30 with stereo AAC at 48 kHz.</p>
+<p><strong>Timing on this Radeon</strong>Each time is the median of three serial SDK runs, alternating the first renderer. The timer includes rendering, audio and assembly. Setup downloads and uploads are excluded. Cadence uses one worker on both sides to keep a continuous reference clock. Other reference renders use eight workers. B uses one worker except for Mosaic, which uses four.</p>
+<p><strong>Image and audio checks</strong>SSIM and PSNR compare every decoded frame of each saved pair by frame number. The full decoded stereo tracks matched by SHA-256. All B timestamps matched the 30 fps clock within one microsecond. The existing HEVC muxer rounded some timestamps by up to 77 microseconds. The original downloads preserve those timestamps.</p>
+<p><strong>Device residency</strong>The audit counted <span id="exports"></span> direct surface exports. The guard blocked CPU frame transfers on the staged control and detected none on the five B renders. Audio, scene layout, compressed packets and muxing still involve the CPU. This integrated GPU uses shared physical memory.</p>
+</div></details>
+<details><summary>All timing samples and frame checks</summary>
+<div class="tablewrap"><table><thead><tr><th>Film</th><th>A · seconds</th><th>B · seconds</th><th>Workers A / B</th><th>Lowest SSIM</th></tr></thead><tbody id="raw"></tbody></table></div>
+<p id="checks"></p>
+<p id="machine"></p>
+</details>

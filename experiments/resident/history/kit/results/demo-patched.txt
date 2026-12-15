@@ -1,0 +1,18 @@
+  ok    frame 30: native byte-identical
+  ok    frame 30: gpu within 1 level
+  ok    frame 99: native byte-identical
+  ok    frame 99: gpu within 1 level
+  ok    frame 300: native byte-identical
+  ok    frame 300: gpu within 1 level
+  ok    frame 560: native byte-identical
+  ok    frame 560: gpu within 1 level
+  ok    frame 640: native byte-identical
+  ok    frame 640: gpu within 1 level
+  ok    frame 700: native byte-identical
+  ok    frame 700: gpu within 1 level
+  ok    frame 800: native byte-identical
+  ok    frame 800: gpu within 1 level
+  ok    frame 1000: native byte-identical
+  ok    frame 1000: gpu within 1 level
+  ok    frame 1064: native byte-identical
+  ok    frame 1064: gpu within 1 level

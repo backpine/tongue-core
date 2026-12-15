@@ -1,0 +1,4 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/.."
+exec docker exec "$(cat .lab/p78/cid)" /usr/bin/bash -ec "$1"

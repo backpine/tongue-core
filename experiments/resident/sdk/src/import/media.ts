@@ -1,3 +1,4 @@
+import {useNativePrep, nativePoster, nativeProxy} from "./native-prep.ts";
 import { demuxMp4, encodeQoi, PROXY_KEYFRAME_SECONDS, PROXY_SEGMENT_SECONDS, type ProxyInfo, type VideoAlpha, type RgbaImage } from "@tongue-core/engine";
 import { Effect, Schema } from "effect";
 import { AssetFailure, messageOf } from "../errors.ts";
@@ -38,7 +39,7 @@ const ratio = (text: string | undefined): number => {
 
 const readProbe = Effect.fn("readProbe")(function* (asset: string, file: string) {
   const json = yield* probeJson(file);
-  return yield* decodeProbe(json).pipe(Effect.mapError((e) => new AssetFailure({ asset, message: `ffprobe's answer for ${file} was unexpected: ${e.message}` })));
+  return yield* decodeProbe(json).pipe(Effect.mapError((e) => new AssetFailure({ asset, message: `Media inspection for ${file} was unexpected: ${e.message}` })));
 });
 
 function alphaEncoding(stream: typeof Stream.Type): VideoAlpha | undefined {
@@ -57,7 +58,7 @@ export const probeMedia = Effect.fn("probeMedia")(function* (asset: string, file
   const probe = yield* readProbe(asset, file);
   const video = probe.streams.find((s) => s.codec_type === "video");
   const duration = Number(probe.format?.duration ?? video?.duration ?? Number.NaN);
-  if (!(duration > 0)) return yield* new AssetFailure({ asset, message: `${file} has no length ffprobe can read.` });
+  if (!(duration > 0)) return yield* new AssetFailure({ asset, message: `${file} has no readable duration.` });
   const facts: MediaFacts = {
     duration,
     video: video && video.width && video.height
@@ -74,12 +75,14 @@ export const probeMedia = Effect.fn("probeMedia")(function* (asset: string, file
 
 /** Decodes a file's audio to a 48 kHz stereo WAV. */
 export const audioToWav = Effect.fn("audioToWav")(function* (file: string) {
+  if (useNativePrep) return yield* new AssetFailure({asset:file,message:"Native preparation requires native audio"});
   const ffmpeg = yield* ffmpegPath;
   return yield* runToolBytes(ffmpeg, ["-v", "error", "-i", file, "-vn", "-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le", "-f", "wav", "-"]);
 });
 
 /** One frame of a video at `seconds`, scaled to `width`×`height`, as RGBA. */
 export const videoFrameAt = Effect.fn("videoFrameAt")(function* (file: string, seconds: number, width: number, height: number, alpha?: VideoAlpha) {
+  if (useNativePrep) return yield* nativePoster(file,seconds,width,height,alpha);
   const ffmpeg = yield* ffmpegPath;
   const data = yield* runToolBytes(ffmpeg, ["-v", "error", "-ss", seconds.toFixed(3), ...alphaDecoder(alpha), "-i", file, "-map", "0:v:0", "-frames:v", "1", "-vf", `scale=${width}:${height}:flags=lanczos`, "-f", "rawvideo", "-pix_fmt", "rgba", "-"]);
   const image: RgbaImage = { width, height, data };
@@ -90,9 +93,10 @@ export const videoFrameAt = Effect.fn("videoFrameAt")(function* (file: string, s
 export const importVideo = Effect.fn("importVideo")(function* (asset: string, file: string, maxSize: number) {
   const facts = yield* probeMedia(asset, file);
   if (!facts.video) return yield* new AssetFailure({ asset, message: `${file} has no video stream.` });
+  if (useNativePrep) if(facts.video.fps!==30) return yield* new AssetFailure({asset,message:"Native preparation requires a 30 fps input grid"});
   const size = fitEven(facts.video.width, facts.video.height, maxSize);
   const poster = yield* videoFrameAt(file, facts.duration / 2, size.width, size.height, facts.video.alpha);
-  if (poster.data.length !== size.width * size.height * 4) return yield* new AssetFailure({ asset, message: `ffmpeg returned no poster frame for ${file}.` });
+  if (poster.data.length !== size.width * size.height * 4) return yield* new AssetFailure({ asset, message: `No poster frame was returned for ${file}.` });
   const info = { ...(facts.video.alpha ? { alpha: facts.video.alpha } : {}), width: size.width, height: size.height, fps: facts.video.fps, frames: facts.video.frames, duration: facts.duration };
   return { info, poster: encodeQoi(poster), duration: facts.duration };
 });
@@ -124,6 +128,7 @@ export function proxyArgs(file: string, video: { readonly width: number; readonl
 
 /** Makes a video's proxy into `dir` (which must be empty). */
 export const makeProxy = Effect.fn("makeProxy")(function* (file: string, video: { readonly width: number; readonly height: number; readonly fps: number; readonly alpha?: VideoAlpha }, dir: string) {
+  if (useNativePrep) return yield* nativeProxy(file,video,dir);
   const ffmpeg = yield* ffmpegPath;
   yield* runTool(ffmpeg, proxyArgs(file, video, dir));
 });
@@ -143,7 +148,7 @@ export const proxyInfo = (asset: string, segments: Iterable<Uint8Array> | AsyncI
       out.push({ first, frames: video.samples.length });
       first += video.samples.length;
     }
-    if (out.length === 0) throw new Error("ffmpeg wrote no proxy segments");
+    if (out.length === 0) throw new Error("No proxy segments were written");
     const info: ProxyInfo = { codec, width, height, segments: out };
     return info;
   },
@@ -152,6 +157,7 @@ export const proxyInfo = (asset: string, segments: Iterable<Uint8Array> | AsyncI
 
 /** An image format the engine can't decode, decoded by ffmpeg. */
 export const imageViaFfmpeg = Effect.fn("imageViaFfmpeg")(function* (asset: string, file: string) {
+  if (useNativePrep) return yield* new AssetFailure({asset,message:"This image format has no native decoder"});
   const probe = yield* readProbe(asset, file);
   const picture = probe.streams.find((s) => s.codec_type === "video");
   if (!picture?.width || !picture.height) return yield* new AssetFailure({ asset, message: `${file} is not an image ffmpeg can read.` });

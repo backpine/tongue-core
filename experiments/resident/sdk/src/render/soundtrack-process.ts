@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { audioClips, busWindow, collectSounds, limitAudio, loadAssets, mix, readWav, SAMPLE_RATE, writeFloatWav, writeWav, type PcmAudio } from "@tongue-core/engine";
 import type { FilmPlan } from "@tongue-core/film";
@@ -47,6 +48,11 @@ async function sum(inputs: ReadonlyArray<string>): Promise<PcmAudio> {
 /** The 16-bit WAV of the whole film, cut to [from, to) and encoded to AAC. */
 async function encode(pcm: PcmAudio, options: { readonly fps: number; readonly from: number; readonly to: number; readonly wav: string; readonly out: string; readonly bitrate: string; readonly ffmpeg: string }): Promise<void> {
   await Bun.write(options.wav, writeWav(pcm));
+  if (process.env["TONGUE_NATIVE_AV"] === "1") {
+    const sample = (frame: number) => Math.round(frame * SAMPLE_RATE / options.fps);
+    execFileSync(join(import.meta.dir, "../../../.deps/audio"), ["encode", options.wav, options.out, String(sample(options.from)), String(sample(options.to) - sample(options.from)), options.bitrate]);
+    return;
+  }
   const proc = Bun.spawn([options.ffmpeg, "-hide_banner", "-v", "error", "-y", "-ss", String(options.from / options.fps), "-t", String((options.to - options.from) / options.fps), "-i", options.wav, "-c:a", "aac", "-b:a", options.bitrate, options.out], { stdout: "ignore", stderr: "pipe" });
   const [stderr, code] = await Promise.all([new Response(proc.stderr).text(), proc.exited]);
   if (code !== 0) {

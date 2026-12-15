@@ -1,0 +1,8 @@
+{
+  "extends": "../films/tsconfig.json",
+  "include": [
+    "../.lab/p78/jobs/suite/films/*/scene.tsx",
+    "../.lab/p78/jobs/suite/films/*/film.tsx",
+    "../.lab/p78/jobs/suite/films/*/assets.ts"
+  ]
+}

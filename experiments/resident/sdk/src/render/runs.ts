@@ -11,11 +11,16 @@ export class Runs {
   private readonly runs: ReadonlyArray<Array<Segment>>;
 
   /** `segments`, contiguous and in order, split into `workers` runs of (nearly) as many frames each. */
-  constructor(segments: ReadonlyArray<Segment>, workers: number, private readonly allowSteal = true) {
+  constructor(
+    segments: ReadonlyArray<Segment>,
+    workers: number,
+    private readonly allowSteal = true,
+  ) {
     const runs = Array.from({ length: Math.max(1, workers) }, (): Array<Segment> => []);
     const start = segments[0]?.from ?? 0;
     const frames = Math.max(1, (segments.at(-1)?.to ?? start) - start);
-    for (const s of segments) runs[Math.min(runs.length - 1, Math.floor(((s.from - start) * runs.length) / frames))]?.push(s);
+    for (const s of segments)
+      runs[Math.min(runs.length - 1, Math.floor(((s.from - start) * runs.length) / frames))]?.push(s);
     this.runs = runs;
   }
 
