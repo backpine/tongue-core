@@ -363,3 +363,23 @@ test/                     unit tests, end-to-end ones on fixtures/tiny (a film w
                           processing and footage that can't be decoded on copies of it), builds rendered with `sources`, and
                           projects from every template (project.test.ts: film.json draws the same frames as film.tsx)
 ```
+
+### Renderer selection for video exports
+
+The SDK selects a provider before opening a film. Existing calls use the FFmpeg provider. The `native` raster option still means CPU rasterization inside that provider. Put one `rendererLayer` around the entire open and export Effect, so import, proxy selection and rendering share the same provider. A provider owns all resources it acquires for a job and must release them on interruption. The coordinator publishes the final Done event. Stopping the event stream interrupts the job. The default provider stages and checks its movie before replacing the destination.
+
+```ts
+import { Effect } from "effect";
+import { legacyRenderer, openFilm, rendererLayer, renderVideo, TongueServices } from "@tongue-core/sdk";
+
+const program = Effect.gen(function* () {
+  const film = yield* openFilm("film.tsx");
+  return yield* renderVideo(film, { out: "review.mp4" });
+});
+await Effect.runPromise(program.pipe(
+  Effect.provide(rendererLayer({ provider: legacyRenderer })),
+  Effect.provide(TongueServices.layer),
+));
+```
+
+For Promise callers, `createTongue({ renderer: { provider, policy } })` uses the same selection on render and backend discovery. Pass an AbortSignal in the render options to cancel. The provider must implement the exported RendererProvider contract and match RENDER_PROTOCOL. Set `policy.native` to exclude FFmpeg or `policy.gpuVideo` to require a native GPU path. Use `policy.device` for an exact device ID. These are requirements on the selected provider, not runtime proof of residency. The built-in compatibility provider rejects both strict policies with BackendUnavailable before importing any assets. The shared native media tools do not yet implement a video provider. Stills, building and other project commands retain their existing paths.

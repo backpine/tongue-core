@@ -7,7 +7,7 @@ import { messageOf, ProcessorFailure, RenderFailure } from "../errors.ts";
 import type { OpenFilm } from "../project.ts";
 import { entry } from "../render/entries.ts";
 import type { RenderEvent, SoundReport } from "../render/events.ts";
-import type { SoundJob } from "../render/protocol.ts";
+import { workerMessage, type SoundJob } from "../render/protocol.ts";
 import { runTool } from "../tools.ts";
 import type { AudioProcessor, Processed, Stem } from "./AudioProcessor.ts";
 import { processes, type SoundPlan } from "./Sound.ts";
@@ -47,7 +47,7 @@ const decodeReport = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Jso
 
 /** Runs the soundtrack process with `job`. */
 const soundtrackProcess = (film: OpenFilm, job: SoundJob) =>
-  runTool(process.execPath, [entry("soundtrack-process"), JSON.stringify(job)], { cwd: film.project.root }).pipe(
+  runTool(process.execPath, [entry("soundtrack-process"), workerMessage(job)], { cwd: film.project.root }).pipe(
     Effect.mapError((e) => new RenderFailure({ message: `The soundtrack failed: ${e.message}` })),
   );
 

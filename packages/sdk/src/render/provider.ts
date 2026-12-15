@@ -1,0 +1,51 @@
+import { Context, Effect, Layer } from "effect";
+import { listBackends } from "../backends.ts";
+import { BackendUnavailable } from "../errors.ts";
+import { openFilm } from "../project.ts";
+import { renderLegacy } from "./legacy.ts";
+import { RENDER_PROTOCOL } from "./protocol.ts";
+
+/** A single qualified device path. Implementations own their children and release all job
+ * resources on success, failure or interruption. The coordinator owns the Done event. */
+export interface RendererProvider {
+  readonly id: string;
+  readonly protocol: number;
+  readonly native: boolean;
+  readonly gpuVideo: boolean;
+  readonly device?: string;
+  readonly open: typeof openFilm;
+  readonly backends: typeof listBackends;
+  readonly render: typeof renderLegacy;
+}
+
+export interface RendererSelection {
+  readonly provider?: RendererProvider;
+  readonly policy?: {
+    /** Exclude FFmpeg from import through delivery. */
+    readonly native?: boolean;
+    /** Also require hardware video processing with no application-level full-frame readbacks. */
+    readonly gpuVideo?: boolean;
+    readonly device?: string;
+  };
+}
+
+export const legacyRenderer: RendererProvider = {
+  id: "ffmpeg", protocol: RENDER_PROTOCOL, native: false, gpuVideo: false,
+  open: openFilm, backends: listBackends, render: renderLegacy,
+};
+
+export const Renderer = Context.Reference<RendererProvider>("@tongue-core/sdk/Renderer", {
+  defaultValue: () => legacyRenderer,
+});
+
+/** Provide around the whole program, including openFilm. Reject incompatible workers before import. */
+export function rendererLayer({ provider = legacyRenderer, policy = {} }: RendererSelection = {}) {
+  const unavailable = (message: string) => new BackendUnavailable({ backend: provider.id, message });
+  return Layer.effect(Renderer, Effect.gen(function* () {
+    if (provider.protocol !== RENDER_PROTOCOL) return yield* unavailable("Incompatible renderer protocol.");
+    if ((policy.native || policy.gpuVideo) && !provider.native) return yield* unavailable("A native renderer is required.");
+    if (policy.gpuVideo && (!provider.gpuVideo || !provider.device)) return yield* unavailable("A qualified GPU video device is required.");
+    if (policy.device !== undefined && policy.device !== provider.device) return yield* unavailable("Unavailable device " + policy.device);
+    return provider;
+  }));
+}

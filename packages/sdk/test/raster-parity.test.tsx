@@ -200,5 +200,5 @@ describe("GPU raster", () => {
         raster.dispose();
       }
     }
-  });
+  }, 120_000); // The whole matrix shares a test, including hosts with software EGL.
 });
