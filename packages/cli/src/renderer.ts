@@ -33,7 +33,7 @@ export const loadRenderer = (backend: string) => Effect.tryPromise({
   catch: cause => new BackendUnavailable({ backend, message: "Cannot load @tongue-core/renderer. " + String(cause) }),
 });
 
-export function withRenderer<A, E, R>(program: Effect.Effect<A, E, R>, flags: Flags, video?: VideoOptions) {
+export function withRenderer<A, E, R>(program: Effect.Effect<A, E, R>, flags: Flags, video?: VideoOptions, refresh = false) {
   return Effect.gen(function* () {
     const { renderer } = flags;
     const device = Option.getOrUndefined(flags.device);
@@ -42,7 +42,7 @@ export function withRenderer<A, E, R>(program: Effect.Effect<A, E, R>, flags: Fl
       return yield* program;
     }
     const plugin = yield* loadRenderer(renderer);
-    const provider = yield* plugin.nativeRenderer({ renderer, device, video });
+    const provider = yield* plugin.nativeRenderer({ renderer, device, video, refresh });
     return yield* program.pipe(Effect.provide(rendererLayer({
       provider, policy: { native: true, gpuVideo: renderer === "amd" || device !== undefined, device },
     })));

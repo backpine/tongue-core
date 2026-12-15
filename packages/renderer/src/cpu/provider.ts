@@ -11,7 +11,7 @@ import { renderer } from "../video/render.ts";
 import { qualify } from "../video/probe.ts";
 
 const unavailable = (message: string) => new BackendUnavailable({ backend: cpuProfile, message });
-const install = Effect.fn("CPU.install")(function* (cache: string) {
+const install = Effect.fn("CPU.install")(function* (cache: string, refresh: boolean) {
   if (process.platform !== "linux" || process.arch !== "x64") return yield* unavailable("Requires Linux x86-64");
   const fs = yield* FileSystem.FileSystem;
   const bin = join(import.meta.dir, "../../target/bin");
@@ -21,9 +21,9 @@ const install = Effect.fn("CPU.install")(function* (cache: string) {
     if (!manifest.split("\n").includes(hash + "  " + file)) return yield* unavailable("Checksum mismatch for " + file);
   }
   const media = yield* makeMedia({ cache });
-  yield* qualify(media, "cpu", "cpu");
   const revision = createHash("sha256").update([cpuProfile, media.runtime, manifest].join("/")).digest("hex");
-  const preparation = prepareMedia(media, "cpu", revision, "cpu");
+  const { worker, cached } = yield* qualify(media, "cpu", "cpu", revision, refresh);
+  const preparation = prepareMedia(media, "cpu", revision, "cpu", worker);
   const native = nativeRasterAvailable();
   const report: BackendsReport = {
     auto: { raster: native ? "native" : "wasm", encoder: "x264" },
@@ -37,12 +37,12 @@ const install = Effect.fn("CPU.install")(function* (cache: string) {
     ],
   };
   const provider: RendererProvider = {
-    id: cpuProfile, protocol: RENDER_PROTOCOL, preparation, native: true, gpuVideo: false,
+    id: cpuProfile, qualification: cached ? "cached" : "fresh", protocol: RENDER_PROTOCOL, preparation, native: true, gpuVideo: false,
     open: (path, opts) => legacyRenderer.open(path, opts).pipe(Effect.provideService(MediaPreparation, preparation)),
     backends: () => Effect.succeed(report),
-    render: renderer(media, "cpu", preparation, "cpu"),
+    render: renderer(media, "cpu", preparation, "cpu", worker),
   };
   return provider;
 }, Effect.mapError(e => unavailable(e.message)));
 
-export const cpuRenderer = (cache = process.env["TONGUE_MEDIA_CACHE"] ?? join(homedir(), ".cache/tongue")) => install(cache);
+export const cpuRenderer = (cache = process.env["TONGUE_MEDIA_CACHE"] ?? join(homedir(), ".cache/tongue"), refresh = false) => install(cache, refresh);

@@ -16,6 +16,7 @@ const unavailable = (message: string) => new BackendUnavailable({ backend: profi
 export interface AMDOptions {
   readonly device?: string;
   readonly cache?: string;
+  readonly refresh?: boolean;
 }
 
 /** Resolve the whole profile before any film import. A pinned device is never substituted. */
@@ -35,14 +36,15 @@ const install = Effect.fn("AMD.install")(function* (options: AMDOptions) {
   const media = yield* makeMedia({ cache: options.cache ?? process.env["TONGUE_MEDIA_CACHE"] ?? join(homedir(), ".cache/tongue") });
   for (const { device, status } of nodes) {
     if (status !== "ready") continue;
-    const qualification = yield* Effect.result(qualify(media, "amd", device));
+    const version = [profile, media.runtime, manifest].join("/");
+    const qualification = yield* Effect.result(qualify(media, "amd", device, version, options.refresh));
     if (qualification._tag === "Failure") {
       failures.push(device + " · " + qualification.failure.message);
       continue;
     }
-    const driver = qualification.success;
+    const { driver, cached, worker } = qualification.success;
     const revision = createHash("sha256").update([profile, media.runtime, manifest, driver].join("/")).digest("hex");
-    const preparation = prepareMedia(media, device, revision, "amd");
+    const preparation = prepareMedia(media, device, revision, "amd", worker);
     const report: BackendsReport = {
       auto: { raster: "gpu", encoder: "vaapi-h264" },
       rasters: [{ name: "gpu", available: true, exact: false, summary: driver }],
@@ -52,10 +54,10 @@ const install = Effect.fn("AMD.install")(function* (options: AMDOptions) {
       ],
     };
     const provider: RendererProvider = {
-      id: profile, protocol: RENDER_PROTOCOL, preparation, native: true, gpuVideo: true, device,
+      id: profile, qualification: cached ? "cached" : "fresh", protocol: RENDER_PROTOCOL, preparation, native: true, gpuVideo: true, device,
       open: (path, opts) => legacyRenderer.open(path, opts).pipe(Effect.provideService(MediaPreparation, preparation)),
       backends: () => Effect.succeed(report),
-      render: renderer(media, device, preparation, "amd"),
+      render: renderer(media, device, preparation, "amd", worker),
     };
     return provider;
   }

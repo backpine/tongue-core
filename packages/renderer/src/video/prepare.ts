@@ -24,7 +24,7 @@ export function proxySize(video: ProxyInput) {
   return width <= 1920 && height >= 128 && height <= max ? { width, height } : undefined;
 }
 
-export function prepareMedia(media: Media, device: string, revision: string, backend: Backend): Preparation {
+export function prepareMedia(media: Media, device: string, revision: string, backend: Backend, worker: typeof runWorker): Preparation {
   const preview = { backend, device, segment, budgetMiB: 256 };
   const inspect = Effect.fn("NativeVideo.inspect")(function* (file: string) {
     const index = yield* media.inspect(file);
@@ -69,7 +69,7 @@ export function prepareMedia(media: Media, device: string, revision: string, bac
   const poster = Effect.fn("NativeVideo.poster")(function* (file: string, seconds: number, width: number, height: number, alpha?: VideoAlpha) {
     const fs = yield* FileSystem.FileSystem;
     const out = join(yield* fs.makeTempDirectoryScoped(), "poster");
-    yield* runWorker({ ...preview, protocol: MEDIA_PROTOCOL, kind: "poster", codec: "h264", file, width, height, alpha: !!alpha, frame: Math.round(seconds * 30), out });
+    yield* worker({ ...preview, protocol: MEDIA_PROTOCOL, kind: "poster", codec: "h264", file, width, height, alpha: !!alpha, frame: Math.round(seconds * 30), out });
     const data = yield* fs.readFile(out);
     if (data.length !== width * height * 4) return yield* error(file, "Incomplete poster");
     return { width, height, data };
@@ -81,7 +81,7 @@ export function prepareMedia(media: Media, device: string, revision: string, bac
     const size = proxySize(video);
     if (!size) return yield* error(file, "Unsupported proxy aspect ratio");
     const { width, height } = size;
-    const { metrics } = yield* runWorker({ ...preview, protocol: MEDIA_PROTOCOL, kind: "proxy", codec: "h264", file, width, height,
+    const { metrics } = yield* worker({ ...preview, protocol: MEDIA_PROTOCOL, kind: "proxy", codec: "h264", file, width, height,
       alpha: !!video.alpha, frame: 0, out });
     for (let i = 0; i * segment < metrics.encoded; i++) {
       yield* media.packageMovie({ video: [join(out, name(i) + ".bin")], audio: null,

@@ -14,6 +14,7 @@ export interface RendererProvider {
   readonly native: boolean;
   readonly gpuVideo: boolean;
   readonly device?: string;
+  readonly qualification?: "cached" | "fresh";
   readonly preparation?: Preparation;
   readonly fallbackReason?: string;
   readonly open: typeof openFilm;

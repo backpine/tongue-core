@@ -11,7 +11,7 @@ import type { Backend } from "./protocol.ts";
 import { budgetMiB, planExport, profile, cpuProfile } from "./profile.ts";
 import { runWorker } from "./run.ts";
 
-export function renderer(media: Media, device: string, preparation: Preparation, backend: Backend) {
+export function renderer(media: Media, device: string, preparation: Preparation, backend: Backend, worker: typeof runWorker) {
   return Effect.fn("NativeVideo.render")(function* (film: OpenFilm, options: VideoOptions, emit: (event: RenderEvent) => Effect.Effect<void>) {
     const started = performance.now();
     const fs = yield* FileSystem.FileSystem;
@@ -42,7 +42,7 @@ export function renderer(media: Media, device: string, preparation: Preparation,
     let last = drawing;
     const results = yield* Effect.forEach(pieces, (piece, i) => Effect.gen(function* () {
       const path = join(work, i + ".bin");
-      const result = yield* runWorker({
+      const result = yield* worker({
         kind: "export", backend, fps, raster, preset, gop, threads, protocol: MEDIA_PROTOCOL, device, budgetMiB, width, height, codec, scale, qp, ...piece, out: path,
         source: film.source, assetsDir: film.project.assetsDir, inputs,
       }, n => {

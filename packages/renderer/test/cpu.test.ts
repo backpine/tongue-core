@@ -52,3 +52,27 @@ test.skipIf(!built)("two real codec probes, malformed input and fresh worker rec
     expect(metrics.imports).toBe(0);
     expect((yield* fs.readFile(out)).length).toBe(320 * 180 * 4);
   }).pipe(Effect.scoped, Effect.provide(TongueServices.layer))), 20000);
+
+test.skipIf(!built)("only successful, current qualifications are reusable and worker errors evict them", () =>
+  Effect.runPromise(Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const dir = yield* fs.makeTempDirectoryScoped();
+    const file = join(dir, "qualification/cpu-cpu.json");
+    const cpu = yield* cpuRenderer(dir);
+    expect(cpu.qualification).toBe("fresh");
+    if (!(yield* fs.exists(file))) return; // Custom library paths always qualify.
+    expect((yield* cpuRenderer(dir)).qualification).toBe("cached");
+    expect((yield* cpuRenderer(dir, true)).qualification).toBe("fresh");
+    for (const invalid of ["{", '{"key":"old","time":0,"driver":"stale"}']) {
+      yield* fs.writeFileString(file, invalid);
+      expect((yield* cpuRenderer(dir)).qualification).toBe("fresh");
+    }
+    if (!cpu.preparation) throw new Error("Missing CPU preparation");
+    const failed = yield* Effect.result(cpu.preparation.poster(join(dir, "missing"), 0, 320, 180));
+    expect(failed._tag).toBe("Failure");
+    expect(yield* fs.exists(file)).toBe(false);
+    expect((yield* cpuRenderer(dir)).qualification).toBe("fresh");
+    const unwritable = join(dir, "file");
+    yield* fs.writeFileString(unwritable, "");
+    expect((yield* cpuRenderer(unwritable)).qualification).toBe("fresh");
+  }).pipe(Effect.scoped, Effect.provide(TongueServices.layer))), 20000);

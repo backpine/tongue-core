@@ -9,11 +9,11 @@ export const doctor = Command.make("doctor", rendererFlags, Effect.fn("doctor")(
   const backends = yield* provider.backends();
   const { id, protocol, device, native, fallbackReason } = provider;
   const access = native ? yield* (yield* loadRenderer(renderer)).gpuAccess() : undefined;
-  yield* report({ access, requested: renderer, provider: id, protocol, device, native, fallbackReason, backends }, [
+  yield* report({ access, qualification: provider.qualification, requested: renderer, provider: id, protocol, device, native, fallbackReason, backends }, [
     id + (device ? " · " + device : ""),
     backends.auto.raster + " raster · " + backends.auto.encoder,
     ...backends.rasters.filter(r => r.available).map(r => r.summary),
     ...(access ? [access.name + " · " + (access.nodes.map(n => n.device + " " + n.status).join(", ") || "no AMD nodes")] : []),
     ...(fallbackReason ? ["Software selected because " + fallbackReason] : []),
   ].join("\n"));
-}, withRenderer)).pipe(Command.withDescription("Probe the installed render pipeline and show the selected backend."));
+}, (program, flags) => withRenderer(program, flags, undefined, true))).pipe(Command.withDescription("Probe the installed render pipeline and show the selected backend."));

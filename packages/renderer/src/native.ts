@@ -48,15 +48,15 @@ export const nativeRenderer = Effect.fn("Native.select")(function* (options: Nat
   if (hint === "conflict" || (request !== "auto" && hint !== "auto" && hint !== request) ||
       (options.device !== undefined && (request === "cpu" || hint === "cpu")))
     return yield* new InvalidRequest({ message: "Conflicting device, raster or encoder options" });
-  if (request === "cpu" || hint === "cpu") return yield* cpuRenderer(options.cache);
+  if (request === "cpu" || hint === "cpu") return yield* cpuRenderer(options.cache, options.refresh);
   if (request === "amd" || hint === "amd" || options.device !== undefined) return yield* amdRenderer(options);
 
   const gpu = yield* Effect.result(amdRenderer(options));
-  if (gpu._tag === "Failure") return fallback(yield* cpuRenderer(options.cache), gpu.failure.message);
+  if (gpu._tag === "Failure") return fallback(yield* cpuRenderer(options.cache, options.refresh), gpu.failure.message);
   const primary = gpu.success;
   const media = primary.preparation;
   if (!media) return yield* new InvalidRequest({ message: "Missing GPU media implementation" });
-  const software = yield* Effect.cached(cpuRenderer(options.cache));
+  const software = yield* Effect.cached(cpuRenderer(options.cache, options.refresh));
   // Project builds and stills use preparation directly. Open films instead retry
   // the entire import under the CPU revision so the asset cache stays coherent.
   const retry = (error: AssetFailure) => software.pipe(

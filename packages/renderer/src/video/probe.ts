@@ -1,10 +1,13 @@
-import { join } from "node:path";
-import { Effect, FileSystem } from "effect";
+import { createHash } from "node:crypto";
+import { readFileSync, statSync } from "node:fs";
+import { basename, join } from "node:path";
+import { Clock, Effect, FileSystem, Schema } from "effect";
 import { RenderFailure } from "@tongue-core/sdk";
-import { MEDIA_PROTOCOL } from "../index.ts";
+import { digest, MEDIA_PROTOCOL } from "../index.ts";
 import type { Media } from "./prepare.ts";
 import type { Backend, Codec } from "./protocol.ts";
 import { budgetMiB } from "./profile.ts";
+import { canOpen } from "../gpu/access.ts";
 import { runWorker } from "./run.ts";
 
 const probe = Effect.fn("NativeVideo.probe")(function* (media: Media, backend: Backend, device: string, codec: Codec) {
@@ -24,11 +27,70 @@ const probe = Effect.fn("NativeVideo.probe")(function* (media: Media, backend: B
 
 // The codec probes have disjoint worker processes, device contexts and scratch
 // directories. Qualify both before import without adding their startup times.
-export const qualify = Effect.fn("NativeVideo.qualify")(function* (media: Media, backend: Backend, device: string) {
+const testCodecs = Effect.fn("NativeVideo.qualify")(function* (media: Media, backend: Backend, device: string) {
   const [avc, hevc] = yield* Effect.all([
     probe(media, backend, device, "h264"), probe(media, backend, device, "hevc"),
   ], { concurrency: 2 });
   if (backend === "amd" && avc !== hevc)
     return yield* new RenderFailure({ message: "GPU driver changed during qualification" });
   return avc;
+});
+
+const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Struct({
+  key: Schema.String, time: Schema.Int, driver: Schema.NonEmptyString,
+})));
+const libraries = {
+  amd: ["libva.so.2", "libva-drm.so.2", "libgbm.so.1", "libEGL_mesa.so.0", "dri/radeonsi_dri.so", "dri/radeonsi_drv_video.so"],
+  cpu: ["libopenh264.so.7", "libde265.so.0", "libvpx.so.9", "libyuv.so.0", "libx264.so.164", "libx265.so.199"],
+};
+
+// Never use an old result when the runtime, boot, device or driver changes.
+// Non-standard library search paths and unknown host layouts always probe.
+function identity(backend: Backend, device: string, revision: string, fixture: string) {
+  if (["LD_LIBRARY_PATH", "LD_PRELOAD", "LIBVA_DRIVERS_PATH", "LIBGL_DRIVERS_PATH"].some(k => process.env[k])) return;
+  const files = libraries[backend].map(lib => join("/usr/lib/x86_64-linux-gnu", lib));
+  const boot = readFileSync("/proc/sys/kernel/random/boot_id", "utf8");
+  if (backend === "amd") files.push(device);
+  const card = backend === "amd" ? readFileSync(join("/sys/class/drm", basename(device), "device/uevent"), "utf8") : "";
+  const env = Object.entries(process.env).filter(([key]) => /^(LIBVA|LIBGL|MESA|DRI_|AMD_|GALLIUM)/.test(key)).sort();
+  const stamps = files.map(file => {
+    const s = statSync(file, { bigint: true });
+    return [s.dev, s.ino, s.size, s.ctimeNs].join("/");
+  });
+  return createHash("sha256").update(JSON.stringify([1, MEDIA_PROTOCOL, process.versions.bun, boot, device, card,
+    revision, fixture, env, stamps])).digest("hex");
+}
+
+export const qualify = Effect.fn("NativeVideo.qualify")(function* (
+  media: Media, backend: Backend, device: string, revision: string, refresh = false,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const dir = join(media.cacheRoot, "qualification");
+  const path = join(dir, backend + "-" + basename(device) + ".json");
+  const invalidate = fs.remove(path, { force: true }).pipe(Effect.ignore);
+  const fixture = yield* digest(join(import.meta.dir, "../../fixtures/probe.mp4"));
+  const key = yield* Effect.try(() => identity(backend, device, revision, fixture)).pipe(Effect.orElseSucceed(() => undefined));
+  const now = yield* Clock.currentTimeMillis;
+  const record = key && !refresh ? yield* fs.readFileString(path).pipe(
+    Effect.flatMap(decode), Effect.orElseSucceed(() => undefined)) : undefined;
+  const cached = record && record.key === key && now >= record.time && now - record.time < 86400000 ? record.driver : undefined;
+  const driver = cached ?? (yield* testCodecs(media, backend, device).pipe(Effect.onError(() => invalidate)));
+  if (key && !cached) {
+    yield* Effect.gen(function* () {
+      yield* fs.makeDirectory(dir, { recursive: true });
+      const tmp = yield* fs.makeTempDirectoryScoped({ directory: dir, prefix: ".probe-" });
+      const file = join(tmp, "result");
+      yield* fs.writeFileString(file, JSON.stringify({ key, driver, time: now }));
+      yield* fs.rename(file, path);
+    }).pipe(Effect.scoped, Effect.ignore);
+  }
+  const worker: typeof runWorker = (job, progress) => Effect.gen(function* () {
+    if (backend === "amd" && !(yield* canOpen(device)))
+      return yield* new RenderFailure({ message: "Lost access to " + device + ". Run tongue doctor." });
+    const result = yield* runWorker(job, progress);
+    if (backend === "amd" && (result.metrics.driver !== driver || !(yield* canOpen(device))))
+      return yield* new RenderFailure({ message: "GPU or driver changed during rendering. Run tongue doctor." });
+    return result;
+  }).pipe(Effect.provideService(FileSystem.FileSystem, fs), Effect.tapError(() => invalidate));
+  return { driver, worker, cached: cached !== undefined };
 });

@@ -131,7 +131,7 @@ export const makeMedia = Effect.fn("NativeMedia.install")(function* (options: Me
   const packageMovie = (movie: Movie, out: string) =>
     publish(out, tmp => command(process.execPath, [join(import.meta.dir, import.meta.file.endsWith(".ts") ? "mp4.ts" : "mp4.js"), JSON.stringify(movie), tmp]));
 
-  return { runtime, inspect, demux, readRange, prepare, mix, encode, packageMovie };
+  return { runtime, cacheRoot: resolve(options.cache), inspect, demux, readRange, prepare, mix, encode, packageMovie };
 });
 
 export class NativeMedia extends Context.Service<NativeMedia, Effect.Success<ReturnType<typeof makeMedia>>>()("@tongue-core/renderer/NativeMedia") {
