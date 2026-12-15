@@ -29,7 +29,7 @@ Correct frame selection when seeking to a keyframe.
 ```
 
 There are no fixed or linked groups. Use an explicit internal compatibility range such as
-`workspace:^0.1.0-rc.14`. Staging strips the workspace prefix and checks each range against
+`workspace:^0.1.0-rc.15`. Staging strips the workspace prefix and checks each range against
 the staged dependency. Raise the minimum when a consumer starts calling a new API. For changes
 to shared Rust, C or shader inputs, include every package that ships a changed binary.
 
@@ -53,19 +53,29 @@ bun run verify:full
   pending Changesets, tags and the lockfile untouched. A dry run checks packaging and cannot
   prove registry authorization. A bump from an RC may propose a stable release.
 - `verify:full` includes isolated release-plan tests and a clean consumer installation of the
-  public packages. Follow the [native qualification guide](tools/certify/README.md) for the
-  private CLI, both backends, reference comparisons and library traces.
+  public packages. Set `TONGUE_TEST_AMD=1` to require an AMD probe in the npm consumer.
+  Run `bun run verify:native` for [offline CLI checks and reference comparisons](tools/certify/README.md#local-native-regressions).
 
 ## Apply a reviewed release
+
+The `0.1.0-rc.15` candidate is versioned in the manifests and lockfile. It uses
+the npm `next` tag. Run `bun run release publish` for the dry run.
 
 Use `bun run release version` only when ready to consume pending Changesets. Review the
 manifest, changelog and lockfile changes, commit them, and run verification again. For a
 prerelease series use Changesets prerelease mode and review the proposed tags before publishing.
 
-The public pipeline discovers non-private workspaces under `packages/`. It excludes the
-three private native packages and preserves the public CLI's existing default. Keep those
-packages private until codec redistribution, artifact trust and registry delivery are reviewed.
-The private CLI variant requires the native host, recorded in its staged dependencies.
+Once package versions are in the manifests, use `bun run release status` and
+`bun run release publish` to inspect the actual pending npm release. An empty
+Changesets preview means there are no further version changes to apply.
+
+The npm pipeline includes all non-private workspaces under `packages/`, including
+`@tongue-core/renderer`, `@tongue-core/renderer-amd` and `@tongue-core/renderer-cpu`.
+Run `bun run pack:native` first to build the Linux binaries. Packaging uses curl to
+download any missing audio sources pinned in `packages/renderer/audio-sources.sha256`.
+The standalone npm CLI retains its FFmpeg default. Installing the renderer alongside
+it adds both Linux backends. The offline CLI uses a pinned catalog of backend archives.
+Review codec redistribution, artifact trust and registry delivery before release.
 
 | Command | Behavior |
 |---|---|

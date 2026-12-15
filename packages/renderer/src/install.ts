@@ -15,6 +15,7 @@ const Entry = Schema.Struct({
 });
 export const Catalog = Schema.Struct({ format: Schema.Literal(1), packages: Schema.Array(Entry) });
 const Pin = Schema.Struct({ tongueRenderers: Schema.Struct({ sha256: Schema.String }) });
+const Host = Schema.Struct({ tongueCatalog: Schema.optional(Schema.Boolean) });
 type Info = NonNullable<RendererProvider["backendPackage"]>;
 
 const libraries = {
@@ -56,14 +57,19 @@ const verify = Effect.fn("Backend.verify")(function* (backend: Backend, bin: str
   return hash(manifest);
 });
 
-const workspace = Effect.fn("Backend.workspace")(function* (backend: Backend) {
+const localPackage = Effect.fn("Backend.localPackage")(function* (backend: Backend, source: "workspace" | "package") {
   const fs = yield* FileSystem.FileSystem;
-  const root = join(import.meta.dir, "../../renderer-" + backend);
-  const pkg = yield* decodeManifest(yield* fs.readFileString(join(root, "package.json")));
-  if (!compatible(pkg, backend)) return yield* invalid(backend, "Incompatible backend workspace " + root);
-  const bin = join(root, "target/bin");
+  const path = source === "workspace"
+    ? join(import.meta.dir, "../../renderer-" + backend, "package.json")
+    : yield* Effect.try({
+      try: () => Bun.resolveSync("@tongue-core/renderer-" + backend + "/package.json", import.meta.dir),
+      catch: () => invalid(backend, "Missing renderer-" + backend + " dependency. Reinstall @tongue-core/renderer."),
+    });
+  const pkg = yield* decodeManifest(yield* fs.readFileString(path));
+  if (!compatible(pkg, backend)) return yield* invalid(backend, "Incompatible backend package " + path);
+  const bin = join(dirname(path), "target/bin");
   const sha256 = yield* verify(backend, bin);
-  const info: Info = { name: pkg.name, version: pkg.version, api: BACKEND_API, sha256, directory: bin, source: "workspace" };
+  const info: Info = { name: pkg.name, version: pkg.version, api: BACKEND_API, sha256, directory: bin, source };
   return { bin, info };
 });
 
@@ -104,7 +110,12 @@ export const installBackend = Effect.fn("Backend.install")(function* (backend: B
   const fs = yield* FileSystem.FileSystem;
   const explicit = env["TONGUE_RENDERER_CATALOG"];
   const override = env["TONGUE_RENDERER_SHA256"];
-  if (explicit === undefined && override === undefined && import.meta.file.endsWith(".ts")) return yield* workspace(backend);
+  if (explicit === undefined && override === undefined) {
+    if (import.meta.file.endsWith(".ts")) return yield* localPackage(backend, "workspace");
+    const host = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Host))(
+      yield* fs.readFileString(join(import.meta.dir, "../package.json")));
+    if (!host.tongueCatalog) return yield* localPackage(backend, "package");
+  }
   if ((explicit !== undefined || override !== undefined) && (!explicit || !override)) return yield* invalid(backend, "Set both TONGUE_RENDERER_CATALOG and TONGUE_RENDERER_SHA256");
   const path = explicit ? resolve(explicit) : join(import.meta.dir, "../../../../renderers.json");
   const root = dirname(path);

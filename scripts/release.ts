@@ -1,4 +1,4 @@
-// Public release commands. The private native preview never publishes.
+// Public release commands. The preview stages the npm packages without publishing.
 import { packAll, type Packed } from "./release/pack.ts";
 import { npmUser, onNpm, REGISTRY } from "./release/registry.ts";
 import { distTag, parseVersion } from "./release/semver.ts";

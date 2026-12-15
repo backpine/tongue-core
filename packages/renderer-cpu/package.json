@@ -1,7 +1,7 @@
 {
   "name": "@tongue-core/renderer-cpu",
-  "version": "0.1.0-rc.1",
-  "private": true,
+  "version": "0.1.0-rc.15",
+  "publishConfig": { "access": "public" },
   "license": "MIT",
   "os": [
     "linux"

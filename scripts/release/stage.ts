@@ -47,6 +47,7 @@ export function stageAll(all: ReadonlyArray<Workspace>, log: (line: string) => v
 
 function stage(w: Workspace, built: ReadonlyArray<Staged>, stageDir: string, configs: string): Staged {
   const dir = join(stageDir, w.short);
+  if (w.short === "renderer") must(["bash", "sources.sh"], { cwd: w.dir });
   mkdirSync(dir, { recursive: true });
   // The package's own node_modules, so its declarations find what they import (React's types) when
   // the packages after it compile against them. Packing leaves node_modules out.

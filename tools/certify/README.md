@@ -1,5 +1,25 @@
 # Renderer qualification
 
+## Local native regressions
+
+Run `bun run verify:native` from the repository root on a Linux x64 AMD host. This
+rebuilds the native kit, runs the renderer and release tests, and checks 47 studios
+on AMD and CPU against the committed reference hashes. Each backend runs in Docker
+without network access. The host uses FFmpeg to generate and verify the reference.
+The command also checks recovery and runs the installed CLI and Studio on both paths.
+It exits with an error if AMD is unavailable or any required check fails.
+
+Use `bun run verify:native --matrix` to add 750 paired exports and independent
+frame and PCM comparisons. Results are in the fresh `.bench/regression.*` directory
+printed at startup. Open `amd/movies/index.html` or `cpu/movies/index.html` there
+for the short comparison reports. Neither command needs GitHub or the private
+historical corpus. Long timelines and historical comparisons are separate runs.
+
+Install the [build dependencies](../../packages/renderer/README.md), Docker,
+strace, curl, FFmpeg and FFprobe before running. Use a login with Docker access.
+
+## Manual qualification
+
 Run from the repository root with the workspace installed and the native rasters built. Use Bun, FFmpeg with x264, and FFprobe for the reference path. The runner uses the public SDK. Each bundle contains actual film modules. Only execute trusted bundles and obtain the digest independently from the builder.
 
 ```sh
@@ -300,4 +320,4 @@ the build path in raster libraries, so use the reported digest to identify a bui
 The [release preview](../../RELEASING.md#preview-locally) dry-ran six proposed package
 versions and left the manifests, lockfile and pending Changeset unchanged. All 48
 checks in `bun run verify:full` passed, including the clean installation of the
-public packages. The native packages remain private.
+public packages. This qualification run did not publish any packages.

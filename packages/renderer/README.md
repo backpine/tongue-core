@@ -1,6 +1,21 @@
 # Native media runtime
 
-This private workspace is the shared part of the renderer. It reads compressed packets, prepares audio, mixes aligned stems, encodes AAC and writes MP4. Video decoding, rasterization and video encoding belong to a device provider. The SDK keeps its existing default and has no dependency on this package.
+This package provides the shared renderer runtime for Linux x64. It reads compressed packets, prepares audio, mixes aligned stems, encodes AAC and writes MP4. Video decoding, rasterization and video encoding belong to a device provider. The SDK keeps its existing default and has no dependency on this package.
+
+## Use the npm packages
+
+Install the CLI and this host in the same project with Bun 1.4.5 or newer.
+
+```sh
+bun add @tongue-core/cli@next @tongue-core/renderer@next
+bun run tongue doctor --json
+```
+
+The package manager resolves both backend dependencies. The host checks their platform,
+API and library checksums before use. The reported digest for a package installation
+identifies the library checksum manifest. Upgrade or repair those packages through
+the package manager. Keep the lockfile to reproduce an installation. The host still
+needs the system libraries and GPU permissions described below.
 
 ## Build and verify
 
@@ -62,7 +77,7 @@ An 8 GiB sparse MP4 exercises seek and extent handling. A six-minute WAV exercis
 
 ## AMD Linux SDR30 provider
 
-Phase 6 adds an opt-in video backend in this workspace. The first tested device is AMD Renoir on Linux x86-64 with Mesa radeonsi. The SDK retains its FFmpeg default. The native CLI probes the device automatically. No markup changes are needed. This package is private while distribution and additional hardware profiles are pending.
+Phase 6 adds an opt-in video backend in this workspace. The first tested device is AMD Renoir on Linux x86-64 with Mesa radeonsi. The SDK retains its FFmpeg default. The native CLI probes the device automatically. No markup changes are needed.
 
 On the Ubuntu build host above, also provide pkg-config, Python 3, libepoxy, GBM, libdrm and GStreamer codecparsers development files. The script extracts pinned VA headers locally. Runtime requirements include a writable AMD DRM render node, Mesa EGL/GLES 3.2, GBM, DMA-BUF import, libva-drm, the radeonsi VA driver and GStreamer codecparsers. Only the bitstream parsers from GStreamer are used. No GStreamer pipeline or codec plugin is involved.
 
@@ -122,9 +137,9 @@ Output requires even dimensions up to 4096×2304 (HEVC minimum 64×64) and integ
 - Exports use a staging directory beside the destination. Concurrent writers to the same path in one coordinator are rejected. Stalls, failures and cancellation release worker slots and staging data. A running export never silently retries on another backend. On device loss, run `tongue doctor` and submit a fresh job. Export workers have a three-minute progress deadline. Whole-file proxy and media tasks allow two hours.
 - Ordinary mixes of timelines longer than 30 seconds evaluate the requested interval in four-second windows. The dither sequence follows the absolute sample offset. Stretched audio and sound processors keep the full timeline for continuity. Decoded input audio can still occupy memory for its full length. Budget scratch disk for the mixed WAV, compressed streams, and interleaved MP4 data.
 
-## Install and verify the private CLI
+## Install and verify the offline CLI
 
-From the workspace root on the supported build host, build both providers, the Linux rasters, the CLI and its dependencies together. The existing public release command excludes the private renderer.
+From the workspace root on the supported build host, build both providers, the Linux rasters, the CLI and its dependencies together. The offline CLI includes the native host and a pinned catalog. The standard CLI keeps its FFmpeg default.
 
 ```sh
 bun run pack:native
@@ -144,12 +159,14 @@ For a ready-to-run offline copy, move the entire `dist/native-linux-x64/installe
 to a trusted location. This variant already includes Bun dependencies. The smaller `bundle`
 uses the normal registry or cache for third-party JavaScript packages during installation.
 Both require Bun, compatible system libraries and the host drivers described above.
-The native host carries notices for bundled audio libraries. Review third-party terms before
-distribution. Neither workflow modifies system groups or drivers.
+The host includes the audio library notices in `target/bin/licenses` and matching Ubuntu
+source archives and packaging patches in `target/sources`. The pinned paths and hashes
+are in `audio-sources.sha256`. Run `dpkg-source -x FILE.dsc` there to unpack each source.
+Review third-party terms before distribution. Neither workflow modifies system groups or drivers.
 
 ## Backend installation and upgrades
 
-The [release process](../../RELEASING.md) versions three private packages separately.
+The [release process](../../RELEASING.md) versions these three npm packages separately.
 
 | Package | Responsibility |
 |---|---|
@@ -157,7 +174,7 @@ The [release process](../../RELEASING.md) versions three private packages separa
 | `@tongue-core/renderer-amd` | AMD native decoder, GPU compositor and encoder |
 | `@tongue-core/renderer-cpu` | Native software decoder and encoder, paired with SDK rasterization |
 
-On first use, the installed host checks AMD device access and selects the newest package in
+On first use, the offline host checks AMD device access and selects the newest package in
 the local catalog matching the platform, backend API, media protocol and SDK render protocol.
 It verifies the catalog against the install manifest, then checks the archive digest before
 reading package metadata. It writes only known libraries and their checksum manifest to a

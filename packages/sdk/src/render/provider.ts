@@ -16,7 +16,7 @@ export interface RendererProvider {
   readonly gpuVideo: boolean;
   readonly device?: string;
   readonly backendPackage?: BackendPackage & {
-    readonly source: "workspace" | "installed" | "cache";
+    readonly source: "workspace" | "package" | "installed" | "cache";
     readonly directory: string;
   };
   readonly qualification?: "cached" | "fresh";

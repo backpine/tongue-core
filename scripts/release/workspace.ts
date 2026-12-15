@@ -72,8 +72,15 @@ export function workspaces(mode: "public" | "native" = "public", manifests = ROO
     .map((short) => ({ short, dir: join(ROOT, "packages", short), manifestPath: join(manifests, "packages", short, "package.json") }))
     .filter((w) => existsSync(w.manifestPath))
     .map((w) => ({ ...w, manifest: readJsonObject(w.manifestPath) }))
-    .filter((w) => w.manifest["private"] !== true || (mode === "native" && ["renderer", "renderer-amd", "renderer-cpu"].includes(w.short)))
+    .filter((w) => w.manifest["private"] !== true)
     .map((w) => {
+      // The offline kit supplies pinned archives instead of installing backends
+      // into node_modules. The npm host uses normal package dependencies.
+      if (mode === "native" && w.short === "renderer") {
+        const dependencies = Object.fromEntries([...strings(w.manifest, "dependencies")]
+          .filter(([name]) => name !== "@tongue-core/renderer-amd" && name !== "@tongue-core/renderer-cpu"));
+        return { ...w, manifest: { ...w.manifest, dependencies, tongueCatalog: true } };
+      }
       if (mode !== "native" || w.short !== "cli") return w;
       const runtime = strings(w.manifest, "devDependencies").get("@tongue-core/renderer");
       if (!runtime) throw new ReleaseError("CLI needs a renderer compatibility range");

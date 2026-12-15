@@ -1,6 +1,6 @@
 {
   "name": "@tongue-core/engine",
-  "version": "0.1.0-rc.14",
+  "version": "0.1.0-rc.15",
   "description": "Frame to pixels for Tongue films: evaluate, layout, paint and rasterize, deterministic everywhere.",
   "type": "module",
   "license": "MIT",
@@ -21,7 +21,7 @@
     "README.md"
   ],
   "dependencies": {
-    "@tongue-core/film": "workspace:^0.1.0-rc.14"
+    "@tongue-core/film": "workspace:^0.1.0-rc.15"
   },
   "publishConfig": {
     "access": "public"

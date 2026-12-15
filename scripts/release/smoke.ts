@@ -52,14 +52,15 @@ export async function smoke(packed: ReadonlyArray<Packed>, options: SmokeOptions
     };
     const overrides: Record<string, Json> = {};
     for (const [name, spec] of local) overrides[name] = spec;
-    writeJson(join(install, "package.json"), {
+    const consumer = {
       name: "tongue-release-install", private: true, type: "module",
       dependencies: {
         [`${SCOPE}/cli`]: from(`${SCOPE}/cli`), [`${SCOPE}/ui`]: from(`${SCOPE}/ui`), [`${SCOPE}/film`]: from(`${SCOPE}/film`), [`${SCOPE}/project`]: from(`${SCOPE}/project`),
         react: "19.3.0", "react-dom": "19.3.0", "@types/react": "19.3.0",
       },
       overrides,
-    });
+    };
+    writeJson(join(install, "package.json"), consumer);
     const started = performance.now();
     const installed = run(["bun", "install"], { cwd: install });
     check(installed.code === 0, `bun install from the tarballs (${Math.round(performance.now() - started)} ms)${installed.code === 0 ? "" : `\n${installed.out.slice(-1500)}`}`);
@@ -67,8 +68,8 @@ export async function smoke(packed: ReadonlyArray<Packed>, options: SmokeOptions
     const bin = join(install, "node_modules/.bin/tongue");
 
     // ---------------------------------------------------------------- the CLI
-    const tongue = (...args: ReadonlyArray<string>) => {
-      const r = run([bin, "--json", ...args], { cwd: projects });
+    const cli = (executable: string, cwd: string, ...args: ReadonlyArray<string>) => {
+      const r = run([executable, "--json", ...args], { cwd });
       let out: Json = null;
       try {
         out = toJson(JSON.parse(r.out.split("\n").at(-1) ?? ""));
@@ -77,7 +78,8 @@ export async function smoke(packed: ReadonlyArray<Packed>, options: SmokeOptions
       }
       return { code: r.code, out, text: r.out };
     };
-    const field = (v: Json, key: string): Json | undefined => (isJsonObject(v) ? v[key] : undefined);
+    const tongue = (...args: ReadonlyArray<string>) => cli(bin, projects, ...args);
+    const field = (v: Json | undefined, key: string): Json | undefined => (isJsonObject(v) ? v[key] : undefined);
 
     const shown = run([bin, "--version"], { cwd: projects });
     check(shown.code === 0 && shown.out.includes(version), `tongue --version: ${shown.out}`);
@@ -161,6 +163,39 @@ export async function smoke(packed: ReadonlyArray<Packed>, options: SmokeOptions
       // Errors in other libraries' declarations (with skipLibCheck off) aren't ours to fix.
       const ours = r.out.split("\n").filter((l) => /error TS/.test(l) && (l.startsWith("src/") || l.includes(`node_modules/${SCOPE}/`)));
       check(ours.length === 0, `a TypeScript app compiles against them (${label})${ours.length === 0 ? "" : `\n        ${ours.slice(0, 12).join("\n        ")}`}`);
+    }
+    // Add the npm host only after exercising the original standalone CLI.
+    // This folder has no offline renderers.json or workspace packages.
+    if (process.platform === "linux" && process.arch === "x64") {
+      const host = SCOPE + "/renderer";
+      writeJson(join(install, "package.json"), {
+        ...consumer, dependencies: { ...consumer.dependencies, [host]: from(host) },
+      });
+      const added = run(["bun", "install", "--ignore-scripts"], { cwd: install });
+      check(added.code === 0, "install the public renderer host from tarballs");
+      if (added.code !== 0) throw new ReleaseError(added.out);
+      const devices = process.env["TONGUE_TEST_AMD"] === "1" ? ["cpu", "amd"] : ["cpu"];
+      for (const device of devices) {
+        const result = tongue("doctor", "--renderer", device);
+        const backend = field(result.out, "backendPackage");
+        const name = host + "-" + device;
+        const expected = packed.find(p => p.name === name)?.staged.workspace.version;
+        const ok = result.code === 0 && field(backend, "source") === "package" &&
+          field(backend, "name") === name && field(backend, "version") === expected;
+        check(ok, "qualified " + name + "@" + expected + (ok ? "" : "\n" + result.text.slice(-1200)));
+      }
+
+      // npm hoists peers differently from Bun. Exercise that dependency tree
+      // without the workspace lockfile or the consumer's Bun overrides.
+      const npmDir = join(projects, "npm-install");
+      mkdirSync(npmDir);
+      writeJson(join(npmDir, "package.json"), { name: "tongue-npm-check", private: true, type: "module" });
+      const npm = run(["npm", "install", "--ignore-scripts", "--prefer-offline", "--no-audit", "--no-fund",
+        ...packed.map(p => p.tarball)], { cwd: npmDir });
+      if (npm.code !== 0) throw new ReleaseError(npm.out.slice(-1500));
+      const doctor = cli(join(npmDir, "node_modules/.bin/tongue"), npmDir, "doctor", "--renderer", "cpu");
+      const healthy = doctor.code === 0 && field(doctor.out, "provider") === "cpu-linux-sdr";
+      check(healthy, "npm consumer loads the CLI and native CPU backend" + (healthy ? "" : "\n" + doctor.text.slice(-1200)));
     }
   } finally {
     if (options.keep) log(`  kept ${install} and ${projects}`);

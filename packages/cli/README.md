@@ -60,6 +60,8 @@ frame; as the end of a range it is the film's length.
 With the [native package](../renderer/README.md) installed, `tongue doctor --json`
 reports the selected device, available codecs and any reason for using software.
 The stock CLI without the native package retains the FFmpeg default.
+On Linux x64, install both with `bun add @tongue-core/cli@next @tongue-core/renderer@next`.
+Run `bun run tongue doctor --json` from the project to check the selected backend.
 
 The native bundle installs a compatible backend on first use. To prepare one in
 advance, run `tongue renderer install --renderer amd` or `tongue renderer install --renderer cpu`.

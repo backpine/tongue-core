@@ -5,16 +5,17 @@
 ```bash
 bun install             # Bun ≥ 1.3; workspaces link the packages to each other
 bun run verify          # types, no casts, determinism, unit tests, cargo tests
+bun run verify:native   # local AMD and CPU comparisons, recovery and installed CLI checks
 bun run verify:full     # also end to end: the demo through the CLI (check, stills, a full render),
                         # raster parity on the demo, the player in headless Chrome
 bun run build:rasters   # rebuild the wasm, native and GPU rasters from crates/
 bun run release status  # versions here and on npm; `bun run release` lists the rest (RELEASING.md)
 ```
 
-Needed: ffmpeg (importing media, encoding), and for `verify:full` Google Chrome at
-`/usr/bin/google-chrome`. Rust (with the `wasm32-unknown-unknown` target) only to rebuild the
-rasterizers. A GPU is optional: the GPU raster and hardware encoders are skipped where they don't
-work.
+For release testing on Linux x64, run `bun run pack:native` before `bun run verify:full`.
+See the [renderer build requirements](packages/renderer/README.md). The full check uses
+FFmpeg and Google Chrome at `/usr/bin/google-chrome`. The [local native regression
+suite](tools/certify/README.md#local-native-regressions) requires a supported AMD device.
 
 ## Rules the code follows
 

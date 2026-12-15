@@ -2,7 +2,7 @@
   "name": "tongue-core",
   "private": true,
   "type": "module",
-  "version": "0.1.0-rc.14",
+  "version": "0.1.0-rc.15",
   "license": "MIT",
   "description": "Tongue: an agent-first engine for animated and edited video. Workspaces are versioned independently.",
   "workspaces": [
@@ -12,6 +12,7 @@
   ],
   "scripts": {
     "verify": "bun scripts/verify.ts",
+    "verify:native": "bash tools/certify/regress.sh",
     "verify:full": "bun scripts/verify.ts --full",
     "check:casts": "bun scripts/no-casts.ts packages apps scripts tools",
     "build:rasters": "bun scripts/build-rasters.ts",

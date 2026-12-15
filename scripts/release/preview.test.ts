@@ -3,36 +3,64 @@ import { join } from "node:path";
 import { BunServices } from "@effect/platform-bun";
 import { Effect, FileSystem } from "effect";
 import { plan } from "./preview.ts";
+import { distTag, parseVersion } from "./semver.ts";
 import { publishManifest } from "./stage.ts";
 import { ROOT, strings, workspaces } from "./workspace.ts";
+
+test("RCs stay on next and stable releases go to latest", () => {
+  for (const candidate of ["0.1.0-rc.14", "0.1.0-rc.15"])
+    expect(distTag(parseVersion(candidate))).toBe("next");
+  expect(distTag(parseVersion("0.1.0"))).toBe("latest");
+});
 
 test("each renderer and the CLI can patch independently", () =>
   Effect.runPromise(Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const changes = yield* fs.makeTempDirectoryScoped();
     yield* fs.copyFile(join(ROOT, ".changeset/config.json"), join(changes, "config.json"));
-    for (const name of ["@tongue-core/renderer-amd", "@tongue-core/renderer-cpu", "@tongue-core/cli"]) {
+    expect((yield* plan(changes)).releases).toEqual([]);
+    for (const name of ["@tongue-core/renderer", "@tongue-core/renderer-amd", "@tongue-core/renderer-cpu", "@tongue-core/cli"]) {
       yield* fs.writeFileString(join(changes, "one.md"), '---\n"' + name + '": patch\n---\n\nIndependent patch.\n');
-      const { releases } = yield* plan(changes);
+      const { proposed, releases } = yield* plan(changes);
+      expect(proposed.some(w => w.manifest["private"] === true)).toBe(false);
       expect(releases.map(r => r.name)).toEqual([name]);
       expect(releases[0]?.version).not.toBe(releases[0]?.previous);
     }
   }).pipe(Effect.scoped, Effect.provide(BunServices.layer))), 30000);
 
-test("public and private stages use independent versions and preserve dependency ranges", () => {
-  const publicPackages = workspaces();
-  const native = workspaces("native");
-  expect(publicPackages.some(w => w.short.startsWith("renderer"))).toBe(false);
-  expect(native.filter(w => w.short.startsWith("renderer"))).toHaveLength(3);
-  for (const w of native) {
-    const manifest = publishManifest(w);
-    expect(manifest["version"]).toBe(w.version);
-    expect(JSON.stringify(manifest)).not.toContain("workspace:");
-    if (w.short === "cli") {
-      const deps = strings(manifest, "dependencies");
-      expect(deps.get("@tongue-core/renderer")).toMatch(/^\^/);
-      expect(deps.has("@tongue-core/renderer-amd")).toBe(false);
-      expect(deps.has("@tongue-core/renderer-cpu")).toBe(false);
+test("npm and offline builds include all public renderers and preserve independent versions", () => {
+  for (const packages of [workspaces(), workspaces("native")]) {
+    const renderers = packages.filter(w => w.short.startsWith("renderer"));
+    expect(renderers.map(w => w.short).sort()).toEqual(["renderer", "renderer-amd", "renderer-cpu"]);
+    for (const w of packages) {
+      const manifest = publishManifest(w);
+      expect(manifest["version"]).toBe(w.version);
+      expect(JSON.stringify(manifest)).not.toContain("workspace:");
+      if (w.short.startsWith("renderer")) {
+        expect(manifest["private"]).not.toBe(true);
+        expect(manifest["publishConfig"]).toEqual({ access: "public" });
+      }
     }
+  }
+});
+
+test("only the offline CLI requires the native host", () => {
+  for (const native of [false, true]) {
+    const packages = workspaces(native ? "native" : "public");
+    const host = packages.find(w => w.short === "renderer");
+    if (!host) throw new Error("Missing native host");
+    const runtime = publishManifest(host);
+    expect(runtime["tongueCatalog"] === true).toBe(native);
+    for (const name of ["@tongue-core/renderer-amd", "@tongue-core/renderer-cpu"])
+      expect(strings(runtime, "dependencies").has(name)).toBe(!native);
+    const cli = packages.find(w => w.short === "cli");
+    if (!cli) throw new Error("Missing CLI");
+    const manifest = publishManifest(cli);
+    const deps = strings(manifest, "dependencies");
+    expect(manifest["private"] === true).toBe(native);
+    if (native) expect(deps.get("@tongue-core/renderer")).toMatch(/^\^/);
+    else expect(deps.has("@tongue-core/renderer")).toBe(false);
+    expect(deps.has("@tongue-core/renderer-amd")).toBe(false);
+    expect(deps.has("@tongue-core/renderer-cpu")).toBe(false);
   }
 });
