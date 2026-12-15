@@ -27,3 +27,16 @@ test("bundle digest is location independent and covers every input", async () =>
   });
   await Effect.runPromise(check.pipe(Effect.scoped, Effect.provide(TongueServices.layer)));
 });
+
+test("a valid output cannot stand in for an omitted case or another build's bundle", async () => {
+  const { readRun } = await import("./reference.ts");
+  const check = Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const dir = yield* fs.makeTempDirectoryScoped();
+    const run = { version: 1, digest: "a", build: "b", platform: "linux", bun: "1", results: [] };
+    yield* fs.writeFileString(dir + "/run.json", JSON.stringify(run));
+    expect(yield* Effect.isFailure(readRun(dir, "a", catalog))).toBe(true);
+    expect(yield* Effect.isFailure(readRun(dir, "old", []))).toBe(true);
+  });
+  await Effect.runPromise(check.pipe(Effect.scoped, Effect.provide(TongueServices.layer)));
+});

@@ -52,3 +52,28 @@ Omit the final ID to render all 51. The plan mode imports assets, plans each pro
 | Resource use | SDK budget and worker tests, experimental trace evidence | Real device loss, sustained load, hardware residency measurements and simultaneous users |
 
 These gaps block broader qualification. Add a failing example when fixing a bug. The first VFR fixture caught an early freeze when coded pictures were mistaken for presentation ticks.
+
+## Verify and review
+
+Keep the original reference movies and raw evidence from the pinned revision. For a fresh replay on newer code, compare the decoded hashes with the pinned ones, retaining their actual build ID. Supply the expected candidate commit and raster explicitly.
+
+```sh
+bun tools/certify/check.ts "$base/bundle" "$base/capture" "$base/reference" "$base/candidate" "$build" gpu
+bun test tools/certify
+```
+
+The verifier checks the bundle, case set, movie hashes and build identity before decoding. It inspects video time stamps, dimensions, range, matrix, first keyframe, stereo sample rate, AAC timing and duration. It allows half a tick of video rounding and half a millisecond of movie edit rounding. The CPU and WASM comparisons require identical I420 bytes. For this short lossless GLES comparison the provisional ceilings are 6 code values at any sample and 1 RMS per frame across Y, U and V. All three require identical decoded PCM. These limits only apply to this fixture series and toolchain. Do not use them to clear delivery encoders. Some cases also test frame IDs, source cadence, cuts and opacity independently of the reference. Fault tests cover stale inputs, missing rows, color, motion, timing, channels and strict execution.
+
+Open the candidate's index.html offline. It embeds both movies, profiles, frame stepping, a magnified RGB difference, decoded waveform envelopes and frame errors. Quantitative checks in checks.json use decoded YUV and PCM independently of browser playback. A corrupt run that fails integrity checks must be regenerated. The site is intended for trusted local evidence and may contain paths from the build machine.
+
+### Optional AMD comparison
+
+On the Renoir lab host with Docker, Bun, Rust, VA, GStreamer, EGL, gbm and WebP development packages, run the archived worker in its network-isolated environment. The adapter checks out the pinned lab in scratch space, allows 320×180 AVC in its SDK guard and requests 320×180 editing proxies for the 160×90 sources to meet the hardware encoder minimum. The original compressed inputs and output frame grid stay unchanged.
+
+```sh
+bash tools/certify/experiment.sh "$base/bundle" "$base/experiment"
+bun tools/certify/experiment.ts "$base/bundle" "$base/experiment"
+bun tools/certify/check.ts "$base/bundle" "$base/capture" "$base/reference" "$base/experiment" 9abbc19-adapter experiment
+```
+
+The collector requires a successful render device open, surface counts and clean process and library traces. QP 12 and FDK AAC differences are diagnostic. The report checks stream structure and independent markers. Delivery quality, compressed cadence, memory and zero host transfers remain unqualified. Run `bun tools/certify/audit.ts TRACE` for dependency checks, or supply a device JSON and frame count after TRACE for strict counter checks. Capture with `strace -f -qq -s 400 -e trace=execve,execveat,openat -o TRACE`. Strict counters must come from the worker and include device, decoded, encoded, hostFrames and fallback. Missing evidence blocks certification.
