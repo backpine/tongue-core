@@ -59,18 +59,18 @@
     },
     "packages/cli": {
       "name": "@tongue-core/cli",
-      "version": "0.1.0-rc.15",
+      "version": "0.1.0",
       "bin": {
         "tongue": "./src/bin.ts",
       },
       "dependencies": {
         "@effect/platform-bun": "4.0.6",
         "@effect/platform-node-shared": "4.0.6",
-        "@tongue-core/sdk": "workspace:^0.1.0-rc.15",
+        "@tongue-core/sdk": "workspace:^0.1.0",
         "effect": "4.0.6",
       },
       "optionalDependencies": {
-        "@tongue-core/renderer": "workspace:^0.1.0-rc.16",
+        "@tongue-core/renderer": "workspace:^0.1.0",
       },
     },
     "packages/engine": {
@@ -86,7 +86,7 @@
     },
     "packages/media-linux-x64": {
       "name": "@tongue-core/media-linux-x64",
-      "version": "0.1.0-rc.16",
+      "version": "0.1.0",
     },
     "packages/project": {
       "name": "@tongue-core/project",
@@ -104,34 +104,34 @@
     },
     "packages/raster-linux-x64": {
       "name": "@tongue-core/raster-linux-x64",
-      "version": "0.1.0-rc.16",
+      "version": "0.1.0",
     },
     "packages/renderer": {
       "name": "@tongue-core/renderer",
-      "version": "0.1.0-rc.16",
+      "version": "0.1.0",
       "dependencies": {
         "@tongue-core/engine": "workspace:^0.1.0-rc.15",
         "@tongue-core/film": "workspace:^0.1.0-rc.15",
-        "@tongue-core/sdk": "workspace:^0.1.0-rc.15",
+        "@tongue-core/sdk": "workspace:^0.1.0",
         "effect": "4.0.6",
       },
       "devDependencies": {
         "@effect/platform-bun": "4.0.6",
       },
       "optionalDependencies": {
-        "@tongue-core/media-linux-x64": "workspace:^0.1.0-rc.16",
-        "@tongue-core/renderer-amd": "workspace:^0.1.0-rc.16",
-        "@tongue-core/renderer-apple": "workspace:^0.1.0-rc.16",
+        "@tongue-core/media-linux-x64": "workspace:^0.1.0",
+        "@tongue-core/renderer-amd": "workspace:^0.1.0",
+        "@tongue-core/renderer-apple": "workspace:^0.1.0",
         "@tongue-core/renderer-cpu": "workspace:^0.1.0-rc.15",
       },
     },
     "packages/renderer-amd": {
       "name": "@tongue-core/renderer-amd",
-      "version": "0.1.0-rc.16",
+      "version": "0.1.0",
     },
     "packages/renderer-apple": {
       "name": "@tongue-core/renderer-apple",
-      "version": "0.1.0-rc.16",
+      "version": "0.1.0",
     },
     "packages/renderer-cpu": {
       "name": "@tongue-core/renderer-cpu",
@@ -139,7 +139,7 @@
     },
     "packages/sdk": {
       "name": "@tongue-core/sdk",
-      "version": "0.1.0-rc.15",
+      "version": "0.1.0",
       "dependencies": {
         "@effect/platform-bun": "4.0.6",
         "@effect/platform-node-shared": "4.0.6",
@@ -154,7 +154,7 @@
         "effect": "4.0.6",
       },
       "optionalDependencies": {
-        "@tongue-core/raster-linux-x64": "workspace:^0.1.0-rc.15",
+        "@tongue-core/raster-linux-x64": "workspace:^0.1.0",
       },
       "peerDependencies": {
         "effect": "4.0.6",

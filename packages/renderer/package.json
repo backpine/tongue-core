@@ -1,6 +1,6 @@
 {
   "name": "@tongue-core/renderer",
-  "version": "0.1.0-rc.16",
+  "version": "0.1.0",
   "publishConfig": { "access": "public" },
   "license": "MIT",
   "os": ["linux", "darwin"],
@@ -24,15 +24,15 @@
   },
   "dependencies": {
     "effect": "4.0.6",
-    "@tongue-core/sdk": "workspace:^0.1.0-rc.15",
+    "@tongue-core/sdk": "workspace:^0.1.0",
     "@tongue-core/engine": "workspace:^0.1.0-rc.15",
     "@tongue-core/film": "workspace:^0.1.0-rc.15"
   },
   "optionalDependencies": {
-    "@tongue-core/media-linux-x64": "workspace:^0.1.0-rc.16",
-    "@tongue-core/renderer-amd": "workspace:^0.1.0-rc.16",
+    "@tongue-core/media-linux-x64": "workspace:^0.1.0",
+    "@tongue-core/renderer-amd": "workspace:^0.1.0",
     "@tongue-core/renderer-cpu": "workspace:^0.1.0-rc.15",
-    "@tongue-core/renderer-apple": "workspace:^0.1.0-rc.16"
+    "@tongue-core/renderer-apple": "workspace:^0.1.0"
   },
   "devDependencies": {
     "@effect/platform-bun": "4.0.6"
