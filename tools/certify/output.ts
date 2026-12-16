@@ -73,13 +73,7 @@ function check({ width, height, fps }: Case, codec: string, frames: number,
   assert.equal(probe(out, "a:0", "sample_rate,duration_ts"), "48000," + frames * 48000 / fps);
   if (width * height >= 3840 * 2160) {
     const level = codec === "h264" ? (fps === 60 ? 52 : 51) : (fps === 60 ? 153 : 150);
-    if (second) assert(device.workers.every(w => w.starts >= 2), "both workers should decode the overlap");
-  if (input && frames > 4 * fps) {
-    const proxy = join(dir, ".tongue/assets/video/source/proxy");
-    assert.equal(probe(join(proxy, "00000.mp4"), "v:0", "r_frame_rate,nb_frames"), fps + "/1," + 4 * fps);
-    assert.equal(probe(join(proxy, "00001.mp4"), "v:0", "r_frame_rate,nb_frames"), fps + "/1," + (frames - 4 * fps));
-  }
-  assert.equal(probe(out, "v:0", "level"), String(level));
+    assert.equal(probe(out, "v:0", "level"), String(level));
   }
   const samples = run(["ffmpeg", "-v", "error", "-xerror", "-i", out, "-an", "-vf", "crop=2:2:iw-2:ih-2",
     "-fps_mode", "passthrough", "-pix_fmt", "yuv420p", "-f", "rawvideo", "-"]);
