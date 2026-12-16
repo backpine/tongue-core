@@ -10,7 +10,7 @@ bun run verify:native   # local AMD and CPU comparisons, recovery and installed 
 bun run verify:full     # also end to end: the demo through the CLI (check, stills, a full render),
                         # raster parity on the demo, the player in headless Chrome
 bun run build:rasters   # rebuild the wasm, native and GPU rasters from crates/
-bun run release status  # versions here and on npm; `bun run release` lists the rest (RELEASING.md)
+bun run release status  # show the release plan and deferred packages (RELEASING.md)
 ```
 
 For release testing on Linux x64, run `bun run pack:native` before `bun run verify:full`.

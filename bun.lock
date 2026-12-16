@@ -66,7 +66,7 @@
       "dependencies": {
         "@effect/platform-bun": "4.0.6",
         "@effect/platform-node-shared": "4.0.6",
-        "@tongue-core/sdk": "workspace:^0.1.0",
+        "@tongue-core/sdk": "workspace:^0.1.0-rc.15",
         "effect": "4.0.6",
       },
       "optionalDependencies": {
@@ -112,7 +112,7 @@
       "dependencies": {
         "@tongue-core/engine": "workspace:^0.1.0-rc.15",
         "@tongue-core/film": "workspace:^0.1.0-rc.15",
-        "@tongue-core/sdk": "workspace:^0.1.0",
+        "@tongue-core/sdk": "workspace:^0.1.0-rc.15",
         "effect": "4.0.6",
       },
       "devDependencies": {
@@ -120,7 +120,7 @@
       },
       "optionalDependencies": {
         "@tongue-core/media-linux-x64": "workspace:^0.1.0",
-        "@tongue-core/renderer-amd": "workspace:^0.1.0",
+        "@tongue-core/renderer-amd": "workspace:^0.1.0-rc.16",
         "@tongue-core/renderer-apple": "workspace:^0.1.0",
         "@tongue-core/renderer-cpu": "workspace:^0.1.0-rc.15",
       },

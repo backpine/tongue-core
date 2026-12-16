@@ -1,4 +1,4 @@
-// Build once on Apple silicon and verify the same native inputs when staging on Linux.
+// Bind the Apple silicon binaries to their native build inputs before staging.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

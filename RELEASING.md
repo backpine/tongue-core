@@ -1,9 +1,66 @@
 # Releasing Tongue packages
 
-Each package owns its version. Changesets calculates the new versions and updates dependent
-packages when their declared ranges need to change. The root package is private. The CLI
-reports its own version and project manifests record the SDK version. Native render reports
-include the backend package name, version, API and digest.
+Run the same command from the project root on Apple silicon or Linux x64.
+Use a clean local checkout of `main` with push access to `origin`. Each
+computer keeps its own Git metadata. Syncthing can share source files,
+but it does not update the local Git index or branch.
+
+```sh
+npm login
+bun run release
+```
+
+The command prints every version bump, npm tag, eligible package and deferred
+dependency. Review the plan before confirming. Stable versions go to `latest`
+and prereleases go to `next`. Use `bun run release --tag next` to stage a stable
+version on that channel. Compatible semver ranges can still select it.
+
+For a quick plan or a full rehearsal without publishing, run either command.
+
+```sh
+bun run release status
+bun run release --dry-run
+```
+
+The dry run uses temporary manifests for Changesets. It runs verification,
+builds and packs eligible packages, installs the selected tarballs with Bun
+and npm in isolated projects, and runs npm's publish dry run. Review
+`dist/release/preview.json` and `dist/release/tarballs/`. A dry run leaves
+versions, Changesets, Git and npm unchanged. It cannot verify publish permissions.
+
+## What ships
+
+- Each public workspace under `packages/` owns its version. The planner
+  compares proposed versions to npm and skips versions already there.
+  A version bump committed earlier is picked up automatically.
+- Platform restrictions come from each manifest's `os` and `cpu`.
+  Apple silicon builds and checks the Apple renderer. Linux x64 builds
+  Linux packages. An AMD renderer release requires an accessible AMD GPU.
+  GPU releases test output using the CLI installed from the proposed packages.
+- A dependency must be included earlier in the plan or have a compatible
+  version on npm. This includes optional platform packages so a release on
+  one machine cannot silently remove support for another. A missing
+  dependency defers its consumers and leaves independent packages eligible.
+- During the initial Linux media split the renderer can obtain its media
+  tools from the existing Linux-only renderer 0.1.0-rc.16. Once the separate
+  media package is available the next host build uses that dependency.
+- A confirmed release applies the listed Changesets together, updates the
+  lockfile and changelogs and commits the version changes. This includes
+  bumps for deferred platforms in a mixed Changeset. Those versions stay
+  pending on npm until the matching host runs the same command.
+- After verification the command pushes `main`, publishes in dependency order
+  and pushes an annotated Git tag for each successful package, for example
+  `@tongue-core/cli@0.1.0`. If npm stops partway through, rerun the command
+  from the versioned commit. Already published versions are skipped.
+  If only a tag push failed, retry `git push origin refs/tags/<tag>`.
+
+## Prepare changes
+
+Use Bun 1.4.5 or later, npm, Git and the project's verification tools. Run
+`bun install --frozen-lockfile` after cloning. See the [Mac guide](docs/apple-renderer.md)
+and [Linux build requirements](packages/renderer/README.md) for native work.
+Commit a Changeset with a package change. The release command uses Changesets
+for version numbers and dependency updates. It does not guess bump sizes from a diff.
 
 ## Choose the scope
 
@@ -35,108 +92,13 @@ There are no fixed or linked groups. Use an explicit internal compatibility rang
 the staged dependency. Raise the minimum when a consumer starts calling a new API. For changes
 to shared Rust, C or shader inputs, include every package that ships a changed binary.
 
-## Apple-only release from macOS
+## Additional checks
 
-On Apple silicon, `bun run release apple` prepares just the Apple device package,
-the discovery host and the CLI, in that order. Use this for the staged 0.1.0
-release. The general `publish` command covers every pending package and runs
-on Linux. Do not run it for this three-package release.
-
-Start with a clean Git checkout, Bun 1.4.5 or newer, Rust, Xcode Command Line
-Tools, FFmpeg, FFprobe and npm. Build the Mac artifacts once or restore the
-verified archive for this source revision. Then run the scoped dry run.
-
-```sh
-bun install --frozen-lockfile
-bun run build:apple
-bun run release apple
-```
-
-The Mac command verifies the binary and input hashes and compiles the declarations
-needed for staging. Only the three selected tarballs go to
-`dist/release/apple/tarballs/`. It checks currently published dependencies,
-runs native tests, installs the tarballs in fresh Bun and npm projects and
-checks automatic H.264 and pinned HEVC exports before invoking npm.
-
-The scoped manifests accept the published SDK starting at 0.1.0-rc.15.
-Linux consumers use the existing Linux-only renderer 0.1.0-rc.16 as an
-optional source of media tools until the separate Linux media package ships.
-No SDK, AMD, Linux media, CPU or raster package is released by this command.
-No AMD device or Linux build is required on the Mac.
-
-After reviewing the dry run, authenticate to npm with publishing rights
-for the scope. The following command publishes and creates local Git tags.
-It defaults to the npm `next` channel. These are stable 0.1.0 versions,
-so compatible semver ranges may also resolve them. Use `--tag latest`
-on both commands only if that is the intended promotion.
-
-```sh
-npm whoami || npm login
-bun run release apple --yes
-```
-
-## Preview locally
-
-Use Linux x64 with Bun 1.4.5 or newer and the [native build dependencies](packages/renderer/README.md).
-First [import the qualified Apple binaries](docs/apple-renderer.md#hand-off-the-tested-binaries)
-from the same revision. The public Linux build stages all platforms. A local
-macOS preview lists the complete plan but only packs the Mac and portable packages.
-From the root run the following commands.
-
-```sh
-bun install --frozen-lockfile
-bun run pack:native
-bun run release preview
-bun run verify:full
-```
-
-- `pack:native` builds the current workspace versions. Copy `dist/native-linux-x64/installed`
-  to use the ready-to-run CLI, or install the smaller `bundle` using its frozen lockfile.
-- `release preview` applies the pending Changesets in a temporary workspace, builds and
-  checks the proposed tarballs, and runs `npm publish --offline --dry-run --ignore-scripts`
-  only for changed packages. Inspect `dist/release/preview.json`. It leaves source versions,
-  pending Changesets, tags and the lockfile untouched. A dry run checks packaging and cannot
-  prove registry authorization. A bump from an RC may propose a stable release.
-- `verify:full` includes isolated release-plan tests and a clean consumer installation of the
-  public packages. Set `TONGUE_TEST_AMD=1` to require an AMD probe in the npm consumer.
-  Run `bun run verify:native` for [offline CLI checks and reference comparisons](tools/certify/README.md#local-native-regressions).
-
-## Apply a reviewed release
-
-The Apple Changeset proposes stable `0.1.0` versions. To stage them on the
-`next` channel first, use `--tag next` on both publish commands. An npm tag
-does not turn a stable version into a prerelease.
-
-Use `bun run release version` only when ready to consume pending Changesets. Review the
-manifest, changelog and lockfile changes, commit them, and run verification again. For a
-prerelease series use Changesets prerelease mode and review the proposed tags before publishing.
-
-Once package versions are in the manifests, use `bun run release status` and
-`bun run release publish` to inspect the actual pending npm release. An empty
-Changesets preview means there are no further version changes to apply.
-
-The npm pipeline includes all non-private workspaces under `packages/`, including
-`@tongue-core/renderer`, `@tongue-core/renderer-amd` and `@tongue-core/renderer-cpu`.
-Run `bun run pack:native` first to build the Linux binaries. Packaging uses curl to
-download any missing audio sources pinned in `packages/renderer/audio-sources.sha256`.
-The npm CLI has an optional host that discovers the platform. The Linux
-media tools and the Apple binaries are separate platform dependencies. The offline CLI uses a pinned catalog of backend archives.
-Review codec redistribution, artifact trust and registry delivery before release.
-
-| Command | Behavior |
-|---|---|
-| `bun run release status` | Compare each public version to npm and report account and Git state |
-| `bun run release build` | Compile JavaScript and declarations in dependency order into `dist/release/stage` |
-| `bun run release pack` | Check package contents, exports, type paths, licenses and ranges |
-| `bun run release smoke` | Install tarballs into a clean project and exercise CLI, Studio, Node and TypeScript |
-| `bun run release publish` | Verify, pack, smoke-test and dry-run missing public versions |
-| `bun run release publish --yes` | Publish pending public versions and create a Git tag per successful package |
-
-Real public releases need a clean Linux x64 checkout, built rasters, npm login and publishing
-access to the `@tongue-core` scope. The default tag is `next` for prereleases and `latest`
-for stable versions. Git tags use `@tongue-core/cli@0.1.0` form. Push reviewed tags separately.
-If a publish stops partway through, inspect npm and Git, then retry. Already published versions
-are skipped. Ship corrections as new versions and deprecate affected versions where appropriate.
+- `bun run verify` runs type, cast, determinism, unit and Rust checks.
+- `bun run verify:full` adds end-to-end application and browser tests.
+- `bun run release smoke` exercises a complete local installation on this host
+  including the CLI, Studio, Node and TypeScript. Build local platform binaries
+  first. Offline kit checks remain separate from npm publication.
 
 Every staged package carries the root MIT license. Fonts ship with their SIL Open Font License
 texts. Review third-party codec terms separately before distributing native binaries.

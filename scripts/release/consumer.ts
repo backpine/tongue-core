@@ -1,0 +1,109 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { Schema } from "effect";
+import type { Packed } from "./pack.ts";
+import { must } from "./shell.ts";
+import { newest, type Published } from "./selection.ts";
+import { readJsonObject, ReleaseError, ROOT, writeJson } from "./workspace.ts";
+
+const identity = Schema.Struct({
+  name: Schema.Literal("@tongue-core/renderer-apple"), version: Schema.String, sha256: Schema.String,
+});
+const doctor = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Struct({
+  requested: Schema.Literal("auto"), provider: Schema.Literal("apple-macos-sdr"),
+  backendPackage: Schema.Struct({ ...identity.fields, source: Schema.Literal("package") }),
+})));
+const movie = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Struct({
+  raster: Schema.Literal("gpu"), encoder: Schema.String, frames: Schema.Literal(30),
+  profile: Schema.Struct({ device: Schema.Struct({
+    provider: Schema.Literal("apple-macos-sdr"), backendPackage: identity,
+    workers: Schema.Array(Schema.Struct({
+      encoded: Schema.Int, hostFrames: Schema.Literal(0), retainedSurfaces: Schema.Literal(0),
+    })),
+  }) }),
+})));
+
+function checkApple(tongue: (...args: string[]) => string, expected: string, cwd: string) {
+  const report = doctor(tongue("doctor"));
+  if (report.backendPackage.version !== expected) throw new ReleaseError("Wrong Apple backend version");
+  tongue("init", "promo", "--template", "promo");
+  for (const codec of ["h264", "hevc"]) {
+    const flags = codec === "h264" ? [] : ["--renderer", "apple", "--encoder", "videotoolbox-hevc"];
+    const file = codec + ".mp4";
+    const result = movie(tongue("render", "promo", "--from", "0", "--to", "30", "--workers", "2", "--out", file, ...flags));
+    const device = result.profile.device;
+    const stream = must(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+      "stream=codec_name,nb_frames", "-of", "csv=p=0", file], { cwd });
+    if (result.encoder !== "videotoolbox-" + codec || device.backendPackage.sha256 !== report.backendPackage.sha256 ||
+        device.workers.length !== 2 || device.workers.some(w => w.encoded !== 15) || stream !== codec + ",30")
+      throw new ReleaseError("Failed Apple export check for " + codec);
+  }
+}
+
+// Use only the selected tarballs. All other dependencies must resolve from npm,
+// including the CLI when publishing an independent backend update.
+export function checkInstall(packages: readonly Packed[], published: Published) {
+  const selected = new Map(packages.map(p => [p.name, p]));
+  const cli = "@tongue-core/cli";
+  const version = (name: string) => selected.get(name)?.staged.workspace.version ?? newest(published, name);
+  const apple = selected.has("@tongue-core/renderer-apple");
+  const amd = selected.has("@tongue-core/renderer-amd");
+  const cpu = selected.has("@tongue-core/renderer-cpu") || selected.has("@tongue-core/media-linux-x64");
+  const testCli = apple || amd || cpu || selected.has(cli) || selected.has("@tongue-core/renderer");
+  const cliVersion = version(cli);
+  const appleVersion = version("@tongue-core/renderer-apple");
+  if (testCli && !cliVersion) throw new ReleaseError("Missing CLI for consumer tests");
+  for (const tool of ["bun", "npm"]) {
+    const cwd = mkdtempSync(join(tmpdir(), "tongue-consumer-"));
+    try {
+      const env = { TONGUE_MEDIA_CACHE: join(cwd, "cache") };
+      const options = { cwd, env };
+      const manifest = { name: "tongue-consumer", private: true, type: "module" };
+      const cliFromNpm = testCli && !selected.has(cli) && cliVersion;
+      if (tool === "bun") {
+        const overrides = Object.fromEntries(packages.map(p => [p.name, "file:" + p.tarball]));
+        // Install only roots directly. In a CLI release this exercises the
+        // optional host and device dependency chain exactly as a user gets it.
+        const indirect = new Set(packages.flatMap(p => p.staged.workspace.internal));
+        const dependencies = Object.fromEntries(Object.entries(overrides).filter(([name]) => !indirect.has(name)));
+        if (cliFromNpm) dependencies[cli] = cliFromNpm;
+        writeJson(join(cwd, "package.json"), { ...manifest, dependencies, overrides });
+        must(["bun", "install", "--ignore-scripts"], options);
+      } else {
+        writeJson(join(cwd, "package.json"), manifest);
+        must(["npm", "install", "--ignore-scripts", "--prefer-online", "--no-audit", "--no-fund",
+          ...packages.map(p => p.tarball), ...(cliFromNpm ? [cli + "@" + cliFromNpm] : [])], options);
+      }
+      for (const p of packages) {
+        const installed = readJsonObject(join(cwd, "node_modules", p.name, "package.json"));
+        if (installed["version"] !== p.staged.workspace.version) throw new ReleaseError("Wrong version of " + p.name);
+      }
+      const bin = join(cwd, "node_modules/.bin/tongue");
+      const tongue = (...args: string[]) => must([bin, "--json", ...args], options);
+      if (testCli && !must([bin, "--version"], options).includes(String(cliVersion)))
+        throw new ReleaseError("Unexpected installed CLI version");
+      if (testCli && appleVersion && process.platform === "darwin" && process.arch === "arm64") {
+        checkApple(tongue, appleVersion, cwd);
+        console.log("  " + tool + " automatic H.264 and pinned HEVC passed");
+      }
+      for (const backend of [cpu ? "cpu" : "", amd ? "amd" : ""].filter(Boolean)) {
+        const info = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Struct({
+          backendPackage: Schema.Struct({ name: Schema.String, version: Schema.String, source: Schema.Literal("package") }),
+        })))(tongue("doctor", "--renderer", backend)).backendPackage;
+        const name = "@tongue-core/renderer-" + backend;
+        if (info.name !== name || info.version !== version(name)) throw new ReleaseError("Wrong installed " + name);
+      }
+      console.log("  " + tool + " clean install passed");
+      if (tool === "npm" && (apple || amd)) {
+        console.log("  Verifying installed GPU output on " + (apple ? "Apple silicon" : "AMD"));
+        const output = must(["bun", "tools/certify/output.ts", bin], {
+          cwd: ROOT, env: { ...env, TONGUE_TEST_APPLE: apple ? "1" : "0" },
+        });
+        console.log("  " + output.split("\n").filter(line => line.startsWith("ok ")).length + " GPU output checks passed");
+      }
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  }
+}

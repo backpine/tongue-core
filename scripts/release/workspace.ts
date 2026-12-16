@@ -64,7 +64,7 @@ export interface Workspace {
   readonly internal: ReadonlyArray<string>;
 }
 
-const DEPENDENCY_FIELDS = ["dependencies", "optionalDependencies", "peerDependencies"];
+export const DEPENDENCY_FIELDS = ["dependencies", "optionalDependencies", "peerDependencies"];
 
 /** The published packages, each after everything it depends on (ties by name). */
 export function workspaces(mode: "public" | "native" = "public", manifests = ROOT): ReadonlyArray<Workspace> {
@@ -127,10 +127,9 @@ export const tarballName = (name: string, version: string): string => `${name.re
 export const shortName = (name: string): string => basename(name);
 
 // A native kit or local consumer only needs this platform's artifacts.
-// The publishing build still stages all platforms and validates every range.
-export function forHost(packages: readonly Workspace[]) {
+export function forHost(packages: readonly Workspace[], platform: string = process.platform, arch: string = process.arch) {
   return packages.filter(({ manifest }) => {
     const os = manifest["os"], cpu = manifest["cpu"];
-    return (!Array.isArray(os) || os.includes(process.platform)) && (!Array.isArray(cpu) || cpu.includes(process.arch));
+    return (!Array.isArray(os) || os.includes(platform)) && (!Array.isArray(cpu) || cpu.includes(arch));
   });
 }

@@ -27,6 +27,6 @@ export async function onNpm(name: string): Promise<OnNpm | null> {
 
 /** Who `npm publish` would publish as, or null when this machine isn't logged in to npm. */
 export function npmUser(): string | null {
-  const r = run(["npm", "whoami"], { cwd: ROOT });
+  const r = run(["npm", "whoami", "--registry", REGISTRY], { cwd: ROOT });
   return r.code === 0 && r.out.length > 0 ? r.out.split("\n").at(-1) ?? null : null;
 }

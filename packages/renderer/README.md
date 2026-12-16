@@ -30,7 +30,7 @@ provider in an SDK renderer layer before opening the film.
 From a checkout with Rust and Xcode Command Line Tools, run `bun run pack:apple`.
 Run `bun run verify:apple` with FFmpeg and FFprobe available for independent
 inspection. See the [Apple guide](../../docs/apple-renderer.md) for the complete
-hardware suite and artifact handoff.
+hardware suite and npm release process.
 
 ## Build and verify
 

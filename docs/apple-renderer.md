@@ -71,7 +71,7 @@ bun run verify:apple
 bun run verify:apple:native /path/to/linux-regression
 bun run bench:apple
 bun run verify:full
-bun run release preview
+bun run release --dry-run
 ```
 
 Run performance tests alone. The installed regression rebuilds the kit,
@@ -83,21 +83,10 @@ and overlay for every renderer. It records the cold CLI wall time, median
 of three warm runs, worker memory and sample MP4s in `.bench/apple-speed-*/`.
 The codecs have different quality controls. Compare file sizes alongside fps.
 
-## Hand off the tested binaries
+## Publish from the Mac
 
-Keep the reviewed source revision identical across machines. Transfer
-`dist/apple-arm64.tar.gz` and `dist/apple-arm64.tar.gz.sha256` through a
-trusted channel to `dist/` on the Linux release host. These are generated
-files, outside version control. Verify the digest against the Mac's evidence.
-From the Linux checkout run the following before release staging.
-
-```sh
-sha256sum -c dist/apple-arm64.tar.gz.sha256
-mkdir -p packages/renderer-apple/target
-tar -xzf dist/apple-arm64.tar.gz -C packages/renderer-apple/target
-bun scripts/release/apple.ts
-```
-
-The staging check binds the archive's library hashes to the Rust, shader,
-Objective-C, C and build inputs. Rebuild and retest on the Mac if those
-inputs change. Follow [the release guide](../RELEASING.md) on Linux.
+From a clean checkout of `main`, run `npm login` and `bun run release`.
+For an Apple update the release command checks the binary and source digests,
+rebuilds when needed and tests the installed backend on the actual GPU.
+Other hosts use published packages from npm. No binary transfer is required.
+See the [release guide](../RELEASING.md) for version planning and retries.
