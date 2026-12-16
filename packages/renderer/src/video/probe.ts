@@ -103,7 +103,8 @@ export const qualify = Effect.fn("NativeVideo.qualify")(function* (
     if (backend === "amd" && !(yield* canOpen(device)))
       return yield* new RenderFailure({ message: "Lost access to " + device + ". Run tongue doctor." });
     const result = yield* runWorker(job, progress, bin);
-    if (result.metrics.driver !== driver || (backend === "amd" && !(yield* canOpen(device))) ||
+    // CPU workers report their codec library (libx264 or libx265) in the driver field.
+    if ((backend !== "cpu" && result.metrics.driver !== driver) || (backend === "amd" && !(yield* canOpen(device))) ||
         (backend === "apple" && !(yield* fs.exists(join(bin, "libtongue_apple.dylib")).pipe(Effect.orElseSucceed(() => false)))))
       return yield* new RenderFailure({ message: "GPU or driver changed during rendering. Run tongue doctor." });
     return result;
