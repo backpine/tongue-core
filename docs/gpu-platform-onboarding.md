@@ -5,8 +5,8 @@ real footage through **hardware decode, GPU composition and hardware encode** on
 device. Verify the resulting MP4 independently. Keep the new renderer opt-in until it
 passes the same tests as the existing renderers on installed packages.
 
-AMD on Linux x64 is the working example. The macOS and NVIDIA paths below are proposed
-ports. Adding an encoder name alone leaves import, Studio previews and composition
+AMD on Linux x64 and [Apple silicon on macOS](apple-renderer.md) are working examples.
+NVIDIA is a proposed port. Adding an encoder name alone leaves import, Studio previews and composition
 unverified.
 
 ## Where a platform fits
@@ -55,9 +55,8 @@ once the first file decodes correctly.
 
 ## 2. Make platform selection explicit
 
-Today the host knows `amd` and `cpu`. Several branches assume that every GPU is AMD
-or that every other backend is software. Replace those assumptions as you add the
-new ID. Keep the existing defaults covered by [selection tests](../packages/renderer/test/selection.test.ts).
+The host knows `apple`, `amd` and `cpu`. Distinguish generic GPU requests from
+vendor-specific hardware pins when adding a new ID. Keep the existing defaults covered by [selection tests](../packages/renderer/test/selection.test.ts).
 
 1. Extend the [backend schema](../packages/renderer/src/video/protocol.ts), the
    [native selector](../packages/renderer/src/native.ts) and the CLI's
@@ -169,8 +168,7 @@ driver, package digest, reports, timings and sample MP4 with the results.
 ## 6. Ship the same code that passed
 
 1. **Check the host OS.** The [renderer package](../packages/renderer/package.json)
-   currently targets Linux x64 and depends on both Linux backends. A macOS port needs
-   compatible [media and audio tools](../packages/renderer/build.sh), platform-specific
+   uses platform-specific optional dependencies. A port needs compatible [media and audio tools](../packages/renderer/build.sh), platform-specific
    dependencies and an explicit decision about software fallback. Test installation
    on a clean Mac without Linux packages.
 2. **Test both delivery paths.** Verify normal npm dependency resolution and the

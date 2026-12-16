@@ -1,3 +1,4 @@
+import { chromePath } from "../../scripts/chrome.ts";
 // Tongue's flex layout against Chrome's, box for box: the same elements laid out by both, wrapping
 // in every combination that matters. CSS is what agents write from, so it's what wrapping must match.
 // Usage: bun tools/ui-bench/flex-check.ts            (exit code 0 when everything holds)
@@ -77,7 +78,7 @@ const tongueBoxes = (c: Case) => {
   return [box(byId(root, "p")), ...c.kids.map((_, i) => box(byId(root, `k${i}`))), ...inner.map((_, i) => box(byId(root, `n${i}`)))];
 };
 
-const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome" });
+const browser = await chromium.launch({ executablePath: chromePath });
 const page = await browser.newPage();
 let failures = 0;
 for (const c of CASES) {

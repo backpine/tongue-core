@@ -1,6 +1,6 @@
 # Native media runtime
 
-This package provides the shared renderer runtime for Linux x64. It reads compressed packets, prepares audio, mixes aligned stems, encodes AAC and writes MP4. Video decoding, rasterization and video encoding belong to a device provider. The SDK keeps its existing default and has no dependency on this package.
+This package provides the shared renderer runtime for Linux x64 and Apple silicon. It reads compressed packets, prepares audio, mixes aligned stems, encodes AAC and writes MP4. Video decoding, rasterization and video encoding belong to a device provider. The SDK keeps its existing default and has no dependency on this package.
 
 ## Use the npm packages
 
@@ -11,11 +11,26 @@ bun add @tongue-core/cli@next @tongue-core/renderer@next
 bun run tongue doctor --json
 ```
 
-The package manager resolves both backend dependencies. The host checks their platform,
+The package manager resolves the optional dependencies for the current platform. The host checks their platform,
 API and library checksums before use. The reported digest for a package installation
 identifies the library checksum manifest. Upgrade or repair those packages through
 the package manager. Keep the lockfile to reproduce an installation. The host still
 needs the system libraries and GPU permissions described below.
+
+## Apple silicon
+
+On macOS 14 or later, use native arm64 Bun. The CLI discovers the Metal
+registry ID, verifies the Apple package and tests hardware decode and encode
+for H.264 and HEVC. Use `--renderer apple` to pin it and
+`--encoder videotoolbox-hevc` to request HEVC. Default delivery is H.264.
+The SDK entry points are `@tongue-core/renderer/native` for discovery and
+`@tongue-core/renderer/apple` for a strict device. Supply the selected
+provider in an SDK renderer layer before opening the film.
+
+From a checkout with Rust and Xcode Command Line Tools, run `bun run pack:apple`.
+Run `bun run verify:apple` with FFmpeg and FFprobe available for independent
+inspection. See the [Apple guide](../../docs/apple-renderer.md) for the complete
+hardware suite and artifact handoff.
 
 ## Build and verify
 

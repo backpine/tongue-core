@@ -8,15 +8,15 @@ import { digest } from "../packages/renderer/src/index.ts";
 import { packAll } from "./release/pack.ts";
 import { stageAll } from "./release/stage.ts";
 import { must } from "./release/shell.ts";
-import { ROOT, readJsonObject, strings, workspaces } from "./release/workspace.ts";
+import { ROOT, forHost, readJsonObject, strings, workspaces } from "./release/workspace.ts";
 
 const pack = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
-  const out = join(ROOT, "dist/native-linux-x64");
+  const out = join(ROOT, "dist/native-" + process.platform + "-" + process.arch);
   const bundle = join(out, "bundle");
   yield* fs.remove(bundle, { recursive: true, force: true });
   const packages = yield* Effect.try(() => {
-    const staged = stageAll(workspaces("native"), console.log, out);
+    const staged = stageAll(forHost(workspaces("native")), console.log, out);
     return packAll(staged, console.log, join(bundle, "tarballs"));
   });
   const overrides: Record<string, string> = {};

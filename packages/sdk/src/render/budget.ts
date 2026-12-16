@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { availableParallelism, freemem } from "node:os";
 import { isRecord } from "../guards.ts";
 
@@ -118,6 +119,18 @@ export function availableMemory(): number | null {
     }
   } catch {
     // Not Linux: fall through.
+  }
+  if (process.platform === "darwin") {
+    // macOS keeps the free list small. Only count reclaimable file cache
+    // up to the inactive page count, never compressed or wired pages.
+    try {
+      const stats = execFileSync("/usr/bin/vm_stat", { encoding: "utf8", timeout: 1000 });
+      const page = Number(/page size of (\d+)/.exec(stats)?.[1]);
+      const inactive = Number(/Pages inactive:\s+(\d+)/.exec(stats)?.[1]);
+      const files = Number(/File-backed pages:\s+(\d+)/.exec(stats)?.[1]);
+      const bytes = freemem() + page * Math.min(files, inactive);
+      if (Number.isFinite(bytes) && bytes > 0) return Math.floor(bytes / MiB);
+    } catch { /* Fall back to the free list. */ }
   }
   const free = freemem();
   return free > 0 ? Math.floor(free / MiB) : null;

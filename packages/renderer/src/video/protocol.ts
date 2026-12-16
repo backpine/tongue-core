@@ -9,7 +9,7 @@ const source = Schema.Union([
 export const Codec = Schema.Literals(["h264", "hevc"]);
 export type Codec = typeof Codec.Type;
 export const BACKEND_API = 1;
-export const Backend = Schema.Literals(["cpu", "amd"]);
+export const Backend = Schema.Literals(["cpu", "amd", "apple"]);
 export type Backend = typeof Backend.Type;
 const shared = {
   backend: Backend,

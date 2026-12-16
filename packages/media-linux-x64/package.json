@@ -1,0 +1,9 @@
+{
+  "name": "@tongue-core/media-linux-x64",
+  "version": "0.1.0-rc.16",
+  "publishConfig": { "access": "public" },
+  "license": "MIT",
+  "os": ["linux"],
+  "cpu": ["x64"],
+  "files": ["target/bin/audio", "target/bin/inspect", "target/bin/manifest.sha256", "target/bin/lib", "target/bin/licenses", "target/sources", "audio-sources.sha256", "README.md"]
+}

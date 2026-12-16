@@ -1,10 +1,11 @@
+import { chromePath, studioPort } from "../chrome.ts";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, normalize, sep } from "node:path";
 import { chromium, type Browser, type Page } from "playwright-core";
 import type { Packed } from "./pack.ts";
 import { run } from "./shell.ts";
-import { isJsonObject, ReleaseError, ROOT, SCOPE, toJson, writeJson, type Json } from "./workspace.ts";
+import { forHost, isJsonObject, ReleaseError, ROOT, SCOPE, toJson, writeJson, type Json } from "./workspace.ts";
 
 // The packages as someone gets them: the tarballs installed in a clean folder outside the repo (so
 // nothing resolves to the workspace), then used. The CLI makes a project from every template,
@@ -12,7 +13,7 @@ import { isJsonObject, ReleaseError, ROOT, SCOPE, toJson, writeJson, type Json }
 // for a project and for a build served from another origin. Node imports the libraries, and a
 // TypeScript app with strict settings compiles against them, in bundler and nodenext resolution.
 
-const CHROME = "/usr/bin/google-chrome";
+const CHROME = chromePath;
 
 export interface SmokeOptions {
   readonly browser: boolean;
@@ -24,6 +25,8 @@ export interface SmokeOptions {
 /** Runs every check; resolves to how many failed. */
 export async function smoke(packed: ReadonlyArray<Packed>, options: SmokeOptions): Promise<number> {
   const { log } = options;
+  const apple = process.platform === "darwin" && process.arch === "arm64";
+  const localPackages = new Set(forHost(packed.map(p => p.staged.workspace)).map(w => w.name));
   const version = packed.find(p => p.staged.workspace.short === "cli")?.staged.workspace.version;
   if (!version) throw new ReleaseError("No CLI to smoke test");
   let failures = 0;
@@ -103,11 +106,11 @@ export async function smoke(packed: ReadonlyArray<Packed>, options: SmokeOptions
       const sheet = field(stills.out, "sheet");
       check(stills.code === 0 && typeof sheet === "string" && existsSync(sheet), `${sample}: stills and a contact sheet${stills.code === 0 ? "" : `\n${stills.text.slice(-800)}`}`);
       const out = join(projects, `${sample}.mp4`);
-      const rendered = tongue("render", join(projects, sample), "--scale", "0.25", "--out", out);
+      const rendered = tongue("render", join(projects, sample), ...(apple ? [] : ["--renderer", "ffmpeg"]), "--scale", "0.25", "--out", out);
       const raster = field(rendered.out, "raster");
       // On Linux x64 the installed raster-linux-x64 has to be what renders, or its libraries are broken.
       const native = process.platform === "linux" && process.arch === "x64";
-      check(rendered.code === 0 && existsSync(out) && (!native || raster === "native"),
+      check(rendered.code === 0 && existsSync(out) && (!native || raster === "native") && (!apple || raster === "gpu"),
         `${sample}: rendered ${String(field(rendered.out, "frames") ?? "?")} frames with the ${String(raster ?? "?")} raster${native ? " (native expected: raster-linux-x64 installed)" : ""}${rendered.code === 0 ? "" : `\n${rendered.text.slice(-800)}`}`);
     }
 
@@ -164,9 +167,9 @@ export async function smoke(packed: ReadonlyArray<Packed>, options: SmokeOptions
       const ours = r.out.split("\n").filter((l) => /error TS/.test(l) && (l.startsWith("src/") || l.includes(`node_modules/${SCOPE}/`)));
       check(ours.length === 0, `a TypeScript app compiles against them (${label})${ours.length === 0 ? "" : `\n        ${ours.slice(0, 12).join("\n        ")}`}`);
     }
-    // Add the npm host only after exercising the original standalone CLI.
+    // Also test a consumer with a direct dependency on the host.
     // This folder has no offline renderers.json or workspace packages.
-    if (process.platform === "linux" && process.arch === "x64") {
+    if (apple || (process.platform === "linux" && process.arch === "x64")) {
       const host = SCOPE + "/renderer";
       writeJson(join(install, "package.json"), {
         ...consumer, dependencies: { ...consumer.dependencies, [host]: from(host) },
@@ -174,7 +177,7 @@ export async function smoke(packed: ReadonlyArray<Packed>, options: SmokeOptions
       const added = run(["bun", "install", "--ignore-scripts"], { cwd: install });
       check(added.code === 0, "install the public renderer host from tarballs");
       if (added.code !== 0) throw new ReleaseError(added.out);
-      const devices = process.env["TONGUE_TEST_AMD"] === "1" ? ["cpu", "amd"] : ["cpu"];
+      const devices = apple ? ["apple"] : process.env["TONGUE_TEST_AMD"] === "1" ? ["cpu", "amd"] : ["cpu"];
       for (const device of devices) {
         const result = tongue("doctor", "--renderer", device);
         const backend = field(result.out, "backendPackage");
@@ -190,12 +193,12 @@ export async function smoke(packed: ReadonlyArray<Packed>, options: SmokeOptions
       const npmDir = join(projects, "npm-install");
       mkdirSync(npmDir);
       writeJson(join(npmDir, "package.json"), { name: "tongue-npm-check", private: true, type: "module" });
-      const npm = run(["npm", "install", "--ignore-scripts", "--prefer-offline", "--no-audit", "--no-fund",
-        ...packed.map(p => p.tarball)], { cwd: npmDir });
+      const npm = run(["npm", "install", "--ignore-scripts", "--prefer-online", "--no-audit", "--no-fund",
+        ...packed.filter(p => localPackages.has(p.name)).map(p => p.tarball)], { cwd: npmDir });
       if (npm.code !== 0) throw new ReleaseError(npm.out.slice(-1500));
-      const doctor = cli(join(npmDir, "node_modules/.bin/tongue"), npmDir, "doctor", "--renderer", "cpu");
-      const healthy = doctor.code === 0 && field(doctor.out, "provider") === "cpu-linux-sdr";
-      check(healthy, "npm consumer loads the CLI and native CPU backend" + (healthy ? "" : "\n" + doctor.text.slice(-1200)));
+      const doctor = cli(join(npmDir, "node_modules/.bin/tongue"), npmDir, "doctor", "--renderer", apple ? "auto" : "cpu");
+      const healthy = doctor.code === 0 && field(doctor.out, "provider") === (apple ? "apple-macos-sdr" : "cpu-linux-sdr");
+      check(healthy, "npm consumer loads the CLI and native backend" + (healthy ? "" : "\n" + doctor.text.slice(-1200)));
     }
   } finally {
     if (options.keep) log(`  kept ${install} and ${projects}`);
@@ -210,7 +213,7 @@ export async function smoke(packed: ReadonlyArray<Packed>, options: SmokeOptions
 /** Opens `tongue studio <args>` in Chrome, seeks to `frame` as soon as the page can, and waits
  *  for that frame to be on screen, exact. Null when it was; else what went wrong. */
 async function studio(browser: Browser, bin: string, cwd: string, args: ReadonlyArray<string>, frame: number): Promise<string | null> {
-  const port = 4800 + Math.floor(Math.random() * 400);
+  const port = await studioPort();
   const server = Bun.spawn([bin, "studio", ...args, "--port", String(port)], { cwd, stdout: "pipe", stderr: "pipe" });
   const errors: Array<string> = [];
   let page: Page | null = null;

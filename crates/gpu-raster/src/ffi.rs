@@ -7,7 +7,9 @@ use std::ptr::null;
 pub struct Handle {
     gpu: GpuRaster,
     device_only: bool,
+    #[cfg(not(target_os = "macos"))]
     yuv: Vec<u8>,
+    #[cfg(not(target_os = "macos"))]
     rgba: Vec<u8>,
     error: String,
 }
@@ -35,6 +37,7 @@ fn status(h: &mut Handle, r: Result<(), String>) -> i32 {
 
 /// A new GPU raster (null when no GPU context can be made).
 #[no_mangle]
+#[cfg(not(target_os = "macos"))]
 pub extern "C" fn tongue_gpu_create() -> *mut Handle {
     create(GpuRaster::new(), false)
 }
@@ -43,12 +46,22 @@ pub extern "C" fn tongue_gpu_create() -> *mut Handle {
 /// cannot initialize mapped readback buffers or export host frames.
 #[no_mangle]
 pub extern "C" fn tongue_gpu_attach() -> *mut Handle {
-    create(crate::gl::Context::current().and_then(GpuRaster::on_context), true)
+    #[cfg(not(target_os = "macos"))]
+    { create(crate::gl::Context::current().and_then(GpuRaster::on_context), true) }
+    #[cfg(target_os = "macos")]
+    { create(Ok(GpuRaster::default()), true) }
 }
 
 fn create(result: Result<GpuRaster, String>, device_only: bool) -> *mut Handle {
     match result {
-        Ok(gpu) => Box::into_raw(Box::new(Handle { gpu, device_only, yuv: Vec::new(), rgba: Vec::new(), error: String::new() })),
+        Ok(gpu) => Box::into_raw(Box::new(Handle {
+            gpu, device_only,
+            #[cfg(not(target_os = "macos"))]
+            yuv: Vec::new(),
+            #[cfg(not(target_os = "macos"))]
+            rgba: Vec::new(),
+            error: String::new(),
+        })),
         Err(e) => {
             eprintln!("tongue gpu raster: {e}");
             std::ptr::null_mut()
@@ -69,7 +82,10 @@ pub unsafe extern "C" fn tongue_gpu_destroy(h: *mut Handle) {
 pub extern "C" fn tongue_gpu_init(h: *mut Handle, width: u32, height: u32) -> i32 {
     match handle(h) {
         Some(h) => {
+            #[cfg(not(target_os = "macos"))]
             let r = if h.device_only { h.gpu.init_surface(width, height) } else { h.gpu.init(width, height) };
+            #[cfg(target_os = "macos")]
+            let r = h.gpu.init_surface(width, height);
             status(h, r)
         }
         None => -1,
@@ -122,6 +138,7 @@ pub extern "C" fn tongue_gpu_render(h: *mut Handle, ptr: *const u8, len: usize) 
 /// The last frame as I420; valid until the next call on this handle. Usually this is the GPU's
 /// own output buffer in mapped memory, so nothing is copied.
 #[no_mangle]
+#[cfg(not(target_os = "macos"))]
 pub extern "C" fn tongue_gpu_yuv420(h: *mut Handle) -> *const u8 {
     match handle(h).filter(|h| !h.device_only) {
         Some(h) => {
@@ -137,6 +154,7 @@ pub extern "C" fn tongue_gpu_yuv420(h: *mut Handle) -> *const u8 {
 
 /// The last frame as straight-alpha RGBA8; valid until the next call on this handle.
 #[no_mangle]
+#[cfg(not(target_os = "macos"))]
 pub extern "C" fn tongue_gpu_rgba8(h: *mut Handle) -> *const u8 {
     match handle(h).filter(|h| !h.device_only) {
         Some(h) => {

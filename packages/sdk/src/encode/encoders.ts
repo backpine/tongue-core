@@ -161,10 +161,11 @@ const vaapiDevice = () => process.env["TONGUE_VAAPI_DEVICE"] ?? "/dev/dri/render
 type Upload = "gpu" | "cpu";
 
 export type EncoderName =
+  | "videotoolbox-h264" | "videotoolbox-hevc"
   | "x264" | "x265" | "vaapi-hevc" | "vaapi-h264" | "vaapi-hevc-cpuconv" | "vaapi-h264-cpuconv"
   | "nvenc-hevc" | "nvenc-h264" | "qsv-hevc" | "qsv-h264";
 
-export const ENCODER_NAMES: ReadonlyArray<EncoderName> = ["x264", "x265", "vaapi-hevc", "vaapi-h264", "vaapi-hevc-cpuconv", "vaapi-h264-cpuconv", "nvenc-hevc", "nvenc-h264", "qsv-hevc", "qsv-h264"];
+export const ENCODER_NAMES: ReadonlyArray<EncoderName> = ["x264", "x265", "videotoolbox-h264", "videotoolbox-hevc", "vaapi-hevc", "vaapi-h264", "vaapi-hevc-cpuconv", "vaapi-h264-cpuconv", "nvenc-hevc", "nvenc-h264", "qsv-hevc", "qsv-h264"];
 export const isEncoderName = (v: string): v is EncoderName => ENCODER_NAMES.some((n) => n === v);
 
 /** What "auto" tries, in order: a GPU's encoder when one works, else x264. */
@@ -173,6 +174,8 @@ export const AUTO_ENCODERS: ReadonlyArray<EncoderName> = ["nvenc-hevc", "vaapi-h
 export const ENCODER_SUMMARIES: Readonly<Record<EncoderName, string>> = {
   "x265": "HEVC in software",
   "x264": "H.264 in software; veryfast at crf 14 matches preset slow at crf 16 for a quarter of the CPU",
+  "videotoolbox-h264": "Apple VideoToolbox H.264",
+  "videotoolbox-hevc": "Apple VideoToolbox HEVC",
   "vaapi-hevc": "HEVC on an AMD or Intel GPU (Linux VAAPI)",
   "vaapi-h264": "H.264 on an AMD or Intel GPU (Linux VAAPI); prefer HEVC, which holds quality at a smaller size",
   "vaapi-hevc-cpuconv": "vaapi-hevc for drivers that can't upload I420",
@@ -223,6 +226,12 @@ export function encoderSpec(name: EncoderName, settings: EncoderSettings, fps: n
         name: `x264 ${settings.preset} crf ${settings.crf}${settings.x264Params ? ` ${settings.x264Params}` : ""}`, codec: "h264", hardware: false, tested: true, device: [], filter: null, fixCrop: false,
         encode: ["-c:v", "libx264", "-preset", settings.preset, "-crf", String(settings.crf), "-pix_fmt", "yuv420p", "-g", String(gop), "-threads", String(settings.threads), ...(settings.x264Params ? ["-x264-params", settings.x264Params] : [])],
       };
+    }
+    case "videotoolbox-hevc":
+    case "videotoolbox-h264": {
+      const codec = name === "videotoolbox-hevc" ? "hevc" : "h264";
+      return { name, codec, hardware: true, tested: false, device: [], filter: null, fixCrop: false,
+        encode: ["-c:v", codec + "_videotoolbox", "-allow_sw", "0", "-q:v", "80", "-g", String(gop), "-bf", "0"] };
     }
     case "vaapi-hevc": return vaapi("hevc", "gpu", settings.qp ?? HARDWARE_QP.hevc, gop);
     case "vaapi-h264": return vaapi("h264", "gpu", settings.qp ?? HARDWARE_QP.h264, gop);

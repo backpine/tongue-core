@@ -1,3 +1,4 @@
+import { checkApple } from "./apple.ts";
 import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { must } from "./shell.ts";
@@ -47,7 +48,10 @@ export function stageAll(all: ReadonlyArray<Workspace>, log: (line: string) => v
 
 function stage(w: Workspace, built: ReadonlyArray<Staged>, stageDir: string, configs: string): Staged {
   const dir = join(stageDir, w.short);
-  if (w.short === "renderer") must(["bash", "sources.sh"], { cwd: w.dir });
+  if (w.short === "renderer-apple") checkApple();
+  const media = w.short === "media-linux-x64";
+  const renderer = join(ROOT, "packages/renderer");
+  if (media) must(["bash", "sources.sh"], { cwd: renderer });
   mkdirSync(dir, { recursive: true });
   // The package's own node_modules, so its declarations find what they import (React's types) when
   // the packages after it compile against them. Packing leaves node_modules out.
@@ -55,7 +59,7 @@ function stage(w: Workspace, built: ReadonlyArray<Staged>, stageDir: string, con
   if (filesOf(w).includes("src")) compile(w, dir, built, configs);
   for (const entry of filesOf(w)) {
     if (entry === "src") continue;
-    const from = join(w.dir, entry);
+    const from = join(media && entry !== "README.md" ? renderer : w.dir, entry);
     if (!existsSync(from)) throw new ReleaseError(`${w.name} lists "${entry}" in "files", and it doesn't exist.`);
     cpSync(from, join(dir, entry), { recursive: true });
   }

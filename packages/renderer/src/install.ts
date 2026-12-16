@@ -19,6 +19,7 @@ const Host = Schema.Struct({ tongueCatalog: Schema.optional(Schema.Boolean) });
 type Info = NonNullable<RendererProvider["backendPackage"]>;
 
 const libraries = {
+  apple: ["libtongue_apple.dylib", "libtongue_input.dylib", "inspect", "audio"],
   amd: ["libtongue_amd.so", "libgpu_raster.so", "libtongue_input.so"],
   cpu: ["libtongue_cpu.so", "libtongue_input.so"],
 };
@@ -29,7 +30,7 @@ const decodeManifest = Schema.decodeUnknownEffect(Schema.fromJsonString(BackendM
 export function compatible(pkg: typeof BackendManifest.Type, backend: Backend) {
   const { tongue } = pkg;
   return pkg.name === "@tongue-core/renderer-" + backend && tongue.backend === backend &&
-    tongue.api === BACKEND_API && (backend !== "amd" || tongue.output === 2) &&
+    tongue.api === BACKEND_API && (backend !== "apple" || tongue.output === 1) && (backend !== "amd" || tongue.output === 2) &&
     tongue.media === MEDIA_PROTOCOL && tongue.render === RENDER_PROTOCOL &&
     pkg.os.includes(process.platform) && pkg.cpu.includes(process.arch) &&
     /^\d+\.\d+\.\d+/.test(pkg.version) && Bun.semver.satisfies(pkg.version, pkg.version);
@@ -96,6 +97,7 @@ const extract = Effect.fn("Backend.extract")(function* (pkg: typeof Entry.Type, 
     const entry = files.get("package/target/bin/" + file);
     if (!entry) return yield* invalid(backend, "Missing " + file);
     yield* fs.writeFile(join(stage, file), yield* Effect.tryPromise(() => entry.bytes()));
+    if (backend === "apple" && (file === "inspect" || file === "audio")) yield* fs.chmod(join(stage, file), 0o755);
   }
   yield* verify(backend, stage, pkg.manifest);
   if ((yield* fs.exists(bin)) && !(yield* Effect.isSuccess(check)))

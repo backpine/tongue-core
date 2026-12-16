@@ -14,7 +14,7 @@ function string0(value: string) {
 }
 
 export function openDevice(job: Job, bin: string): VideoDevice {
-  const driver = loadDriver(bin);
+  const driver = loadDriver(bin, job.backend === "apple");
   if (BACKEND_API !== driver.gpu_protocol()) throw new Error("Incompatible GPU runtime");
   function failure(operation: string) {
     const reason = driver.gpu_error();
@@ -42,7 +42,7 @@ export function openDevice(job: Job, bin: string): VideoDevice {
   }
   function start(request: VideoJob, assets: LoadedAssets): VideoSession {
     if (surface) throw new Error("Session already active");
-    const gpu = loadRaster(bin);
+    const gpu = loadRaster(bin, job.backend === "apple");
     raster = gpu;
     const root = gpu.tongue_gpu_attach();
     if (!root) throw failure("Raster initialization");

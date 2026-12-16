@@ -19,7 +19,7 @@ test("each renderer and the CLI can patch independently", () =>
     const changes = yield* fs.makeTempDirectoryScoped();
     yield* fs.copyFile(join(ROOT, ".changeset/config.json"), join(changes, "config.json"));
     expect((yield* plan(changes)).releases).toEqual([]);
-    for (const name of ["@tongue-core/renderer", "@tongue-core/renderer-amd", "@tongue-core/renderer-cpu", "@tongue-core/cli"]) {
+    for (const name of ["@tongue-core/renderer", "@tongue-core/renderer-apple", "@tongue-core/renderer-amd", "@tongue-core/renderer-cpu", "@tongue-core/cli"]) {
       yield* fs.writeFileString(join(changes, "one.md"), '---\n"' + name + '": patch\n---\n\nIndependent patch.\n');
       const { proposed, releases } = yield* plan(changes);
       expect(proposed.some(w => w.manifest["private"] === true)).toBe(false);
@@ -31,7 +31,7 @@ test("each renderer and the CLI can patch independently", () =>
 test("npm and offline builds include all public renderers and preserve independent versions", () => {
   for (const packages of [workspaces(), workspaces("native")]) {
     const renderers = packages.filter(w => w.short.startsWith("renderer"));
-    expect(renderers.map(w => w.short).sort()).toEqual(["renderer", "renderer-amd", "renderer-cpu"]);
+    expect(renderers.map(w => w.short).sort()).toEqual(["renderer", "renderer-amd", "renderer-apple", "renderer-cpu"]);
     for (const w of packages) {
       const manifest = publishManifest(w);
       expect(manifest["version"]).toBe(w.version);
@@ -51,12 +51,13 @@ test("only the offline CLI requires the native host", () => {
     if (!host) throw new Error("Missing native host");
     const runtime = publishManifest(host);
     expect(runtime["tongueCatalog"] === true).toBe(native);
-    for (const name of ["@tongue-core/renderer-amd", "@tongue-core/renderer-cpu"])
-      expect(strings(runtime, "dependencies").has(name)).toBe(!native);
+    for (const name of ["@tongue-core/renderer-amd", "@tongue-core/renderer-apple", "@tongue-core/renderer-cpu"])
+      expect(strings(runtime, "optionalDependencies").has(name)).toBe(!native);
     const cli = packages.find(w => w.short === "cli");
     if (!cli) throw new Error("Missing CLI");
     const manifest = publishManifest(cli);
     const deps = strings(manifest, "dependencies");
+    expect(strings(manifest, "optionalDependencies").has("@tongue-core/renderer")).toBe(!native);
     expect(manifest["private"] === true).toBe(native);
     if (native) expect(deps.get("@tongue-core/renderer")).toMatch(/^\^/);
     else expect(deps.has("@tongue-core/renderer")).toBe(false);

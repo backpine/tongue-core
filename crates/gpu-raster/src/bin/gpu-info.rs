@@ -1,7 +1,17 @@
 //! Prints what the headless GLES context offers.
+#[cfg(target_os = "macos")]
+fn main() { eprintln!("Use bun run verify:apple for Metal."); }
+
+#[cfg(not(target_os = "macos"))]
+fn main() {
+    linux::run();
+}
+
+#[cfg(not(target_os = "macos"))]
+mod linux {
 use gpu_raster::gl::*;
 
-fn main() {
+pub fn run() {
     let ctx = match Context::headless() {
         Ok(c) => c,
         Err(e) => {
@@ -22,4 +32,5 @@ fn main() {
     for ext in ["EGL_MESA_image_dma_buf_export", "EGL_EXT_image_dma_buf_import", "EGL_EXT_image_dma_buf_import_modifiers", "EGL_KHR_gl_texture_2D_image", "EGL_ANDROID_native_fence_sync", "EGL_KHR_fence_sync"] {
         println!("{ext}: {}", egl.split(' ').any(|e| e == ext));
     }
+}
 }

@@ -26,7 +26,7 @@ root=$PWD
 pkg=packages/renderer/target/bin
 if [[ -n ${TONGUE_PACKED_ROOT:-} ]]; then
   root=$(realpath "$TONGUE_PACKED_ROOT")
-  pkg=$root/node_modules/@tongue-core/renderer/target/bin
+  pkg=$root/node_modules/@tongue-core/media-linux-x64/target/bin
   test -x "$pkg/audio"
   mkdir -p "$root/.bench/gpu"
 fi

@@ -4,7 +4,6 @@ import { platform, arch, cpus, release } from "node:os";
 import { openFilm, renderVideo, TongueServices, type VideoOptions } from "@tongue-core/sdk";
 import { Effect, FileSystem, Schema } from "effect";
 import { createBundle, readBundle, sha, SuiteError } from "./bundle.ts";
-import { catalog } from "./catalog.ts";
 
 const render = Schema.Struct({
   id: Schema.String, sha256: Schema.String, frames: Schema.Int, seconds: Schema.Number,
@@ -54,7 +53,10 @@ export const run = Effect.fn("certify.run")(function* (root: string, digest: str
 
 const main = Effect.gen(function* () {
   const [action, root, digest, out, build, raster = "native", only] = process.argv.slice(2);
-  if (action === "pack" && root) return yield* createBundle(resolve(root), catalog);
+  if (action === "pack" && root) {
+    const { catalog } = yield* Effect.promise(() => import("./catalog.ts"));
+    return yield* createBundle(resolve(root), catalog);
+  }
   if (action !== "run" || !root || !digest || !out || !build || (raster !== "native" && raster !== "wasm" && raster !== "gpu" && raster !== "plan"))
     return yield* new SuiteError({ message: "Use pack DIR or run DIR DIGEST OUT BUILD [native|wasm|gpu|plan] [ID]" });
   const report = yield* run(resolve(root), digest, resolve(out), build, raster, only);

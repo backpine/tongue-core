@@ -16,8 +16,12 @@ use raster::paint::Paint;
 use raster::path::{self, Seg, Verb};
 use raster::rrect::RRect;
 
+#[cfg(not(target_os = "macos"))]
 use crate::gl::*;
+#[cfg(not(target_os = "macos"))]
 use crate::shaders;
+#[cfg(target_os = "macos")]
+include!("metal.rs");
 
 /// What one decoded op asks for (the same decoding as crates/raster/src/render.rs).
 enum Op {
@@ -174,6 +178,7 @@ enum Cmd {
 }
 
 /// A render target: a texture and its framebuffer over `rect` (in its layer's pixels).
+#[cfg(not(target_os = "macos"))]
 struct Target {
     tex: GLuint,
     /// Float targets carry a depth buffer for occlusion (see `covers`).
@@ -185,10 +190,11 @@ struct Target {
 }
 
 struct GpuImage {
-    tex: GLuint,
+    tex: u32,
     levels: Vec<(usize, usize)>,
 }
 
+#[cfg(not(target_os = "macos"))]
 struct Programs {
     draw: Program,
     depth: Program,
@@ -199,6 +205,7 @@ struct Programs {
     rgba: Program,
 }
 
+#[cfg(not(target_os = "macos"))]
 pub struct GpuRaster {
     _ctx: Context,
     width: u32,
@@ -320,6 +327,7 @@ fn boxes(sigma: f32) -> [usize; 3] {
     out
 }
 
+#[cfg(not(target_os = "macos"))]
 impl GpuRaster {
     pub fn new() -> Result<GpuRaster, String> {
         Self::on_context(Context::headless()?)
@@ -563,6 +571,9 @@ impl GpuRaster {
         Ok(())
     }
 
+}
+
+impl GpuRaster {
     pub fn define_glyph(&mut self, font: u32, glyph: u32, bytes: &[u8]) -> Result<(), Fail> {
         let verbs = Reader::new(bytes).verbs()?;
         self.glyphs.insert(key(font, glyph), verbs);
@@ -578,6 +589,7 @@ impl GpuRaster {
     }
 
     /// Uploads an image (QOI or a raw YUV frame) with the CPU raster's own mip chain, as integer texels.
+    #[cfg(not(target_os = "macos"))]
     pub fn load_image(&mut self, id: u32, bytes: &[u8]) -> Result<(), String> {
         let image = Image::from_bytes(bytes)?;
         const RGBA_INTEGER: GLenum = 0x8D99;
@@ -1083,6 +1095,10 @@ impl GpuRaster {
         Ok(())
     }
 
+}
+
+#[cfg(not(target_os = "macos"))]
+impl GpuRaster {
     // ------------------------------------------------------------------ execute
 
     fn upload(buf: GLuint, target: GLenum, data: &[[f32; 4]]) {

@@ -6,7 +6,7 @@ import { audio, font, fromJson, image, SchemaError, t, toJson, video, voiceover,
 
 const inter = font("fonts/Inter.woff2");
 const hero = image("photos/hero.jpg", { maxSize: 1200 });
-const broll = video("media/broll.mp4");
+const broll = video("media/broll.mp4", { name: "json-broll" });
 const lookupOf = (assets: ReadonlyArray<Asset>): AssetLookup => (kind, name) => assets.find((a) => a.kind === kind && a.name === name) ?? null;
 const assets = lookupOf([inter, hero, broll]);
 const thrown = (run: () => unknown): string => {

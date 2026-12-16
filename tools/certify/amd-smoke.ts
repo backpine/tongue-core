@@ -8,7 +8,8 @@ import { SuiteError } from "./bundle.ts";
 const fail = (message: string) => new SuiteError({ message });
 const run = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
-  const root = resolve(".bench/gpu");
+  const apple = process.argv[3] === "apple";
+  const root = apple ? yield* fs.makeTempDirectoryScoped({ directory: resolve(".bench"), prefix: "recovery-" }) : resolve(".bench/gpu");
   const folder = join(root, "studio");
   const filmPath = join(folder, "film.tsx");
   const out = join(root, "target.mp4");
@@ -22,10 +23,11 @@ const run = Effect.gen(function* () {
   let disconnected = false;
   const devices: FileSystem.FileSystem = {
     ...fs,
+    exists: path => disconnected && path.endsWith("/libtongue_apple.dylib") ? Effect.succeed(false) : fs.exists(path),
     open: (path, options) => fs.open(disconnected && path.startsWith("/dev/dri/renderD") ? join(root, "absent") : path, options),
   };
-  const backend = cpu ? "cpu" : "amd";
-  const select = nativeRenderer({ renderer: backend }).pipe(Effect.provideService(FileSystem.FileSystem, devices));
+  const backend = apple ? "apple" : cpu ? "cpu" : "amd";
+  const select = nativeRenderer({ renderer: backend, cache: apple ? join(root, "cache") : undefined }).pipe(Effect.provideService(FileSystem.FileSystem, devices));
   const provider = yield* select;
   if (provider.qualification !== "fresh" || (yield* select).qualification !== "cached")
     return yield* fail("Qualification did not transition from fresh to cached");
@@ -80,11 +82,17 @@ const run = Effect.gen(function* () {
     if ((yield* fs.readDirectory(root)).some(n => n.startsWith(".gpu-"))) return yield* fail("Leaked a staging directory");
     // The isolated runtime provides a 64 KiB scratch filesystem. A one-second
     // stereo mix alone exceeds it. Then prove the next job can still publish.
-    const limited = "/pressure/target.mp4";
+    // macOS uses a per-process file limit in a separate CLI invocation.
+    const pressure = apple ? join(root, "pressure") : "/pressure";
+    if (apple) yield* fs.makeDirectory(pressure);
+    const limited = join(pressure, "target.mp4");
     yield* fs.writeFileString(limited, "previous");
-    const full = yield* Effect.result(renderVideo(warm, { out: limited }));
-    if (full._tag !== "Failure" || (yield* fs.readFileString(limited)) !== "previous" ||
-        (yield* fs.readDirectory("/pressure")).length !== 1)
+    const failed = apple
+      ? Bun.spawnSync(["bash", "-c", 'ulimit -f 128 && exec "$@"', "pressure", process.execPath,
+        "packages/cli/src/bin.ts", "render", filmPath, "--renderer", "apple", "--out", limited]).exitCode !== 0
+      : (yield* Effect.result(renderVideo(warm, { out: limited })))._tag === "Failure";
+    if (!failed || (yield* fs.readFileString(limited)) !== "previous" ||
+        (yield* fs.readDirectory(pressure)).length !== 1)
       return yield* fail("Disk pressure published a partial movie or leaked staging files");
     const clip = yield* renderVideo(warm, { out, from: 4, to: 24, workers: 2 });
     const workers = clip.profile.device?.workers;
@@ -105,4 +113,4 @@ const run = Effect.gen(function* () {
     console.log(provider.id, "cache repair, qualification, collision, crash, cancellation, disk pressure, recovery, alpha, trim and atomic output passed");
   }).pipe(Effect.provide(rendererLayer({ provider, policy: { native: true, gpuVideo: !cpu } })));
 });
-await Effect.runPromise(run.pipe(Effect.provide(TongueServices.layer)));
+await Effect.runPromise(run.pipe(Effect.scoped, Effect.provide(TongueServices.layer)));

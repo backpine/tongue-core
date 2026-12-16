@@ -72,7 +72,7 @@ if (native && skip("gpu")) console.log("GPU raster: skipped (--no-gpu)");
 else if (native) {
   // The GPU raster links the system's libEGL and libGLESv2; without them it is skipped, not failed.
   const target = join(gpuCrate, "target/native");
-  if (cargo(gpuCrate, ["build", "--release", "--lib", "--target-dir", target], `-C target-cpu=${cpu}`) && existsSync(join(target, "release/libgpu_raster.so"))) {
+  if (cargo(gpuCrate, ["rustc", "--crate-type", "cdylib", "--release", "--lib", "--target-dir", target], `-C target-cpu=${cpu}`) && existsSync(join(target, "release/libgpu_raster.so"))) {
     mkdirSync(libDir, { recursive: true });
     const out = join(libDir, "libtongue_gpu_raster.so");
     copyFileSync(join(target, "release/libgpu_raster.so"), out);

@@ -65,14 +65,24 @@ const readRange = Effect.fn("NativeMedia.readRange")(function* (file: string, of
 export interface MediaOptions {
   readonly cache: string;
   readonly bin?: string;
+  readonly apple?: boolean;
 }
 export interface Stem { readonly path: string; readonly gain: number }
 
 export const makeMedia = Effect.fn("NativeMedia.install")(function* (options: MediaOptions) {
   const fs = yield* FileSystem.FileSystem;
-  const bin = resolve(options.bin ?? join(import.meta.dir, "../target/bin"));
-  const manifest = yield* fs.readFileString(join(bin, "manifest.sha256"));
-  for (const name of ["inspect", "audio", "lib/libfdk-aac.so.2", "lib/libsndfile.so.1", "lib/libsoxr.so.0"]) {
+  const apple = options.apple ?? process.platform === "darwin";
+  const bin = yield* Effect.try({
+    try: () => {
+      if (options.bin) return resolve(options.bin);
+      if (import.meta.file.endsWith(".ts")) return join(import.meta.dir, apple ? "../../renderer-apple/target/bin" : "../target/bin");
+      const pkg = apple ? "@tongue-core/renderer-apple" : "@tongue-core/media-linux-x64";
+      return join(dirname(Bun.resolveSync(pkg + "/package.json", import.meta.dir)), "target/bin");
+    },
+    catch: () => failed("install", "Missing native media tools for " + process.platform + "/" + process.arch),
+  });
+  const manifest = yield* fs.readFileString(join(bin, apple ? "apple.sha256" : "manifest.sha256"));
+  for (const name of apple ? ["inspect", "audio"] : ["inspect", "audio", "lib/libfdk-aac.so.2", "lib/libsndfile.so.1", "lib/libsoxr.so.0"]) {
     const hash = yield* digest(join(bin, name));
     if (!manifest.split("\n").includes(hash + "  " + name)) return yield* failed("install", "Checksum mismatch for " + name);
   }
@@ -113,12 +123,14 @@ export const makeMedia = Effect.fn("NativeMedia.install")(function* (options: Me
     yield* fs.makeDirectory(cache, { recursive: true });
     const dir = yield* fs.makeTempDirectoryScoped({ directory: cache, prefix: ".decode-" });
     const tmp = join(dir, "audio.wav");
-    if (source.format.format_name === "mp4") {
+    if (!apple && source.format.format_name === "mp4") {
       const spool = join(dir, "audio.bin");
       yield* command(join(bin, "inspect"), [path, "--aac", spool]);
       yield* command(audio, ["decode-aac", spool, tmp]);
     } else {
-      yield* command(audio, ["decode", path, tmp]);
+      const track = source.streams.find(s => s.codec_type === "audio");
+      const length = apple && track?.codec_name === "aac" && track.time_base === "1/48000" ? [String(track.duration_ts)] : [];
+      yield* command(audio, ["decode", path, tmp, ...length]);
     }
     if ((yield* digest(path)) !== key) return yield* failed("prepare", "Source changed during conversion");
     yield* fs.writeFileString(tmp + ".sha256", yield* digest(tmp));

@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { release } from "node:os";
 import { dirname, join } from "node:path";
 import { BackendUnavailable, InvalidRequest, rendererLayer, type VideoOptions } from "@tongue-core/sdk";
 import { Effect, Option, Schema } from "effect";
@@ -11,9 +12,10 @@ function defaultRenderer(): "auto" | "ffmpeg" {
   const pkg = readFileSync(new URL("../package.json", import.meta.url), "utf8");
   if (Option.isSome(Schema.decodeUnknownOption(Schema.fromJsonString(native))(pkg)) ||
       process.env["TONGUE_RENDERER_CATALOG"] || process.env["TONGUE_RENDERER_SHA256"]) return "auto";
+  if (!(process.platform === "darwin" && process.arch === "arm64" && parseInt(release(), 10) >= 23 || process.platform === "linux" && process.arch === "x64")) return "ffmpeg";
   try {
     const entry = Bun.resolveSync("@tongue-core/renderer/native", import.meta.dir);
-    const built = ["cpu", "amd"].some(id => existsSync(join(dirname(entry), "../../renderer-" + id, "target/bin", id + ".sha256")));
+    const built = ["cpu", "amd", "apple"].some(id => existsSync(join(dirname(entry), "../../renderer-" + id, "target/bin", id + ".sha256")));
     return entry.endsWith(".js") || built ? "auto" : "ffmpeg";
   } catch {
     return "ffmpeg";
@@ -21,14 +23,14 @@ function defaultRenderer(): "auto" | "ffmpeg" {
 }
 
 export const rendererFlags = {
-  renderer: Flag.Literals("renderer", ["auto", "amd", "cpu", "ffmpeg"]).pipe(
+  renderer: Flag.Literals("renderer", ["auto", "apple", "amd", "cpu", "ffmpeg"]).pipe(
     Flag.withDefault(defaultRenderer()),
-    Flag.withDescription("auto selects native AMD or software. Pin amd or cpu, or explicitly use the FFmpeg reference.")),
-  device: Flag.String("device").pipe(Flag.withDescription("Require this AMD render node"), Flag.optional),
+    Flag.withDescription("auto qualifies Metal on Apple silicon and AMD or software on Linux. Pin apple, amd or cpu, or explicitly use the FFmpeg reference.")),
+  device: Flag.String("device").pipe(Flag.withDescription("Require this Metal identifier or AMD render node"), Flag.optional),
 };
 
 interface Flags {
-  readonly renderer: "auto" | "amd" | "cpu" | "ffmpeg";
+  readonly renderer: "auto" | "apple" | "amd" | "cpu" | "ffmpeg";
   readonly device: Option.Option<string>;
 }
 
@@ -42,13 +44,17 @@ export function withRenderer<A, E, R>(program: Effect.Effect<A, E, R>, flags: Fl
     const { renderer } = flags;
     const device = Option.getOrUndefined(flags.device);
     if (renderer === "ffmpeg") {
-      if (device !== undefined) return yield* new InvalidRequest({ message: "--device requires a native AMD renderer" });
+      if (device !== undefined) return yield* new InvalidRequest({ message: "--device requires a native GPU renderer" });
       return yield* program;
     }
     const plugin = yield* loadRenderer(renderer);
+    // macOS has no native CPU package. Explicit software settings use the
+    // standalone path before import. A GPU pin is always strict.
+    if (process.platform === "darwin" && renderer === "auto" && device === undefined &&
+        plugin.requiredBackend(video ?? {}) === "cpu") return yield* program;
     const provider = yield* plugin.nativeRenderer({ renderer, device, video, refresh });
     return yield* program.pipe(Effect.provide(rendererLayer({
-      provider, policy: { native: true, gpuVideo: renderer === "amd" || device !== undefined, device },
+      provider, policy: { native: true, gpuVideo: renderer === "apple" || renderer === "amd" || device !== undefined, device },
     })));
   });
 }

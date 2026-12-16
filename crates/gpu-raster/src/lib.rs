@@ -3,6 +3,7 @@
 //! crates/raster op for op, so the frames come out within a few levels of the CPU's.
 
 pub mod ffi;
+#[cfg(not(target_os = "macos"))]
 pub mod gl;
 pub mod render;
 pub mod shaders;

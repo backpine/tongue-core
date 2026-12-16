@@ -13,4 +13,4 @@ raster = { path = "../raster" }
 opt-level = 3
 
 [lib]
-crate-type = ["cdylib", "rlib"]
+crate-type = ["rlib"]

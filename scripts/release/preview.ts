@@ -5,7 +5,7 @@ import { packAll } from "./pack.ts";
 import { distTag, parseVersion } from "./semver.ts";
 import { must } from "./shell.ts";
 import { stageAll } from "./stage.ts";
-import { OUT, ROOT, workspaces } from "./workspace.ts";
+import { OUT, ROOT, forHost, workspaces } from "./workspace.ts";
 
 const attempt = <A>(run: () => A) => Effect.try({ try: run, catch: e => e instanceof Error ? e : new Error(String(e)) });
 
@@ -44,8 +44,10 @@ const previewPackages = Effect.gen(function* () {
   if (releases.length) {
     yield* fs.symlink(join(ROOT, "node_modules"), join(cwd, "node_modules"));
     yield* attempt(() => {
-      const staged = stageAll(proposed, console.log, cwd);
-      for (const pkg of packAll(staged, console.log, join(cwd, "tarballs"))) {
+      const local = process.platform === "darwin" ? forHost(proposed) : proposed;
+      for (const w of proposed) if (!local.includes(w)) console.log("  requires Linux staging " + w.name);
+      const staged = stageAll(local, console.log, cwd);
+      for (const pkg of packAll(staged, console.log, join(cwd, "tarballs"), proposed)) {
         if (!releases.some(r => r.name === pkg.name)) continue;
         const version = pkg.staged.workspace.version;
         const tag = distTag(parseVersion(version));
@@ -56,7 +58,7 @@ const previewPackages = Effect.gen(function* () {
   }
   yield* fs.makeDirectory(OUT, { recursive: true });
   yield* fs.writeFileString(join(OUT, "preview.json"), JSON.stringify({ releases }, null, 2) + "\n");
-  yield* Console.log(releases.length + " package(s) previewed. No changes published.");
+  yield* Console.log(releases.length + " version(s) planned. No changes published.");
 });
 
 export const preview = () => Effect.runPromise(previewPackages.pipe(Effect.scoped, Effect.provide(BunServices.layer)));

@@ -1,4 +1,4 @@
-# Tongue native preview for Linux x64
+# Tongue native kit
 
 Use Bun 1.4.5 or later. Keep the folder together. The offline kit includes node_modules.
 For the smaller bundle without node_modules, copy it outside a workspace and run
@@ -10,7 +10,9 @@ node_modules/.bin/tongue doctor --json
 node_modules/.bin/tongue render --help
 ```
 
-Normal renders select and verify a backend automatically. Pin with `--renderer cpu` or
+Normal renders select and verify a backend automatically. On Apple silicon, pin Metal with
+`--renderer apple` and optionally select `--encoder videotoolbox-hevc`. The
+`--device` flag accepts the Metal ID from doctor. On Linux, pin with `--renderer cpu` or
 `--renderer amd`. Use `--device /dev/dri/renderD128` to require a specific AMD node.
 The CLI never runs sudo. Check doctor for node access and host library errors.
 If doctor reports `refresh-session`, sign in again or reconnect SSH so the shell

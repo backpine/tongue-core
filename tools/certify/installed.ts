@@ -6,7 +6,8 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 const bin = "node_modules/.bin/tongue";
 const root = ".bench/gpu";
 const project = root + "/promo";
-const gpu = Boolean(process.env["AMD_RENDER_NODE"]);
+const apple = process.platform === "darwin" && process.arch === "arm64";
+const gpu = apple || Boolean(process.env["AMD_RENDER_NODE"]);
 const program = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -20,11 +21,13 @@ const program = Effect.gen(function* () {
     yield* Console.log(args.join(" "), code);
     return status ? err : out;
   }, Effect.scoped);
-  const helper = "node_modules/@tongue-core/renderer/bin/tongue-render-access";
-  const mode = (yield* fs.stat(helper)).mode;
-  if (!(mode & 0o111) || !(yield* fs.readFileString(helper)).includes("group=tongue-render"))
-    return yield* Effect.fail(new Error("Missing Tongue Renderer access helper"));
-  const expected = "@tongue-core/renderer-" + (gpu ? "amd" : "cpu");
+  if (!apple) {
+    const helper = "node_modules/@tongue-core/renderer/bin/tongue-render-access";
+    const mode = (yield* fs.stat(helper)).mode;
+    if (!(mode & 0o111) || !(yield* fs.readFileString(helper)).includes("group=tongue-render"))
+      return yield* Effect.fail(new Error("Missing Tongue Renderer access helper"));
+  }
+  const expected = "@tongue-core/renderer-" + (apple ? "apple" : gpu ? "amd" : "cpu");
   const backendPackage = Schema.Struct({
     name: Schema.String, version: Schema.NonEmptyString, api: Schema.Literal(1),
     source: Schema.String, directory: Schema.String, sha256: Schema.String,
@@ -36,13 +39,20 @@ const program = Effect.gen(function* () {
     return yield* Effect.fail(new Error("Unexpected cold installation " + JSON.stringify(first)));
   const doctor = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Struct({
     backendPackage, native: Schema.Literal(true), qualification: Schema.Literal("fresh"),
-    access: Schema.Struct({ name: Schema.Literal("Tongue Renderer"), group: Schema.Literal("tongue-render") }),
+    access: apple ? Schema.optional(Schema.Undefined) : Schema.Struct({ name: Schema.Literal("Tongue Renderer"), group: Schema.Literal("tongue-render") }),
     provider: Schema.String, fallbackReason: Schema.optional(Schema.String),
   })))(yield* command(["doctor"]));
   if (doctor.backendPackage.source !== "cache" || doctor.backendPackage.sha256 !== first.backendPackage.sha256)
     return yield* Effect.fail(new Error("Warm installation mismatch"));
-  if (doctor.provider !== (gpu ? "amd-linux-sdr" : "cpu-linux-sdr") || (!gpu && !doctor.fallbackReason))
+  if (doctor.provider !== (apple ? "apple-macos-sdr" : gpu ? "amd-linux-sdr" : "cpu-linux-sdr") || (!gpu && !doctor.fallbackReason))
     return yield* Effect.fail(new Error("Unexpected selection " + JSON.stringify(doctor)));
+  if (apple) {
+    if (!first.backendPackage.directory.startsWith(process.cwd() + "/.bench/gpu/renderers/"))
+      return yield* Effect.fail(new Error("Expected a private test cache"));
+    yield* fs.writeFileString(first.backendPackage.directory + "/audio", "damaged");
+    const repaired = yield* installation(yield* command(["doctor", "--renderer", "apple"]));
+    if (repaired.backendPackage.source !== "installed") return yield* Effect.fail(new Error("Cache not repaired"));
+  }
   // Repack the same native libraries as a synthetic newer version. Qualify
   // them through the installed CLI, then switch back to the original bundle.
   const entry = Schema.Struct({
@@ -94,20 +104,20 @@ const program = Effect.gen(function* () {
     }) }),
   })));
   const render = ["render", project + "/dist", "--from", "aurora", "--to", "aurora+30", "--workers", "2", "--out"];
-  for (const [name, flags] of Object.entries({ auto: [], small: ["--scale", "0.1"], cpu: ["--renderer", "cpu", "--encoder", "x265"] })) {
+  for (const [name, flags] of Object.entries(apple ? { auto: [], pinned: ["--renderer", "apple", "--encoder", "videotoolbox-hevc"] } : { auto: [], small: ["--scale", "0.1"], cpu: ["--renderer", "cpu", "--encoder", "x265"] })) {
     const json = yield* command([...render, root + "/" + name + ".mp4", ...flags]);
     yield* fs.writeFileString(root + "/" + name + ".json", json);
     const { frames, profile: { device } } = yield* movie(json);
-    const hardware = gpu && name === "auto";
-    if (device.backendPackage.name !== (hardware ? "@tongue-core/renderer-amd" : "@tongue-core/renderer-cpu") ||
+    const hardware = apple || gpu && name === "auto";
+    if (device.backendPackage.name !== (hardware ? expected : "@tongue-core/renderer-cpu") ||
         !/^[a-f0-9]{64}$/.test(device.backendPackage.sha256))
       return yield* Effect.fail(new Error("Missing backend identity " + json));
-    if (frames !== 30 || device.workers.length !== 2 || device.provider !== (hardware ? "amd-linux-sdr" : "cpu-linux-sdr") ||
+    if (frames !== 30 || device.workers.length !== 2 || device.provider !== (apple ? "apple-macos-sdr" : hardware ? "amd-linux-sdr" : "cpu-linux-sdr") ||
         (name === "small" && !device.fallbackReason) ||
         device.workers.some(w => !w.decoded || w.encoded !== 15 || w.hostFrames !== (hardware ? 0 : 15)))
       return yield* Effect.fail(new Error("Incorrect export " + json));
   }
-  yield* command([...render, root + "/strict.mp4", "--renderer", "amd", "--scale", "0.1"], gpu ? 2 : 3);
+  yield* command([...render, root + "/strict.mp4", "--renderer", apple ? "apple" : "amd", "--scale", "0.1"], gpu ? 2 : 3);
   if (yield* fs.exists(root + "/strict.mp4")) return yield* Effect.fail(new Error("Unexpected GPU substitution"));
   const server = yield* spawner.spawn(ChildProcess.make(process.execPath, [bin, "studio", project, "--no-watch"], { stderr: "inherit" }));
   const page = yield* Effect.tryPromise(async () => {

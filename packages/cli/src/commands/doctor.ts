@@ -8,7 +8,7 @@ export const doctor = Command.make("doctor", rendererFlags, Effect.fn("doctor")(
   const provider = yield* Renderer;
   const backends = yield* provider.backends();
   const { backendPackage, id, protocol, device, native, fallbackReason } = provider;
-  const access = native ? yield* (yield* loadRenderer(renderer)).gpuAccess() : undefined;
+  const access = native && process.platform === "linux" ? yield* (yield* loadRenderer(renderer)).gpuAccess() : undefined;
   yield* report({ access, backendPackage, qualification: provider.qualification, requested: renderer, provider: id, protocol, device, native, fallbackReason, backends }, [
     id + (device ? " · " + device : ""),
     ...(backendPackage ? [backendPackage.name + "@" + backendPackage.version + " · API " + backendPackage.api + " · " + backendPackage.source] : []),

@@ -1,3 +1,4 @@
+import { chromePath } from "../../scripts/chrome.ts";
 // A remote-media project through build, a Git-style browser player, and final rendering.
 // Default: deterministic two-minute media. --cut <id>: use an existing tongue-dev cut read-only.
 // --player-only: stop after the browser player's checks (no render benchmarks).
@@ -109,7 +110,7 @@ try {
   const bundle = await Bun.build({ entrypoints: [join(import.meta.dir, "../ui-bench/lab/player-lab.ts"), join(import.meta.dir, "../../packages/ui/src/player/worker.ts")], target: "browser", format: "esm", outdir: lab, naming: "[name].js" });
   if (!bundle.success) throw new Error(bundle.logs.join("\n"));
   await Bun.write(join(lab, "index.html"), '<!doctype html><body><script type="module" src="./player-lab.js"></script>');
-  const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--autoplay-policy=no-user-gesture-required"] });
+  const browser = await chromium.launch({ executablePath: chromePath, args: ["--autoplay-policy=no-user-gesture-required"] });
   const labServer = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch(request) {
     const path = new URL(request.url).pathname;
     if (!path.startsWith("/lab/")) return new Response("missing", { status: 404 });

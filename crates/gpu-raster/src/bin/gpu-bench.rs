@@ -4,6 +4,16 @@
 //! Writes <out>/cpu.yuv and <out>/gpu.yuv (every frame, in order) for SSIM, and PNGs of the
 //! frames that differ most.
 
+#[cfg(target_os = "macos")]
+fn main() { eprintln!("Use bun run verify:apple for Metal."); }
+
+#[cfg(not(target_os = "macos"))]
+fn main() {
+    linux::run();
+}
+
+#[cfg(not(target_os = "macos"))]
+mod linux {
 use gpu_raster::GpuRaster;
 use raster::Renderer;
 use std::fs;
@@ -16,7 +26,7 @@ fn files(dir: &Path) -> Vec<std::path::PathBuf> {
     v
 }
 
-fn main() {
+pub fn run() {
     let args: Vec<String> = std::env::args().collect();
     let root = Path::new(args.get(1).map(String::as_str).unwrap_or("lists"));
     let iterations: usize = args.get(2).and_then(|a| a.parse().ok()).unwrap_or(5);
@@ -121,4 +131,5 @@ fn main() {
         fs::write(out.join(format!("{name}-gpu.png")), raster::output::png(g, w as usize, h as usize)).expect("png");
         println!("worst: {name} ({psnr:.1} dB) → {}", out.join(format!("{name}-gpu.png")).display());
     }
+}
 }

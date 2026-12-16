@@ -12,7 +12,7 @@ deps=$PWD/target/.deps
   echo "eb5db2ea52d6da9e28821ca260235dc1ef7520e05276b6856a9145ba0267474c  $deb" | sha256sum --check
   dpkg-deb -x "$deb" .
 )
-cargo build --manifest-path ../../crates/gpu-raster/Cargo.toml --release --lib --locked
+cargo rustc --crate-type cdylib --manifest-path ../../crates/gpu-raster/Cargo.toml --release --lib --locked
 cp ../../crates/gpu-raster/target/release/libgpu_raster.so "$bin/"
 cp ../../crates/media/target/release/libtongue_input.so "$bin/"
 python3 - "$deps/shaders.h" <<'PY'

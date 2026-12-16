@@ -447,7 +447,8 @@ tongue studio my-film                        # live preview, timeline and local 
 tongue render my-film                        # out/my-film.mp4
 ```
 
-It renders anywhere Bun runs, with the WebAssembly raster. On Linux x64 it also installs
+On [Apple silicon](docs/apple-renderer.md), the CLI qualifies Metal and VideoToolbox
+automatically for SDR video. It renders anywhere Bun runs with the WebAssembly raster. On Linux x64 it also installs
 `@tongue-core/raster-linux-x64`: the native and GPU rasters (2–3× faster) and hardware encoders.
 The libraries (`@tongue-core/film`, `project`, `engine`, `ui`) are compiled ES modules with types,
 for Bun, Node, browsers and any bundler. Templates: `blank`, `promo` and `social-post`

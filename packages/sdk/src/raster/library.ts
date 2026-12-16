@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 // Finding the native rasterizers: an explicit path from the environment, else the prebuilt
@@ -14,6 +14,11 @@ const isRecord = (v: unknown): v is object => (typeof v === "object" && v !== nu
 
 /** The platform package's library path, or null when the package isn't installed here. */
 function platformLibrary(kind: RasterLibraryKind): string | null {
+  if (process.platform === "darwin" && process.arch === "arm64" && kind === "native" && import.meta.file.endsWith(".ts")) {
+    const path = new URL("../../../../crates/raster/target/release/libraster.dylib", import.meta.url);
+    return existsSync(path) ? Bun.fileURLToPath(path) : null;
+  }
+  if (process.platform !== "linux" || process.arch !== "x64") return null;
   let mod: unknown;
   try {
     mod = createRequire(import.meta.url)("@tongue-core/raster-linux-x64");

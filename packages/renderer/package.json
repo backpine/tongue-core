@@ -3,30 +3,36 @@
   "version": "0.1.0-rc.16",
   "publishConfig": { "access": "public" },
   "license": "MIT",
-  "os": ["linux"],
-  "cpu": ["x64"],
+  "os": ["linux", "darwin"],
+  "cpu": ["x64", "arm64"],
   "engines": { "bun": ">=1.4.5" },
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./native": "./src/native.ts",
     "./cpu": "./src/cpu/provider.ts",
+    "./apple": "./src/apple/provider.ts",
     "./amd": "./src/gpu/provider.ts"
   },
-  "files": ["bin", "src", "fixtures/probe.mp4", "target/bin/audio", "target/bin/inspect", "target/bin/manifest.sha256", "target/bin/lib", "target/bin/licenses", "target/sources", "audio-sources.sha256", "README.md"],
+  "files": ["bin", "src", "fixtures/probe.mp4", "README.md"],
   "scripts": {
     "build": "bash build.sh",
     "qualify": "bash qualify.sh",
     "build:cpu": "bash build-cpu.sh",
+    "build:apple": "bash build-apple.sh",
     "build:amd": "bash build-amd.sh"
   },
   "dependencies": {
     "effect": "4.0.6",
-    "@tongue-core/renderer-amd": "workspace:^0.1.0-rc.16",
-    "@tongue-core/renderer-cpu": "workspace:^0.1.0-rc.15",
     "@tongue-core/sdk": "workspace:^0.1.0-rc.15",
     "@tongue-core/engine": "workspace:^0.1.0-rc.15",
     "@tongue-core/film": "workspace:^0.1.0-rc.15"
+  },
+  "optionalDependencies": {
+    "@tongue-core/media-linux-x64": "workspace:^0.1.0-rc.16",
+    "@tongue-core/renderer-amd": "workspace:^0.1.0-rc.16",
+    "@tongue-core/renderer-cpu": "workspace:^0.1.0-rc.15",
+    "@tongue-core/renderer-apple": "workspace:^0.1.0-rc.16"
   },
   "devDependencies": {
     "@effect/platform-bun": "4.0.6"

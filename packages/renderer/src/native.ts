@@ -5,6 +5,7 @@ import {
   type RendererProvider, type VideoOptions, type VideoResult,
 } from "@tongue-core/sdk";
 import { type Preparation } from "@tongue-core/sdk/renderer";
+import { appleRenderer } from "./apple/provider.ts";
 import { cpuRenderer } from "./cpu/provider.ts";
 import { amdRenderer, type AMDOptions } from "./gpu/provider.ts";
 import { supportsAMD } from "./gpu/output.ts";
@@ -12,7 +13,7 @@ import { supportsAMD } from "./gpu/output.ts";
 export { gpuAccess } from "./gpu/access.ts";
 
 export interface NativeOptions extends AMDOptions {
-  readonly renderer?: "auto" | "amd" | "cpu";
+  readonly renderer?: "auto" | "apple" | "amd" | "cpu";
   /** If known before import, respect explicit hardware or software requirements immediately. */
   readonly video?: VideoOptions;
 }
@@ -23,7 +24,9 @@ export function requiredBackend(options: VideoOptions) {
     (settings && Object.keys(settings).some(key => key !== "qp"));
   const hardware = raster === "gpu" || settings?.qp != null || (encoder && !["x264", "x265", "auto"].includes(encoder));
   if (hardware && software) return "conflict";
-  return hardware ? "amd" : software ? "cpu" : "auto";
+  if (encoder?.startsWith("videotoolbox-")) return settings?.qp != null ? "conflict" : "apple";
+  if (settings?.qp != null || (hardware && encoder && encoder !== "auto")) return "amd";
+  return hardware ? "gpu" : software ? "cpu" : "auto";
 }
 
 function explain(result: VideoResult, fallbackReason: string): VideoResult {
@@ -44,12 +47,17 @@ function fallback(cpu: RendererProvider, fallbackReason: string): RendererProvid
 // a failed or interrupted export never starts a second render behind the caller's back.
 export const nativeRenderer = Effect.fn("Native.select")(function* (options: NativeOptions = {}) {
   const request = options.renderer ?? "auto";
-  const hint = requiredBackend(options.video ?? {});
+  const apple = process.platform === "darwin" && process.arch === "arm64";
+  const choice = requiredBackend(options.video ?? {});
+  const hint = choice === "gpu" ? (request === "apple" || (request === "auto" && apple) ? "apple" : "amd") : choice;
   if (hint === "conflict" || (request !== "auto" && hint !== "auto" && hint !== request) ||
       (options.device !== undefined && (request === "cpu" || hint === "cpu")))
     return yield* new InvalidRequest({ message: "Conflicting device, raster or encoder options" });
   if (request === "cpu" || hint === "cpu") return yield* cpuRenderer(options.cache, options.refresh);
-  if (request === "amd" || hint === "amd" || options.device !== undefined) return yield* amdRenderer(options);
+  if (request === "apple" || hint === "apple") return yield* appleRenderer(options);
+  if (request === "amd" || hint === "amd") return yield* amdRenderer(options);
+  if (apple) return yield* appleRenderer(options);
+  if (options.device !== undefined) return yield* amdRenderer(options);
 
   const gpu = yield* Effect.result(amdRenderer(options));
   if (gpu._tag === "Failure") return fallback(yield* cpuRenderer(options.cache, options.refresh), gpu.failure.message);
@@ -84,11 +92,11 @@ export const nativeRenderer = Effect.fn("Native.select")(function* (options: Nat
       const need = requiredBackend(video);
       const size = sizeAtScale(film.plan, video.scale ?? 1);
       const issue = softwareFilms.get(film);
-      if (issue && need === "amd") return yield* new InvalidRequest({ message: "GPU import failed. " + issue });
+      if (issue && (need === "amd" || need === "apple" || need === "gpu")) return yield* new InvalidRequest({ message: "GPU import failed. " + issue });
       const reason = issue ?? (need === "cpu" ? "Software settings requested" :
         !supportsAMD(size, film.plan.fps, video.encoder === "vaapi-hevc", primary.outputs) || (video.workers ?? 1) > 4
           ? "Output is outside the AMD device, size, frame rate or worker limits" : undefined);
-      if (!reason || need === "amd" || need === "conflict") return yield* primary.render(film, video, emit);
+      if (!reason || (need !== "auto" && need !== "cpu")) return yield* primary.render(film, video, emit);
       const cpu = yield* software.pipe(Effect.mapError(e => new RenderFailure({ message: e.message })));
       return yield* fallback(cpu, reason).render(film, video, emit);
     }),

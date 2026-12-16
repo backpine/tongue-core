@@ -1,3 +1,4 @@
+import { chromePath } from "../../scripts/chrome.ts";
 // The player in headless Chrome, on builds made with the CLI and served like any static files:
 //   - a promo from the template, served locally: frames byte-identical to Bun's, first frame,
 //     seek latency, scrubbing, playback, previews, readiness, against BUDGETS
@@ -77,7 +78,7 @@ async function openLab(page: Page): Promise<void> {
   await page.waitForFunction(() => window.lab !== undefined, undefined, { timeout: 15_000 });
 }
 
-const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--autoplay-policy=no-user-gesture-required"] });
+const browser = await chromium.launch({ executablePath: chromePath, args: ["--autoplay-policy=no-user-gesture-required"] });
 const pageErrors: Array<string> = [];
 const newPage = async () => {
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });

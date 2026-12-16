@@ -12,6 +12,8 @@ include the backend package name, version, API and digest.
 | CLI flags or help | `@tongue-core/cli` |
 | A compatible SDK fix | `@tongue-core/sdk` |
 | Shared media, installation or selection | `@tongue-core/renderer` |
+| Apple device, shader or codec fix | `@tongue-core/renderer-apple` |
+| Linux audio and container binaries | `@tongue-core/media-linux-x64` |
 | AMD codec or shader fix | `@tongue-core/renderer-amd` |
 | CPU codec fix | `@tongue-core/renderer-cpu` |
 | Breaking wire or binary interface | The affected consumers and implementations, with a matching protocol bump |
@@ -36,6 +38,9 @@ to shared Rust, C or shader inputs, include every package that ships a changed b
 ## Preview locally
 
 Use Linux x64 with Bun 1.4.5 or newer and the [native build dependencies](packages/renderer/README.md).
+First [import the qualified Apple binaries](docs/apple-renderer.md#hand-off-the-tested-binaries)
+from the same revision. The public Linux build stages all platforms. A local
+macOS preview lists the complete plan but only packs the Mac and portable packages.
 From the root run the following commands.
 
 ```sh
@@ -58,11 +63,9 @@ bun run verify:full
 
 ## Apply a reviewed release
 
-The `0.1.0-rc.16` candidate updates the renderer host, AMD backend and Linux
-raster package. The other nine public packages remain at `0.1.0-rc.15`. The new
-host requires AMD output revision 2. The AMD backend retains the API 1 entry
-points for older hosts. Run `bun run release publish` for a dry run and confirm
-that the three candidate packages use the npm `next` tag.
+The Apple Changeset proposes stable `0.1.0` versions. To stage them on the
+`next` channel first, use `--tag next` on both publish commands. An npm tag
+does not turn a stable version into a prerelease.
 
 Use `bun run release version` only when ready to consume pending Changesets. Review the
 manifest, changelog and lockfile changes, commit them, and run verification again. For a
@@ -76,8 +79,8 @@ The npm pipeline includes all non-private workspaces under `packages/`, includin
 `@tongue-core/renderer`, `@tongue-core/renderer-amd` and `@tongue-core/renderer-cpu`.
 Run `bun run pack:native` first to build the Linux binaries. Packaging uses curl to
 download any missing audio sources pinned in `packages/renderer/audio-sources.sha256`.
-The standalone npm CLI retains its FFmpeg default. Installing the renderer alongside
-it adds both Linux backends. The offline CLI uses a pinned catalog of backend archives.
+The npm CLI has an optional host that discovers the platform. The Linux
+media tools and the Apple binaries are separate platform dependencies. The offline CLI uses a pinned catalog of backend archives.
 Review codec redistribution, artifact trust and registry delivery before release.
 
 | Command | Behavior |

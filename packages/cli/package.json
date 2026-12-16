@@ -29,8 +29,8 @@
     "@tongue-core/sdk": "workspace:^0.1.0-rc.15",
     "effect": "4.0.6"
   },
-  "devDependencies": {
-    "@tongue-core/renderer": "workspace:^0.1.0-rc.15"
+  "optionalDependencies": {
+    "@tongue-core/renderer": "workspace:^0.1.0-rc.16"
   },
   "publishConfig": {
     "access": "public"

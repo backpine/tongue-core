@@ -1,3 +1,4 @@
+import { chromePath } from "../../scripts/chrome.ts";
 // The React primitives in headless Chrome, on the hour-long bench film's film.json (1,110 clips),
 // with no player: the check plays the playhead and drives a real mouse and keyboard.
 //   - mounting the timeline; playing without a React commit; zooming and panning within a frame
@@ -32,7 +33,7 @@ mkdirSync(labOut, { recursive: true });
 writeFileSync(join(labOut, "index.html"), `<!doctype html><meta charset="utf-8"><title>timeline lab</title><script type="module" src="./timeline-lab.js"></script>`);
 const local = serve({ mounts: [{ prefix: "/lab/", dir: labOut }, { prefix: "/long/", dir: join(films.long, "dist") }] });
 
-const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome" });
+const browser = await chromium.launch({ executablePath: chromePath });
 try {
   const page = await browser.newPage({ viewport: { width: 1400, height: 700 } });
   const pageErrors: Array<string> = [];

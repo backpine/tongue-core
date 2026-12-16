@@ -1,6 +1,6 @@
 // Generate new reference evidence only in a fresh folder. Updating the checked-in hashes is a review decision.
 import { FileSystem, Schema, Effect } from "effect";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { TongueServices } from "@tongue-core/sdk";
 import { runTool, runToolBytes } from "../../packages/sdk/src/tools.ts";
 import { Run } from "./run.ts";
@@ -21,14 +21,20 @@ export const readRun = Effect.fn("certify.readRun")(function* (dir: string, dige
   return run;
 });
 
-export const decodeMovie = Effect.fn("certify.decode")(function* (file: string, c: Studio) {
+export const decodeMovie = Effect.fn("certify.decode")(function* (file: string, c: Studio, referenceContainer?: string) {
   const frames = c.width * c.height * 3 / 2 * c.frames;
   const samples = Math.round(c.frames * 48000 / c.fps) * 4;
   // Short fixtures only. Long integration cases need streaming comparison.
   if (frames > 128 * 1024 * 1024) return yield* new SuiteError({ message: "Reference capture limited to micro-studios" });
   const decode = (args: string[]) => runToolBytes("ffmpeg", ["-v", "error", "-xerror", "-i", file, ...args, "-"]);
   const yuv = yield* decode(["-map", "0:v:0", "-fps_mode", "passthrough", "-pix_fmt", "yuv420p", "-f", "rawvideo"]);
-  const audio = yield* decode(["-map", "0:a:0", "-f", "s16le"]);
+  // Only the approved Linux references need the original x86 AAC rounding.
+  // The candidate is always decoded locally, outside its own process.
+  const args = ["-map", "0:a:0", "-f", "s16le"];
+  const audio = yield* referenceContainer ? runToolBytes("docker", [
+    "exec", referenceContainer, "/usr/bin/qemu-x86_64-static", "-cpu", "max", "/usr/bin/ffmpeg",
+    "-v", "error", "-xerror", "-i", "/reference/" + basename(file), ...args, "-",
+  ]) : decode(args);
   if (yuv.length !== frames || audio.length < samples || audio.length >= samples + 4096)
     return yield* new SuiteError({ message: "Wrong number of frames or samples in " + file });
   // The AAC decoder can return padding at the end of the final access unit.

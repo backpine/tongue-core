@@ -1,3 +1,4 @@
+import { version } from "node:os";
 import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -22,6 +23,11 @@ const probe = Effect.fn("NativeVideo.probe")(function* (media: Media, backend: B
   const stream = (yield* media.inspect(path)).streams[0];
   if (stream?.codec_name !== codec || stream.nb_frames !== "1" || stream.width !== width || stream.height !== height)
     return yield* new RenderFailure({ message: "Invalid device probe output" });
+  if (backend === "apple" && codec === "hevc") {
+    const roundTrip = yield* fs.makeTempDirectoryScoped();
+    yield* runWorker({ backend, protocol: MEDIA_PROTOCOL, device, codec, budgetMiB, kind: "probe", width, height,
+      file: path, out: roundTrip, alpha: false, frame: 0, segment: 120 }, undefined, bin);
+  }
   return metrics;
 }, Effect.scoped);
 
@@ -31,10 +37,10 @@ const testCodecs = Effect.fn("NativeVideo.qualify")(function* (media: Media, bac
   const [avc, hevc] = yield* Effect.all([
     probe(media, backend, device, "h264", bin), probe(media, backend, device, "hevc", bin),
   ], { concurrency: 2 });
-  if (backend === "amd" && avc.driver !== hevc.driver)
+  if (backend !== "cpu" && avc.driver !== hevc.driver)
     return yield* new RenderFailure({ message: "GPU driver changed during qualification" });
   const outputs = avc.encodeLimit && hevc.encodeLimit ? { h264: avc.encodeLimit, hevc: hevc.encodeLimit } : undefined;
-  if (backend === "amd" && !outputs) return yield* new RenderFailure({ message: "Missing AMD limits" });
+  if (backend !== "cpu" && !outputs) return yield* new RenderFailure({ message: "Missing hardware limits" });
   return { driver: avc.driver, outputs };
 });
 
@@ -50,6 +56,11 @@ const libraries = {
 // Never use an old result when the runtime, boot, device or driver changes.
 // Non-standard library search paths and unknown host layouts always probe.
 function identity(backend: Backend, device: string, revision: string, fixture: string) {
+  if (backend === "apple") {
+    if (Object.keys(process.env).some(k => k.startsWith("DYLD_"))) return;
+    return createHash("sha256").update(JSON.stringify(["apple-probe-2", MEDIA_PROTOCOL, process.versions.bun,
+      device, revision, fixture, version()])).digest("hex");
+  }
   if (["LD_LIBRARY_PATH", "LD_PRELOAD", "LIBVA_DRIVERS_PATH", "LIBGL_DRIVERS_PATH"].some(k => process.env[k])) return;
   const files = libraries[backend].map(lib => join("/usr/lib/x86_64-linux-gnu", lib));
   const boot = readFileSync("/proc/sys/kernel/random/boot_id", "utf8");
@@ -92,7 +103,8 @@ export const qualify = Effect.fn("NativeVideo.qualify")(function* (
     if (backend === "amd" && !(yield* canOpen(device)))
       return yield* new RenderFailure({ message: "Lost access to " + device + ". Run tongue doctor." });
     const result = yield* runWorker(job, progress, bin);
-    if (backend === "amd" && (result.metrics.driver !== driver || !(yield* canOpen(device))))
+    if (result.metrics.driver !== driver || (backend === "amd" && !(yield* canOpen(device))) ||
+        (backend === "apple" && !(yield* fs.exists(join(bin, "libtongue_apple.dylib")).pipe(Effect.orElseSucceed(() => false)))))
       return yield* new RenderFailure({ message: "GPU or driver changed during rendering. Run tongue doctor." });
     return result;
   }).pipe(Effect.provideService(FileSystem.FileSystem, fs), Effect.tapError(() => invalidate));

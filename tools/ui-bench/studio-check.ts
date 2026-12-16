@@ -1,3 +1,4 @@
+import { chromePath, studioPort } from "../../scripts/chrome.ts";
 // `tongue studio` end to end, the way a person (or their agent) uses it:
 //   - a project from the promo template, opened with `tongue studio`: the film loads, its frames
 //     are byte-identical to Bun's, clips seek, annotations round trip through the CLI, Space plays and pauses
@@ -37,7 +38,7 @@ const SCALE = 0.5;
 const expected = await bunFrameHashes(join(project, "dist"), FRAMES, SCALE);
 
 async function startStudio(args: ReadonlyArray<string>): Promise<{ readonly url: string; readonly stop: () => void; readonly log: () => string }> {
-  const port = 4800 + Math.floor(Math.random() * 400);
+  const port = await studioPort();
   const proc = Bun.spawn(["bun", cli, "studio", ...args, "--port", String(port), "--host", "127.0.0.1"], { cwd: root, stdout: "pipe", stderr: "pipe" });
   let log = "";
   const reader = proc.stderr.getReader();
@@ -61,7 +62,7 @@ async function settle(page: Page, timeout = 30_000): Promise<boolean> {
   return page.waitForFunction(() => window.tongueStudio?.settled() === true, undefined, { timeout }).then(() => true, () => false);
 }
 
-const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--autoplay-policy=no-user-gesture-required"] });
+const browser = await chromium.launch({ executablePath: chromePath, args: ["--autoplay-policy=no-user-gesture-required"] });
 const errors: Array<string> = [];
 const newPage = async () => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });

@@ -6,7 +6,7 @@ import { attached, must, run } from "./release/shell.ts";
 import { smoke } from "./release/smoke.ts";
 import { stageAll } from "./release/stage.ts";
 import { preview } from "./release/preview.ts";
-import { ReleaseError, ROOT, SCOPE, workspaces } from "./release/workspace.ts";
+import { ReleaseError, ROOT, SCOPE, forHost, workspaces } from "./release/workspace.ts";
 
 const USAGE = `usage: bun run release <command>
   status                    versions here and on npm; whether this machine can publish
@@ -52,7 +52,8 @@ const heading = (line: string) => console.log(`\n${line}`);
 
 function build(): ReturnType<typeof stageAll> {
   heading("build: each package compiled to dist/release/stage, in dependency order");
-  return stageAll(workspaces(), log);
+  const all = workspaces();
+  return stageAll(process.platform === "darwin" ? forHost(all) : all, log);
 }
 
 function pack(): ReadonlyArray<Packed> {

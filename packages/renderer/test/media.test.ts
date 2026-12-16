@@ -7,7 +7,8 @@ import { NativeMedia, makeMedia } from "../src/index.ts";
 
 const assets = join(import.meta.dir, "../../../tools/certify/assets");
 const packets = join(import.meta.dir, "fixtures");
-const installed = existsSync(join(import.meta.dir, "../target/bin/manifest.sha256"));
+const installed = existsSync(join(import.meta.dir, process.platform === "darwin"
+  ? "../../renderer-apple/target/bin/apple.sha256" : "../target/bin/manifest.sha256"));
 const native = test.skipIf(!installed && !process.env["TONGUE_QUALIFY"]);
 const output = process.env["TONGUE_EVIDENCE"];
 

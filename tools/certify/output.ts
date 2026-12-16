@@ -6,6 +6,8 @@ import { join, resolve } from "node:path";
 import { Schema } from "effect";
 import { outputCases } from "../../packages/renderer/test/output-cases.ts";
 
+const apple = process.env["TONGUE_TEST_APPLE"] === "1";
+const backend = apple ? "apple" : "amd";
 const cli = resolve(process.argv[2] ?? "packages/cli/src/bin.ts");
 mkdirSync(".bench", { recursive: true });
 const root = mkdtempSync(resolve(".bench/output-"));
@@ -51,14 +53,14 @@ function check({ width, height, fps }: Case, codec: string, frames: number,
     'export default <Film width={' + width / scale + '} height={' + height / scale + '} fps={' + fps + '}><Track id="test">' + clip + '</Track></Film>;',
   ].join("\n"));
   const workers = frames > 10 ? 2 : 1;
-  const flags = codec === "h264" ? ["--renderer", "auto"] : ["--renderer", "amd", "--encoder", "vaapi-hevc"];
+  const flags = codec === "h264" ? ["--renderer", "auto"] : ["--renderer", backend, "--encoder", apple ? "videotoolbox-hevc" : "vaapi-hevc"];
   const json = run([process.execPath, cli, "render", file, "--json", "--scale", String(scale), "--workers", String(workers), "--out", out, ...flags], dir);
   writeFileSync(join(dir, "result.json"), json);
   const result = report(json.toString());
   const device = result.profile.device;
   assert.deepEqual([result.width, result.height, result.frames], [width, height, frames]);
   assert.equal(result.raster, "gpu");
-  assert.equal(device.backendPackage.name, "@tongue-core/renderer-amd");
+  assert.equal(device.backendPackage.name, "@tongue-core/renderer-" + backend);
   assert.equal(device.fallbackReason, undefined);
   assert.equal(device.workers.length, workers);
   assert.equal(device.workers.reduce((sum, w) => sum + w.encoded, 0), frames);
@@ -73,7 +75,10 @@ function check({ width, height, fps }: Case, codec: string, frames: number,
   assert.equal(probe(out, "a:0", "sample_rate,duration_ts"), "48000," + frames * 48000 / fps);
   if (width * height >= 3840 * 2160) {
     const level = codec === "h264" ? (fps === 60 ? 52 : 51) : (fps === 60 ? 153 : 150);
-    assert.equal(probe(out, "v:0", "level"), String(level));
+    const actual = Number(probe(out, "v:0", "level"));
+    // VideoToolbox auto-level can choose 5.2 even at 30 fps, depending on quality.
+    if (apple && fps !== 60) assert((codec === "h264" ? [51, 52] : [150, 153]).includes(actual), "Unexpected 4K level " + actual);
+    else assert.equal(actual, level);
   }
   const samples = run(["ffmpeg", "-v", "error", "-xerror", "-i", out, "-an", "-vf", "crop=2:2:iw-2:ih-2",
     "-fps_mode", "passthrough", "-pix_fmt", "yuv420p", "-f", "rawvideo", "-"]);

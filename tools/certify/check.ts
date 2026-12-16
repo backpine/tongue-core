@@ -16,10 +16,10 @@ const Probe = Schema.Struct({
     Schema.Struct({ codec_name: Schema.Literal("aac"), sample_rate: Schema.Literal("48000"), channels: Schema.Literal(2),
       start_pts: Schema.Literal(0), time_base: Schema.Literal("1/48000"), duration_ts: Schema.Int }),
   ]),
-  frames: Schema.Array(Schema.Struct({ stream_index: Schema.Int, pts: Schema.Int, key_frame: Schema.Int })),
+  frames: Schema.Array(Schema.Struct({ stream_index: Schema.Int, pts: Schema.Int, key_frame: Schema.Int, nb_samples: Schema.optional(Schema.Int) })),
 });
 export const inspect = Effect.fn("certify.inspect")(function* (c: Studio, file: string, codec = "h264") {
-  const fields = "stream=codec_name,width,height,sample_rate,channels,time_base,duration_ts,color_space,color_range,start_pts:frame=stream_index,pts,key_frame";
+  const fields = "stream=codec_name,width,height,sample_rate,channels,time_base,duration_ts,color_space,color_range,start_pts:frame=stream_index,pts,key_frame,nb_samples";
   const probe = yield* runTool("ffprobe", ["-v", "error", "-show_entries", fields, "-of", "json", file]);
   const { streams: [v, a], frames } = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Probe))(probe.stdout);
   const video = frames.filter(f => f.stream_index === 0);
@@ -29,7 +29,16 @@ export const inspect = Effect.fn("certify.inspect")(function* (c: Studio, file: 
   const time = checkTimeline(c, video.map(f => f.pts), v.time_base);
   if (time) issues.push(time);
   if (v.width !== c.width || v.height !== c.height || video[0]?.key_frame !== 1) issues.push("dimensions or keyframe");
-  if (audio.some((f, i) => f.pts !== i * 1024) || Math.abs(a.duration_ts - c.frames * 48000 / c.fps) > 24)
+  // AudioToolbox primes 2112 samples. After the MP4 edit the first
+  // decoded block has 960 samples. Check every subsequent PTS against it.
+  let samples = 0;
+  const discontinuous = audio.some((f, i) => {
+    if (f.pts !== samples || !f.nb_samples || f.nb_samples > 1024 ||
+        (i > 0 && i < audio.length - 1 && f.nb_samples !== 1024)) return true;
+    samples += f.nb_samples;
+    return false;
+  });
+  if (discontinuous || samples < a.duration_ts || samples >= a.duration_ts + 1024 || Math.abs(a.duration_ts - c.frames * 48000 / c.fps) > 24)
     issues.push("audio edit or timing");
   const [num, den] = v.time_base.split("/").map(Number);
   if (!num || !den || Math.abs(v.duration_ts * num * c.fps - den * c.frames) > num * c.fps / 2) issues.push("video duration");
@@ -53,12 +62,13 @@ const compare = Effect.fn("certify.compare")(function* (root: string, pin: strin
   const { cases } = yield* readBundle(root, digest);
   const baseline = yield* readRun(source, digest, cases);
   const run = yield* readRun(dir, digest, cases);
+  const apple = raster === "apple";
   const amd = raster === "amd";
   const cpu = raster === "cpu";
-  const device = amd || cpu ? yield* nativeEvidence(dir, run, cpu) : undefined;
+  const device = amd || cpu || apple ? yield* nativeEvidence(dir, run, cpu, apple) : undefined;
   const experimental = raster === "experiment";
   if (run.build !== build || !run.platform.trim() || !run.bun ||
-      baseline.results.some(r => r.raster !== "native" || r.encoder !== "x264 veryfast crf 0") || run.results.some(r => r.raster !== (amd ? "gpu" : cpu ? "native" : raster) || r.encoder !== (cpu ? "x264 veryfast crf 12" : experimental || amd ? "vaapi-h264 qp 12" : "x264 veryfast crf 0")))
+      baseline.results.some(r => r.raster !== "native" || r.encoder !== "x264 veryfast crf 0") || run.results.some(r => r.raster !== (apple || amd ? "gpu" : cpu ? "native" : raster) || r.encoder !== (apple ? "videotoolbox-h264" : cpu ? "x264 veryfast crf 12" : experimental || amd ? "vaapi-h264 qp 12" : "x264 veryfast crf 0")))
     return yield* new SuiteError({ message: "Unexpected reference, candidate build, machine or backend" });
   const hashes = new Map(Object.entries(reference.hashes));
   const results = yield* Effect.forEach(cases, Effect.fnUntraced(function* (c) {
@@ -69,11 +79,11 @@ const compare = Effect.fn("certify.compare")(function* (root: string, pin: strin
       return yield* new SuiteError({ message: "Stale reference " + c.id });
     // A replay can come from a different commit. Verify its media against the originally
     // approved hashes too, so the embedded reference is exactly what was compared.
-    const replay = yield* decodeMovie(join(source, c.id + ".mp4"), c);
+    const replay = yield* decodeMovie(join(source, c.id + ".mp4"), c, apple ? process.env["TONGUE_REFERENCE_CONTAINER"] : undefined);
     if (expected.video !== sha(replay.yuv) || expected.audio !== sha(replay.pcm))
       return yield* new SuiteError({ message: "Reference movie differs from the pinned bytes " + c.id });
     const file = join(dir, c.id + ".mp4");
-    const rerun = amd || cpu ? ["env", "CPU_ONLY=" + Number(cpu), "bash", "tools/certify/amd-env.sh", resolve(dir + "-retry-" + c.id), cpu ? "tools/certify/cpu.ts" : "tools/certify/amd.ts", relative(process.cwd(), root), digest, build, c.id].map(quote).join(" ") : experimental ? ["bash", "tools/certify/experiment.sh", resolve(root), resolve(dir + "-retry")].map(quote).join(" ") : ["bun", "tools/certify/run.ts", "run", resolve(root), digest, resolve(dir + "-retry-" + c.id), build, raster, c.id].map(quote).join(" ");
+    const rerun = apple ? ["bun", "tools/certify/apple.ts", resolve(root), resolve(dir + "-retry-" + c.id), build, c.id].map(quote).join(" ") : amd || cpu ? ["env", "CPU_ONLY=" + Number(cpu), "bash", "tools/certify/amd-env.sh", resolve(dir + "-retry-" + c.id), cpu ? "tools/certify/cpu.ts" : "tools/certify/amd.ts", relative(process.cwd(), root), digest, build, c.id].map(quote).join(" ") : experimental ? ["bash", "tools/certify/experiment.sh", resolve(root), resolve(dir + "-retry")].map(quote).join(" ") : ["bun", "tools/certify/run.ts", "run", resolve(root), digest, resolve(dir + "-retry-" + c.id), build, raster, c.id].map(quote).join(" ");
     const base = { ...c, rerun, seconds: run.results.find(r => r.id === c.id)?.seconds };
     const verify = Effect.gen(function* () {
       const issues = yield* inspect(c, file);
@@ -81,7 +91,7 @@ const compare = Effect.fn("certify.compare")(function* (root: string, pin: strin
       const picture = checkPicture(c, raw, yuv, raster);
       const sound = checkSound(audio, pcm);
       issues.push(...picture.errors);
-      const problem = amd || cpu ? deliverySound(c.id, audio, pcm) : !experimental && sound.first !== null ? "audio" : undefined;
+      const problem = apple || amd || cpu ? deliverySound(c.id, audio, pcm) : !experimental && sound.first !== null ? "audio" : undefined;
       if (problem) issues.push(problem);
       return { ...base, picture, sound, issues, waveform: [waveform(audio), waveform(pcm)] };
     });
@@ -104,7 +114,7 @@ const compare = Effect.fn("certify.compare")(function* (root: string, pin: strin
 
 if (import.meta.main) {
   const [root, pin, source, dir, build, raster] = process.argv.slice(2);
-  if (!root || !pin || !source || !dir || !build || !["native", "gpu", "wasm", "experiment", "amd", "cpu"].includes(raster ?? "") || !raster)
+  if (!root || !pin || !source || !dir || !build || !["native", "gpu", "wasm", "experiment", "amd", "cpu", "apple"].includes(raster ?? "") || !raster)
     throw new Error("Expected BUNDLE PINNED_RAW REFERENCE_RUN CANDIDATE EXPECTED_BUILD EXPECTED_RASTER");
   await Effect.runPromise(compare(root, pin, source, dir, build, raster).pipe(Effect.provide(TongueServices.layer)));
 }

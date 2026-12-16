@@ -77,15 +77,15 @@ export function workspaces(mode: "public" | "native" = "public", manifests = ROO
       // The offline kit supplies pinned archives instead of installing backends
       // into node_modules. The npm host uses normal package dependencies.
       if (mode === "native" && w.short === "renderer") {
-        const dependencies = Object.fromEntries([...strings(w.manifest, "dependencies")]
-          .filter(([name]) => name !== "@tongue-core/renderer-amd" && name !== "@tongue-core/renderer-cpu"));
-        return { ...w, manifest: { ...w.manifest, dependencies, tongueCatalog: true } };
+        const optionalDependencies = Object.fromEntries([...strings(w.manifest, "optionalDependencies")]
+          .filter(([name]) => !name.startsWith("@tongue-core/renderer-")));
+        return { ...w, manifest: { ...w.manifest, optionalDependencies, tongueCatalog: true } };
       }
       if (mode !== "native" || w.short !== "cli") return w;
-      const runtime = strings(w.manifest, "devDependencies").get("@tongue-core/renderer");
+      const runtime = strings(w.manifest, "optionalDependencies").get("@tongue-core/renderer");
       if (!runtime) throw new ReleaseError("CLI needs a renderer compatibility range");
       const dependencies = { ...Object.fromEntries(strings(w.manifest, "dependencies")), "@tongue-core/renderer": runtime };
-      return { ...w, manifest: { ...w.manifest, dependencies, private: true } };
+      return { ...w, manifest: { ...w.manifest, dependencies, optionalDependencies: {}, private: true } };
     });
   const names = new Set(found.map((w) => text(w.manifest, "name") ?? ""));
   const all = found.map((w): Workspace => {
@@ -125,3 +125,12 @@ function dependencyOrder(all: ReadonlyArray<Workspace>): ReadonlyArray<Workspace
 export const tarballName = (name: string, version: string): string => `${name.replace(/^@/, "").replace("/", "-")}-${version}.tgz`;
 
 export const shortName = (name: string): string => basename(name);
+
+// A native kit or local consumer only needs this platform's artifacts.
+// The publishing build still stages all platforms and validates every range.
+export function forHost(packages: readonly Workspace[]) {
+  return packages.filter(({ manifest }) => {
+    const os = manifest["os"], cpu = manifest["cpu"];
+    return (!Array.isArray(os) || os.includes(process.platform)) && (!Array.isArray(cpu) || cpu.includes(process.arch));
+  });
+}

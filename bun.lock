@@ -69,8 +69,8 @@
         "@tongue-core/sdk": "workspace:^0.1.0-rc.15",
         "effect": "4.0.6",
       },
-      "devDependencies": {
-        "@tongue-core/renderer": "workspace:^0.1.0-rc.15",
+      "optionalDependencies": {
+        "@tongue-core/renderer": "workspace:^0.1.0-rc.16",
       },
     },
     "packages/engine": {
@@ -83,6 +83,10 @@
     "packages/film": {
       "name": "@tongue-core/film",
       "version": "0.1.0-rc.15",
+    },
+    "packages/media-linux-x64": {
+      "name": "@tongue-core/media-linux-x64",
+      "version": "0.1.0-rc.16",
     },
     "packages/project": {
       "name": "@tongue-core/project",
@@ -108,17 +112,25 @@
       "dependencies": {
         "@tongue-core/engine": "workspace:^0.1.0-rc.15",
         "@tongue-core/film": "workspace:^0.1.0-rc.15",
-        "@tongue-core/renderer-amd": "workspace:^0.1.0-rc.16",
-        "@tongue-core/renderer-cpu": "workspace:^0.1.0-rc.15",
         "@tongue-core/sdk": "workspace:^0.1.0-rc.15",
         "effect": "4.0.6",
       },
       "devDependencies": {
         "@effect/platform-bun": "4.0.6",
       },
+      "optionalDependencies": {
+        "@tongue-core/media-linux-x64": "workspace:^0.1.0-rc.16",
+        "@tongue-core/renderer-amd": "workspace:^0.1.0-rc.16",
+        "@tongue-core/renderer-apple": "workspace:^0.1.0-rc.16",
+        "@tongue-core/renderer-cpu": "workspace:^0.1.0-rc.15",
+      },
     },
     "packages/renderer-amd": {
       "name": "@tongue-core/renderer-amd",
+      "version": "0.1.0-rc.16",
+    },
+    "packages/renderer-apple": {
+      "name": "@tongue-core/renderer-apple",
       "version": "0.1.0-rc.16",
     },
     "packages/renderer-cpu": {
@@ -300,6 +312,8 @@
 
     "@tongue-core/frames-worker": ["@tongue-core/frames-worker@workspace:apps/frames-worker"],
 
+    "@tongue-core/media-linux-x64": ["@tongue-core/media-linux-x64@workspace:packages/media-linux-x64"],
+
     "@tongue-core/project": ["@tongue-core/project@workspace:packages/project"],
 
     "@tongue-core/raster-linux-x64": ["@tongue-core/raster-linux-x64@workspace:packages/raster-linux-x64"],
@@ -307,6 +321,8 @@
     "@tongue-core/renderer": ["@tongue-core/renderer@workspace:packages/renderer"],
 
     "@tongue-core/renderer-amd": ["@tongue-core/renderer-amd@workspace:packages/renderer-amd"],
+
+    "@tongue-core/renderer-apple": ["@tongue-core/renderer-apple@workspace:packages/renderer-apple"],
 
     "@tongue-core/renderer-cpu": ["@tongue-core/renderer-cpu@workspace:packages/renderer-cpu"],
 

@@ -16,7 +16,7 @@ macro_rules! need {
 }
 mod audio;
 mod mp4;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 mod packets;
 #[cfg(test)]
 mod tests;
