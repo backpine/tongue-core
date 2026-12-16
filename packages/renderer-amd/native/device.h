@@ -28,6 +28,19 @@ const char *gpu_error(void);
 Device *gpu_open(const char *node, unsigned budget_mib);
 void gpu_close(Device *d);
 int gpu_setup(Device *d);
+int gpu_encode_limits(Device *, int, uint32_t *);
+static inline bool presentation_rate(int fps) {
+    return fps == 24 || fps == 25 || fps == 30 || fps == 50 || fps == 60;
+}
+// radeonsi writes HEVC in 64-wide coding tree units and requires a
+// width above 128. Keep the visible rectangle separate on both paths.
+static inline unsigned coded_width(unsigned width, bool hevc) {
+    if (hevc) return width <= 128 ? 192 : (width + 63) & ~63u;
+    return (width + 15) & ~15u;
+}
+static inline bool picture_size(unsigned w, unsigned h) {
+    return w && h && w <= 4096 && h <= 4096 && !((w | h) & 1) && w * h <= 4096 * 2160;
+}
 int gpu_surface(Device *, int, int, VASurfaceID *);
 void gpu_release(Device *, int, int, VASurfaceID);
 int gpu_import(Device *, VASurfaceID, int, int, bool, GLuint[2]);
@@ -37,6 +50,7 @@ int draw_nv12(Device *, GLuint, const GLuint[2], int, int);
 
 typedef struct Encoder Encoder;
 Encoder *encoder_open(Device *, const char *, int, int, int, int, int);
+Encoder *encoder_open_rate(Device *, const char *, int, int, int, int, int, int);
 int encoder_write(Encoder *, GLuint);
 int encoder_finish(Encoder *);
 void encoder_close(Encoder *);

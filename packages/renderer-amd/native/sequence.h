@@ -64,22 +64,22 @@ static void video_signal(Sequence *s) {
     bits(s, 24, 0x010101); // BT.709 primaries, transfer and matrix
     bits(s, 1, 0);         // chroma sample location unspecified
 }
-static void window(Sequence *s, unsigned bottom) {
-    bits(s, 1, bottom != 0);
-    if (bottom) {
+static void window(Sequence *s, unsigned right, unsigned bottom) {
+    bits(s, 1, right || bottom);
+    if (right || bottom) {
         ue(s, 0);
-        ue(s, 0);
+        ue(s, right / 2);
         ue(s, 0);
         ue(s, bottom / 2);
     }
 }
 
-static void avc_sequence(Sequence *s, unsigned w, unsigned h) {
+static void avc_sequence(Sequence *s, unsigned w, unsigned h, unsigned fps, unsigned level) {
     unsigned mbh = (h + 15) / 16;
     nal(s, false, 7);
     bits(s, 8, 100);
     bits(s, 8, 12);
-    bits(s, 8, 40); // progressive High, level 4
+    bits(s, 8, level);
     ue(s, 0);
     ue(s, 1);
     ue(s, 0);
@@ -92,13 +92,13 @@ static void avc_sequence(Sequence *s, unsigned w, unsigned h) {
     ue(s, (w + 15) / 16 - 1);
     ue(s, mbh - 1);
     bits(s, 2, 3); // frame-only, direct 8x8
-    window(s, mbh * 16 - h);
+    window(s, ((w + 15) / 16) * 16 - w, mbh * 16 - h);
     bits(s, 1, 1);
     video_signal(s);
     bits(s, 1, 1);
     bits(s, 32, 1);
-    bits(s, 32, 60);
-    bits(s, 1, 1); // fixed 30 fps
+    bits(s, 32, 2 * fps);
+    bits(s, 1, 1); // constant frame rate
     bits(s, 3, 0); // no HRD or picture structure
     bits(s, 2, 3);
     ue(s, 0);
@@ -125,12 +125,12 @@ static void avc_sequence(Sequence *s, unsigned w, unsigned h) {
     stop_rbsp(s);
 }
 
-static void main_profile(Sequence *s) {
+static void main_profile(Sequence *s, unsigned level) {
     bits(s, 8, 1);
     bits(s, 32, 0x60000000); // Main, compatible with Main 10
     bits(s, 16, 0xb000);
     bits(s, 32, 0);  // progressive, non-packed, frame-only
-    bits(s, 8, 120); // level 4
+    bits(s, 8, level);
 }
 static void order_limits(Sequence *s) {
     bits(s, 1, 0);
@@ -138,8 +138,8 @@ static void order_limits(Sequence *s) {
     ue(s, 0);
     ue(s, 0); // two decoded pictures, no reorder
 }
-static void hevc_sequence(Sequence *s, unsigned w, unsigned h) {
-    // Request the visible raster. The muxer handles any extra coded CTU rows signalled by the driver.
+static void hevc_sequence(Sequence *s, unsigned w, unsigned h, unsigned fps, unsigned level) {
+    // Encode the entire padded surface. The MP4 writer crops the driver SPS to visible size.
     nal(s, true, 32);
     bits(s, 4, 0);
     bits(s, 2, 3);
@@ -147,7 +147,7 @@ static void hevc_sequence(Sequence *s, unsigned w, unsigned h) {
     bits(s, 3, 0);
     bits(s, 1, 1);
     bits(s, 16, 65535);
-    main_profile(s);
+    main_profile(s, level);
     order_limits(s);
     bits(s, 6, 0);
     ue(s, 0);
@@ -155,12 +155,13 @@ static void hevc_sequence(Sequence *s, unsigned w, unsigned h) {
     stop_rbsp(s);
     nal(s, true, 33);
     bits(s, 8, 1);
-    main_profile(s);
+    main_profile(s, level);
     ue(s, 0);
     ue(s, 1);
-    ue(s, w);
-    ue(s, h);
-    bits(s, 1, 0); // no input crop
+    unsigned cw = coded_width(w, true), ch = (h + 15) & ~15u;
+    ue(s, cw);
+    ue(s, ch);
+    bits(s, 1, 0); // no crop at the hardware input
     ue(s, 0);
     ue(s, 0);
     ue(s, 8); // 8-bit and 12-bit POC
@@ -179,7 +180,7 @@ static void hevc_sequence(Sequence *s, unsigned w, unsigned h) {
     bits(s, 4, 0);
     bits(s, 1, 1);
     bits(s, 32, 1);
-    bits(s, 32, 30); // VUI timing
+    bits(s, 32, fps); // VUI timing
     bits(s, 1, 1);
     ue(s, 0);
     bits(s, 3, 0);

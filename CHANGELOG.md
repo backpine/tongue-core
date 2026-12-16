@@ -1,5 +1,22 @@
 # Tongue release notes
 
+## 0.1.0-rc.16
+
+This candidate updates `@tongue-core/renderer`, `@tongue-core/renderer-amd` and
+`@tongue-core/raster-linux-x64`. It works with the RC.15 CLI and SDK.
+
+- Render H.264 and HEVC on AMD at 24, 25, 30, 50 or 60 fps. The renderer keeps
+  square, portrait and custom even dimensions through 4K on the device. For example,
+  a 1080×1920 timeline can export at 2160×3840 with `--scale 2`.
+- Select the encoder using its reported hardware limits and size the memory
+  reserve for the output and source footage. Preserve the requested visible
+  rectangle when the hardware needs extra columns or rows.
+- Import portrait 4K footage and retain supported integer clocks during
+  AMD preparation and scrubbing. Use `maxSize: 4096` on a video asset to keep
+  full 4K input detail.
+- Run `bun run verify:amd` after the AMD build for a focused hardware check.
+  See [native output tests](tools/certify/README.md#local-native-regressions).
+
 ## 0.1.0-rc.15
 
 All twelve `@tongue-core` packages share this release candidate. Install the CLI on its

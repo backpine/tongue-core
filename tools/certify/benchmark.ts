@@ -39,7 +39,7 @@ const benchmark = Effect.gen(function* () {
     const device = data.profile.device;
     const gpu = name === "native-amd";
     if (data.frames !== frames || data.width !== 1920 || data.height !== 1080 || data.workers !== 1 ||
-        (name.startsWith("native") !== Boolean(device)) || (gpu && device?.provider !== "amd-linux-sdr30") ||
+        (name.startsWith("native") !== Boolean(device)) || (gpu && device?.provider !== "amd-linux-sdr") ||
         (device && device.workers.some(w => w.encoded !== frames || w.hostFrames !== (gpu ? 0 : frames))))
       return yield* Effect.fail(new Error("Invalid sample " + stdout));
     return { wall, seconds: data.seconds, encoder: data.encoder, raster: data.raster };

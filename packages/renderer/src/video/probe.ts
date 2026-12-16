@@ -5,7 +5,7 @@ import { Clock, Effect, FileSystem, Schema } from "effect";
 import { RenderFailure } from "@tongue-core/sdk";
 import { digest, MEDIA_PROTOCOL } from "../index.ts";
 import type { Media } from "./prepare.ts";
-import type { Backend, Codec } from "./protocol.ts";
+import { EncodeLimit, type Backend, type Codec } from "./protocol.ts";
 import { budgetMiB } from "./profile.ts";
 import { canOpen } from "../gpu/access.ts";
 import { runWorker } from "./run.ts";
@@ -22,7 +22,7 @@ const probe = Effect.fn("NativeVideo.probe")(function* (media: Media, backend: B
   const stream = (yield* media.inspect(path)).streams[0];
   if (stream?.codec_name !== codec || stream.nb_frames !== "1" || stream.width !== width || stream.height !== height)
     return yield* new RenderFailure({ message: "Invalid device probe output" });
-  return metrics.driver;
+  return metrics;
 }, Effect.scoped);
 
 // The codec probes have disjoint worker processes, device contexts and scratch
@@ -31,12 +31,15 @@ const testCodecs = Effect.fn("NativeVideo.qualify")(function* (media: Media, bac
   const [avc, hevc] = yield* Effect.all([
     probe(media, backend, device, "h264", bin), probe(media, backend, device, "hevc", bin),
   ], { concurrency: 2 });
-  if (backend === "amd" && avc !== hevc)
+  if (backend === "amd" && avc.driver !== hevc.driver)
     return yield* new RenderFailure({ message: "GPU driver changed during qualification" });
-  return avc;
+  const outputs = avc.encodeLimit && hevc.encodeLimit ? { h264: avc.encodeLimit, hevc: hevc.encodeLimit } : undefined;
+  if (backend === "amd" && !outputs) return yield* new RenderFailure({ message: "Missing AMD limits" });
+  return { driver: avc.driver, outputs };
 });
 
 const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Struct({
+  outputs: Schema.optional(Schema.Struct({ h264: EncodeLimit, hevc: EncodeLimit })),
   key: Schema.String, time: Schema.Int, driver: Schema.NonEmptyString,
 })));
 const libraries = {
@@ -73,14 +76,15 @@ export const qualify = Effect.fn("NativeVideo.qualify")(function* (
   const now = yield* Clock.currentTimeMillis;
   const record = key && !refresh ? yield* fs.readFileString(path).pipe(
     Effect.flatMap(decode), Effect.orElseSucceed(() => undefined)) : undefined;
-  const cached = record && record.key === key && now >= record.time && now - record.time < 86400000 ? record.driver : undefined;
-  const driver = cached ?? (yield* testCodecs(media, backend, device, bin).pipe(Effect.onError(() => invalidate)));
+  const cached = record && record.key === key && now >= record.time && now - record.time < 86400000 &&
+    (backend === "cpu" || record.outputs) ? record : undefined;
+  const { driver, outputs } = cached ?? (yield* testCodecs(media, backend, device, bin).pipe(Effect.onError(() => invalidate)));
   if (key && !cached) {
     yield* Effect.gen(function* () {
       yield* fs.makeDirectory(dir, { recursive: true });
       const tmp = yield* fs.makeTempDirectoryScoped({ directory: dir, prefix: ".probe-" });
       const file = join(tmp, "result");
-      yield* fs.writeFileString(file, JSON.stringify({ key, driver, time: now }));
+      yield* fs.writeFileString(file, JSON.stringify({ key, driver, outputs, time: now }));
       yield* fs.rename(file, path);
     }).pipe(Effect.scoped, Effect.ignore);
   }
@@ -92,5 +96,5 @@ export const qualify = Effect.fn("NativeVideo.qualify")(function* (
       return yield* new RenderFailure({ message: "GPU or driver changed during rendering. Run tongue doctor." });
     return result;
   }).pipe(Effect.provideService(FileSystem.FileSystem, fs), Effect.tapError(() => invalidate));
-  return { driver, worker, cached: cached !== undefined };
+  return { driver, outputs, worker, cached: cached !== undefined };
 });

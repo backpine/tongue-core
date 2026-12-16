@@ -2,8 +2,24 @@
 
 ## Local native regressions
 
+For a focused run, build with `bash packages/renderer/build-amd.sh`, then run
+`bun run verify:amd`. Give the current process access to the AMD render node.
+If your account already belongs to the render group and the current login
+predates that grant, `sg render -c 'bun run verify:amd'` activates it for one run.
+
+The output cases live in `packages/renderer/test/output-cases.ts`. The planner
+tests run without a device. The host verifier uses the CLI to render the same
+cases with automatic H.264 selection and explicit AMD HEVC. It inspects the
+codec, visible rectangle, level, frame rate, audio duration and worker counters.
+FFmpeg independently decodes every picture and checks the far corner for
+incorrect cropping, repeated frames and timing drift. Selected cases import the
+output again, including portrait 4K, 128×4096, 4096×128 and footage crossing a
+proxy segment boundary. A two-worker 4K fade joins H.264 and HEVC sources.
+The test prints a fresh `.bench/output-*` directory containing the movies and reports.
+
 Run `bun run verify:native` from the repository root on a Linux x64 AMD host. This
-rebuilds the native kit, runs the renderer and release tests, and checks 47 studios
+rebuilds the native kit, runs the focused checks on the installed CLI, runs
+the renderer and release tests, and checks 47 studios
 on AMD and CPU against the committed reference hashes. Each backend runs in Docker
 without network access. The host uses FFmpeg to generate and verify the reference.
 The command also checks recovery and runs the installed CLI and Studio on both paths.

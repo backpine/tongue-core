@@ -100,15 +100,15 @@
     },
     "packages/raster-linux-x64": {
       "name": "@tongue-core/raster-linux-x64",
-      "version": "0.1.0-rc.15",
+      "version": "0.1.0-rc.16",
     },
     "packages/renderer": {
       "name": "@tongue-core/renderer",
-      "version": "0.1.0-rc.15",
+      "version": "0.1.0-rc.16",
       "dependencies": {
         "@tongue-core/engine": "workspace:^0.1.0-rc.15",
         "@tongue-core/film": "workspace:^0.1.0-rc.15",
-        "@tongue-core/renderer-amd": "workspace:^0.1.0-rc.15",
+        "@tongue-core/renderer-amd": "workspace:^0.1.0-rc.16",
         "@tongue-core/renderer-cpu": "workspace:^0.1.0-rc.15",
         "@tongue-core/sdk": "workspace:^0.1.0-rc.15",
         "effect": "4.0.6",
@@ -119,7 +119,7 @@
     },
     "packages/renderer-amd": {
       "name": "@tongue-core/renderer-amd",
-      "version": "0.1.0-rc.15",
+      "version": "0.1.0-rc.16",
     },
     "packages/renderer-cpu": {
       "name": "@tongue-core/renderer-cpu",

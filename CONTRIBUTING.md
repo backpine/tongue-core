@@ -5,6 +5,7 @@
 ```bash
 bun install             # Bun ≥ 1.3; workspaces link the packages to each other
 bun run verify          # types, no casts, determinism, unit tests, cargo tests
+bun run verify:amd      # AMD output sizes, rates and round trips after build-amd.sh
 bun run verify:native   # local AMD and CPU comparisons, recovery and installed CLI checks
 bun run verify:full     # also end to end: the demo through the CLI (check, stills, a full render),
                         # raster parity on the demo, the player in headless Chrome

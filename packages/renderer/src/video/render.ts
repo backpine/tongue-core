@@ -8,7 +8,8 @@ import { availableMemory, noTimes, planSound, renderSoundtrack, type Preparation
 import { MEDIA_PROTOCOL } from "../index.ts";
 import { type Media } from "./prepare.ts";
 import type { Backend } from "./protocol.ts";
-import { budgetMiB, planExport, profile, cpuProfile } from "./profile.ts";
+import type { AMDOutputs } from "../gpu/output.ts";
+import { planExport, profile, cpuProfile } from "./profile.ts";
 import type { runWorker } from "./run.ts";
 
 // A failed or interrupted job releases its destination only after cleanup.
@@ -22,7 +23,7 @@ const claim = (path: string) => Effect.acquireRelease(
   () => Effect.sync(() => destinations.delete(path)),
 );
 
-export function renderer(media: Media, device: string, preparation: Preparation, backend: Backend, worker: typeof runWorker, info: BackendPackage) {
+export function renderer(media: Media, device: string, preparation: Preparation, backend: Backend, worker: typeof runWorker, info: BackendPackage, outputs?: AMDOutputs) {
   const { name, version, api, sha256 } = info;
   const backendPackage = { name, version, api, sha256 };
   return Effect.fn("NativeVideo.render")(function* (film: OpenFilm, options: VideoOptions, emit: (event: RenderEvent) => Effect.Effect<void>) {
@@ -39,9 +40,9 @@ export function renderer(media: Media, device: string, preparation: Preparation,
       if (!video) return yield* new RenderFailure({ message: "Missing video track in " + file });
       pixels.push(video.width * video.height * (video.alpha ? 2 : 1));
     }
-    const plan = yield* planExport(film.plan, options, availableMemory(), backend, pixels);
+    const plan = yield* planExport(film.plan, options, availableMemory(), backend, pixels, undefined, outputs);
     const { from, to, width, height, frames, workers, pieces, scale, qp, codec, bitrate, bps, budget } = plan;
-    const { raster, encoder, preset, gop, threads, fps } = plan;
+    const { raster, encoder, preset, gop, threads, fps, budgetMiB } = plan;
     const samples = 48000 / fps;
     const sound = yield* planSound(film.plan, options.sound ?? []);
     const directory = dirname(resolve(out));

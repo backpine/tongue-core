@@ -41,13 +41,13 @@ const program = Effect.gen(function* () {
   })))(yield* command(["doctor"]));
   if (doctor.backendPackage.source !== "cache" || doctor.backendPackage.sha256 !== first.backendPackage.sha256)
     return yield* Effect.fail(new Error("Warm installation mismatch"));
-  if (doctor.provider !== (gpu ? "amd-linux-sdr30" : "cpu-linux-sdr") || (!gpu && !doctor.fallbackReason))
+  if (doctor.provider !== (gpu ? "amd-linux-sdr" : "cpu-linux-sdr") || (!gpu && !doctor.fallbackReason))
     return yield* Effect.fail(new Error("Unexpected selection " + JSON.stringify(doctor)));
   // Repack the same native libraries as a synthetic newer version. Qualify
   // them through the installed CLI, then switch back to the original bundle.
   const entry = Schema.Struct({
     name: Schema.String, version: Schema.String, file: Schema.String, manifest: Schema.String,
-    tongue: Schema.Struct({ backend: Schema.String, api: Schema.Int, media: Schema.Int, render: Schema.Int }),
+    tongue: Schema.Struct({ backend: Schema.String, api: Schema.Int, output: Schema.optional(Schema.Int), media: Schema.Int, render: Schema.Int }),
     os: Schema.Array(Schema.String), cpu: Schema.Array(Schema.String), sha256: Schema.String,
   });
   const catalog = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Struct({
@@ -102,7 +102,7 @@ const program = Effect.gen(function* () {
     if (device.backendPackage.name !== (hardware ? "@tongue-core/renderer-amd" : "@tongue-core/renderer-cpu") ||
         !/^[a-f0-9]{64}$/.test(device.backendPackage.sha256))
       return yield* Effect.fail(new Error("Missing backend identity " + json));
-    if (frames !== 30 || device.workers.length !== 2 || device.provider !== (hardware ? "amd-linux-sdr30" : "cpu-linux-sdr") ||
+    if (frames !== 30 || device.workers.length !== 2 || device.provider !== (hardware ? "amd-linux-sdr" : "cpu-linux-sdr") ||
         (name === "small" && !device.fallbackReason) ||
         device.workers.some(w => !w.decoded || w.encoded !== 15 || w.hostFrames !== (hardware ? 0 : 15)))
       return yield* Effect.fail(new Error("Incorrect export " + json));

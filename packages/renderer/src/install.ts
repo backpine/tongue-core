@@ -5,7 +5,7 @@ import { BackendUnavailable, RENDER_PROTOCOL, type RendererProvider } from "@ton
 import { digest, MEDIA_PROTOCOL } from "./index.ts";
 import { BACKEND_API, Backend } from "./video/protocol.ts";
 
-const Contract = Schema.Struct({ backend: Backend, api: Schema.Int, media: Schema.Int, render: Schema.Int });
+const Contract = Schema.Struct({ backend: Backend, api: Schema.Int, output: Schema.optional(Schema.Int), media: Schema.Int, render: Schema.Int });
 export const BackendManifest = Schema.Struct({
   name: Schema.String, version: Schema.String, tongue: Contract,
   os: Schema.Array(Schema.String), cpu: Schema.Array(Schema.String),
@@ -29,7 +29,8 @@ const decodeManifest = Schema.decodeUnknownEffect(Schema.fromJsonString(BackendM
 export function compatible(pkg: typeof BackendManifest.Type, backend: Backend) {
   const { tongue } = pkg;
   return pkg.name === "@tongue-core/renderer-" + backend && tongue.backend === backend &&
-    tongue.api === BACKEND_API && tongue.media === MEDIA_PROTOCOL && tongue.render === RENDER_PROTOCOL &&
+    tongue.api === BACKEND_API && (backend !== "amd" || tongue.output === 2) &&
+    tongue.media === MEDIA_PROTOCOL && tongue.render === RENDER_PROTOCOL &&
     pkg.os.includes(process.platform) && pkg.cpu.includes(process.arch) &&
     /^\d+\.\d+\.\d+/.test(pkg.version) && Bun.semver.satisfies(pkg.version, pkg.version);
 }

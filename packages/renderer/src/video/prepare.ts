@@ -6,18 +6,32 @@ import { fitEven, type MediaFacts, type Preparation, type ProxyInput } from "@to
 import { MEDIA_PROTOCOL, type makeMedia } from "../index.ts";
 import type { Backend } from "./protocol.ts";
 import { segmentName } from "../mp4.ts";
+import { amdRate, amdSize } from "../gpu/output.ts";
 import type { runWorker } from "./run.ts";
 
 export type Media = Effect.Success<ReturnType<typeof makeMedia>>;
-const segment = PROXY_SEGMENT_SECONDS * 30;
+// Preserve supported integral source clocks. Other or variable rates use
+// the same timestamp sampling grid as earlier native projects.
+function sourceRate(rate: string | undefined, frames: string | undefined, seconds: number) {
+  const [n, d] = (rate ?? "").split("/").map(Number);
+  const fps = n && d ? n / d : 0;
+  return amdRate(fps) && Math.round(seconds * fps) === Number(frames) ? fps : 30;
+}
 const error = (asset: string, message: string) => new AssetFailure({ asset, message });
 const assetError = (cause: { readonly message: string }, file: string) => error(file, cause.message);
 
-// Packed VP9 alpha doubles the encoded height. Round width down before
-// deriving height so a square 1080 source never requests a 2176-line encoder.
-export function proxySize(video: ProxyInput) {
+// Packed VP9 alpha doubles the encoded height. An extreme aspect ratio
+// can require a longer proxy to keep the short dimension encodable.
+export function proxySize(video: ProxyInput, backend: Backend = "cpu") {
   const max = video.alpha ? 1080 : 1280;
   const fit = fitEven(video.width, video.height, max);
+  if (backend === "amd") {
+    if (Math.min(fit.width, fit.height) >= 128) return fit;
+    const scale = 128 / Math.min(video.width, video.height);
+    const width = Math.min(4096, 2 * Math.round(video.width * scale / 2));
+    const height = Math.min(video.alpha ? 2048 : 4096, 2 * Math.round(video.height * scale / 2));
+    return { width, height };
+  }
   const ratio = fit.width / fit.height;
   const width = Math.max(128, Math.floor(fit.width / 16) * 16, Math.ceil(8 * ratio) * 16);
   const height = 2 * Math.round(width / ratio / 2);
@@ -25,7 +39,7 @@ export function proxySize(video: ProxyInput) {
 }
 
 export function prepareMedia(media: Media, device: string, revision: string, backend: Backend, worker: typeof runWorker): Preparation {
-  const preview = { backend, device, segment, budgetMiB: 256 };
+  const preview = { backend, device, budgetMiB: 256 };
   const inspect = Effect.fn("NativeVideo.inspect")(function* (file: string) {
     const index = yield* media.inspect(file);
     const duration = Number(index.format.duration);
@@ -33,14 +47,15 @@ export function prepareMedia(media: Media, device: string, revision: string, bac
     const track = index.streams.find(stream => stream.codec_type === "video");
     if (!track) return { duration, video: null };
     const { codec_name, width, height, masks, time_base, duration_ts } = track;
-    if (!width || !height || width > 4096 || height > 2160 || width % 2 || height % 2 || track.full_range ||
+    if (!width || !height || !amdSize(width, height) || (backend === "cpu" && height > 2160) || track.full_range ||
         !["h264", "hevc", "vp9"].includes(codec_name) || (codec_name === "vp9" ? !masks || masks !== Number(track.nb_frames) : !!masks))
       return yield* error(file, "Expected an even-sized, limited-range AVC, HEVC or VP9 video with complete alpha pairs");
     const [n, d] = time_base.split("/").map(Number);
     if (!n || !d) return yield* error(file, "Missing video clock");
-    const frames = Math.round(duration_ts * n * 30 / d);
+    const fps = backend === "amd" ? sourceRate(track.r_frame_rate, track.nb_frames, duration_ts * n / d) : 30;
+    const frames = Math.round(duration_ts * n * fps / d);
     if (frames < 1) return yield* error(file, "Video shorter than one frame");
-    const facts: MediaFacts = { duration, video: { width, height, fps: 30, frames, ...(masks ? { alpha: "vp9" } : {}) } };
+    const facts: MediaFacts = { duration, video: { width, height, fps, frames, ...(masks ? { alpha: "vp9" } : {}) } };
     return facts;
   }, (effect, file) => Effect.mapError(effect, cause => assetError(cause, file)));
 
@@ -69,7 +84,9 @@ export function prepareMedia(media: Media, device: string, revision: string, bac
   const poster = Effect.fn("NativeVideo.poster")(function* (file: string, seconds: number, width: number, height: number, alpha?: VideoAlpha) {
     const fs = yield* FileSystem.FileSystem;
     const out = join(yield* fs.makeTempDirectoryScoped(), "poster");
-    yield* worker({ ...preview, protocol: MEDIA_PROTOCOL, kind: "poster", codec: "h264", file, width, height, alpha: !!alpha, frame: Math.round(seconds * 30), out });
+    const fps = backend === "amd" ? (yield* inspect(file)).video?.fps ?? 30 : 30;
+    yield* worker({ ...preview, protocol: MEDIA_PROTOCOL, kind: "poster", codec: "h264", file, width, height,
+      alpha: !!alpha, fps, segment: PROXY_SEGMENT_SECONDS * fps, frame: Math.round(seconds * fps), out });
     const data = yield* fs.readFile(out);
     if (data.length !== width * height * 4) return yield* error(file, "Incomplete poster");
     return { width, height, data };
@@ -78,12 +95,14 @@ export function prepareMedia(media: Media, device: string, revision: string, bac
   const proxy = Effect.fn("NativeVideo.proxy")(function* (file: string, video: ProxyInput, dir: string) {
     const fs = yield* FileSystem.FileSystem;
     const out = yield* fs.makeTempDirectoryScoped();
-    const size = proxySize(video);
+    const size = proxySize(video, backend);
     if (!size) return yield* error(file, "Unsupported proxy aspect ratio");
     const { width, height } = size;
-    const { metrics } = yield* worker({ ...preview, protocol: MEDIA_PROTOCOL, kind: "proxy", codec: "h264", file, width, height,
+    const fps = backend === "amd" && amdRate(video.fps) ? video.fps : 30;
+    const segment = PROXY_SEGMENT_SECONDS * fps;
+    const { metrics } = yield* worker({ ...preview, fps, segment, protocol: MEDIA_PROTOCOL, kind: "proxy", codec: "h264", file, width, height,
       alpha: !!video.alpha, frame: 0, out });
-    yield* media.packageProxy({ input: out, frames: metrics.encoded, segment, width, height: video.alpha ? 2 * height : height }, dir);
+    yield* media.packageProxy({ input: out, fps, frames: metrics.encoded, segment, width, height: video.alpha ? 2 * height : height }, dir);
   }, Effect.scoped, (effect, file) => Effect.mapError(effect, cause => assetError(cause, file)));
   return { revision, inspect, audio, poster, proxy };
 }

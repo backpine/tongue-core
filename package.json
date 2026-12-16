@@ -12,6 +12,7 @@
   ],
   "scripts": {
     "verify": "bun scripts/verify.ts",
+    "verify:amd": "bun tools/certify/output.ts",
     "verify:native": "bash tools/certify/regress.sh",
     "verify:full": "bun scripts/verify.ts --full",
     "check:casts": "bun scripts/no-casts.ts packages apps scripts tools",

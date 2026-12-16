@@ -12,7 +12,7 @@
 #include <stdlib.h>
 #include <unistd.h>
 
-enum { DEPTH = 3, REFS = DEPTH + 1, CAPACITY = 8 * 1024 * 1024 };
+enum { DEPTH = 3, REFS = DEPTH + 1 };
 typedef struct {
     VASurfaceID input;
     GLuint texture[2];
@@ -23,7 +23,8 @@ struct Encoder {
     VADisplay display;
     VAConfigID config;
     VAContextID context;
-    int width, height, qp, gop;
+    int width, height, coded_width, coded_height, qp, gop, fps, level;
+    unsigned capacity;
     bool hevc;
     Slot slot[DEPTH];
     VASurfaceID recon[REFS];
@@ -39,9 +40,39 @@ struct Encoder {
     } while (0)
 
 static int make_slot(Encoder *v, Slot *s) {
-    if (gpu_surface(v->device, v->width, v->height, &s->input) < 0) return -1;
-    VA(vaCreateBuffer(v->display, v->context, VAEncCodedBufferType, CAPACITY, 1, NULL, &s->coded));
-    return gpu_import(v->device, s->input, v->width, v->height, true, s->texture);
+    if (gpu_surface(v->device, v->coded_width, v->coded_height, &s->input) < 0) return -1;
+    VA(vaCreateBuffer(v->display, v->context, VAEncCodedBufferType, v->capacity, 1, NULL, &s->coded));
+    return gpu_import(v->device, s->input, v->coded_width, v->coded_height, true, s->texture);
+}
+
+// Query the active device, separately for each codec. A driver with no
+// maximum-size attributes gets only the dimensions qualified by the probe.
+int gpu_encode_limits(Device *device, int hevc, uint32_t *limits) {
+    VAProfile profile = hevc ? VAProfileHEVCMain : VAProfileH264High;
+    VAConfigAttrib attrs[] = {{VAConfigAttribMaxPictureWidth, 0}, {VAConfigAttribMaxPictureHeight, 0}};
+    VA(vaGetConfigAttributes(device->va, profile, VAEntrypointEncSlice, attrs, 2));
+    for (int i = 0; i < 2; ++i) {
+        unsigned limit = attrs[i].value;
+        if (limit == VA_ATTRIB_NOT_SUPPORTED || !limit)
+            limit = i ? 1088 : 1920;
+        limits[i] = limit < 4096 ? limit : 4096;
+    }
+    return 0;
+}
+
+// Annex A picture and throughput limits for progressive, single-reference
+// video. Use the same level for VA, the packed headers and the MP4 config.
+static int level_for(int w, int h, int fps, bool hevc) {
+    unsigned samples = w * h;
+    if (hevc) {
+        if (samples <= 2228224)
+            return samples * fps <= 66846720 ? 120 : 123;
+        return samples * fps <= 267386880 ? 150 : 153;
+    }
+    unsigned blocks = samples / 256;
+    if (blocks <= 8192 && blocks * fps <= 245760) return 40;
+    if (blocks <= 8704 && blocks * fps <= 522240) return 42;
+    return blocks * fps <= 983040 ? 51 : 52;
 }
 
 static int setup(Encoder *v, const char *path) {
@@ -62,10 +93,9 @@ static int setup(Encoder *v, const char *path) {
     attrs[0].value = VA_RT_FORMAT_YUV420;
     attrs[1].value = VA_RC_CQP;
     VA(vaCreateConfig(v->display, profile, VAEntrypointEncSlice, attrs, 3, &v->config));
-    int ch = v->hevc ? v->height : (v->height + 15) & ~15;
-    VA(vaCreateContext(v->display, v->config, v->width, ch, VA_PROGRESSIVE, NULL, 0, &v->context));
+    VA(vaCreateContext(v->display, v->config, v->coded_width, v->coded_height, VA_PROGRESSIVE, NULL, 0, &v->context));
     for (int i = 0; i < REFS; ++i)
-        if (gpu_surface(v->device, v->width, ch, &v->recon[i]) < 0)
+        if (gpu_surface(v->device, v->coded_width, v->coded_height, &v->recon[i]) < 0)
             return -1;
     for (int i = 0; i < DEPTH; ++i)
         if (make_slot(v, &v->slot[i]) < 0)
@@ -75,9 +105,21 @@ static int setup(Encoder *v, const char *path) {
 }
 
 Encoder *encoder_open(Device *device, const char *path, int width, int height, int qp, int hevc, int gop) {
-    if (width < 128 || width > 1920 || width % 16 || height < 128 || height > 2160 || height % 2 ||
-        (gop != 15 && gop != 60) || qp < 1 || qp > 51 || (hevc != 0 && hevc != 1)) {
+    // Preserve the API 1 entry point for earlier hosts.
+    return encoder_open_rate(device, path, width, height, qp, hevc, gop, 30);
+}
+
+Encoder *encoder_open_rate(Device *device, const char *path, int width, int height, int qp, int hevc, int gop, int fps) {
+    if (width < 128 || height < 128 || !picture_size(width, height) || !presentation_rate(fps) ||
+        gop < 1 || gop > 2 * fps || qp < 1 || qp > 51 || (hevc != 0 && hevc != 1)) {
         problem("unsupported video geometry, GOP or QP");
+        return NULL;
+    }
+    unsigned cw = coded_width(width, hevc), ch = (height + 15) & ~15;
+    uint32_t limits[2];
+    if (gpu_encode_limits(device, hevc, limits) < 0) return NULL;
+    if (cw > limits[0] || ch > limits[1] || cw * ch > (hevc ? 8912896u : 4096u * 2160)) {
+        problem("coded picture %ux%u exceeds AMD encoder limits", cw, ch);
         return NULL;
     }
     Encoder *v = calloc(1, sizeof *v);
@@ -90,7 +132,13 @@ Encoder *encoder_open(Device *device, const char *path, int width, int height, i
     v->height = height;
     v->hevc = hevc;
     v->qp = qp;
-    v->gop=gop;
+    v->gop = gop;
+    v->fps = fps;
+    v->coded_width = cw;
+    v->coded_height = ch;
+    v->level = level_for(cw, ch, fps, v->hevc);
+    v->capacity = cw * ch * 3;
+    if (v->capacity < 8 * 1024 * 1024) v->capacity = 8 * 1024 * 1024;
     v->config = VA_INVALID_ID;
     v->context = VA_INVALID_ID;
     for (int i = 0; i < REFS; i++)
@@ -124,10 +172,10 @@ void encoder_close(Encoder *v) {
             vaDestroyContext(v->display, v->context);
         for (int i = 0; i < DEPTH; ++i)
             if (v->slot[i].input != VA_INVALID_SURFACE)
-                gpu_release(v->device, v->width, v->height, v->slot[i].input);
+                gpu_release(v->device, v->coded_width, v->coded_height, v->slot[i].input);
         for (int i = 0; i < REFS; ++i)
             if (v->recon[i] != VA_INVALID_SURFACE)
-                gpu_release(v->device, v->width, v->hevc ? v->height : (v->height + 15) & ~15, v->recon[i]);
+                gpu_release(v->device, v->coded_width, v->coded_height, v->recon[i]);
         if (v->config != VA_INVALID_ID)
             vaDestroyConfig(v->display, v->config);
     }
@@ -155,7 +203,7 @@ static int timing(Encoder *v, Params *p) {
     struct {
         VAEncMiscParameterType type;
         VAEncMiscParameterFrameRate fps;
-    } rate = {.type = VAEncMiscParameterTypeFrameRate, .fps.framerate = (1u << 16) | 30u};
+    } rate = {.type = VAEncMiscParameterTypeFrameRate, .fps.framerate = (1u << 16) | v->fps};
     ADD(VAEncMiscParameterBufferType, rate);
     return 0;
 }
@@ -167,9 +215,9 @@ static int headers(Encoder *v, Params *p, bool slice) {
         else
             avc_slice(&seq, v->sent % v->gop, v->qp);
     } else if (v->hevc)
-        hevc_sequence(&seq, v->width, v->height);
+        hevc_sequence(&seq, v->width, v->height, v->fps, v->level);
     else
-        avc_sequence(&seq, v->width, v->height);
+        avc_sequence(&seq, v->width, v->height, v->fps, v->level);
     if (seq.overflow || seq.held)
         return problem("parameter set serialization");
     VAEncPackedHeaderParameterBuffer info = {.type = slice ? VAEncPackedHeaderSlice : VAEncPackedHeaderSequence,
@@ -182,7 +230,7 @@ static int avc_params(Encoder *v, Params *p, VABufferID coded) {
     unsigned n = v->sent % v->gop;
     unsigned mbw = (v->width + 15) / 16, mbh = (v->height + 15) / 16;
     if (!n) {
-        VAEncSequenceParameterBufferH264 seq = {.level_idc = 40,
+        VAEncSequenceParameterBufferH264 seq = {.level_idc = v->level,
                                                 .intra_period = v->gop,
                                                 .intra_idr_period = v->gop,
                                                 .ip_period = 1,
@@ -194,7 +242,8 @@ static int avc_params(Encoder *v, Params *p, VABufferID coded) {
                                                                     .direct_8x8_inference_flag = 1,
                                                                     .log2_max_frame_num_minus4 = 4,
                                                                     .pic_order_cnt_type = 2},
-                                                .frame_cropping_flag = 1,
+                                                .frame_cropping_flag = v->coded_width != v->width || v->coded_height != v->height,
+                                                .frame_crop_right_offset = (v->coded_width - v->width) / 2,
                                                 .frame_crop_bottom_offset = (mbh * 16 - v->height) / 2,
                                                 .vui_parameters_present_flag = 1,
                                                 .vui_fields.bits = {.timing_info_present_flag = 1,
@@ -204,7 +253,7 @@ static int avc_params(Encoder *v, Params *p, VABufferID coded) {
                                                                     .log2_max_mv_length_vertical = 15,
                                                                     .motion_vectors_over_pic_boundaries_flag = 1},
                                                 .num_units_in_tick = 1,
-                                                .time_scale = 60};
+                                                .time_scale = 2 * v->fps};
         ADD(VAEncSequenceParameterBufferType, seq);
         if (timing(v, p) < 0)
             return -1;
@@ -251,12 +300,12 @@ static int hevc_params(Encoder *v, Params *p, VABufferID coded) {
     unsigned n = v->sent % v->gop;
     if (!n) {
         VAEncSequenceParameterBufferHEVC seq = {.general_profile_idc = 1,
-                                                .general_level_idc = 120,
+                                                .general_level_idc = v->level,
                                                 .intra_period = v->gop,
                                                 .intra_idr_period = v->gop,
                                                 .ip_period = 1,
-                                                .pic_width_in_luma_samples = v->width,
-                                                .pic_height_in_luma_samples = v->height,
+                                                .pic_width_in_luma_samples = v->coded_width,
+                                                .pic_height_in_luma_samples = v->coded_height,
                                                 .seq_fields.bits = {.chroma_format_idc = 1,
                                                                     .amp_enabled_flag = 1,
                                                                     .sample_adaptive_offset_enabled_flag = 1},
@@ -265,7 +314,7 @@ static int hevc_params(Encoder *v, Params *p, VABufferID coded) {
                                                 .vui_parameters_present_flag = 1,
                                                 .vui_fields.bits.vui_timing_info_present_flag = 1,
                                                 .vui_num_units_in_tick = 1,
-                                                .vui_time_scale = 30};
+                                                .vui_time_scale = v->fps};
         ADD(VAEncSequenceParameterBufferType, seq);
         if (timing(v, p) < 0)
             return -1;
@@ -306,7 +355,7 @@ static int hevc_params(Encoder *v, Params *p, VABufferID coded) {
 static int save(Encoder *v, VACodedBufferSegment *parts) {
     unsigned length = 0;
     for (VACodedBufferSegment *s = parts; s; s = s->next) {
-        if (!s->buf || s->bit_offset || s->size > CAPACITY - length ||
+        if (!s->buf || s->bit_offset || s->size > v->capacity - length ||
             (s->status & (VA_CODED_BUF_STATUS_BAD_BITSTREAM | VA_CODED_BUF_STATUS_SLICE_OVERFLOW_MASK |
                           VA_CODED_BUF_STATUS_FRAME_SIZE_OVERFLOW)))
             return problem("invalid VA bitstream at frame %u, status %#x", v->received, s->status);
@@ -338,7 +387,7 @@ int encoder_write(Encoder *v, GLuint root) {
     if (v->sent - v->received == DEPTH && receive_oldest(v) < 0)
         return -1;
     Slot *s = &v->slot[v->sent % DEPTH];
-    if (draw_nv12(v->device, root, s->texture, v->width, v->height) < 0)
+    if (draw_nv12(v->device, root, s->texture, v->coded_width, v->coded_height) < 0)
         return -1;
     Params p = {0};
     int rc = v->hevc ? hevc_params(v, &p, s->coded) : avc_params(v, &p, s->coded);

@@ -38,24 +38,27 @@ const install = Effect.fn("AMD.install")(function* (options: AMDOptions) {
       failures.push(device + " · " + qualification.failure.message);
       continue;
     }
-    const { driver, cached, worker } = qualification.success;
+    const { driver, cached, worker, outputs } = qualification.success;
+    if (!outputs) return yield* unavailable("Missing AMD encoder limits");
+    const summary = (codec: string, limit: { width: number; height: number }) =>
+      "Native " + codec + " SDR, 24/25/30/50/60 fps, up to 4K (device axes " + limit.width + "×" + limit.height + ")";
     const revision = createHash("sha256").update([profile, media.runtime, revisionKey, driver].join("/")).digest("hex");
     const preparation = prepareMedia(media, device, revision, "amd", worker);
     const report: BackendsReport = {
       auto: { raster: "gpu", encoder: "vaapi-h264" },
       rasters: [{ name: "gpu", available: true, exact: false, summary: driver }],
       encoders: [
-        { name: "vaapi-h264", available: true, hardware: true, tested: true, summary: "Native AVC SDR30" },
-        { name: "vaapi-hevc", available: true, hardware: true, tested: true, summary: "Native HEVC 1080p30" },
+        { name: "vaapi-h264", available: true, hardware: true, tested: true, summary: summary("AVC", outputs.h264) },
+        { name: "vaapi-hevc", available: true, hardware: true, tested: true, summary: summary("HEVC", outputs.hevc) },
       ],
     };
     const provider: RendererProvider = {
       id: profile, backendPackage: info, qualification: cached ? "cached" : "fresh", protocol: RENDER_PROTOCOL, preparation, native: true, gpuVideo: true, device,
       open: (path, opts) => legacyRenderer.open(path, opts).pipe(Effect.provideService(MediaPreparation, preparation)),
       backends: () => Effect.succeed(report),
-      render: renderer(media, device, preparation, "amd", worker, info),
+      render: renderer(media, device, preparation, "amd", worker, info, outputs),
     };
-    return provider;
+    return { ...provider, outputs };
   }
   return yield* unavailable(failures.join("\n"));
 }, Effect.mapError(e => unavailable(e.message)));

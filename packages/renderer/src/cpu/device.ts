@@ -104,15 +104,19 @@ export async function openSoftware(job: Job, bin: string): Promise<VideoDevice> 
         },
         bindVideo(id, { asset, frame }) {
           const before = performance.now();
+          const info = assets.videos.get(asset.name)?.info;
+          if (!info) throw new Error("Missing metadata for " + asset.name);
           let lane = lanes.get(id);
           if (!lane) {
-            const info = assets.videos.get(asset.name)?.info;
             const file = request.inputs[asset.name];
-            if (!info || !file || lanes.size >= 32) throw new Error("Cannot open slot " + asset.name);
+            if (!file || lanes.size >= 32) throw new Error("Cannot open slot " + asset.name);
             lane = decoder(file, info.width, info.height, !!info.alpha);
             lanes.set(id, lane);
           }
-          const image = lane.read(frame);
+          // A film opened on AMD can later select software for an unsupported
+          // export. Its frame indices use the original source clock.
+          const tick = info.fps === 30 ? frame : Math.min(lane.frames - 1, Math.round(frame * 30 / info.fps));
+          const image = lane.read(tick);
           decodeMs += performance.now() - before;
           raster.loadImage(id, image);
         },

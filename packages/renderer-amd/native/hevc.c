@@ -53,9 +53,10 @@ static int picture(Lane *l, Surface *dst, GstH265NalUnit *n, GstH265SliceHdr *h,
               !p->lists_modification_present_flag && !h->num_ref_idx_l0_active_minus1 &&
               h->first_slice_segment_in_pic_flag && h->type == (key ? 2 : 1),
           "expected progressive single-slice HEVC Main I/P");
-    CHECK(!s->conf_win_top_offset && !s->conf_win_left_offset && !s->conf_win_right_offset &&
-              s->pic_width_in_luma_samples == l->width &&
-              s->pic_height_in_luma_samples <= ((l->height + 15) & ~15) &&
+    CHECK(!s->conf_win_top_offset && !s->conf_win_left_offset &&
+              s->pic_width_in_luma_samples <= l->coded_width &&
+              s->pic_width_in_luma_samples == l->width + 2 * s->conf_win_right_offset &&
+              s->pic_height_in_luma_samples <= l->coded_height &&
               s->pic_height_in_luma_samples == l->height + 2 * s->conf_win_bottom_offset,
           "HEVC dimensions changed");
     GstH265VUIParams *v = &s->vui_params;

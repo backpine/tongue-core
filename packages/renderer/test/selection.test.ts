@@ -28,13 +28,13 @@ test("pinning an absent node cannot silently enable software or FFmpeg", () =>
   }).pipe(Effect.provide(TongueServices.layer))));
 
 const built = existsSync(join(import.meta.dir, "../../renderer-cpu/target/bin/cpu.sha256"));
-test.skipIf(!built)("automatic 24 fps trim uses software and preserves picture and audio duration", () =>
+test.skipIf(!built)("automatic 48 fps trim uses software and preserves picture and audio duration", () =>
   Effect.runPromise(Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const dir = yield* fs.makeTempDirectoryScoped({ directory: import.meta.dir });
+    const dir = yield* fs.makeTempDirectoryScoped({ directory: join(import.meta.dir, ".."), prefix: ".selection-" });
     const path = join(dir, "film.tsx");
     yield* fs.writeFileString(path, 'import { Clip, Film, scene, Stage, Track } from "@tongue-core/film";\n' +
-      'const s=scene({name:"one",duration:48,render:()=><Stage/>}); export default <Film width={320} height={180} fps={24}><Track id="v"><Clip id="a" scene={s} props={{}}/></Track></Film>');
+      'const s=scene({name:"one",duration:48,render:()=><Stage/>}); export default <Film width={320} height={180} fps={48}><Track id="v"><Clip id="a" scene={s} props={{}}/></Track></Film>');
     const provider = yield* nativeRenderer({ cache: dir });
     const result = yield* Effect.gen(function* () {
       const film = yield* openFilm(path);
@@ -45,5 +45,5 @@ test.skipIf(!built)("automatic 24 fps trim uses software and preserves picture a
     const media = yield* makeMedia({ cache: dir });
     const index = yield* media.inspect(result.out);
     expect(index.streams.find(s => s.codec_type === "video")?.nb_frames).toBe("24");
-    expect(index.streams.find(s => s.codec_type === "audio")?.duration_ts).toBe(48000);
+    expect(index.streams.find(s => s.codec_type === "audio")?.duration_ts).toBe(24000);
   }).pipe(Effect.scoped, Effect.provide(TongueServices.layer))), 30000);

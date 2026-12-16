@@ -75,7 +75,7 @@ await Effect.runPromise(inspect.pipe(
 
 An 8 GiB sparse MP4 exercises seek and extent handling. A six-minute WAV exercises streaming beyond the previous five-minute limit. The upper bounds are rejection limits. They do not certify sustained operation at the maximum. The source for the shared reader, audio encoder and box writer originated in the experimental branch at 9abbc19.
 
-## AMD Linux SDR30 provider
+## AMD Linux SDR provider
 
 Phase 6 adds an opt-in video backend in this workspace. The first tested device is AMD Renoir on Linux x86-64 with Mesa radeonsi. The SDK retains its FFmpeg default. The native CLI probes the device automatically. No markup changes are needed.
 
@@ -105,10 +105,13 @@ const result = await Effect.runPromise(main.pipe(Effect.provide(TongueServices.l
 
 ### Scope and limits
 
-- The presentation grid is 30 fps. H.264 output supports 128–1920 pixels across in steps of 16 and even heights from 128–1080. HEVC output is restricted to 1920×1080. Both use limited-range SDR, 8-bit NV12 and a closed GOP, with QP 12 by default.
+- H.264 and HEVC support 24, 25, 30, 50 and 60 fps at even sizes from 128 pixels on each axis through 4K. This includes 1080×1080, 1080×1920, 3840×2160, 2160×3840, 4096×2160 and 2160×4096. Both use limited-range SDR, 8-bit NV12 and a closed GOP, with QP 12 by default.
+- The planner checks the scaled, even output against each codec's device limits. The visible picture can have up to 4096 pixels on either axis and 4096 × 2160 pixels total. The coded surface rounds up to 16 rows and either 16 columns for H.264 or 64 columns for HEVC (minimum coded width 192 for HEVC). Coded area is limited to 8,847,360 pixels for AVC or 8,912,896 for HEVC. Padding replicates the edge and the MP4 shows the requested size. Very large custom shapes may exceed these limits after padding.
+- Set `video("clip.mp4", { maxSize: 4096 })` to retain the original detail of a 4K source. The default asset limit is 1920 on the long edge. The AMD importer keeps the five supported integer source rates when the sample count matches. Other source clocks use the existing 30 Hz sampling grid. For very wide or tall footage the proxy may retain the original dimensions to keep both axes encodable.
+- Run `bun run verify:amd` after building the AMD backend to check the GPU directly with FFmpeg and FFprobe as external verifiers. The local native regression suite runs the same checks against the packaged CLI.
 - The direct decoders accept a subset of progressive AVC and HEVC MP4, plus paired VP9 WebM color and mask tracks. The codec parsers reject unsupported picture structures. Varying source timestamps map to the presentation clock. Each native video slot identifies a source and a requested frame. A hold can reuse its texture. Separate slots let a transition request two times from the same source.
 - Local and downloaded originals use the native inspector, PCM cache, poster and proxy operations during import. The engine's own image formats are available. Unsupported formats fail. A poster requires one CPU readback for the SDK's QOI still. Proxies stay on the device through encode and pack alpha below the picture.
-- One to four workers split the requested range into ordered, non-overlapping pieces. Automatic scheduling uses one on short exports and up to two for longer films. The memory preflight is an estimate. Each worker separately enforces 256 MiB of nominal NV12 storage and 192 MiB of spare raster targets. Neither limit covers live layers, glyphs, driver padding or the driver's own allocations. Processor stems and time-stretched clips still require a full mix.
+- One to four workers split the requested range into ordered, non-overlapping pieces. Automatic scheduling uses one on short exports and up to two for longer films. The memory preflight is an estimate. The NV12 surface budget starts at 256 MiB per worker and grows with the output and the two largest input pictures. Each worker also limits spare raster targets to 192 MiB. Neither limit covers live layers, glyphs, driver padding or the driver's own allocations. Processor stems and time-stretched clips still require a full mix.
 - CPU work includes project evaluation, compressed data, the SDK's audio effects, native AAC and MP4 assembly. The provider never calls an FFmpeg fallback. A caller-supplied sound processor or arbitrary film code can execute its own programs. Qualify those separately.
 
 ### Ownership and failure handling

@@ -27,6 +27,7 @@ kit=$(mktemp -d)
 trap 'rm -rf "$kit"' EXIT
 cp -a dist/native-linux-x64/installed/. "$kit/"
 cp tools/certify/installed.ts "$kit/"
+bun tools/certify/output.ts "$kit/node_modules/.bin/tongue"
 for backend in amd cpu; do
   if [[ $backend == cpu ]]; then export CPU_ONLY=1; else export CPU_ONLY=0; fi
   echo "Checking $backend"

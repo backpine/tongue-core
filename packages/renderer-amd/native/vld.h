@@ -22,6 +22,7 @@ struct Lane {
     VAContextID context;
     VAConfigID config;
     int width, height, allocated, format;
+    unsigned coded_width, coded_height;
     Surface pool[MAX_SLOTS];
     const Codec *codec;
     void *state;

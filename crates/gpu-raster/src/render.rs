@@ -479,7 +479,7 @@ impl GpuRaster {
         let (Ok(mut w), Ok(mut h)) = (usize::try_from(width), usize::try_from(height)) else {
             return 0;
         };
-        if w == 0 || h == 0 || w > 4096 || h > 2304 || self.root.is_none() {
+        if w == 0 || h == 0 || w > 4096 || h > 4096 || w * h > 4096 * 2304 || self.root.is_none() {
             return 0;
         }
         if let Some(image) = self.images.get(&id) {

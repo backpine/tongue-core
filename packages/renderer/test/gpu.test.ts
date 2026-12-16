@@ -27,11 +27,11 @@ test("closed pieces cover every requested frame once, including ranges shorter t
 
 test("unqualified requests fail before a worker can start", () => {
   const bad: VideoOptions[] = [{ from: -1 }, { to: 98 }, { from: 4.5 }, { workers: 5 }, { workers: 0 }, { raster: "native" },
-    { scale: 0 }, { scale: 0.5, encoder: "vaapi-hevc" }, { settings: { qp: 52 } }, { settings: { crf: 0 } },
+    { scale: 0 }, { scale: 0.1, encoder: "vaapi-hevc" }, { settings: { qp: 52 } }, { settings: { crf: 0 } },
     { encoder: "vaapi-h264-cpuconv" }, { audioBitrate: "48k" }, { segment: { min: 3, max: 4 } }];
   for (const options of bad) expect(Effect.runSync(Effect.result(planExport(timeline, options, null)))._tag).toBe("Failure");
   expect(Effect.runSync(Effect.result(planExport(timeline, { workers: 4 }, 1024)))._tag).toBe("Failure");
-  expect(Effect.runSync(Effect.result(planExport({ ...timeline, fps: 60 }, {}, null)))._tag).toBe("Failure");
+  expect(Effect.runSync(Effect.result(planExport({ ...timeline, fps: 48 }, {}, null)))._tag).toBe("Failure");
   expect(Schema.is(Job)({ ...probe, protocol: 2 })).toBe(false);
 });
 

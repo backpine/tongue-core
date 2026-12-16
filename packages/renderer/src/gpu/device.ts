@@ -47,8 +47,8 @@ export function openDevice(job: Job, bin: string): VideoDevice {
     const root = gpu.tongue_gpu_attach();
     if (!root) throw failure("Raster initialization");
     surface = root;
-    const output = driver.encoder_open(current(), string0(request.out), request.width, request.height,
-      request.qp, Number(request.codec === "hevc"), 60);
+    const output = driver.encoder_open_rate(current(), string0(request.out), request.width, request.height,
+      request.qp, Number(request.codec === "hevc"), request.gop, request.fps);
     if (!output) throw failure("Encoder initialization");
     encoder = output;
     const live = () => {
@@ -133,17 +133,22 @@ export function openDevice(job: Job, bin: string): VideoDevice {
     preview(request) {
       const { width, height, file, frame, alpha, codec, segment, out, kind } = request;
       const pixels = kind === "poster" ? new Uint8Array(width * height * 4) : null;
-      const result = driver.gpu_preview(current(), string0(file), width, height, Number(alpha),
-        kind === "proxy" ? -1 : frame, pixels, pixels?.length ?? 0, string0(out), segment, Number(codec === "hevc"));
+      const result = driver.gpu_preview_rate(current(), string0(file), width, height, Number(alpha),
+        kind === "proxy" ? -1 : frame, pixels, pixels?.length ?? 0, string0(out), segment, Number(codec === "hevc"), request.fps ?? 30);
       if (result < 0) throw failure(kind);
       return pixels ?? undefined;
     },
     metrics() {
       const stats = new Uint32Array(11);
       if (driver.gpu_metrics(current(), stats, stats.length) < 0) throw failure("Device metrics");
+      const limits = new Uint32Array(2);
+      if (job.kind === "probe" && driver.gpu_encode_limits(current(), Number(job.codec === "hevc"), limits) < 0)
+        throw failure("Encoder limits");
       const driverName = driver.gpu_driver(current());
       if (!driverName) throw failure("Missing driver identity");
-      return { ...counts, driver: new CString(driverName).toString(), device: job.device,
+      return { ...counts,
+        ...(job.kind === "probe" ? { encodeLimit: { width: limits[0] ?? 0, height: limits[1] ?? 0 } } : {}),
+        driver: new CString(driverName).toString(), device: job.device,
         retainedSurfaces: stats[0] ?? -1, peakSurfaces: stats[1] ?? -1, surfaces: stats[2] ?? -1,
         imports: stats[3] ?? -1, waits: stats[4] ?? -1, encoded: stats[5] ?? -1, decoded: stats[6] ?? -1,
         hostFrames: stats[7] ?? -1, peakSurfaceKiB: stats[8] ?? -1, maxRssKiB: process.resourceUsage().maxRSS,

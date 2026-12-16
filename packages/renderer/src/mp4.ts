@@ -35,7 +35,7 @@ function rbsp(nal: Buffer) {
   return Buffer.from(result);
 }
 
-// AMD Main profile can signal 1088 coded lines. Signal the visible rectangle
+// AMD Main can add whole coding units on either axis. Signal the visible rectangle
 // in chroma units, preserving the remaining SPS fields and its stop bit.
 function crop(sps: Buffer, w: number, h: number) {
   const data = rbsp(sps);
@@ -302,17 +302,17 @@ function writeMp4(movie: Movie, path: string) {
 
 // One process packages the entire proxy, one independently seekable segment at a time.
 const ProxyBatch = Schema.Struct({
-  input: Schema.String, frames: Schema.Int, segment: Schema.Int, width: Schema.Int, height: Schema.Int,
+  input: Schema.String, fps: Schema.optional(Schema.Int), frames: Schema.Int, segment: Schema.Int, width: Schema.Int, height: Schema.Int,
 });
 export type ProxyBatch = typeof ProxyBatch.Type;
 export const segmentName = (index: number) => String(index).padStart(5, "0");
 
 function writeProxy(batch: ProxyBatch, dir: string) {
-  const { input, frames, segment, width, height } = batch;
-  assert(frames > 0 && frames <= 30 * 7200 && segment > 0);
+  const { input, frames, segment, width, height, fps = 30 } = batch;
+  assert(frames > 0 && frames <= fps * 7200 && segment > 0);
   for (let i = 0; i * segment < frames; i++) {
     const stem = segmentName(i);
-    writeMp4({ video: [join(input, stem + ".bin")], audio: null, width, height, fps: 30,
+    writeMp4({ video: [join(input, stem + ".bin")], audio: null, width, height, fps,
       frames: Math.min(frames - i * segment, segment), codec: "h264" }, join(dir, stem + ".mp4"));
   }
 }

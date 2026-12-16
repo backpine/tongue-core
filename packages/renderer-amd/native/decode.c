@@ -64,16 +64,16 @@ static int setup_lane(Lane *l, Device *device, VADisplay display, const InputDes
         return -1;
     VAConfigAttrib rt = {.type = VAConfigAttribRTFormat, .value = VA_RT_FORMAT_YUV420};
     VA(vaCreateConfig(display, profile, VAEntrypointVLD, &rt, 1, &l->config));
-    int height = l->format != VP9 ? (l->height + 15) & ~15 : l->height;
-    VA(vaCreateContext(display, l->config, l->width, height, VA_PROGRESSIVE, NULL, 0, &l->context));
+    l->coded_width = l->format == VP9 ? desc->width : coded_width(l->width, l->format == HEVC);
+    l->coded_height = l->format == VP9 ? l->height : (l->height + 15) & ~15;
+    VA(vaCreateContext(display, l->config, l->coded_width, l->coded_height, VA_PROGRESSIVE, NULL, 0, &l->context));
     return 0;
 }
 static int allocate(Lane *l, int slot) {
     if (slot < l->allocated)
         return 0;
     CHECK(slot == l->allocated && slot < MAX_SLOTS, "decoder surface budget");
-    int height = l->format == VP9 ? l->height : (l->height + 15) & ~15;
-    if (gpu_surface(l->device, l->width, height, &l->pool[slot].id) < 0) return -1;
+    if (gpu_surface(l->device, l->coded_width, l->coded_height, &l->pool[slot].id) < 0) return -1;
     l->allocated++;
     return 0;
 }
@@ -92,7 +92,7 @@ static void close_lane(Lane *l) {
         vaDestroyContext(l->display, l->context);
     for (int i = 0; i < l->allocated; i++) {
         glDeleteTextures(2, l->pool[i].texture);
-        gpu_release(l->device, l->width, l->format == VP9 ? l->height : (l->height + 15) & ~15, l->pool[i].id);
+        gpu_release(l->device, l->coded_width, l->coded_height, l->pool[i].id);
     }
     if (l->config != VA_INVALID_ID)
         vaDestroyConfig(l->display, l->config);
@@ -149,9 +149,7 @@ static int setup(Decoder *d, Device *device, const char *path, int w, int h, dou
     InputDescription *info = &d->desc;
     d->input = tongue_input_open(path, info, error, sizeof error);
     CHECK(d->input, "direct input: %s", error);
-    CHECK(w > 0 && h > 0 && w <= 4096 && h <= 2304 &&
-              !((w | h | info->width | info->height) & 1) && !info->full_range && info->width <= 4096 &&
-              info->height <= 2304,
+    CHECK(picture_size(w, h) && picture_size(info->width, info->height) && !info->full_range,
           "direct decode requires even, limited-range SDR dimensions");
     CHECK(alpha == (int)info->alpha && !!alpha == (info->codec == VP9), "video alpha metadata mismatch");
     CHECK(fps > 0 && fps <= 240, "invalid input frame clock");

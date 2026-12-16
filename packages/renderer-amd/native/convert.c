@@ -166,12 +166,13 @@ static GLuint preview_texture(int w, int h, bool integer) {
 
 // One decoder across all segments, a closed encoder group per segment.
 // The probe uses this same decode -> shader -> shared surface -> encode path.
-int gpu_preview(Device *d, const char *file, int w, int h, int alpha, int tick, uint8_t *pixels,
-                size_t size, const char *dir, int segment, int hevc) {
-    int frames = decoder_ticks(file, 30);
-    if (frames < 1 || frames > 216000 || w < 2 || h < 2 || w > 4096 || h > 2304 ||
+int gpu_preview_rate(Device *d, const char *file, int w, int h, int alpha, int tick, uint8_t *pixels,
+                size_t size, const char *dir, int segment, int hevc, int fps) {
+    if (!presentation_rate(fps)) return problem("unsupported preview rate");
+    int frames = decoder_ticks(file, fps);
+    if (frames < 1 || frames > fps * 7200 || !picture_size(w, h) ||
         (!pixels && (segment < 1 || segment > 300))) return problem("unsupported preview request");
-    Decoder *decoder = decoder_open(d, file, w, h, 30, alpha);
+    Decoder *decoder = decoder_open(d, file, w, h, fps, alpha);
     if (!decoder) return -1;
     int rc = -1, height = alpha ? 2 * h : h;
     Encoder *encoder = NULL;
@@ -195,7 +196,7 @@ int gpu_preview(Device *d, const char *file, int w, int h, int alpha, int tick, 
             char path[4096];
             int length = snprintf(path, sizeof path, "%s/%05d.bin", dir, i / segment);
             if (length <= 0 || length >= (int)sizeof path) { problem("proxy path too long"); goto done; }
-            encoder = encoder_open(d, path, w, height, alpha ? 17 : 22, hevc, 15);
+            encoder = encoder_open_rate(d, path, w, height, alpha ? 17 : 22, hevc, (fps + 1) / 2, fps);
             if (!encoder) goto done;
         }
         if (decoder_draw(decoder, i, input, stats, 7) < 0) goto done;
@@ -227,4 +228,10 @@ done:
     glDeleteFramebuffers(1, &fb);
     if (program) glDeleteProgram(program);
     return rc;
+}
+
+// Older API 1 hosts always prepare previews on a 30 fps grid.
+int gpu_preview(Device *d, const char *file, int w, int h, int alpha, int tick, uint8_t *pixels,
+                size_t size, const char *dir, int segment, int hevc) {
+    return gpu_preview_rate(d, file, w, h, alpha, tick, pixels, size, dir, segment, hevc, 30);
 }

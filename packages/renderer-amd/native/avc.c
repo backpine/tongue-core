@@ -158,7 +158,8 @@ static int picture(Lane *l, Surface *dst, GstH264NalUnit *n, GstH264SliceHdr *h)
               16 * (s->pic_width_in_mbs_minus1 + 1) == (unsigned)l->width + 2 * s->frame_crop_right_offset &&
               16 * (s->pic_height_in_map_units_minus1 + 1) ==
                   (unsigned)l->height + 2 * s->frame_crop_bottom_offset &&
-              s->pic_width_in_mbs_minus1 < 256 && s->pic_height_in_map_units_minus1 < 144,
+              s->pic_width_in_mbs_minus1 + 1 == l->coded_width / 16 &&
+              s->pic_height_in_map_units_minus1 + 1 == l->coded_height / 16,
           "AVC dimensions changed");
     GstH264VUIParams *v = &s->vui_parameters;
     if (s->vui_parameters_present_flag && v->video_signal_type_present_flag)

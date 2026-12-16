@@ -58,8 +58,11 @@ bun run verify:full
 
 ## Apply a reviewed release
 
-The `0.1.0-rc.15` candidate is versioned in the manifests and lockfile. It uses
-the npm `next` tag. Run `bun run release publish` for the dry run.
+The `0.1.0-rc.16` candidate updates the renderer host, AMD backend and Linux
+raster package. The other nine public packages remain at `0.1.0-rc.15`. The new
+host requires AMD output revision 2. The AMD backend retains the API 1 entry
+points for older hosts. Run `bun run release publish` for a dry run and confirm
+that the three candidate packages use the npm `next` tag.
 
 Use `bun run release version` only when ready to consume pending Changesets. Review the
 manifest, changelog and lockfile changes, commit them, and run verification again. For a

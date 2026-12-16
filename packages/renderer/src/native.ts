@@ -7,7 +7,7 @@ import {
 import { type Preparation } from "@tongue-core/sdk/renderer";
 import { cpuRenderer } from "./cpu/provider.ts";
 import { amdRenderer, type AMDOptions } from "./gpu/provider.ts";
-import { supportsAMD } from "./video/profile.ts";
+import { supportsAMD } from "./gpu/output.ts";
 
 export { gpuAccess } from "./gpu/access.ts";
 
@@ -86,8 +86,8 @@ export const nativeRenderer = Effect.fn("Native.select")(function* (options: Nat
       const issue = softwareFilms.get(film);
       if (issue && need === "amd") return yield* new InvalidRequest({ message: "GPU import failed. " + issue });
       const reason = issue ?? (need === "cpu" ? "Software settings requested" :
-        !supportsAMD(size, film.plan.fps, video.encoder === "vaapi-hevc") || (video.workers ?? 1) > 4
-          ? "Output is outside the AMD SDR30 profile" : undefined);
+        !supportsAMD(size, film.plan.fps, video.encoder === "vaapi-hevc", primary.outputs) || (video.workers ?? 1) > 4
+          ? "Output is outside the AMD device, size, frame rate or worker limits" : undefined);
       if (!reason || need === "amd" || need === "conflict") return yield* primary.render(film, video, emit);
       const cpu = yield* software.pipe(Effect.mapError(e => new RenderFailure({ message: e.message })));
       return yield* fallback(cpu, reason).render(film, video, emit);

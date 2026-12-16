@@ -26,14 +26,19 @@ export const VideoJob = Schema.Struct({
 export type VideoJob = typeof VideoJob.Type;
 export const PreviewJob = Schema.Struct({
   ...shared, kind: Schema.Literals(["poster", "proxy", "probe"]), file: Schema.String,
-  alpha: Schema.Boolean, frame: Schema.Int, segment: Schema.Int,
+  fps: Schema.optional(Schema.Int), alpha: Schema.Boolean, frame: Schema.Int, segment: Schema.Int,
 });
 export type PreviewJob = typeof PreviewJob.Type;
 export const Job = Schema.Union([VideoJob, PreviewJob]);
 export type Job = typeof Job.Type;
 export const prefix = "tongue-video ";
 const counter = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
+export const EncodeLimit = Schema.Struct({
+  width: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)), height: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
+});
+export type EncodeLimit = typeof EncodeLimit.Type;
 export const Metrics = Schema.Struct({
+  encodeLimit: Schema.optional(EncodeLimit),
   driver: Schema.String, device: Schema.String, decoded: counter, encoded: counter, hostFrames: counter,
   retainedSurfaces: counter, peakSurfaces: counter, surfaces: counter, imports: counter, waits: counter,
   peakSurfaceKiB: counter, peakVramKiB: counter, peakGttKiB: counter, maxRssKiB: counter, alphaFrames: counter, seeks: counter, hits: counter,

@@ -3,8 +3,9 @@ import { Effect } from "effect";
 import { sizeAtScale } from "@tongue-core/engine";
 import { InvalidRequest, nativeRasterAvailable, type RasterName, type VideoOptions } from "@tongue-core/sdk";
 import type { Backend, Codec } from "./protocol.ts";
+import { supportsAMD, surfaceBudget, type AMDOutputs } from "../gpu/output.ts";
 
-export const profile = "amd-linux-sdr30";
+export const profile = "amd-linux-sdr";
 export const cpuProfile = "cpu-linux-sdr";
 export const budgetMiB = 256;
 const invalid = (message: string) => new InvalidRequest({ message });
@@ -16,15 +17,9 @@ interface Timeline {
   readonly length: number;
 }
 
-export function supportsAMD(size: { width: number; height: number }, fps: number, hevc: boolean) {
-  const { width, height } = size;
-  return fps === 30 && width % 16 === 0 && height % 2 === 0 && width >= 128 && width <= 1920 &&
-    height >= 128 && height <= 1080 && (!hevc || (width === 1920 && height === 1080));
-}
-
 export const planExport = Effect.fn("NativeVideo.plan")(function* (
   timeline: Timeline, options: VideoOptions, available: number | null, backend: Backend = "amd",
-  inputPixels: readonly number[] = [], cores = availableParallelism(),
+  inputPixels: readonly number[] = [], cores = availableParallelism(), outputs?: AMDOutputs,
 ) {
   const scale = options.scale ?? 1;
   const from = options.from ?? 0;
@@ -51,8 +46,8 @@ export const planExport = Effect.fn("NativeVideo.plan")(function* (
       return yield* invalid("AMD requires the GPU raster");
     if (options.encoder && !["auto", "vaapi-h264", "vaapi-hevc"].includes(options.encoder))
       return yield* invalid("AMD requires a hardware H.264 or HEVC encoder");
-    if (!supportsAMD({ width, height }, fps, codec === "hevc"))
-      return yield* invalid("AMD SDR30 requires 30 fps, width 128–1920 in steps of 16 and even height 128–1080. HEVC requires 1920×1080.");
+    if (!supportsAMD({ width, height }, fps, codec === "hevc", outputs))
+      return yield* invalid("AMD requires even dimensions from 128 through 4K within device limits and 24, 25, 30, 50 or 60 fps.");
     if (!Number.isInteger(qp) || qp < 1 || qp > 51 || Object.keys(settings).some(key => key !== "qp"))
       return yield* invalid("AMD supports constant QP from 1 to 51");
   } else {
@@ -82,7 +77,9 @@ export const planExport = Effect.fn("NativeVideo.plan")(function* (
   // and encoder lookahead. A single worker avoids startup costs on short clips.
   const pixels = [...inputPixels].sort((a, b) => b - a).slice(0, 2).reduce((a, b) => a + b, 0);
   const slow = ["slow", "slower", "veryslow"].includes(preset);
-  const perWorker = amd ? budgetMiB + 1280 :
+  const surfaces = amd ? surfaceBudget(width, height, pixels, codec === "hevc") : budgetMiB;
+  // Live textures, layers and staging scale independently of the NV12 pool.
+  const perWorker = amd ? surfaces + 1024 + Math.ceil((width * height * 96 + pixels * 16) / 1048576) :
     512 + Math.ceil((width * height * (slow ? 832 : 512) + pixels * 64) / 1048576);
   const parallel = Math.max(1, Math.min(amd ? 2 : 4, Math.floor(cores / (amd ? 4 : Math.max(2, threads)))));
   const segments = Math.max(1, Math.floor(frames / (amd ? 180 : 90)));
@@ -96,5 +93,5 @@ export const planExport = Effect.fn("NativeVideo.plan")(function* (
   const budget = { limit: reason, perWorker, available };
   const boundary = (i: number) => from + Math.floor(i * frames / workers);
   const pieces = Array.from({ length: workers }, (_, i) => ({ from: boundary(i), to: boundary(i + 1) }));
-  return { codec, width, height, from, to, frames, workers, scale, qp, bps, bitrate, pieces, perWorker, budget, raster, encoder, preset, gop, threads, fps };
+  return { budgetMiB: surfaces, codec, width, height, from, to, frames, workers, scale, qp, bps, bitrate, pieces, perWorker, budget, raster, encoder, preset, gop, threads, fps };
 });

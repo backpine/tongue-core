@@ -8,7 +8,7 @@ import { publishManifest } from "./stage.ts";
 import { ROOT, strings, workspaces } from "./workspace.ts";
 
 test("RCs stay on next and stable releases go to latest", () => {
-  for (const candidate of ["0.1.0-rc.14", "0.1.0-rc.15"])
+  for (const candidate of ["0.1.0-rc.14", "0.1.0-rc.15", "0.1.0-rc.16"])
     expect(distTag(parseVersion(candidate))).toBe("next");
   expect(distTag(parseVersion("0.1.0"))).toBe("latest");
 });
