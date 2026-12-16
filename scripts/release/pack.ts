@@ -18,12 +18,12 @@ export interface Packed {
   readonly files: number;
 }
 
-export function packAll(staged: ReadonlyArray<Staged>, log: (line: string) => void, tarballs = TARBALLS, all = workspaces()): ReadonlyArray<Packed> {
+export function packAll(staged: ReadonlyArray<Staged>, log: (line: string) => void, tarballs = TARBALLS, all = workspaces(), published: ReadonlyMap<string, string> = new Map()): ReadonlyArray<Packed> {
   rmSync(tarballs, { recursive: true, force: true });
   mkdirSync(tarballs, { recursive: true });
   const local = new Set(forHost(all));
   const other = new Map(all.filter(w => !local.has(w)).map(w => [w.name, w.version]));
-  const versions = new Map<string, string>();
+  const versions = new Map(published);
   for (const s of staged) versions.set(s.workspace.name, s.workspace.version);
   return staged.map((s) => {
     const { name, version } = s.workspace;

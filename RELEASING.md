@@ -35,6 +35,46 @@ There are no fixed or linked groups. Use an explicit internal compatibility rang
 the staged dependency. Raise the minimum when a consumer starts calling a new API. For changes
 to shared Rust, C or shader inputs, include every package that ships a changed binary.
 
+## Apple-only release from macOS
+
+On Apple silicon, `bun run release apple` prepares just the Apple device package,
+the discovery host and the CLI, in that order. Use this for the staged 0.1.0
+release. The general `publish` command covers every pending package and runs
+on Linux. Do not run it for this three-package release.
+
+Start with a clean Git checkout, Bun 1.4.5 or newer, Rust, Xcode Command Line
+Tools, FFmpeg, FFprobe and npm. Build the Mac artifacts once or restore the
+verified archive for this source revision. Then run the scoped dry run.
+
+```sh
+bun install --frozen-lockfile
+bun run build:apple
+bun run release apple
+```
+
+The Mac command verifies the binary and input hashes and compiles the declarations
+needed for staging. Only the three selected tarballs go to
+`dist/release/apple/tarballs/`. It checks currently published dependencies,
+runs native tests, installs the tarballs in fresh Bun and npm projects and
+checks automatic H.264 and pinned HEVC exports before invoking npm.
+
+The scoped manifests accept the published SDK starting at 0.1.0-rc.15.
+Linux consumers use the existing Linux-only renderer 0.1.0-rc.16 as an
+optional source of media tools until the separate Linux media package ships.
+No SDK, AMD, Linux media, CPU or raster package is released by this command.
+No AMD device or Linux build is required on the Mac.
+
+After reviewing the dry run, authenticate to npm with publishing rights
+for the scope. The following command publishes and creates local Git tags.
+It defaults to the npm `next` channel. These are stable 0.1.0 versions,
+so compatible semver ranges may also resolve them. Use `--tag latest`
+on both commands only if that is the intended promotion.
+
+```sh
+npm whoami || npm login
+bun run release apple --yes
+```
+
 ## Preview locally
 
 Use Linux x64 with Bun 1.4.5 or newer and the [native build dependencies](packages/renderer/README.md).

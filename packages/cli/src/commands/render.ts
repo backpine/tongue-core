@@ -6,7 +6,9 @@ import { filmArgument, openOptions, propsFlag, sceneFlag, sourceFlag } from "../
 import { report, wantsJson } from "../root.ts";
 
 const rasters: ReadonlyArray<"auto" | RasterName> = ["auto", ...RASTER_NAMES];
-const encoders: ReadonlyArray<"auto" | EncoderName> = ["auto", ...ENCODER_NAMES];
+// The native encoders are also available when the installed SDK predates
+// VideoToolbox support in its standalone FFmpeg encoder list.
+const encoders = [...new Set<"auto" | EncoderName>(["auto", ...ENCODER_NAMES, "videotoolbox-h264", "videotoolbox-hevc"])];
 
 /** How a render is going, for people (silent with --json): what it renders, frames as they're
  *  drawn (one line rewritten in a terminal), and sound processing as it runs. */

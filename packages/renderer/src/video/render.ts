@@ -5,6 +5,7 @@ import {
   type BackendPackage, type RenderEvent, type VideoResult, type VideoOptions,
 } from "@tongue-core/sdk";
 import { availableMemory, noTimes, planSound, renderSoundtrack, type Preparation } from "@tongue-core/sdk/renderer";
+import { appleMemory } from "../apple/memory.ts";
 import { MEDIA_PROTOCOL } from "../index.ts";
 import { type Media } from "./prepare.ts";
 import type { Backend } from "./protocol.ts";
@@ -40,7 +41,7 @@ export function renderer(media: Media, device: string, preparation: Preparation,
       if (!video) return yield* new RenderFailure({ message: "Missing video track in " + file });
       pixels.push(video.width * video.height * (video.alpha ? 2 : 1));
     }
-    const plan = yield* planExport(film.plan, options, availableMemory(), backend, pixels, undefined, outputs);
+    const plan = yield* planExport(film.plan, options, backend === "apple" ? appleMemory() : availableMemory(), backend, pixels, undefined, outputs);
     const { from, to, width, height, frames, workers, pieces, scale, qp, codec, bitrate, bps, budget } = plan;
     const { raster, encoder, preset, gop, threads, fps, budgetMiB } = plan;
     const samples = 48000 / fps;

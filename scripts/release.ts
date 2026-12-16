@@ -1,4 +1,6 @@
 // Public release commands. The preview stages the npm packages without publishing.
+import { applePackages, packApple } from "./release/apple-pack.ts";
+import { smokeApple } from "./release/apple-smoke.ts";
 import { packAll, type Packed } from "./release/pack.ts";
 import { npmUser, onNpm, REGISTRY } from "./release/registry.ts";
 import { distTag, parseVersion } from "./release/semver.ts";
@@ -16,6 +18,8 @@ const USAGE = `usage: bun run release <command>
   pack                      build, then pack and check the tarballs into dist/release/tarballs
   smoke [--no-browser] [--keep]
                             pack, install the tarballs in a clean folder, and use them (CLI, studio, Node, tsc)
+  apple [--yes] [--otp <code>] [--tag <tag>]
+                            check and dry-run only renderer-apple, renderer and CLI on Apple silicon
   publish [--yes] [--otp <code>] [--tag <tag>] [--no-verify] [--no-smoke] [--no-browser]
                             verify, pack, smoke, then publish what npm doesn't have yet, in dependency
                             order (a dry run unless --yes), and tag each published package`;
@@ -72,7 +76,7 @@ function gitState(): { readonly repo: boolean; readonly branch: string; readonly
   // A copy without .git (a synced folder) would otherwise read as clean.
   const repo = run(["git", "rev-parse", "--is-inside-work-tree"], { cwd: ROOT }).out === "true";
   const branch = run(["git", "rev-parse", "--abbrev-ref", "HEAD"], { cwd: ROOT }).out;
-  const dirty = run(["git", "status", "--porcelain"], { cwd: ROOT }).out.split("\n").filter((l) => l.trim().length > 0);
+  const dirty = repo ? run(["git", "status", "--porcelain"], { cwd: ROOT }).out.split("\n").filter((l) => l.trim().length > 0) : [];
   return { repo, branch, dirty };
 }
 
@@ -108,6 +112,11 @@ async function status(): Promise<void> {
 }
 
 async function publish(args: Args): Promise<void> {
+  const apple = args.command === "apple";
+  if (apple && (args.positional.length || [...args.flags].some(flag => flag !== "--yes")))
+    throw new ReleaseError("Use release apple [--yes] [--tag <tag>] [--otp <code>]");
+  if (apple && (process.platform !== "darwin" || process.arch !== "arm64"))
+    throw new ReleaseError("Apple release requires native Apple silicon Bun");
   const real = args.flags.has("--yes");
   const otp = args.values.get("--otp");
   log(real ? "Publishing pending package versions" : "Dry run of pending package versions");
@@ -117,7 +126,7 @@ async function publish(args: Args): Promise<void> {
   const user = npmUser();
   const scope = await scopeExists();
   const problems = [
-    publishesHere() ? null : `this is ${process.platform} ${process.arch}: publish from ${PUBLISHES_FROM}, where @tongue-core/raster-linux-x64's libraries are built and the smoke test renders with them`,
+    apple || publishesHere() ? null : `this is ${process.platform} ${process.arch}: publish from ${PUBLISHES_FROM}, where @tongue-core/raster-linux-x64's libraries are built and the smoke test renders with them`,
     git.repo ? null : "this isn't a git checkout (no .git): publish from the repo, so the tag names what went out",
     git.dirty.length > 0 ? `${git.dirty.length} uncommitted change(s): publish from a commit, so the tag names what went out` : null,
     user ? null : "this machine isn't logged in to npm: run `npm login`",
@@ -127,7 +136,7 @@ async function publish(args: Args): Promise<void> {
     if (real) throw new ReleaseError(`can't publish yet:\n  ${problems.join("\n  ")}`);
     for (const p of problems) log(`  note: ${p}`);
   }
-  const all = workspaces();
+  const all = apple ? applePackages(workspaces()) : workspaces();
   const pending: Array<string> = [];
   for (const w of all) {
     const npm = await onNpm(w.name);
@@ -136,19 +145,24 @@ async function publish(args: Args): Promise<void> {
   }
   if (pending.length === 0) log("  every package is already published at this version");
 
-  if (!args.flags.has("--no-verify")) {
+  if (apple) {
+    must(["bun", "run", "check:casts"], { cwd: ROOT });
+    must(["bun", "test", "packages/renderer/test/apple.test.ts", "scripts/release/apple-pack.test.ts"],
+      { cwd: ROOT, env: { TONGUE_TEST_APPLE: "1" } });
+  } else if (!args.flags.has("--no-verify")) {
     heading("verify: bun run verify");
     if ((await attached(["bun", "scripts/verify.ts"], { cwd: ROOT })) !== 0) throw new ReleaseError("verify failed; nothing was published.");
   }
-  const packed = pack();
-  if (!args.flags.has("--no-smoke")) await smokeTest(packed, args);
+  const packed = apple ? await packApple(log) : pack();
+  if (apple) smokeApple(packed, log);
+  else if (!args.flags.has("--no-smoke")) await smokeTest(packed, args);
 
   heading(`${real ? "publish" : "publish (dry run)"}: ${pending.length} package(s), each after what it depends on`);
   const done: Array<string> = [];
   for (const p of packed) {
     if (!pending.includes(p.name)) continue;
     const version = p.staged.workspace.version;
-    const tag = args.values.get("--tag") ?? distTag(parseVersion(version));
+    const tag = args.values.get("--tag") ?? (apple ? "next" : distTag(parseVersion(version)));
     const cmd = ["npm", "publish", p.tarball, "--tag", tag, "--access", "public", ...(real ? [] : ["--dry-run"]), ...(otp ? ["--otp", otp] : [])];
     log("  " + p.name + "@" + version + " (" + tag + ")");
     if ((await attached(cmd, { cwd: ROOT })) !== 0) {
@@ -159,7 +173,7 @@ async function publish(args: Args): Promise<void> {
     if (real) must(["git", "tag", "-a", ref, "-m", ref], { cwd: ROOT });
   }
   if (!real) {
-    log(`\ndry run done: \`bun run release publish --yes\` publishes ${pending.length} package(s).`);
+    log(`\ndry run done: \`bun run release ${args.command} --yes\` publishes ${pending.length} package(s).`);
     return;
   }
   log("Published " + done.join(", "));
@@ -189,6 +203,7 @@ async function main(argv: ReadonlyArray<string>): Promise<void> {
       return;
     case "smoke":
       return smokeTest(pack(), args);
+    case "apple":
     case "publish":
       return publish(args);
     case null:
