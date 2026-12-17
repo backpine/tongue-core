@@ -24,7 +24,7 @@
     "README.md"
   ],
   "dependencies": {
-    "@tongue-core/film": "workspace:^0.1.0-rc.15",
+    "@tongue-core/film": "workspace:^",
     "sucrase": "3.35.1"
   },
   "peerDependencies": {

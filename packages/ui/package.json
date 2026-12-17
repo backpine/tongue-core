@@ -24,9 +24,9 @@
     "README.md"
   ],
   "dependencies": {
-    "@tongue-core/engine": "workspace:^0.1.0-rc.15",
-    "@tongue-core/film": "workspace:^0.1.0-rc.15",
-    "@tongue-core/project": "workspace:^0.1.0-rc.15",
+    "@tongue-core/engine": "workspace:^",
+    "@tongue-core/film": "workspace:^",
+    "@tongue-core/project": "workspace:^",
     "signalsmith-stretch": "1.3.2"
   },
   "peerDependencies": {

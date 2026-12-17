@@ -1,7 +1,9 @@
 {
   "name": "@tongue-core/renderer-cpu",
   "version": "0.1.0-rc.15",
-  "publishConfig": { "access": "public" },
+  "publishConfig": {
+    "access": "public"
+  },
   "license": "MIT",
   "os": [
     "linux"
@@ -22,6 +24,20 @@
     "target/bin/cpu.sha256"
   ],
   "scripts": {
-    "build": "bash ../renderer/build-cpu.sh"
+    "build": "bash ../renderer/build-cpu.sh",
+    "test": "bun test"
+  },
+  "native": {
+    "inputs": [
+      "packages/renderer-cpu/native",
+      "packages/renderer/build-cpu.sh",
+      "packages/renderer/video.sha256",
+      "packages/renderer/native",
+      "crates/media"
+    ]
+  },
+  "devDependencies": {
+    "@tongue-core/cli": "workspace:*",
+    "@tongue-core/renderer": "workspace:*"
   }
 }

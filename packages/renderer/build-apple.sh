@@ -23,7 +23,6 @@ clang -O2 -Wall -Werror "$apple/native/audio.c" -framework CoreFoundation -frame
 cd "$bin"
 LC_ALL=C shasum -a 256 libtongue_apple.dylib libtongue_input.dylib inspect audio > apple.sha256
 cd ../../../..
-bun scripts/release/apple.ts build
 mkdir -p dist
-COPYFILE_DISABLE=1 tar -czf dist/apple-arm64.tar.gz -C "$apple/target" bin build.sha256
+COPYFILE_DISABLE=1 tar -czf dist/apple-arm64.tar.gz -C "$apple/target" bin
 shasum -a 256 dist/apple-arm64.tar.gz > dist/apple-arm64.tar.gz.sha256

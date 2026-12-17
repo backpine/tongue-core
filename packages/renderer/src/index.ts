@@ -75,7 +75,7 @@ export const makeMedia = Effect.fn("NativeMedia.install")(function* (options: Me
   const bin = yield* Effect.try({
     try: () => {
       if (options.bin) return resolve(options.bin);
-      if (import.meta.file.endsWith(".ts")) return join(import.meta.dir, apple ? "../../renderer-apple/target/bin" : "../target/bin");
+      if (import.meta.file.endsWith(".ts")) return join(import.meta.dir, apple ? "../../renderer-apple/target/bin" : "../../media-linux-x64/target/bin");
       const pkg = apple ? "@tongue-core/renderer-apple" : "@tongue-core/media-linux-x64";
       try {
         return join(dirname(Bun.resolveSync(pkg + "/package.json", import.meta.dir)), "target/bin");

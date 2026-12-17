@@ -7,3 +7,16 @@ target
 .wrangler
 .dev.vars
 out
+
+# Platform packages commit their built payload, so either machine can publish it. Only the paths
+# a package's "files" list publishes are committed; the rest of target/ stays scratch.
+# See RELEASING.md, "Native payloads".
+!packages/renderer-*/target/
+!packages/media-*/target/
+packages/renderer-*/target/*
+packages/media-*/target/*
+!packages/renderer-*/target/bin/
+!packages/media-*/target/bin/
+!packages/media-*/target/sources/
+packages/media-*/target/sources/*.part
+.DS_Store

@@ -66,18 +66,18 @@
       "dependencies": {
         "@effect/platform-bun": "4.0.6",
         "@effect/platform-node-shared": "4.0.6",
-        "@tongue-core/sdk": "workspace:^0.1.0-rc.15",
+        "@tongue-core/sdk": "workspace:^",
         "effect": "4.0.6",
       },
       "optionalDependencies": {
-        "@tongue-core/renderer": "workspace:^0.1.0",
+        "@tongue-core/renderer": "workspace:^",
       },
     },
     "packages/engine": {
       "name": "@tongue-core/engine",
       "version": "0.1.0-rc.15",
       "dependencies": {
-        "@tongue-core/film": "workspace:^0.1.0-rc.15",
+        "@tongue-core/film": "workspace:^",
       },
     },
     "packages/film": {
@@ -87,12 +87,15 @@
     "packages/media-linux-x64": {
       "name": "@tongue-core/media-linux-x64",
       "version": "0.1.0",
+      "devDependencies": {
+        "@tongue-core/renderer": "workspace:*",
+      },
     },
     "packages/project": {
       "name": "@tongue-core/project",
       "version": "0.1.0-rc.15",
       "dependencies": {
-        "@tongue-core/film": "workspace:^0.1.0-rc.15",
+        "@tongue-core/film": "workspace:^",
         "sucrase": "3.35.1",
       },
       "devDependencies": {
@@ -105,14 +108,17 @@
     "packages/raster-linux-x64": {
       "name": "@tongue-core/raster-linux-x64",
       "version": "0.1.0",
+      "devDependencies": {
+        "@tongue-core/sdk": "workspace:*",
+      },
     },
     "packages/renderer": {
       "name": "@tongue-core/renderer",
       "version": "0.1.0",
       "dependencies": {
-        "@tongue-core/engine": "workspace:^0.1.0-rc.15",
-        "@tongue-core/film": "workspace:^0.1.0-rc.15",
-        "@tongue-core/sdk": "workspace:^0.1.0-rc.15",
+        "@tongue-core/engine": "workspace:^",
+        "@tongue-core/film": "workspace:^",
+        "@tongue-core/sdk": "workspace:^",
         "effect": "4.0.6",
       },
       "devDependencies": {
@@ -128,14 +134,26 @@
     "packages/renderer-amd": {
       "name": "@tongue-core/renderer-amd",
       "version": "0.1.0",
+      "devDependencies": {
+        "@tongue-core/cli": "workspace:*",
+        "@tongue-core/renderer": "workspace:*",
+      },
     },
     "packages/renderer-apple": {
       "name": "@tongue-core/renderer-apple",
       "version": "0.1.0",
+      "devDependencies": {
+        "@tongue-core/cli": "workspace:*",
+        "@tongue-core/renderer": "workspace:*",
+      },
     },
     "packages/renderer-cpu": {
       "name": "@tongue-core/renderer-cpu",
       "version": "0.1.0-rc.15",
+      "devDependencies": {
+        "@tongue-core/cli": "workspace:*",
+        "@tongue-core/renderer": "workspace:*",
+      },
     },
     "packages/sdk": {
       "name": "@tongue-core/sdk",
@@ -143,12 +161,12 @@
       "dependencies": {
         "@effect/platform-bun": "4.0.6",
         "@effect/platform-node-shared": "4.0.6",
-        "@tongue-core/engine": "workspace:^0.1.0-rc.15",
-        "@tongue-core/film": "workspace:^0.1.0-rc.15",
-        "@tongue-core/project": "workspace:^0.1.0-rc.15",
-        "@tongue-core/studio": "workspace:^0.1.0-rc.15",
-        "@tongue-core/templates": "workspace:^0.1.0-rc.15",
-        "@tongue-core/ui": "workspace:^0.1.0-rc.15",
+        "@tongue-core/engine": "workspace:^",
+        "@tongue-core/film": "workspace:^",
+        "@tongue-core/project": "workspace:^",
+        "@tongue-core/studio": "workspace:^",
+        "@tongue-core/templates": "workspace:^",
+        "@tongue-core/ui": "workspace:^",
       },
       "devDependencies": {
         "effect": "4.0.6",
@@ -165,8 +183,8 @@
       "version": "0.1.0-rc.15",
       "dependencies": {
         "@effect/atom-react": "4.0.6",
-        "@tongue-core/project": "workspace:^0.1.0-rc.15",
-        "@tongue-core/ui": "workspace:^0.1.0-rc.15",
+        "@tongue-core/project": "workspace:^",
+        "@tongue-core/ui": "workspace:^",
         "@ui-sdk/core": "0.1.0-beta.25",
         "@ui-sdk/react": "0.1.0-beta.25",
         "effect": "4.0.6",
@@ -183,10 +201,10 @@
       "name": "@tongue-core/templates",
       "version": "0.1.0-rc.15",
       "dependencies": {
-        "@tongue-core/project": "workspace:^0.1.0-rc.15",
+        "@tongue-core/project": "workspace:^",
       },
       "devDependencies": {
-        "@tongue-core/film": "workspace:^0.1.0-rc.15",
+        "@tongue-core/film": "workspace:*",
         "effect": "4.0.6",
       },
       "peerDependencies": {
@@ -197,9 +215,9 @@
       "name": "@tongue-core/ui",
       "version": "0.1.0-rc.15",
       "dependencies": {
-        "@tongue-core/engine": "workspace:^0.1.0-rc.15",
-        "@tongue-core/film": "workspace:^0.1.0-rc.15",
-        "@tongue-core/project": "workspace:^0.1.0-rc.15",
+        "@tongue-core/engine": "workspace:^",
+        "@tongue-core/film": "workspace:^",
+        "@tongue-core/project": "workspace:^",
         "signalsmith-stretch": "1.3.2",
       },
       "devDependencies": {

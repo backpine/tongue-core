@@ -26,12 +26,12 @@
   "dependencies": {
     "@effect/platform-bun": "4.0.6",
     "@effect/platform-node-shared": "4.0.6",
-    "@tongue-core/engine": "workspace:^0.1.0-rc.15",
-    "@tongue-core/film": "workspace:^0.1.0-rc.15",
-    "@tongue-core/project": "workspace:^0.1.0-rc.15",
-    "@tongue-core/studio": "workspace:^0.1.0-rc.15",
-    "@tongue-core/templates": "workspace:^0.1.0-rc.15",
-    "@tongue-core/ui": "workspace:^0.1.0-rc.15"
+    "@tongue-core/engine": "workspace:^",
+    "@tongue-core/film": "workspace:^",
+    "@tongue-core/project": "workspace:^",
+    "@tongue-core/studio": "workspace:^",
+    "@tongue-core/templates": "workspace:^",
+    "@tongue-core/ui": "workspace:^"
   },
   "optionalDependencies": {
     "@tongue-core/raster-linux-x64": "workspace:^0.1.0"

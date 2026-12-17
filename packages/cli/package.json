@@ -26,11 +26,11 @@
   "dependencies": {
     "@effect/platform-bun": "4.0.6",
     "@effect/platform-node-shared": "4.0.6",
-    "@tongue-core/sdk": "workspace:^0.1.0-rc.15",
+    "@tongue-core/sdk": "workspace:^",
     "effect": "4.0.6"
   },
   "optionalDependencies": {
-    "@tongue-core/renderer": "workspace:^0.1.0"
+    "@tongue-core/renderer": "workspace:^"
   },
   "publishConfig": {
     "access": "public"

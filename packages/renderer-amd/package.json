@@ -1,7 +1,9 @@
 {
   "name": "@tongue-core/renderer-amd",
   "version": "0.1.0",
-  "publishConfig": { "access": "public" },
+  "publishConfig": {
+    "access": "public"
+  },
   "license": "MIT",
   "os": [
     "linux"
@@ -24,6 +26,21 @@
     "target/bin/amd.sha256"
   ],
   "scripts": {
-    "build": "bash ../renderer/build-amd.sh"
+    "build": "bash ../renderer/build-amd.sh",
+    "test": "cd ../.. && bun tools/certify/output.ts"
+  },
+  "native": {
+    "inputs": [
+      "packages/renderer-amd/native",
+      "packages/renderer/build-amd.sh",
+      "packages/renderer/native",
+      "crates/gpu-raster",
+      "crates/raster",
+      "crates/media"
+    ]
+  },
+  "devDependencies": {
+    "@tongue-core/cli": "workspace:*",
+    "@tongue-core/renderer": "workspace:*"
   }
 }

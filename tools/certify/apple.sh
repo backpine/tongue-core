@@ -7,7 +7,7 @@ reference=$1
 test -f "$reference/reference/run.json"
 test -f "$reference/capture/clock.pcm"
 unset TONGUE_RENDERER_CATALOG TONGUE_RENDERER_SHA256 TONGUE_PACKED_ROOT
-bun run pack:apple
+bun run pack:native
 mkdir -p .bench
 out=$(mktemp -d "$PWD/.bench/apple.XXXXXX")
 kit=$(mktemp -d)
@@ -17,7 +17,7 @@ kit=$(cd "$kit" && pwd -P)
 export TONGUE_RENDERER_HOME="$kit/.bench/gpu/renderers" TONGUE_MEDIA_CACHE="$kit/cache"
 echo "Apple evidence in $out"
 cp dist/apple-arm64.tar.gz.sha256 "$out/"
-build=$(git rev-parse HEAD 2>/dev/null || cat packages/renderer-apple/target/build.sha256)
+build=$(git rev-parse HEAD 2>/dev/null || echo unversioned)
 cp tools/certify/installed.ts "$kit/"
 (cd "$kit" && bun installed.ts) | tee "$out/installed.log"
 TONGUE_TEST_APPLE=1 bun tools/certify/output.ts "$kit/node_modules/.bin/tongue"

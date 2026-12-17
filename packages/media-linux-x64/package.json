@@ -1,9 +1,40 @@
 {
   "name": "@tongue-core/media-linux-x64",
   "version": "0.1.0",
-  "publishConfig": { "access": "public" },
+  "publishConfig": {
+    "access": "public"
+  },
   "license": "MIT",
-  "os": ["linux"],
-  "cpu": ["x64"],
-  "files": ["target/bin/audio", "target/bin/inspect", "target/bin/manifest.sha256", "target/bin/lib", "target/bin/licenses", "target/sources", "audio-sources.sha256", "README.md"]
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "files": [
+    "target/bin/audio",
+    "target/bin/inspect",
+    "target/bin/manifest.sha256",
+    "target/bin/lib",
+    "target/bin/licenses",
+    "target/sources",
+    "audio-sources.sha256",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "bash ../renderer/build.sh && bash ../renderer/sources.sh",
+    "test": "bun test"
+  },
+  "native": {
+    "inputs": [
+      "packages/renderer/build.sh",
+      "packages/renderer/sources.sh",
+      "packages/renderer/audio.sha256",
+      "packages/media-linux-x64/audio-sources.sha256",
+      "crates/media"
+    ]
+  },
+  "devDependencies": {
+    "@tongue-core/renderer": "workspace:*"
+  }
 }

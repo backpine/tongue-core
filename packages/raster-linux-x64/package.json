@@ -30,5 +30,19 @@
   ],
   "publishConfig": {
     "access": "public"
+  },
+  "scripts": {
+    "build": "bun ../../scripts/build-rasters.ts --no-wasm",
+    "test": "bun test && bash test/tiers.sh"
+  },
+  "native": {
+    "inputs": [
+      "scripts/build-rasters.ts",
+      "crates/raster",
+      "crates/gpu-raster"
+    ]
+  },
+  "devDependencies": {
+    "@tongue-core/sdk": "workspace:*"
   }
 }

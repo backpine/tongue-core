@@ -23,7 +23,7 @@ else
 fi
 mkdir -p .bench/gpu
 root=$PWD
-pkg=packages/renderer/target/bin
+pkg=packages/media-linux-x64/target/bin
 if [[ -n ${TONGUE_PACKED_ROOT:-} ]]; then
   root=$(realpath "$TONGUE_PACKED_ROOT")
   pkg=$root/node_modules/@tongue-core/media-linux-x64/target/bin

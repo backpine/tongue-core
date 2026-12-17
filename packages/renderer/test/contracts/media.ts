@@ -1,18 +1,17 @@
+// The native media contract: what the renderer needs from the audio and inspect tools. Not a test
+// file on its own: each platform package that ships media tools runs it from its test/ folder
+// (media-linux-x64 on Linux, renderer-apple on macOS), so it runs on the host that has them.
 import { expect, test } from "bun:test";
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { BunServices } from "@effect/platform-bun";
 import { Effect, FileSystem } from "effect";
-import { NativeMedia, makeMedia } from "../src/index.ts";
+import { NativeMedia, makeMedia } from "../../src/index.ts";
 
-const assets = join(import.meta.dir, "../../../tools/certify/assets");
-const packets = join(import.meta.dir, "fixtures");
-const installed = existsSync(join(import.meta.dir, process.platform === "darwin"
-  ? "../../renderer-apple/target/bin/apple.sha256" : "../target/bin/manifest.sha256"));
-const native = test.skipIf(!installed && !process.env["TONGUE_QUALIFY"]);
+const assets = join(import.meta.dir, "../../../../tools/certify/assets");
+const packets = join(import.meta.dir, "../fixtures");
 const output = process.env["TONGUE_EVIDENCE"];
 
-native("read, demux and prepare by content without a software video decoder", async () => {
+test("read, demux and prepare by content without a software video decoder", async () => {
   const program = Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const dir = yield* fs.makeTempDirectoryScoped();
@@ -28,7 +27,7 @@ native("read, demux and prepare by content without a software video decoder", as
     const [variable] = (yield* media.inspect(join(assets, "variable.mp4"), 9)).streams;
     expect(variable?.packets?.length).toBe(31);
     expect(new Set(variable?.packets?.map(p => p.duration)).size).toBeGreaterThan(1);
-    const mono = yield* media.prepare(join(import.meta.dir, "../../sdk/test/fixtures/tiny/media/tone.m4a"));
+    const mono = yield* media.prepare(join(import.meta.dir, "../../../sdk/test/fixtures/tiny/media/tone.m4a"));
     const decoded = Buffer.from(yield* fs.readFile(mono.path));
     expect(decoded.length).toBe(44 + 48000 * 4);
     let maximum = 0, difference = 0;
@@ -67,7 +66,7 @@ native("read, demux and prepare by content without a software video decoder", as
   await Effect.runPromise(program.pipe(Effect.scoped, Effect.provide(BunServices.layer)));
 }, 30000);
 
-native("mix, AAC edit, fast start, AVC and HEVC packaging with recovery after a failed job", async () => {
+test("mix, AAC edit, fast start, AVC and HEVC packaging with recovery after a failed job", async () => {
   const program = Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const dir = output ?? (yield* fs.makeTempDirectoryScoped());
@@ -124,7 +123,7 @@ native("mix, AAC edit, fast start, AVC and HEVC packaging with recovery after a 
   await Effect.runPromise(program.pipe(Effect.scoped, Effect.provide(BunServices.layer)));
 }, 30000);
 
-native("a six minute stem is streamed and an excessive request cannot overwrite it", async () => {
+test("a six minute stem is streamed and an excessive request cannot overwrite it", async () => {
   const program = Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const dir = yield* fs.makeTempDirectoryScoped();
@@ -148,7 +147,7 @@ native("a six minute stem is streamed and an excessive request cannot overwrite 
   await Effect.runPromise(program.pipe(Effect.scoped, Effect.provide(BunServices.layer)));
 }, 30000);
 
-native("a failed proxy batch publishes no segments and a complete retry is independently seekable", () =>
+test("a failed proxy batch publishes no segments and a complete retry is independently seekable", () =>
   Effect.runPromise(Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const input = yield* fs.makeTempDirectoryScoped();

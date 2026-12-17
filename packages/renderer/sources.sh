@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Include the matching Ubuntu sources and notices with the shipped audio libraries.
+# Include the matching Ubuntu sources and notices with the shipped audio libraries, in
+# packages/media-linux-x64/target. The pinned paths and hashes are in its audio-sources.sha256.
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/../media-linux-x64"
 mkdir -p target/sources target/bin/licenses
 cp /usr/share/common-licenses/{LGPL-2,LGPL-2.1,GPL-2,GPL-3,Apache-2.0} target/bin/licenses/
 while read -r sha path; do

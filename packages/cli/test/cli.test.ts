@@ -103,8 +103,6 @@ const tinyCopy = (): { readonly film: string; readonly video: string } => {
 };
 const wasm = ["--scale", "0.25", "--raster", "wasm", "--encoder", "x264", "--workers", "1"];
 
-const softwareBuilt = existsSync(join(import.meta.dir, "../../renderer-cpu/target/bin/cpu.sha256"));
-
 describe("native CLI", () => {
   test("conflicting settings and missing pinned devices cannot change the backend", async () => {
     const invalid = await tongue("--json", "render", tiny, "--renderer", "cpu", "--raster", "gpu");
@@ -114,23 +112,6 @@ describe("native CLI", () => {
     expect(missing.code).toBe(3);
     expect(json(missing.err)).toMatchObject({ error: { tag: "BackendUnavailable" } });
   });
-
-  test.skipIf(!softwareBuilt)("native diagnosis, malformed media and recovery with the CPU provider", async () => {
-    const doctor = await tongue("--json", "doctor", "--renderer", "cpu");
-    expect(json(doctor.out)).toMatchObject({ ok: true, provider: "cpu-linux-sdr", native: true });
-    const { film, video } = tinyCopy();
-    const original = readFileSync(video);
-    const out = join(scratch, "native.mp4");
-    const args = ["--json", "render", film, "--renderer", "cpu", ...wasm, "--out", out];
-    writeFileSync(video, new Uint8Array(2048).fill(1));
-    const failed = await tongue(...args);
-    expect(failed.code).toBe(2);
-    expect(json(failed.err)).toMatchObject({ error: { tag: "AssetFailure" } });
-    expect(existsSync(out)).toBe(false);
-    writeFileSync(video, original);
-    const recovered = await tongue(...args);
-    expect(json(recovered.out)).toMatchObject({ ok: true, profile: { device: { provider: "cpu-linux-sdr" } } });
-  }, 30000);
 });
 
 describe("footage", () => {

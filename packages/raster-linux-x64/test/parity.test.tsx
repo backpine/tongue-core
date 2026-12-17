@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { brotliDecompressSync } from "node:zlib";
 import { Clip, Film, font, image, Mask, MotionBlur, now, planFilm, scene, Track, Transition, type BlendMode, type Child, type FilmPlan, type Node } from "@tongue-core/film";
 import { encodeQoi, FilmRenderer, loadAssets, woff2ToSfnt, type LoadedAssets, type RasterBackend } from "@tongue-core/engine";
-import { GpuRaster, gpuRasterAvailable } from "../src/raster/gpu.ts";
-import { NativeRaster, nativeRasterAvailable, type NativeRasterOptions } from "../src/raster/native.ts";
+import { GpuRaster } from "../../sdk/src/raster/gpu.ts";
+import { NativeRaster, type NativeRasterOptions } from "../../sdk/src/raster/native.ts";
 
 // The server rasters against the engine's WebAssembly raster, on whole films built here: the
 // native raster must give the same bytes (RGBA, I420, and the fused render-to-I420 path) at every
@@ -141,7 +141,7 @@ const maxDiff = (a: Uint8Array, b: Uint8Array) => {
 describe("native raster", () => {
   const settings: ReadonlyArray<readonly [string, NativeRasterOptions]> = [["auto bands", {}], ["whole frames", { bands: "off" }], ["16-row bands", { bands: 16 }], ["4 threads", { threads: 4 }]];
   for (const { name, plan, frames } of [...films, ...featureFilms]) {
-    test.skipIf(!nativeRasterAvailable())(`${name}: byte-identical to wasm at 1× and 2×, every band setting, fused or not`, async () => {
+    test(`${name}: byte-identical to wasm at 1× and 2×, every band setting, fused or not`, async () => {
       for (const scale of [1, 2]) {
         for (const frame of frames) {
           const want = await reference(plan, frame, scale);
@@ -166,7 +166,7 @@ describe("native raster", () => {
     }, 120_000);
   }
 
-  test.skipIf(!nativeRasterAvailable())("errors come back as RasterErrors with the library's message", async () => {
+  test("errors come back as RasterErrors with the library's message", async () => {
     const native: RasterBackend = await NativeRaster.create();
     native.init(64, 64);
     expect(() => native.render(new Uint8Array([1, 2, 3, 4]))).toThrow("render failed");
@@ -175,16 +175,13 @@ describe("native raster", () => {
   });
 });
 
-/** The GPU raster, when this machine has one (and a driver that answers). */
-async function gpu(): Promise<GpuRaster | null> {
-  if (!gpuRasterAvailable()) return null;
-  return GpuRaster.create().catch(() => null);
-}
+/** The GPU raster. This package's tests run on a Linux machine with a render node, so a missing
+ *  one fails the test instead of skipping it. */
+const gpu = (): Promise<GpuRaster> => GpuRaster.create();
 
 describe("GPU raster", () => {
-  test.skipIf(!gpuRasterAvailable())("within a few levels of the wasm raster", async () => {
+  test("within a few levels of the wasm raster", async () => {
     const probe = await gpu();
-    if (!probe) return; // a render node, but no driver that answers: nothing to compare
     probe.dispose();
     for (const { name, plan, frames } of [...films, ...featureFilms]) {
       for (const frame of frames) {

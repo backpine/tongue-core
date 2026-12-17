@@ -21,7 +21,7 @@
     "README.md"
   ],
   "dependencies": {
-    "@tongue-core/film": "workspace:^0.1.0-rc.15"
+    "@tongue-core/film": "workspace:^"
   },
   "publishConfig": {
     "access": "public"
