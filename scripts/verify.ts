@@ -1,12 +1,34 @@
-// Every check in one place. `bun run verify` runs the fast ones (types, casts, determinism, unit
-// tests); `bun run verify:full` adds the end-to-end ones (the demo, renders, parity). Workspaces
-// and crates are discovered, so a new package is checked as soon as it exists.
+// Every check, scoped to what changed. See RELEASING.md for where tests live and why.
+//
+//   bun run verify [packages…] [--all] [--base <ref>] [--e2e] [--with-hw]
+//   bun run verify:hw [packages…] [--no-stamp]
+//
+// `verify` runs the repo checks (types of scripts/tools, no casts, deterministic math, the release
+// and certify tooling's tests, cargo tests), then, for the chain — the workspaces you changed and
+// every workspace that uses them — their types and their portable tests. A test that can't run on
+// both the Linux box and the Mac lives in a platform package, and only `verify:hw` (or
+// `--with-hw`, which releases use) runs it, on the host that package is for.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { dependents, members, owners, testCommand, type Member } from "./release/graph.ts";
+import { describeState, nativeState, stampTested } from "./release/native.ts";
+import { run } from "./release/shell.ts";
+import { HOST, hostsOf, ReleaseError, runsOn, SCOPE } from "./release/workspace.ts";
 
 const root = join(import.meta.dir, "..");
-const full = process.argv.includes("--full");
 let failed = 0;
+
+const USAGE = `bun run verify [packages…] [--all] [--base <ref>] [--e2e] [--with-hw]
+  Repo checks, then the types and portable tests of the workspaces changed since origin/main
+  (committed or not) and of every workspace that uses them.
+    packages…     start from these workspaces instead of the changed ones
+    --all         every workspace
+    --base <ref>  compare with <ref> instead of origin/main
+    --e2e         also the end-to-end checks: browsers, demo renders, the packages as installed
+    --with-hw     also this machine's hardware tests in the chain (releases use this)
+bun run verify:hw [packages…] [--no-stamp]
+  This machine's hardware tests: every platform package for this host, or the named ones. A pass
+  is recorded in the package's build.json, which you commit with the payload.`;
 
 function step(name: string, cmd: ReadonlyArray<string>, cwd = root, env: Readonly<Record<string, string>> = {}): boolean {
   const started = performance.now();
@@ -22,10 +44,10 @@ function step(name: string, cmd: ReadonlyArray<string>, cwd = root, env: Readonl
   return false;
 }
 
-const dirsIn = (parent: string) =>
-  existsSync(join(root, parent)) ? readdirSync(join(root, parent)).map((d) => join(parent, d)).filter((d) => statSync(join(root, d)).isDirectory()) : [];
-const workspaces = ["packages", "apps", "apps/prototypes"].flatMap(dirsIn).filter((d) => existsSync(join(root, d, "package.json")));
-const crates = dirsIn("crates").filter((d) => existsSync(join(root, d, "Cargo.toml")));
+const fail = (name: string, why: string) => {
+  failed++;
+  console.log(`  FAIL  ${name}\n        ${why}`);
+};
 
 /** Code that runs while frames are drawn must give the same bytes in every JavaScript engine, so it
  *  uses the film package's deterministic math, never Math.sin/exp/pow… (JSC and V8 differ in the
@@ -52,33 +74,18 @@ function determinism(): void {
   const hits = files.flatMap((f) => readFileSync(join(root, f), "utf8").split("\n").flatMap((line, i) =>
     banned.test(line.replace(/\/\/.*$/, "")) ? [`${relative(root, join(root, f))}:${i + 1}: ${line.trim()}`] : []));
   if (hits.length === 0) console.log(`  ok    deterministic math in ${files.length} runtime files`);
-  else {
-    failed++;
-    console.log(`  FAIL  non-deterministic Math in runtime code:\n${hits.map((h) => `        ${h}`).join("\n")}`);
-  }
+  else fail("non-deterministic Math in runtime code", hits.join("\n        "));
 }
 
-/** The wasm raster must draw the same bytes in every tier a JavaScript engine runs it in. JSC (Bun,
- *  Safari) starts functions in an interpreter, then its baseline JIT (BBQ), then its optimizing one
- *  (OMG); which tier draws a frame depends on how warm the raster is, so a tier that compiles
- *  something differently shows up as a rare, unrepeatable frame. The parity films run with each
- *  tier alone. (BBQ has twice drawn wrong pixels: shadows passed a vector argument, and luma
- *  dither gathered lane by lane.) */
-const WASM_TIERS: ReadonlyArray<{ readonly name: string; readonly env: Readonly<Record<string, string>> }> = [
-  { name: "the baseline JIT alone", env: { BUN_JSC_useWasmIPInt: "false", BUN_JSC_useOMGJIT: "false" } },
-  { name: "the interpreter alone", env: { BUN_JSC_useBBQJIT: "false", BUN_JSC_useOMGJIT: "false" } },
-];
-
-/** End-to-end checks: the demo through the CLI (check, kit swap, stills, a full render with sound,
- *  frame count probed), the rasters on the demo's frames, film projects from every template
- *  through the CLI, and the UI's player, timeline and studio in Chrome. */
+/** End-to-end checks (--e2e): the demo through the CLI (check, kit swap, stills, a full render with
+ *  sound), film projects from every template, the UI in Chrome, and the packages as installed. */
 const tongue = ["bun", join(root, "packages/cli/src/bin.ts")];
-const FULL_STEPS: ReadonlyArray<{ readonly name: string; readonly cmd: ReadonlyArray<string>; readonly cwd?: string }> = [
+const E2E: ReadonlyArray<{ readonly name: string; readonly cmd: ReadonlyArray<string>; readonly cwd?: string }> = [
   { name: "demo: check", cmd: [...tongue, "check", "src/film.tsx"], cwd: "apps/demo" },
   { name: "demo: check the kit swap", cmd: [...tongue, "check", "src/trattoria.tsx"], cwd: "apps/demo" },
   { name: "demo: contact sheet", cmd: [...tongue, "stills", "src/film.tsx", "--scale", "0.25", "--out", "out/verify/stills"], cwd: "apps/demo" },
   { name: "demo: render the film", cmd: [...tongue, "render", "src/film.tsx", "--out", "out/verify/film.mp4"], cwd: "apps/demo" },
-  { name: "demo: native and GPU rasters match wasm", cmd: ["bun", "tools/demo-parity.ts"] },
+  { name: "demo: native and GPU rasters match wasm (Linux x64)", cmd: ["bun", "tools/demo-parity.ts"] },
   { name: "film projects: every template through the CLI", cmd: ["bun", "tools/project-check.ts"] },
   { name: "the UI's player in Chrome: builds served locally and from another origin, against BUDGETS", cmd: ["bun", "tools/ui-bench/player-check.ts"] },
   { name: "remote media: Git reader, independent media origin, bounded video/audio, parity and cached render throughput", cmd: ["bun", "tools/remote-media/check.ts"] },
@@ -88,22 +95,101 @@ const FULL_STEPS: ReadonlyArray<{ readonly name: string; readonly cmd: ReadonlyA
   { name: "the packages as published: compiled, packed, installed in a clean folder and used", cmd: ["bun", "scripts/release.ts", "smoke"] },
 ];
 
-console.log("tongue verify");
-step("typecheck scripts and tools", ["bunx", "tsc", "-p", "tsconfig.json"]);
-// Every tsconfig*.json: a workspace may need two programs (a Worker's code and the Bun scripts around it).
-for (const ws of workspaces) {
-  for (const config of readdirSync(join(root, ws)).filter((f) => /^tsconfig.*\.json$/.test(f)).sort()) {
-    step(`typecheck ${ws}${config === "tsconfig.json" ? "" : ` (${config})`}`, ["bunx", "tsc", "-p", join(ws, config)]);
-  }
+function repoChecks(): void {
+  step("typecheck scripts and tools", ["bunx", "tsc", "-p", "tsconfig.json"]);
+  step("no casts", ["bun", "scripts/no-casts.ts", "packages", "apps", "scripts", "tools"]);
+  determinism();
+  step("release tooling", ["bun", "test", "scripts/release"]);
+  step("renderer qualification tools", ["bun", "test", "tools/certify"]);
+  for (const crate of readdirSync(join(root, "crates")).map(d => "crates/" + d).filter(d => existsSync(join(root, d, "Cargo.toml"))))
+    step(`cargo test ${crate}`, ["cargo", "test", "--quiet"], join(root, crate));
 }
-step("no casts", ["bun", "scripts/no-casts.ts", "packages", "apps", "scripts", "tools"]);
-determinism();
-step("independent release plans", ["bun", "test", "scripts/release"]);
-step("renderer qualification tools", ["bun", "test", "tools/certify"]);
-for (const ws of workspaces) if (existsSync(join(root, ws, "test"))) step(`tests ${ws}`, ["bun", "test"], join(root, ws));
-for (const crate of crates) step(`cargo test ${crate}`, ["cargo", "test", "--quiet"], join(root, crate));
-for (const tier of WASM_TIERS) step(`wasm raster in ${tier.name} matches native`, ["bun", "test", "test/raster-parity.test.tsx", "-t", "native raster"], join(root, "packages/sdk"), tier.env);
-if (full) for (const s of FULL_STEPS) step(s.name, s.cmd, s.cwd ? join(root, s.cwd) : root);
 
+/** Every tsconfig*.json: a workspace may need two programs (a Worker's code and the Bun scripts around it). */
+function typecheck(m: Member): void {
+  for (const config of readdirSync(join(root, m.path)).filter((f) => /^tsconfig.*\.json$/.test(f)).sort())
+    step(`typecheck ${m.path}${config === "tsconfig.json" ? "" : ` (${config})`}`, ["bunx", "tsc", "-p", join(m.path, config)]);
+}
+
+function tests(m: Member, label = "tests"): boolean {
+  const cmd = testCommand(m);
+  return cmd ? step(`${label} ${m.path}`, cmd, join(root, m.path)) : true;
+}
+
+/** A platform package's hardware tests, when its payload matches its source. */
+function hardware(m: Member, stamp: boolean): void {
+  const state = nativeState({ ...m, dir: m.path });
+  if (state.kind !== "ready" && state.kind !== "untested") return fail(`hardware ${m.path}`, describeState({ ...m, dir: m.path }, state));
+  typecheck(m);
+  if (!tests(m, "hardware") || !stamp) return;
+  stampTested({ ...m, dir: m.path });
+  if (state.kind === "untested") console.log(`        recorded in ${m.path}/build.json: commit it with the payload`);
+}
+
+/** Workspace names from the command line: "cli", "@tongue-core/cli", or a folder. */
+function named(args: ReadonlyArray<string>, all: ReadonlyArray<Member>): ReadonlyArray<string> {
+  return args.map(arg => {
+    const m = all.find(m => m.name === arg || m.name === SCOPE + "/" + arg || m.path === arg || m.path === "packages/" + arg || m.path === "apps/" + arg);
+    if (!m) throw new ReleaseError(`no workspace named ${arg}`);
+    return m.name;
+  });
+}
+
+/** Files changed since the merge base with `base`, committed or not, including new files. */
+function changedFiles(base: string): ReadonlyArray<string> {
+  const mergeBase = run(["git", "merge-base", "HEAD", base], { cwd: root });
+  if (mergeBase.code !== 0) throw new ReleaseError(`can't compare with ${base}: ${mergeBase.out}`);
+  const diff = run(["git", "diff", "--name-only", mergeBase.out], { cwd: root }).out;
+  const untracked = run(["git", "ls-files", "--others", "--exclude-standard"], { cwd: root }).out;
+  return [...diff.split("\n"), ...untracked.split("\n")].filter(Boolean);
+}
+
+function main(argv: ReadonlyArray<string>): void {
+  const flags = new Set(argv.filter(a => a.startsWith("--")));
+  const baseAt = argv.indexOf("--base");
+  const base = baseAt >= 0 ? argv[baseAt + 1] : "origin/main";
+  if (!base || base.startsWith("--")) throw new ReleaseError("--base needs a git ref\n" + USAGE);
+  const args = argv.filter((a, i) => !a.startsWith("--") && (baseAt < 0 || i !== baseAt + 1));
+  for (const f of flags) if (!["--all", "--base", "--e2e", "--with-hw", "--hw", "--no-stamp", "--help"].includes(f)) throw new ReleaseError(`unknown flag ${f}\n${USAGE}`);
+  if (flags.has("--help")) return console.log(USAGE);
+  const all = members();
+
+  if (flags.has("--hw")) {
+    const here = all.filter(m => m.native && runsOn(m.manifest));
+    const wanted = args.length ? named(args, all) : here.map(m => m.name);
+    console.log(`tongue verify:hw on ${HOST}`);
+    for (const name of wanted) {
+      const m = all.find(m => m.name === name);
+      if (!m?.native) fail(name, "isn't a platform package; its tests run with `bun run verify`");
+      else if (!runsOn(m.manifest)) fail(name, `its hardware tests run on ${hostsOf(m.manifest)}`);
+      else hardware(m, !flags.has("--no-stamp"));
+    }
+    return;
+  }
+
+  const start = flags.has("--all") ? all.map(m => m.name) : args.length ? named(args, all) : [...owners(changedFiles(base), all)];
+  const chain = all.filter(m => dependents(start, all).has(m.name));
+  const portable = chain.filter(m => !m.native);
+  const hardwareHere = chain.filter(m => m.native && runsOn(m.manifest));
+  const elsewhere = chain.filter(m => m.native && !runsOn(m.manifest));
+  console.log(`tongue verify on ${HOST}`);
+  console.log(!chain.length ? `  no workspace changed since ${base}: repo checks only`
+    : `  chain (${chain.length}): ${chain.map(m => m.name.replace(SCOPE + "/", "")).join(", ")}`);
+  repoChecks();
+  for (const m of portable) typecheck(m);
+  for (const m of portable) tests(m);
+  if (flags.has("--with-hw")) for (const m of hardwareHere) hardware(m, false);
+  if (flags.has("--e2e")) for (const s of E2E) step(s.name, s.cmd, s.cwd ? join(root, s.cwd) : root);
+  const short = (ms: ReadonlyArray<Member>) => ms.map(m => m.name.replace(SCOPE + "/", "")).join(" ");
+  if (hardwareHere.length && !flags.has("--with-hw")) console.log(`  hardware tests in the chain: bun run verify:hw ${short(hardwareHere)}`);
+  if (elsewhere.length) console.log(`  not run here: ${elsewhere.map(m => m.name.replace(SCOPE + "/", "") + " (" + hostsOf(m.manifest) + ")").join(", ")}`);
+}
+
+try {
+  main(process.argv.slice(2));
+} catch (error) {
+  console.error("verify: " + (error instanceof Error ? error.message : String(error)));
+  process.exit(2);
+}
 console.log(failed === 0 ? "\nall checks passed" : `\n${failed} check(s) failed`);
 process.exit(failed === 0 ? 0 : 1);

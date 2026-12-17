@@ -2,9 +2,9 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { BunServices } from "@effect/platform-bun";
 import { Effect, FileSystem } from "effect";
-import { plan } from "./preview.ts";
+import { proposeVersions } from "./versions.ts";
 import { distTag, parseVersion } from "./semver.ts";
-import { publishManifest } from "./stage.ts";
+import { publishManifest, versionsOf } from "./stage.ts";
 import { ROOT, strings, workspaces } from "./workspace.ts";
 
 test("RCs stay on next and stable releases go to latest", () => {
@@ -18,10 +18,10 @@ test("each renderer and the CLI can patch independently", () =>
     const fs = yield* FileSystem.FileSystem;
     const changes = yield* fs.makeTempDirectoryScoped();
     yield* fs.copyFile(join(ROOT, ".changeset/config.json"), join(changes, "config.json"));
-    expect((yield* plan(changes)).releases).toEqual([]);
+    expect((yield* proposeVersions(changes)).releases).toEqual([]);
     for (const name of ["@tongue-core/renderer", "@tongue-core/renderer-apple", "@tongue-core/renderer-amd", "@tongue-core/renderer-cpu", "@tongue-core/cli"]) {
       yield* fs.writeFileString(join(changes, "one.md"), '---\n"' + name + '": patch\n---\n\nIndependent patch.\n');
-      const { proposed, releases } = yield* plan(changes);
+      const { proposed, releases } = yield* proposeVersions(changes);
       expect(proposed.some(w => w.manifest["private"] === true)).toBe(false);
       expect(releases.map(r => r.name)).toEqual([name]);
       expect(releases[0]?.version).not.toBe(releases[0]?.previous);
@@ -63,5 +63,24 @@ test("only the offline CLI requires the native host", () => {
     else expect(deps.has("@tongue-core/renderer")).toBe(false);
     expect(deps.has("@tongue-core/renderer-amd")).toBe(false);
     expect(deps.has("@tongue-core/renderer-cpu")).toBe(false);
+  }
+});
+
+test("published ranges: code dependencies pin the version in the repo, platform binaries keep theirs", () => {
+  const all = workspaces();
+  const versions = versionsOf(all);
+  const version = (name: string) => versions.get(name) ?? "missing";
+  const renderer = all.find(w => w.short === "renderer");
+  const cli = all.find(w => w.short === "cli");
+  if (!renderer || !cli) throw new Error("Missing renderer or CLI");
+  const host = publishManifest(renderer, versions);
+  expect(strings(host, "dependencies").get("@tongue-core/sdk")).toBe("^" + version("@tongue-core/sdk"));
+  expect(strings(host, "optionalDependencies").get("@tongue-core/renderer-apple")).toBe("^0.1.0");
+  expect(strings(publishManifest(cli, versions), "optionalDependencies").get("@tongue-core/renderer")).toBe("^" + version("@tongue-core/renderer"));
+  for (const w of all.filter(w => w.native)) {
+    const manifest = publishManifest(w, versions);
+    expect(manifest["native"]).toBeUndefined();
+    expect(manifest["devDependencies"]).toBeUndefined();
+    expect(manifest["scripts"]).toBeUndefined();
   }
 });

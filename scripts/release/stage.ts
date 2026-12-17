@@ -1,8 +1,7 @@
-import { checkApple } from "./apple.ts";
 import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { must } from "./shell.ts";
-import { isJsonObject, OUT, ReleaseError, ROOT, writeJson, type Json, type JsonObject, type Workspace } from "./workspace.ts";
+import { isJsonObject, OUT, ReleaseError, resolveRange, ROOT, workspaces, writeJson, type Json, type JsonObject, type Workspace } from "./workspace.ts";
 
 // What is published, built: each package compiled to JavaScript and declarations (dist/), in
 // dependency order and against the declarations of the packages it depends on (the way a user's
@@ -31,7 +30,11 @@ const jsPath = (target: string): string => {
   return base === null ? target : `./dist/${base}.js`;
 };
 
-export function stageAll(all: ReadonlyArray<Workspace>, log: (line: string) => void, out = OUT): ReadonlyArray<Staged> {
+/** Stages each package in `all` (in dependency order). A dependency's "workspace:" range resolves
+ *  against `versions`: by default the repo's versions, overridden by those in `all` (a release's
+ *  proposed versions). */
+export function stageAll(all: ReadonlyArray<Workspace>, log: (line: string) => void, out = OUT,
+  versions: ReadonlyMap<string, string> = versionsOf(all)): ReadonlyArray<Staged> {
   const stageDir = join(out, "stage");
   const configs = join(out, "tsconfig");
   rmSync(stageDir, { recursive: true, force: true });
@@ -40,18 +43,19 @@ export function stageAll(all: ReadonlyArray<Workspace>, log: (line: string) => v
   const staged: Array<Staged> = [];
   for (const w of all) {
     const started = performance.now();
-    staged.push(stage(w, staged, stageDir, configs));
+    staged.push(stage(w, staged, stageDir, configs, versions));
     log(`  built ${w.name}  (${Math.round(performance.now() - started)} ms)`);
   }
   return staged;
 }
 
-function stage(w: Workspace, built: ReadonlyArray<Staged>, stageDir: string, configs: string): Staged {
+/** The repo's versions, with `overrides` (proposed versions) taking precedence. */
+export function versionsOf(overrides: ReadonlyArray<Workspace>): ReadonlyMap<string, string> {
+  return new Map([...workspaces(), ...overrides].map(w => [w.name, w.version]));
+}
+
+function stage(w: Workspace, built: ReadonlyArray<Staged>, stageDir: string, configs: string, versions: ReadonlyMap<string, string>): Staged {
   const dir = join(stageDir, w.short);
-  if (w.short === "renderer-apple") checkApple();
-  const media = w.short === "media-linux-x64";
-  const renderer = join(ROOT, "packages/renderer");
-  if (media) must(["bash", "sources.sh"], { cwd: renderer });
   mkdirSync(dir, { recursive: true });
   // The package's own node_modules, so its declarations find what they import (React's types) when
   // the packages after it compile against them. Packing leaves node_modules out.
@@ -59,13 +63,13 @@ function stage(w: Workspace, built: ReadonlyArray<Staged>, stageDir: string, con
   if (filesOf(w).includes("src")) compile(w, dir, built, configs);
   for (const entry of filesOf(w)) {
     if (entry === "src") continue;
-    const from = join(media && entry !== "README.md" ? renderer : w.dir, entry);
+    const from = join(w.dir, entry);
     if (!existsSync(from)) throw new ReleaseError(`${w.name} lists "${entry}" in "files", and it doesn't exist.`);
     cpSync(from, join(dir, entry), { recursive: true });
   }
   // Every package carries the repository's licence.
   cpSync(join(ROOT, "LICENSE"), join(dir, "LICENSE"));
-  const manifest = publishManifest(w);
+  const manifest = publishManifest(w, versions);
   writeJson(join(dir, "package.json"), manifest);
   for (const bin of binTargets(manifest)) chmodSync(join(dir, bin), 0o755);
   return { workspace: w, dir, manifest };
@@ -102,14 +106,16 @@ function compile(w: Workspace, dir: string, built: ReadonlyArray<Staged>, config
   }
 }
 
-/** The manifest that is published: dist/ instead of src/, the declared range for every Tongue
- *  package, and nothing only the repo needs (scripts, devDependencies). */
-export function publishManifest(w: Workspace): JsonObject {
+/** The manifest that is published: dist/ instead of src/, every Tongue dependency's
+ *  "workspace:" range resolved against `versions` (see resolveRange), and nothing only the repo
+ *  needs (scripts, devDependencies, the native build inputs). */
+export function publishManifest(w: Workspace, versions: ReadonlyMap<string, string> = versionsOf([w])): JsonObject {
   const out: Record<string, Json> = {};
   for (const [key, value] of Object.entries(w.manifest)) {
     switch (key) {
       case "scripts":
       case "devDependencies":
+      case "native":
         break;
       case "version":
         out[key] = w.version;
@@ -140,7 +146,12 @@ export function publishManifest(w: Workspace): JsonObject {
       case "dependencies":
       case "optionalDependencies":
       case "peerDependencies":
-        out[key] = mapStrings(value, range => range.replace(/^workspace:/, ""));
+        out[key] = mapEntries(value, (dep, spec) => {
+          if (!spec.startsWith("workspace:")) return spec;
+          const version = versions.get(dep);
+          if (!version) throw new ReleaseError(`${w.name} depends on ${dep} through the workspace, and no version is known for it`);
+          return resolveRange(spec, version);
+        });
         break;
       default:
         out[key] = value;
@@ -164,6 +175,13 @@ function filesOf(w: Workspace): ReadonlyArray<string> {
   return files.filter((f) => typeof f === "string");
 }
 
+const mapEntries = (value: Json, f: (key: string, s: string) => string): Json => {
+  if (!isJsonObject(value)) return value;
+  const out: Record<string, Json> = {};
+  for (const [k, v] of Object.entries(value)) out[k] = typeof v === "string" ? f(k, v) : v;
+  return out;
+};
+
 const mapStrings = (value: Json, f: (s: string) => string): Json => {
   if (!isJsonObject(value)) return value;
   const out: Record<string, Json> = {};
@@ -182,4 +200,14 @@ export function* walk(dir: string): Generator<string> {
     if (entry.isDirectory()) yield* walk(path);
     else yield path;
   }
+}
+
+/** What a release stages: the packages it publishes, and the portable packages they depend on,
+ *  so tsc compiles each against the declarations users get. Another host's payload is never
+ *  needed to stage this one's. Each keeps the dependency order of `all`. */
+export function stagingSet(all: ReadonlyArray<Workspace>, publish: ReadonlyArray<Workspace>): ReadonlyArray<Workspace> {
+  const chosen = new Map(publish.map(w => [w.name, w]));
+  const needed = new Set(chosen.keys());
+  for (const w of [...all].reverse()) if (needed.has(w.name)) for (const dep of w.internal) needed.add(dep);
+  return all.filter(w => chosen.has(w.name) || (needed.has(w.name) && !w.native)).map(w => chosen.get(w.name) ?? w);
 }

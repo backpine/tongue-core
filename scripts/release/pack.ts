@@ -2,7 +2,8 @@ import { existsSync, mkdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { must } from "./shell.ts";
 import type { Staged } from "./stage.ts";
-import { isJsonObject, OUT, ReleaseError, ROOT, SCOPE, strings, workspaces, forHost, tarballName, text, toJson, type JsonObject } from "./workspace.ts";
+import type { Published } from "./registry.ts";
+import { isJsonObject, OUT, ReleaseError, ROOT, SCOPE, strings, workspaces, tarballName, text, toJson, type JsonObject } from "./workspace.ts";
 
 // Packing the staged packages into the tarballs that are published, and checking each one: its
 // name and version, every path its manifest names is in it, no source or workspace: ranges, and
@@ -18,13 +19,16 @@ export interface Packed {
   readonly files: number;
 }
 
-export function packAll(staged: ReadonlyArray<Staged>, log: (line: string) => void, tarballs = TARBALLS, all = workspaces(), published: ReadonlyMap<string, string> = new Map()): ReadonlyArray<Packed> {
+/** The repo's own versions, as `available` for a local pack (the offline kit, `release pack`). */
+export const repoVersions = (): Published => new Map(workspaces().map(w => [w.name, new Set([w.version])]));
+
+/** Packs each staged package and checks its tarball. Each Tongue dependency's published range must
+ *  be met by a version in `available` (what npm has, for a release) or by a package staged here. */
+export function packAll(staged: ReadonlyArray<Staged>, log: (line: string) => void, tarballs = TARBALLS, available: Published = repoVersions()): ReadonlyArray<Packed> {
   rmSync(tarballs, { recursive: true, force: true });
   mkdirSync(tarballs, { recursive: true });
-  const local = new Set(forHost(all));
-  const other = new Map(all.filter(w => !local.has(w)).map(w => [w.name, w.version]));
-  const versions = new Map(published);
-  for (const s of staged) versions.set(s.workspace.name, s.workspace.version);
+  const versions = new Map<string, ReadonlySet<string>>(available);
+  for (const s of staged) versions.set(s.workspace.name, new Set([...versions.get(s.workspace.name) ?? [], s.workspace.version]));
   return staged.map((s) => {
     const { name, version } = s.workspace;
     must(["bun", "pm", "pack", "--destination", tarballs, "--quiet"], { cwd: s.dir });
@@ -33,7 +37,7 @@ export function packAll(staged: ReadonlyArray<Staged>, log: (line: string) => vo
     const entries = must(["tar", "-tzf", tarball], { cwd: ROOT, env: { LC_ALL: "C" } }).split("\n").map((l) => l.trim()).filter((l) => l.length > 0);
     const manifest = toJson(JSON.parse(must(["tar", "-xOzf", tarball, "package/package.json"], { cwd: ROOT, env: { LC_ALL: "C" } })));
     if (!isJsonObject(manifest)) throw new ReleaseError(`${tarball}: package.json isn't an object`);
-    const problems = check(name, version, entries, manifest, versions, other);
+    const problems = check(name, version, entries, manifest, versions);
     if (problems.length > 0) throw new ReleaseError(`${tarballName(name, version)}:\n  ${problems.join("\n  ")}`);
     const packed: Packed = { staged: s, name, tarball, bytes: statSync(tarball).size, files: entries.length };
     log(`  packed ${name.padEnd(28)} ${String(packed.files).padStart(4)} files  ${(packed.bytes / 1024).toFixed(0).padStart(5)} KB`);
@@ -41,7 +45,7 @@ export function packAll(staged: ReadonlyArray<Staged>, log: (line: string) => vo
   });
 }
 
-function check(name: string, version: string, entries: ReadonlyArray<string>, manifest: JsonObject, versions: ReadonlyMap<string, string>, other: ReadonlyMap<string, string>): ReadonlyArray<string> {
+function check(name: string, version: string, entries: ReadonlyArray<string>, manifest: JsonObject, versions: Published): ReadonlyArray<string> {
   const problems: Array<string> = [];
   const has = new Set(entries);
   const need = (path: string, why: string) => {
@@ -75,9 +79,9 @@ function check(name: string, version: string, entries: ReadonlyArray<string>, ma
   for (const field of ["dependencies", "optionalDependencies", "peerDependencies"]) {
     for (const [dep, range] of strings(manifest, field)) {
       if (!dep.startsWith(SCOPE + "/")) continue;
-      const actual = versions.get(dep) ?? (field === "optionalDependencies" ? other.get(dep) : undefined);
-      if (!actual || range === "*" || !Bun.semver.satisfies(actual, range))
-        problems.push(field + " requires " + dep + " " + range + ", staged " + (actual ?? "missing"));
+      const known = [...versions.get(dep) ?? []];
+      if (range === "*" || !known.some(v => Bun.semver.satisfies(v, range)))
+        problems.push(field + " requires " + dep + " " + range + ", and neither npm nor this release has one (" + (known.join(", ") || "none") + ")");
     }
   }
   for (const entry of entries) {

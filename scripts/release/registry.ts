@@ -30,3 +30,21 @@ export function npmUser(): string | null {
   const r = run(["npm", "whoami", "--registry", REGISTRY], { cwd: ROOT });
   return r.code === 0 && r.out.length > 0 ? r.out.split("\n").at(-1) ?? null : null;
 }
+
+/** name → every version npm has of it. */
+export type Published = ReadonlyMap<string, ReadonlySet<string>>;
+
+/** What npm has of each package (none, for a package npm has never seen). */
+export async function registry(names: Iterable<string>): Promise<Published> {
+  const versions = new Map<string, ReadonlySet<string>>();
+  await Promise.all([...names].map(async name => {
+    versions.set(name, (await onNpm(name))?.versions ?? new Set());
+  }));
+  return versions;
+}
+
+/** The newest version npm has of a package, optionally within a range. */
+export function newest(published: Published, name: string, range?: string): string | undefined {
+  return [...published.get(name) ?? []].filter(v => !range || Bun.semver.satisfies(v, range))
+    .sort((a, b) => Bun.semver.order(b, a))[0];
+}

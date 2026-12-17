@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { Schema } from "effect";
 import type { Packed } from "./pack.ts";
 import { must } from "./shell.ts";
-import { newest, type Published } from "./selection.ts";
-import { readJsonObject, ReleaseError, ROOT, writeJson } from "./workspace.ts";
+import { newest, type Published } from "./registry.ts";
+import { readJsonObject, ReleaseError, ROOT, runsOn, writeJson } from "./workspace.ts";
 
 const identity = Schema.Struct({
   name: Schema.Literal("@tongue-core/renderer-apple"), version: Schema.String, sha256: Schema.String,
@@ -41,9 +41,14 @@ function checkApple(tongue: (...args: string[]) => string, expected: string, cwd
   }
 }
 
-// Use only the selected tarballs. All other dependencies must resolve from npm,
-// including the CLI when publishing an independent backend update.
-export function checkInstall(packages: readonly Packed[], published: Published) {
+// Install the release's tarballs in clean projects, with Bun and with npm, and use them. All other
+// dependencies resolve from npm, including the CLI when a backend is released on its own. A
+// tarball this machine can't install (a platform package for the other host) is checked by
+// packing alone: its payload was tested on its own host (see native.ts).
+export function checkInstall(all: readonly Packed[], published: Published) {
+  const packages = all.filter(p => runsOn(p.staged.manifest));
+  for (const p of all) if (!packages.includes(p)) console.log("  not installed here: " + p.name + " (another host's package)");
+  if (!packages.length) return;
   const selected = new Map(packages.map(p => [p.name, p]));
   const cli = "@tongue-core/cli";
   const version = (name: string) => selected.get(name)?.staged.workspace.version ?? newest(published, name);

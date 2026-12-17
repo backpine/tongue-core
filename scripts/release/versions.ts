@@ -6,9 +6,16 @@ import { ROOT, workspaces } from "./workspace.ts";
 
 const attempt = <A>(run: () => A) => Effect.try({ try: run, catch: e => e instanceof Error ? e : new Error(String(e)) });
 
-// Run the actual version planner in a disposable manifest tree. No workspace
-// source, changelog, lockfile, tag or pending Changeset is modified by preview.
-export const plan = Effect.fn("Release.plan")(function* (changes = join(ROOT, ".changeset")) {
+// The versions a release would publish: the pending Changesets applied by Changesets itself, in a
+// disposable copy of the manifests. Nothing in the working tree changes (no manifest, changelog,
+// lockfile or Changeset), so status, plans and dry runs are free to call it.
+export interface Bump {
+  readonly name: string;
+  readonly previous: string | null;
+  readonly version: string;
+}
+
+export const proposeVersions = Effect.fn("Release.proposeVersions")(function* (changes = join(ROOT, ".changeset")) {
   const fs = yield* FileSystem.FileSystem;
   const pending = (yield* fs.readDirectory(changes)).some(name => name.endsWith(".md") && name !== "README.md");
   if (!pending) return { proposed: workspaces(), releases: [] };
@@ -28,10 +35,10 @@ export const plan = Effect.fn("Release.plan")(function* (changes = join(ROOT, ".
   return yield* attempt(() => {
     const current = new Map(workspaces().map(w => [w.name, w.version]));
     const proposed = workspaces("public", cwd);
-    const releases = proposed.filter(w => w.version !== current.get(w.name))
+    const releases: ReadonlyArray<Bump> = proposed.filter(w => w.version !== current.get(w.name))
       .map(w => ({ name: w.name, previous: current.get(w.name) ?? null, version: w.version }));
     return { proposed, releases };
   });
 });
 
-export const proposals = () => Effect.runPromise(plan().pipe(Effect.scoped, Effect.provide(BunServices.layer)));
+export const proposals = () => Effect.runPromise(proposeVersions().pipe(Effect.scoped, Effect.provide(BunServices.layer)));

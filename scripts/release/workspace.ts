@@ -62,6 +62,36 @@ export interface Workspace {
   readonly version: string;
   /** The other published packages it depends on (dependencies, optional and peer). */
   readonly internal: ReadonlyArray<string>;
+  /** Set for a platform package: one that ships a native payload built on its own host. */
+  readonly native: Native | null;
+}
+
+/** A platform package's "native" field: the repo paths (files or folders) its payload is built
+ *  from. Its payload is every "files" entry but README.md and src/; "scripts.build" builds it and
+ *  "scripts.test" tests it, on a host its "os" and "cpu" allow. */
+export interface Native {
+  readonly inputs: ReadonlyArray<string>;
+}
+
+export function nativeOf(manifest: JsonObject): Native | null {
+  const field = manifest["native"];
+  if (field === undefined) return null;
+  const inputs = isJsonObject(field) ? field["inputs"] : undefined;
+  if (!Array.isArray(inputs) || inputs.length === 0 || !inputs.every((i): i is string => typeof i === "string"))
+    throw new ReleaseError(`${text(manifest, "name") ?? "a package"}: "native" needs "inputs", a list of repo paths its payload is built from`);
+  return { inputs: inputs.filter((i): i is string => typeof i === "string") };
+}
+
+/** What a dependency's "workspace:" range becomes when the package is published. A bare
+ *  "workspace:^" (or "~") pins the dependency's version in the repo at publish time, so a package
+ *  never claims to work with an older dependency than the one it was tested against; "workspace:*"
+ *  is that exact version; an explicit range ("workspace:^0.1.0") is kept as written. */
+export function resolveRange(spec: string, version: string): string {
+  if (!spec.startsWith("workspace:")) return spec;
+  const range = spec.slice("workspace:".length);
+  if (range === "^" || range === "~") return range + version;
+  if (range === "*" || range === "") return version;
+  return range;
 }
 
 export const DEPENDENCY_FIELDS = ["dependencies", "optionalDependencies", "peerDependencies"];
@@ -95,7 +125,7 @@ export function workspaces(mode: "public" | "native" = "public", manifests = ROO
     if (!name.startsWith(`${SCOPE}/`)) throw new ReleaseError(`${name} is outside ${SCOPE}; every published package is in the scope.`);
     const internal = new Set<string>();
     for (const field of DEPENDENCY_FIELDS) for (const dep of strings(w.manifest, field).keys()) if (names.has(dep)) internal.add(dep);
-    return { ...w, name, version, internal: [...internal].sort() };
+    return { ...w, name, version, internal: [...internal].sort(), native: nativeOf(w.manifest) };
   });
   return dependencyOrder(all);
 }
@@ -126,10 +156,27 @@ export const tarballName = (name: string, version: string): string => `${name.re
 
 export const shortName = (name: string): string => basename(name);
 
+/** This machine, as hosts are named here: "linux-x64", "darwin-arm64". */
+export const HOST = `${process.platform}-${process.arch}`;
+
+/** Whether a package installs and runs on a platform and CPU, by its "os" and "cpu" fields. */
+export function runsOn(manifest: JsonObject, platform: string = process.platform, arch: string = process.arch): boolean {
+  const os = manifest["os"], cpu = manifest["cpu"];
+  return (!Array.isArray(os) || os.includes(platform)) && (!Array.isArray(cpu) || cpu.includes(arch));
+}
+
+/** Where a package can run, for messages: "linux-x64", "darwin-arm64", or "any host". */
+export function hostsOf(manifest: JsonObject): string {
+  const list = (key: string) => {
+    const v = manifest[key];
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  };
+  const os = list("os"), cpu = list("cpu");
+  if (!os.length && !cpu.length) return "any host";
+  return (os.length ? os : ["any"]).flatMap(o => (cpu.length ? cpu : ["any"]).map(c => o + "-" + c)).join(" or ");
+}
+
 // A native kit or local consumer only needs this platform's artifacts.
 export function forHost(packages: readonly Workspace[], platform: string = process.platform, arch: string = process.arch) {
-  return packages.filter(({ manifest }) => {
-    const os = manifest["os"], cpu = manifest["cpu"];
-    return (!Array.isArray(os) || os.includes(platform)) && (!Array.isArray(cpu) || cpu.includes(arch));
-  });
+  return packages.filter(({ manifest }) => runsOn(manifest, platform, arch));
 }

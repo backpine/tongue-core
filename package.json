@@ -11,20 +11,20 @@
     "apps/prototypes/*"
   ],
   "scripts": {
-    "verify": "bun scripts/verify.ts",
-    "build:apple": "bash packages/renderer/build-apple.sh",
-    "verify:apple": "TONGUE_TEST_APPLE=1 bun test packages/renderer/test/apple.test.ts && TONGUE_TEST_APPLE=1 bun tools/certify/output.ts",
-    "verify:amd": "bun tools/certify/output.ts",
-    "verify:apple:native": "bash tools/certify/apple.sh",
-    "bench:apple": "python3 tools/certify/apple-bench.py",
-    "verify:native": "bash tools/certify/regress.sh",
-    "verify:full": "bun scripts/verify.ts --full",
-    "check:casts": "bun scripts/no-casts.ts packages apps scripts tools",
-    "build:rasters": "bun scripts/build-rasters.ts",
-    "pack:apple": "bun run build:apple && bun scripts/pack-native.ts",
-    "pack:native": "bun run build:rasters --no-wasm && bash packages/renderer/build-amd.sh && bash packages/renderer/build-cpu.sh && bun scripts/pack-native.ts",
+    "change": "changeset",
     "changeset": "changeset",
-    "release": "bun scripts/release.ts"
+    "status": "bun scripts/release.ts status",
+    "verify": "bun scripts/verify.ts",
+    "verify:hw": "bun scripts/verify.ts --hw",
+    "verify:full": "bun scripts/verify.ts --all --e2e",
+    "build:native": "bun scripts/native.ts build",
+    "release": "bun scripts/release.ts",
+    "build:rasters": "bun scripts/build-rasters.ts",
+    "check:casts": "bun scripts/no-casts.ts packages apps scripts tools",
+    "pack:native": "bun scripts/pack-native.ts",
+    "verify:native": "bash tools/certify/regress.sh",
+    "verify:apple:native": "bash tools/certify/apple.sh",
+    "bench:apple": "python3 tools/certify/apple-bench.py"
   },
   "patchedDependencies": {
     "signalsmith-stretch@1.3.2": "patches/signalsmith-stretch-streaming.patch"
