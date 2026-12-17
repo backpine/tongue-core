@@ -1,0 +1,18 @@
+{
+  "inputs": "7d7bcfc3b8bc497b402fd7260604391eb6560cc49130df9be07985bfd364e8df",
+  "files": {
+    "target/bin/amd.sha256": "7715eea5e7e72bf77a0d72b205146d81765c4a1637786adc2f439ada9e271b75",
+    "target/bin/libgpu_raster.so": "ac6bc48e790585efcb5f1ba1dfee941a0f8d1e6b89bae3e6b1e5276518ec5c09",
+    "target/bin/libtongue_amd.so": "4f78569a53e81342e406a7de4224be3b39711b0749c2583921fc7d9adc98ebc1",
+    "target/bin/libtongue_input.so": "276974ab2bd4b98af33b9fad327e7b1910ef3f88d2f9ec025462337d6ead5db1"
+  },
+  "built": {
+    "host": "linux-x64",
+    "at": "2026-12-17T19:48:08.943Z"
+  },
+  "tested": {
+    "files": "5a39f528fad39103c72cbdb97ffa5acad1502b9f2ad0a32c9bb2f82093acf65c",
+    "host": "linux-x64",
+    "at": "2026-12-17T19:51:53.791Z"
+  }
+}
