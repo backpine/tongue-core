@@ -27,8 +27,8 @@ The SDK entry points are `@tongue-core/renderer/native` for discovery and
 `@tongue-core/renderer/apple` for a strict device. Supply the selected
 provider in an SDK renderer layer before opening the film.
 
-From a checkout with Rust and Xcode Command Line Tools, run `bun run pack:apple`.
-Run `bun run verify:apple` with FFmpeg and FFprobe available for independent
+From a checkout with Rust and Xcode Command Line Tools, run `bun run build:native renderer-apple`,
+then `bun run verify:hw renderer-apple` with FFmpeg and FFprobe available for independent
 inspection. See the [Apple guide](../../docs/apple-renderer.md) for the complete
 hardware suite and npm release process.
 
@@ -38,15 +38,17 @@ The first supported build host is Ubuntu 24.04 on x86-64 with the workspace inst
 
 ```sh
 bun install --frozen-lockfile
-bash packages/renderer/build.sh
-cargo test --locked --manifest-path crates/media/Cargo.toml
-bun test packages/renderer/test
+bun run build:native            # media-linux-x64, raster-linux-x64, renderer-cpu, renderer-amd
+bun run verify:hw               # their hardware tests, including the media contract
+bun run verify renderer
 bash packages/renderer/qualify.sh
 ```
 
-The build uses the Cargo lockfile and the exact Ubuntu package versions and SHA-256 values in audio.sha256. If a pinned build is retired from a mirror, provide the matching .deb in packages/renderer/target/.deps or review an update to the lock. Binaries and libraries stay in target/bin. A local manifest detects damaged installations and also versions the PCM cache. It is generated on the build host. Distribution will need an independently trusted artifact digest and a review of codec redistribution terms.
+`build.sh` and `sources.sh` build the `@tongue-core/media-linux-x64` payload; `build-cpu.sh` and
+`build-amd.sh` build the backends. Each payload and its `build.json` are committed (see
+[the publishing lifecycle](../../RELEASING.md)). The build uses the Cargo lockfile and the exact Ubuntu package versions and SHA-256 values in audio.sha256. If a pinned build is retired from a mirror, provide the matching .deb in packages/renderer/target/.deps or review an update to the lock. The media binaries and libraries are in `packages/media-linux-x64/target/bin`. A local manifest detects damaged installations and also versions the PCM cache. It is generated on the build host. Distribution will need an independently trusted artifact digest and a review of codec redistribution terms.
 
-The qualification script requires Docker and strace. It mounts the tools and their library dependencies into a pinned image, disables external networking, makes the workspace read-only, limits memory to 768 MiB and audits process launches and library loads. It prints an evidence directory. The default workspace tests skip native execution when the tools are absent. The qualification script always builds them and requires the two packaged outputs.
+The qualification script requires Docker and strace. It mounts the tools and their library dependencies into a pinned image, disables external networking, makes the workspace read-only, limits memory to 768 MiB and audits process launches and library loads. It prints an evidence directory. The renderer's own tests are portable. The media contract (`test/contracts/media.ts`) runs from the platform packages that ship media tools, through `bun run verify:hw`.
 
 Independently check the resulting movies on a verifier host with FFmpeg and FFprobe. The following command runs outside the native environment.
 
@@ -123,7 +125,7 @@ const result = await Effect.runPromise(main.pipe(Effect.provide(TongueServices.l
 - H.264 and HEVC support 24, 25, 30, 50 and 60 fps at even sizes from 128 pixels on each axis through 4K. This includes 1080×1080, 1080×1920, 3840×2160, 2160×3840, 4096×2160 and 2160×4096. Both use limited-range SDR, 8-bit NV12 and a closed GOP, with QP 12 by default.
 - The planner checks the scaled, even output against each codec's device limits. The visible picture can have up to 4096 pixels on either axis and 4096 × 2160 pixels total. The coded surface rounds up to 16 rows and either 16 columns for H.264 or 64 columns for HEVC (minimum coded width 192 for HEVC). Coded area is limited to 8,847,360 pixels for AVC or 8,912,896 for HEVC. Padding replicates the edge and the MP4 shows the requested size. Very large custom shapes may exceed these limits after padding.
 - Set `video("clip.mp4", { maxSize: 4096 })` to retain the original detail of a 4K source. The default asset limit is 1920 on the long edge. The AMD importer keeps the five supported integer source rates when the sample count matches. Other source clocks use the existing 30 Hz sampling grid. For very wide or tall footage the proxy may retain the original dimensions to keep both axes encodable.
-- Run `bun run verify:amd` after building the AMD backend to check the GPU directly with FFmpeg and FFprobe as external verifiers. The local native regression suite runs the same checks against the packaged CLI.
+- Run `bun run verify:hw renderer-amd` after building the AMD backend to check the GPU directly with FFmpeg and FFprobe as external verifiers. The local native regression suite runs the same checks against the packaged CLI.
 - The direct decoders accept a subset of progressive AVC and HEVC MP4, plus paired VP9 WebM color and mask tracks. The codec parsers reject unsupported picture structures. Varying source timestamps map to the presentation clock. Each native video slot identifies a source and a requested frame. A hold can reuse its texture. Separate slots let a transition request two times from the same source.
 - Local and downloaded originals use the native inspector, PCM cache, poster and proxy operations during import. The engine's own image formats are available. Unsupported formats fail. A poster requires one CPU readback for the SDK's QOI still. Proxies stay on the device through encode and pack alpha below the picture.
 - One to four workers split the requested range into ordered, non-overlapping pieces. Automatic scheduling uses one on short exports and up to two for longer films. The memory preflight is an estimate. The NV12 surface budget starts at 256 MiB per worker and grows with the output and the two largest input pictures. Each worker also limits spare raster targets to 192 MiB. Neither limit covers live layers, glyphs, driver padding or the driver's own allocations. Processor stems and time-stretched clips still require a full mix.
@@ -177,9 +179,9 @@ For a ready-to-run offline copy, move the entire `dist/native-linux-x64/installe
 to a trusted location. This variant already includes Bun dependencies. The smaller `bundle`
 uses the normal registry or cache for third-party JavaScript packages during installation.
 Both require Bun, compatible system libraries and the host drivers described above.
-The host includes the audio library notices in `target/bin/licenses` and matching Ubuntu
+`@tongue-core/media-linux-x64` includes the audio library notices in `target/bin/licenses` and matching Ubuntu
 source archives and packaging patches in `target/sources`. The pinned paths and hashes
-are in `audio-sources.sha256`. Run `dpkg-source -x FILE.dsc` there to unpack each source.
+are in its `audio-sources.sha256`. Run `dpkg-source -x FILE.dsc` there to unpack each source.
 Review third-party terms before distribution. Neither workflow modifies system groups or drivers.
 
 ## Backend installation and upgrades

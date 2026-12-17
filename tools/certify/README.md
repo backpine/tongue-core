@@ -2,10 +2,10 @@
 
 ## Local native regressions
 
-For a focused run, build with `bash packages/renderer/build-amd.sh`, then run
-`bun run verify:amd`. Give the current process access to the AMD render node.
+For a focused run, build with `bun run build:native renderer-amd`, then run
+`bun run verify:hw renderer-amd`. Give the current process access to the AMD render node.
 If your account already belongs to the render group and the current login
-predates that grant, `sg render -c 'bun run verify:amd'` activates it for one run.
+predates that grant, `sg render -c 'bun run verify:hw renderer-amd'` activates it for one run.
 
 The output cases live in `packages/renderer/test/output-cases.ts`. The planner
 tests run without a device. The host verifier uses the CLI to render the same
@@ -333,7 +333,7 @@ in a disposable cache on each backend.
 
 A separate build from a clean source tree qualified both devices. Rust can embed
 the build path in raster libraries, so use the reported digest to identify a build.
-The [release preview](../../RELEASING.md#preview-locally) dry-ran six proposed package
+The release preview (now `bun run release --dry-run`, see [RELEASING.md](../../RELEASING.md)) dry-ran six proposed package
 versions and left the manifests, lockfile and pending Changeset unchanged. All 48
 checks in `bun run verify:full` passed, including the clean installation of the
 public packages. This qualification run did not publish any packages.

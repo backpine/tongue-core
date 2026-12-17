@@ -66,13 +66,16 @@ candidate on the Mac. Candidate processes have FFmpeg disabled.
 
 ```sh
 bun install --frozen-lockfile
-bun run build:apple
-bun run verify:apple
+bun run build:native renderer-apple   # builds target/bin and records build.json
+bun run verify:hw renderer-apple      # Apple hardware tests; stamps build.json
 bun run verify:apple:native /path/to/linux-regression
 bun run bench:apple
 bun run verify:full
 bun run release --dry-run
 ```
+
+Commit `packages/renderer-apple/target/bin` with its `build.json`: that is what lets either
+machine publish it. See [the publishing lifecycle](../RELEASING.md).
 
 Run performance tests alone. The installed regression rebuilds the kit,
 exercises installation, upgrades, cache repair, interruption and failed

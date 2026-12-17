@@ -149,8 +149,8 @@ These are local commands.
 ```sh
 # Focused development loop
 bun test packages/renderer/test/output.test.ts packages/renderer/test/selection.test.ts
-bash packages/renderer/build-amd.sh
-bun run verify:amd
+bun run build:native renderer-amd
+bun run verify:hw renderer-amd
 
 # Before release
 bun run verify:native

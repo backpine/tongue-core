@@ -3,20 +3,21 @@
 ## Setup
 
 ```bash
-bun install             # Bun ≥ 1.3; workspaces link the packages to each other
-bun run verify          # types, no casts, determinism, unit tests, cargo tests
-bun run verify:amd      # AMD output sizes, rates and round trips after build-amd.sh
+bun install             # Bun ≥ 1.4.5; workspaces link the packages to each other
+bun run verify          # repo checks, then types and portable tests of what you changed and its dependents
+bun run verify:full     # every workspace, plus end to end: the demo through the CLI, the UI in Chrome,
+                        # the packages as installed
+bun run build:native    # build this machine's platform packages whose source changed (build.json)
+bun run verify:hw       # this machine's hardware tests; a pass is recorded in build.json
 bun run verify:native   # local AMD and CPU comparisons, recovery and installed CLI checks
-bun run verify:full     # also end to end: the demo through the CLI (check, stills, a full render),
-                        # raster parity on the demo, the player in headless Chrome
 bun run build:rasters   # rebuild the wasm, native and GPU rasters from crates/
-bun run release status  # show the release plan and deferred packages (RELEASING.md)
+bun run status          # what is published, pending, held and why (RELEASING.md)
 ```
 
-For release testing on Linux x64, run `bun run pack:native` before `bun run verify:full`.
-See the [renderer build requirements](packages/renderer/README.md). The full check uses
-FFmpeg and Google Chrome at `/usr/bin/google-chrome`. The [local native regression
-suite](tools/certify/README.md#local-native-regressions) requires a supported AMD device.
+See [RELEASING.md](RELEASING.md) for the whole lifecycle: Changesets, native payloads, where tests
+live and how a release runs from either machine. See the [renderer build requirements](packages/renderer/README.md).
+The full check uses FFmpeg and Google Chrome at `/usr/bin/google-chrome`. The [local native
+regression suite](tools/certify/README.md#local-native-regressions) requires a supported AMD device.
 
 ## Rules the code follows
 
@@ -49,9 +50,10 @@ suite](tools/certify/README.md#local-native-regressions) requires a supported AM
   types and components are PascalCase, functions and values camelCase.
 - One concept per module; a module's top comment says what it is and what it is not.
 - Errors are classes named `…Error` with messages that say what to change, because agents read them.
-- Tests sit in each workspace's `test/`. Type tests (`test/types/*.ts`) are checked by `tsc`: a line
+- Tests sit in each workspace's `test/`. A test that needs particular hardware or a platform binary
+  goes in that platform package's `test/`, without skip guards (RELEASING.md, "Tests"). Type tests (`test/types/*.ts`) are checked by `tsc`: a line
   that must not compile carries `// @ts-expect-error` and a note why.
-- Packages are independently versioned. Run `bun run changeset` for changes that should ship
+- Packages are independently versioned. Run `bun run change` for changes that should ship
   and include the generated file in your commit. See [RELEASING.md](RELEASING.md).
 - Showcase apps (`apps/`) are not published. The frames worker has its own steps
   (`apps/frames-worker/README.md`).
