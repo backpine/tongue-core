@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "suite": "clock-v1",
+  "scope": "ffmpeg-component",
+  "route": "verify",
+  "device": "<kit>/results/sdk-wasm/clock-out.mp4",
+  "started": "2026-12-15T01:40:52.874Z",
+  "status": "pass",
+  "proofOfTongueIntegration": false,
+  "deviceResidencyVerified": false,
+  "environment": {
+    "bun": "1.4.5",
+    "kernel": "7.0.0-44-generic",
+    "arch": "x64",
+    "cpu": "AMD Ryzen 7 7730U with Radeon Graphics",
+    "ffmpeg": [
+      "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers",
+      "built with gcc 13 (Ubuntu 13.2.0-23ubuntu3)",
+      "configuration: --prefix=/usr --extra-version=3ubuntu5 --toolchain=hardened --libdir=/usr/lib/x86_64-linux-gnu --incdir=/usr/include/x86_64-linux-gnu --arch=amd64 --enable-gpl --disable-stripping --disable-omx --enable-gnutls --enable-libaom --enable-libass --enable-libbs2b --enable-libcaca --enable-libcdio --enable-libcodec2 --enable-libdav1d --enable-libflite --enable-libfontconfig --enable-libfreetype --enable-libfribidi --enable-libglslang --enable-libgme --enable-libgsm --enable-libharfbuzz --enable-libmp3lame --enable-libmysofa --enable-libopenjpeg --enable-libopenmpt --enable-libopus --enable-librubberband --enable-libshine --enable-libsnappy --enable-libsoxr --enable-libspeex --enable-libtheora --enable-libtwolame --enable-libvidstab --enable-libvorbis --enable-libvpx --enable-libwebp --enable-libx265 --enable-libxml2 --enable-libxvid --enable-libzimg --enable-openal --enable-opencl --enable-opengl --disable-sndio --enable-libvpl --disable-libmfx --enable-libdc1394 --enable-libdrm --enable-libiec61883 --enable-chromaprint --enable-frei0r --enable-ladspa --enable-libbluray --enable-libjack --enable-libpulse --enable-librabbitmq --enable-librist --enable-libsrt --enable-libssh --enable-libsvtav1 --enable-libx264 --enable-libzmq --enable-libzvbi --enable-lv2 --enable-sdl2 --enable-libplacebo --enable-librav1e --enable-pocketsphinx --enable-librsvg --enable-libjxl --enable-shared",
+      "libavutil      58. 29.100 / 58. 29.100",
+      "libavcodec     60. 31.102 / 60. 31.102",
+      "libavformat    60. 16.100 / 60. 16.100",
+      "libavdevice    60.  3.100 / 60.  3.100",
+      "libavfilter     9. 12.100 /  9. 12.100",
+      "libswscale      7.  5.100 /  7.  5.100",
+      "libswresample   4. 12.100 /  4. 12.100",
+      "libpostproc    57.  3.100 / 57.  3.100"
+    ],
+    "ffprobe": [
+      "ffprobe version 6.1.1-3ubuntu5 Copyright (c) 2007-2023 the FFmpeg developers",
+      "built with gcc 13 (Ubuntu 13.2.0-23ubuntu3)",
+      "configuration: --prefix=/usr --extra-version=3ubuntu5 --toolchain=hardened --libdir=/usr/lib/x86_64-linux-gnu --incdir=/usr/include/x86_64-linux-gnu --arch=amd64 --enable-gpl --disable-stripping --disable-omx --enable-gnutls --enable-libaom --enable-libass --enable-libbs2b --enable-libcaca --enable-libcdio --enable-libcodec2 --enable-libdav1d --enable-libflite --enable-libfontconfig --enable-libfreetype --enable-libfribidi --enable-libglslang --enable-libgme --enable-libgsm --enable-libharfbuzz --enable-libmp3lame --enable-libmysofa --enable-libopenjpeg --enable-libopenmpt --enable-libopus --enable-librubberband --enable-libshine --enable-libsnappy --enable-libsoxr --enable-libspeex --enable-libtheora --enable-libtwolame --enable-libvidstab --enable-libvorbis --enable-libvpx --enable-libwebp --enable-libx265 --enable-libxml2 --enable-libxvid --enable-libzimg --enable-openal --enable-opencl --enable-opengl --disable-sndio --enable-libvpl --disable-libmfx --enable-libdc1394 --enable-libdrm --enable-libiec61883 --enable-chromaprint --enable-frei0r --enable-ladspa --enable-libbluray --enable-libjack --enable-libpulse --enable-librabbitmq --enable-librist --enable-libsrt --enable-libssh --enable-libsvtav1 --enable-libx264 --enable-libzmq --enable-libzvbi --enable-lv2 --enable-sdl2 --enable-libplacebo --enable-librav1e --enable-pocketsphinx --enable-librsvg --enable-libjxl --enable-shared",
+      "libavutil      58. 29.100 / 58. 29.100",
+      "libavcodec     60. 31.102 / 60. 31.102",
+      "libavformat    60. 16.100 / 60. 16.100",
+      "libavdevice    60.  3.100 / 60.  3.100",
+      "libavfilter     9. 12.100 /  9. 12.100",
+      "libswscale      7.  5.100 /  7.  5.100",
+      "libswresample   4. 12.100 /  4. 12.100",
+      "libpostproc    57.  3.100 / 57.  3.100"
+    ]
+  },
+  "harness": "ba87a77d38ea2096143e396cac098bc582ddde8d2be0d7c66b0df90d522124b0",
+  "checks": [
+    "streams, duration, colour and faststart",
+    "96 frame timestamps and packet order",
+    "frame identity, flashes and pattern quality",
+    "stereo click alignment and sample count"
+  ],
+  "inputs": {
+    "pattern.mjs": "54da8b158fa1b9fbbc6e01bbdd58b56006842848a904b51a8222a8ac01878830",
+    "clock.mp4": "08313f81da4cf7dcd8d73791fb7412c53984b0ce38ffa32adde7d4ba36efb6c9",
+    "clicks.s16": "772186700640a1741caa4eb3bb086702d5ea2096c25e16c1b4db2e72fa28c7ca"
+  },
+  "outputSha256": "df49fbd48b0f475acca05a720b2793b5514a8db956c7168d6eab2ca0f3286619",
+  "minPsnr": 43.77874710791579,
+  "worstFrame": 88,
+  "pcmSha256": "495b3065d7dc745e30619288f47ae39d9d2c618a34e7d69e573d59efb942c0fb",
+  "clicks": [
+    {
+      "channel": 0,
+      "errorsInSamples": [
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "channel": 1,
+      "errorsInSamples": [
+        2,
+        2,
+        2
+      ]
+    }
+  ]
+}

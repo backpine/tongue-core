@@ -1,0 +1,63 @@
+{
+  "frames": 180,
+  "a": {
+    "sha256": "405da0e4ed7afcb297f3cf4cd65990b4f9c65c9f8c2e4b757eb3ba531bbbb73f",
+    "seconds": 4.5963492530000005,
+    "pcm": "c448ddfb2713269a2b53",
+    "rms": -16.3114,
+    "peak": -3.3941
+  },
+  "b": {
+    "sha256": "9efa61c6f677cc11998f4d7a989bb8985656d62a2b120075dd43946985bfe336",
+    "aac": "d551d2ebc805c3bc33cd9b6391cb7f75b2884b664bf272d8e9d745ee8dcac1da",
+    "keys": [
+      0,
+      60,
+      120
+    ],
+    "bytes": 2788777,
+    "times": [
+      1.290711366,
+      1.305666177,
+      1.29843695
+    ],
+    "seconds": 1.29843695,
+    "encodeMs": 625.6365859999996,
+    "pcm": "e780476e5bf928c15bfe",
+    "rms": -16.3397,
+    "peak": -3.3464
+  },
+  "c": {
+    "sha256": "910d02a5a48d2386df21788b18907acd6639e9efe4a0094f1595d6d925bac169",
+    "aac": "d551d2ebc805c3bc33cd9b6391cb7f75b2884b664bf272d8e9d745ee8dcac1da",
+    "keys": [
+      0,
+      60,
+      120
+    ],
+    "bytes": 2788602,
+    "times": [
+      1.297252756,
+      1.3078099069999998,
+      1.296914059
+    ],
+    "seconds": 1.297252756,
+    "encodeMs": 688.3637510000017,
+    "pcm": "e780476e5bf928c15bfe",
+    "rms": -16.3397,
+    "peak": -3.3464
+  },
+  "equalSlices": 180,
+  "offsets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "mean": 0.99974,
+  "worst": 0.999445,
+  "identical": 180,
+  "worstPSNR": null
+}

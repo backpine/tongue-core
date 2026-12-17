@@ -1,0 +1,18 @@
+{
+  "name": "@tongue-resident/cli",
+  "version": "0.1.0-rc.14",
+  "description": "The tongue command: plan, check, preview and render Tongue films. For people and agents (--json).",
+  "type": "module",
+  "license": "MIT",
+  "author": "Backpine",
+  "engines": {
+    "bun": ">=1.3.0"
+  },
+  "bin": {
+    "tongue": "./src/bin.ts"
+  },
+  "exports": {
+    ".": "./src/main.ts"
+  },
+  "private": true
+}

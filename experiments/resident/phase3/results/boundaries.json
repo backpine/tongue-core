@@ -1,0 +1,55 @@
+{
+  "passed": [
+    {
+      "codec": "h264",
+      "frames": 1,
+      "firstFrame": 17
+    },
+    {
+      "codec": "h264",
+      "frames": 2,
+      "firstFrame": 17
+    },
+    {
+      "codec": "h264",
+      "frames": 3,
+      "firstFrame": 17
+    },
+    {
+      "codec": "h264",
+      "frames": 4,
+      "firstFrame": 17
+    },
+    {
+      "codec": "h264",
+      "frames": 61,
+      "firstFrame": 17
+    },
+    {
+      "codec": "hevc",
+      "frames": 1,
+      "firstFrame": 17
+    },
+    {
+      "codec": "hevc",
+      "frames": 2,
+      "firstFrame": 17
+    },
+    {
+      "codec": "hevc",
+      "frames": 3,
+      "firstFrame": 17
+    },
+    {
+      "codec": "hevc",
+      "frames": 4,
+      "firstFrame": 17
+    },
+    {
+      "codec": "hevc",
+      "frames": 61,
+      "firstFrame": 17
+    }
+  ],
+  "rejectedHalfSize": true
+}

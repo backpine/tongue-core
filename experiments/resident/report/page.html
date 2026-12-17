@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tongue · GPU render lab</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b1d19'/%3E%3Cpath d='M7 8H25V13H18V24H13V13H7Z' fill='%23ffc952'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:Inter;src:url(data:font/woff2;base64,__FONT__) format('woff2');font-weight:100 900;font-display:swap}
+:root{--ink:#20231f;--paper:#f7f8f4;--line:#d9ddd5;--muted:#5a6359;--green:#bbf55c;--accent:#416520;--dark:#171a17}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--paper);font:14px/1.45 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,a,input{touch-action:manipulation}button,input,select{font:inherit;cursor:pointer}
+a{color:inherit;text-underline-offset:4px}button{font-weight:550;border:none;border-radius:8px;color:inherit;background:none}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #699fee;outline-offset:2px}
+button:hover{background:#e8ebe4}svg{width:19px;height:19px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.wrap{max-width:1510px;width:93%;margin:auto}header{border-bottom:1px solid var(--line)}
+header .wrap,header .brand,.row,.views,nav,.controls,.label,.ends,footer{display:flex;align-items:center}
+header .wrap,.row,.label,.ends,footer{justify-content:space-between}header .wrap{height:63px}
+.brand{gap:12px;font-size:18px;font-weight:700;letter-spacing:-.75px}.brand svg{width:31px;height:31px}
+.brand span{font-weight:470;font-size:14px;color:var(--muted);letter-spacing:0;border-left:1px solid #c4c9c1;padding-left:14px}
+.mono,.num,th,.kicker{font-family:ui-monospace,'SFMono-Regular',Consolas,monospace;font-size:12px;font-weight:500;letter-spacing:.01em}
+.hardware{color:var(--muted)}.hardware:before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:#73ac3c;margin-right:9px}
+h1,h2,p{margin:0}h1{font-size:clamp(33px,3.4vw,55px);letter-spacing:-.06em;font-weight:620;line-height:1.12}h2{font-size:26px;font-weight:600;letter-spacing:-1px}
+.headline{margin:32px 0 22px;gap:20px}.settings{display:flex;align-items:center;gap:11px}
+.settings .mono{font-size:12px}.settings b{font-weight:400;color:#8a9085}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px}
+nav button{padding:9px;text-align:left;background:#fff;border:1px solid var(--line);display:flex;align-items:center;gap:14px;border-radius:13px}
+nav button[aria-pressed=true]{background:#edf1e7;border-color:#262c24;box-shadow:inset 0 0 0 1px #262c24}
+nav img{width:31%;aspect-ratio:16/9;max-width:98px;object-fit:cover;border-radius:6px}
+nav strong{font-size:16px;font-weight:630;letter-spacing:-.5px}
+nav small{display:block;font-weight:430;color:var(--muted);font-size:12px}nav .num{align-self:flex-start;margin-left:auto;margin-right:5px;color:#687263}
+.toolbar{gap:14px;margin-bottom:13px}.hint{display:flex;gap:10px;align-items:center;color:var(--muted);font-size:13px}
+.views{flex:none;background:#e7eae3;border-radius:9px;padding:3px;gap:3px}.views button{display:flex;gap:7px;align-items:center;white-space:nowrap;padding:7px 13px;font-size:13px;color:var(--muted)}
+.views button[aria-pressed=true]{background:white;box-shadow:0 1px 3px #0002;color:var(--ink)}
+.views svg{height:16px;width:16px}
+#stage{background:var(--dark);color:#fff;border-radius:16px;overflow:hidden;isolation:isolate}
+.labels,.screen{display:grid;grid-template-columns:1fr 1fr;gap:2px;position:relative}
+.label{padding:14px 19px;font-weight:550;gap:12px}
+.label:first-child{border-right:1px solid #40443e}.id{background:#454a43;color:white;padding:3px 7px;font:600 13px/1.2 Inter;border-radius:5px;margin-right:8px}
+.b{background:var(--green);color:#172313}.label .mono{color:#c6cfc0;font-size:13px}
+.screen{background:#394038}.screen video{width:100%;display:block;aspect-ratio:16/9;background:#090a0b}
+#slider,#divider{display:none}.wipe .screen{display:block;max-width:min(100%,1160px,calc((100vh - 185px)*16/9));margin:auto}@media(max-height:500px){.wipe .screen{max-width:100%}}.wipe #right{position:absolute;inset:0;clip-path:inset(0 0 0 var(--cut,50%))}
+.wipe #divider{display:grid;place-items:center;pointer-events:none;width:2px;background:#fff;position:absolute;left:var(--cut,50%);top:0;bottom:0;box-shadow:0 0 5px #0004}
+#divider span{width:40px;height:40px;border-radius:40px;background:white;color:#171a17;display:grid;place-items:center;box-shadow:0 1px 6px #0004;position:absolute}
+.wipe #slider{cursor:ew-resize;display:block;position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;touch-action:none}
+.controls{gap:10px;padding:13px 18px;min-height:68px}
+.controls button,.audio button{display:grid;place-items:center;padding:8px;color:#fff}.controls button:hover{background:#343b32}
+#play{background:var(--green);color:var(--dark);width:40px;height:40px;border-radius:50%}#play:hover{background:white}
+#seek{min-width:30px;flex:1;height:5px;appearance:none;background:linear-gradient(to right,var(--green) var(--percent,0%), #4c544a var(--percent,0%));border-radius:9px;margin:0 9px}
+#seek::-webkit-slider-thumb{appearance:none;width:14px;height:14px;background:white;border-radius:50%}
+.controls span{font-variant-numeric:tabular-nums}#frame{color:#c4c9c2}#time{min-width:68px}
+.audio{display:flex;align-items:center;border-left:1px solid #424640;padding-left:6px;gap:1px}
+.audio button{font-size:12px;border-radius:5px;min-width:28px;padding:5px}.audio button[aria-pressed=true]{background:#424a42;color:var(--green)}
+#stage:fullscreen{display:flex;flex-direction:column;justify-content:center;border-radius:0}#stage:fullscreen .screen{max-height:calc(100vh - 125px)}#stage:fullscreen video{max-height:calc(100vh - 125px)}#stage.wipe:fullscreen .screen{width:min(100%,calc((100vh - 125px)*16/9));max-width:none;margin:0 auto}
+.ends{gap:12px;color:var(--muted);margin:14px 0 30px;font-size:13px}
+.links{display:flex;gap:22px;flex-wrap:wrap;font-weight:530}.links a{text-decoration:none}.links a:hover{text-decoration:underline}
+#message{color:#943612}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);background:white;border:1px solid var(--line);border-radius:14px;margin:18px 0 34px;padding:21px 0}
+.stat{padding:0 24px;border-right:1px solid var(--line)}.stat:last-child{border:0}.stat div{color:var(--muted);font-size:13px}
+.stat strong{display:block;font-size:clamp(22px,2.4vw,34px);letter-spacing:-.06em;font-weight:600;font-variant-numeric:tabular-nums;margin:3px 0}
+.stat:first-child strong{color:var(--accent)}.stat small{color:var(--muted);font-size:12px}.kicker,th{color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-size:11px}
+.tablewrap{overflow:auto;margin:14px 0 22px}
+table{border-collapse:collapse;width:100%;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+th,td{padding:14px 12px;border-bottom:1px solid var(--line)}
+tr :first-child{text-align:left}td button{padding:4px 8px;font-weight:630}.selected{background:#eaf0e2}
+td small{color:var(--muted);margin-left:7px;font-size:12px}
+details{border-bottom:1px solid var(--line);padding-bottom:17px}summary{font-weight:600;cursor:pointer;padding:8px 0}
+.notes{display:grid;grid-template-columns:1fr 1fr;gap:18px 42px;color:var(--muted);padding:16px 0}.notes strong{color:var(--ink);display:block;margin-bottom:4px}
+footer{font-size:12px;color:var(--muted);margin:20px 0 42px;gap:16px}footer button{font-size:12px;text-decoration:underline;text-underline-offset:4px;padding:8px}
+@media(max-width:950px){.num,.hardware .extra,nav small{display:none}.hint{font-size:12px}nav button{gap:9px}nav strong{font-size:14px}.controls{padding:10px;gap:4px}.stat{padding:0 14px}.label{padding:12px}.ends{align-items:start;flex-direction:column}.links{gap:14px}#frame{display:none}}
+@media(max-width:720px){.wrap{width:93%}header .wrap{height:54px}.brand span,.settings b,.hardware .extra,.settings span:nth-last-child(-n+3){display:none}.hardware{font-size:11px}.headline{margin:20px 0 15px;flex-wrap:wrap;gap:7px}.headline h1{font-size:31px}.settings .mono{font-size:11px}nav{grid-template-columns:1fr 1fr;gap:7px;margin-bottom:15px}nav img{width:40%}nav button{padding:6px;border-radius:9px}nav small{display:block;font-size:10px}.toolbar{align-items:start;flex-direction:column-reverse;gap:10px}.hint{min-height:36px}.views{width:100%}.views button{justify-content:center;flex:1}.label{font-size:12px;padding:10px 6px;text-align:center;justify-content:center}.label .mono{display:none}.id{margin-right:4px}.screen{grid-template-columns:1fr}#stage:not(.wipe) #right{border-top:2px solid var(--green)}.controls{display:grid;grid-template-columns:auto auto auto 1fr auto auto auto;gap:0;padding:10px}.controls button{padding:6px}#play{height:34px;width:34px}#time{font-size:11px;min-width:auto;text-align:center}#seek{grid-column:1/-1;grid-row:1;width:97%;margin:9px 1.5% 15px}.audio{padding:0;border:0}#stage:not(.wipe):fullscreen video{max-height:calc((100vh - 160px)/2)}.stats{grid-template-columns:1fr 1fr;gap:16px 0;padding:16px 0;margin-bottom:22px}.stat:nth-child(2){border-right:none}.stat small{font-size:11px}.stat div{font-size:12px}.ends{margin:12px 0 21px;font-size:12px}.links{gap:11px}.notes{grid-template-columns:1fr}.num{display:none}h2{font-size:22px}.row .kicker{display:none}footer{align-items:start}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true" style="stroke:none"><rect width="32" height="32" rx="9" fill="#1b1d19"/><path fill="#bbf55c" d="M7 8H25V13H18V24H13V13H7Z"/></svg>Tongue<span>Rendering experiments</span></div><div class="hardware mono">AMD Radeon<span class="extra"> · Ryzen 7 7730U · Linux</span></div></div></header>
+<main class="wrap">
+<div class="row headline"><h1>GPU render lab</h1><div class="settings"><span class="mono">1920 × 1080</span><b>/</b><span class="mono">30 FPS</span><b>/</b><span class="mono" id="codec">H.264 · QP 8</span></div></div>
+<nav id="films" aria-label="Choose a studio"></nav>
+<div class="row toolbar">
+<div class="hint" id="hint"></div>
+<div class="views" aria-label="Comparison mode"><button id="pair" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="8" height="14" rx="1"/><rect x="14" y="5" width="8" height="14" rx="1"/></svg>Side by side</button><button id="wipe" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 2V22M8 5H2V19H8M16 5H22V19H16"/></svg>Wipe</button></div>
+</div>
+<div id="playbackInfo" role="status"></div>
+<section id="stage" aria-label="Video comparison">
+<div class="labels"><div class="label"><span><span class="id">A</span>Current renderer</span><span class="mono" id="leftStats"></span></div><div class="label"><span><span class="id b">B</span>GPU resident</span><span class="mono" id="rightStats"></span></div></div>
+<div class="screen">
+<video id="left" playsinline preload="auto" aria-label="Current renderer"></video>
+<video id="right" playsinline preload="auto" aria-label="GPU resident" muted></video>
+<div id="divider"><span><svg viewBox="0 0 24 24"><path d="M8 7L3 12L8 17M16 7L21 12L16 17"/></svg></span></div>
+<input id="slider" type="range" aria-label="Wipe position" value="50" min="0" max="100">
+</div>
+<div class="controls">
+<button id="play" aria-label="Play" title="Play or pause (Space)"></button>
+<button id="back" aria-label="Previous frame" title="Previous frame (←)"><svg viewBox="0 0 24 24"><path d="M5 5V19M19 5L9 12L19 19Z"/></svg></button>
+<button id="next" aria-label="Next frame" title="Next frame (→)"><svg viewBox="0 0 24 24"><path d="M19 5V19M5 5L15 12L5 19Z"/></svg></button>
+<span class="mono" id="time"></span>
+<input id="seek" aria-label="Frame" type="range" value="0" min="0">
+<span class="mono" id="frame"></span>
+<button id="sound" aria-label="Mute"></button>
+<div class="audio" aria-label="Listen to"><button aria-label="Listen to A" id="audioA" aria-pressed="true">A</button><button aria-label="Listen to B" id="audioB" aria-pressed="false">B</button></div>
+<button id="full" title="Full screen" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button>
+</div>
+</section>
+<div class="ends"><span id="sync">Space to play · ← → to step one frame</span><div class="links"><button id="lowest" style="padding:0;text-decoration:underline;text-underline-offset:4px"></button><a id="studio" target="_blank" rel="noopener">Open studio ↗</a><a id="fileA" target="_blank" rel="noopener">A · Original MP4 ↗</a><a id="fileB" target="_blank" rel="noopener">B · Original MP4 ↗</a></div></div>
+<div id="message" role="status"></div>
+<div class="stats" id="metrics"></div>
+<div class="row"><h2>Render performance</h2><span class="kicker">Median of 3 runs per path</span></div>
+<div class="tablewrap">
+<table><thead><tr><th>Studio</th><th>A · Current</th><th>B · Resident</th><th>Speedup</th><th>SSIM</th><th>PSNR</th><th>Audio</th></tr></thead><tbody id="times"></tbody></table>
+</div>
+<!-- method -->
+<details open><summary>How to read these results</summary>
+<div class="notes">
+<p><strong>Same films and encode settings</strong>A uses eight native Rust workers and FFmpeg’s VAAPI encoder. B uses one GLES worker and FFmpeg’s VAAPI libraries with direct DMA-BUF sharing. Both produce high-quality H.264 at QP 8 with BT.709 limited-range color, stereo AAC at 48 kHz and fast-start MP4.</p>
+<p><strong>Timing on this machine</strong>Each number is the median of three serial renders after media preparation, alternating which path ran first. SDK wall time includes rendering, audio and assembly. Upload and CLI startup are excluded. The comparison includes changes to worker count and segment boundaries. The player uses the saved warm-up renders. Segment boundaries can change between runs, so the picture metrics refer to these exact files.</p>
+<p><strong>Picture and sound checks</strong>SSIM and PSNR compare the decoded videos across every frame. Higher means closer to A. Audio match means the complete decoded stereo waveforms had identical SHA-256 hashes. Orbit is intentionally silent. Jump to the lowest-SSIM frame to inspect the largest measured difference. Pausing aligns both players to the same frame.</p>
+<p><strong>What stays on the GPU</strong>Video decode, color conversion, scaling, compositing and H.264 encode stay in device surfaces. The CPU still schedules work, lays out text, supplies drawing commands and handles audio, compressed packets and the container. This Radeon shares physical memory with the CPU. Across the four tests we counted 1,928 direct VAAPI surface exports. Instrumentation detected no raw-frame readbacks in the application.</p>
+</div></details>
+<details><summary>Additional control and individual runs</summary>
+<p style="margin-top:12px">The staged control uses the existing GLES renderer with one worker and the existing FFmpeg raw-frame pipe. It helps separate the benefit of the GPU raster from the changes to video transfer and encoding.</p>
+<div class="tablewrap"><table><thead><tr><th>Studio</th><th>Current · seconds</th><th>Staged GPU · seconds</th><th>Resident · seconds</th><th>Staged / resident</th></tr></thead><tbody id="raw"></tbody></table></div>
+<p id="machine"></p>
+</details>
+<!-- end method -->
+<footer><span>Tongue Core · <a href="https://github.com/backpine/tongue-core/tree/experiment/gpu-resident/experiments/resident" target="_blank" rel="noopener">Experiment source ↗</a></span><button id="download">Save measurements ↓</button></footer>
+</main>
+<script>
+const data = __DATA__;
+__PLAYER__
+</script>
+</body></html>

@@ -1,0 +1,215 @@
+{
+  "hardware": {
+    "cpu": "AMD Ryzen 7 7730U with Radeon Graphics",
+    "os": "7.0.0-44-generic",
+    "bun": "1.4.5",
+    "device": "/dev/dri/renderD128",
+    "gpu": "vainfo: Driver version: Mesa Gallium driver 25.2.8-0ubuntu0.24.04.4 for AMD Radeon Graphics (radeonsi, renoir, ACO, DRM 3.64, 7.0.0-44-generic)",
+    "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers"
+  },
+  "studios": [
+    {
+      "key": "cadence",
+      "name": "Cadence",
+      "type": "Variable FPS",
+      "film": "cadence",
+      "studio": "pyp01w11d74y",
+      "frames": 180,
+      "workers": 1,
+      "codec": "h264",
+      "detail": "The dial switches between 10, 15 and 30 fps. Step through the first second to see the source tick hold as the output clock advances.",
+      "native": {
+        "workers": 1,
+        "times": [
+          4.675952341,
+          4.787544693000001,
+          4.730519456
+        ],
+        "seconds": 4.730519456,
+        "fps": 38.05078949029483
+      },
+      "resident": {
+        "workers": 1,
+        "times": [
+          1.425019605,
+          1.432876235,
+          1.423637879
+        ],
+        "seconds": 1.425019605,
+        "fps": 126.31405165825772
+      },
+      "speedup": 3.319617105197651
+    },
+    {
+      "key": "detail",
+      "name": "Detail",
+      "type": "GPU resizing",
+      "film": "detail",
+      "studio": "mx9bsy1h8750",
+      "frames": 240,
+      "workers": 1,
+      "codec": "h264",
+      "detail": "The 1080p source is imported at 960 × 540. The lens enlarges the selected area three times to expose edge and color differences.",
+      "native": {
+        "workers": 8,
+        "times": [
+          2.5510416499999997,
+          2.560253123,
+          2.459747305
+        ],
+        "seconds": 2.5510416499999997,
+        "fps": 94.07921662117904
+      },
+      "resident": {
+        "workers": 1,
+        "times": [
+          1.9487754439999998,
+          1.961054765,
+          1.914268658
+        ],
+        "seconds": 1.9487754439999998,
+        "fps": 123.15426117407503
+      },
+      "speedup": 1.3090485401251803
+    },
+    {
+      "key": "rewind",
+      "name": "Rewind",
+      "type": "Reverse playback",
+      "film": "rewind",
+      "studio": "x5wrvhcnrctk",
+      "frames": 240,
+      "workers": 1,
+      "codec": "h264",
+      "detail": "Watch the source counter run backwards while the score continues forward. Check the ring edges through the keyframe boundaries.",
+      "native": {
+        "workers": 8,
+        "times": [
+          4.413551536,
+          4.076559833999999,
+          4.4885258939999995
+        ],
+        "seconds": 4.413551536,
+        "fps": 54.37797611342994
+      },
+      "resident": {
+        "workers": 1,
+        "times": [
+          2.774584393,
+          2.8268214099999995,
+          2.774935086
+        ],
+        "seconds": 2.774935086,
+        "fps": 86.48850966310496
+      },
+      "speedup": 1.5905062277914488
+    },
+    {
+      "key": "hevc",
+      "name": "Portrait",
+      "type": "HEVC encoding",
+      "film": "camera",
+      "studio": "psfj8rb9sa81",
+      "frames": 244,
+      "workers": 1,
+      "codec": "hevc",
+      "qp": 6,
+      "detail": "Compare skin tones, fine hair and word highlights. Both original files are 1080p HEVC Main with stereo AAC.",
+      "native": {
+        "workers": 8,
+        "times": [
+          4.674597193,
+          5.07975612,
+          4.76600052
+        ],
+        "seconds": 4.76600052,
+        "fps": 51.1959658787448
+      },
+      "resident": {
+        "workers": 1,
+        "times": [
+          2.3222419440000004,
+          2.423280857,
+          2.3500592130000006
+        ],
+        "seconds": 2.3500592130000006,
+        "fps": 103.82717109860326
+      },
+      "speedup": 2.0280342272380008
+    },
+    {
+      "key": "parallel",
+      "name": "Mosaic",
+      "type": "Four workers",
+      "film": "mosaic",
+      "studio": "vcqgy0v6x2h9",
+      "frames": 240,
+      "workers": 4,
+      "codec": "h264",
+      "detail": "Three videos play together. Four resident workers join their output at 2, 4 and 6 seconds. Look for duplicated frames or audio jumps.",
+      "native": {
+        "workers": 8,
+        "times": [
+          6.443149795999999,
+          6.772847469,
+          6.916938312
+        ],
+        "seconds": 6.772847469,
+        "fps": 35.43561273135177
+      },
+      "resident": {
+        "workers": 4,
+        "times": [
+          5.4756277010000005,
+          5.3972980779999995,
+          5.420658291
+        ],
+        "seconds": 5.420658291,
+        "fps": 44.27506533634035
+      },
+      "speedup": 1.2494511008460099
+    }
+  ],
+  "scaling": [
+    {
+      "workers": 1,
+      "times": [
+        3.6921517799999997,
+        3.844484709,
+        3.8206748079999997
+      ],
+      "seconds": 3.8206748079999997,
+      "fps": 62.81612857955641
+    },
+    {
+      "workers": 2,
+      "times": [
+        4.2616648999999995,
+        4.262911676,
+        4.207027952000001
+      ],
+      "seconds": 4.2616648999999995,
+      "fps": 56.31601865271013
+    },
+    {
+      "workers": 4,
+      "times": [
+        5.430344296,
+        5.5240221510000005,
+        5.435548885
+      ],
+      "seconds": 5.435548885,
+      "fps": 44.15377454562254
+    }
+  ],
+  "compatibility": {
+    "hevc-native-avc": {
+      "sha256": "fc1206dc7869f62556f8c611f64f4b1771e41c5953fb62190a5265d41593dddf",
+      "bytes": 18985820
+    },
+    "hevc-resident-avc": {
+      "sha256": "e9ec2279df01360820818dae392aa5b787b49598e92d2b875cc45bfd665e4095",
+      "bytes": 18429134
+    }
+  }
+}

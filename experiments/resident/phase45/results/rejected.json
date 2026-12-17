@@ -1,0 +1,16 @@
+{
+  "empty": "short file or file exceeds 256 MiB lab bound",
+  "short MP4": "truncated field or invalid container length",
+  "box shorter than header": "truncated field or invalid container length",
+  "zero timescale": "invalid track timescale",
+  "outside mdat": "chunk outside mdat",
+  "excessive sample count": "invalid sample count",
+  "empty timing run": "invalid time run",
+  "broken keyframe index": "invalid sync sample",
+  "short WebM": "truncated field or invalid container length",
+  "invalid EBML length": "invalid EBML variable integer",
+  "undeclared alpha": "WebM alpha metadata and mask disagree",
+  "unknown codec": "expected a single unencrypted VP9 video track",
+  "truncated FLAC header": "invalid FLAC STREAMINFO",
+  "truncated RIFF": "truncated field or invalid container length"
+}

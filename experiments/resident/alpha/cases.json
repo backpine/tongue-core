@@ -1,0 +1,74 @@
+[
+  {
+    "key": "flight",
+    "name": "Orbit",
+    "type": "Layered captions",
+    "detail": "Follow the words from the speaker’s chest around his right shoulder and behind his cap. The room cuts to black at 2.8 s.",
+    "source": "https://media.tongue.dev/p0en81m5ytwz",
+    "sourceHash": "d4d5156121d6a38ce6fb77cfd21a5ee8707c44155c7ff46fbaa7b763b3d449f3",
+    "film": "flight",
+    "studio": "arr5v5bsawyj",
+    "frames": 294,
+    "alphaFrames": 244,
+    "imports": 508,
+    "workers": 1,
+    "codec": "h264",
+    "cues": [
+      {
+        "frame": 21,
+        "name": "In front"
+      },
+      {
+        "frame": 47,
+        "name": "Behind cap"
+      },
+      {
+        "frame": 113,
+        "name": "Blackout"
+      },
+      {
+        "frame": 167,
+        "name": "Room returns"
+      }
+    ]
+  },
+  {
+    "key": "iris",
+    "name": "Iris",
+    "type": "Fine edges",
+    "detail": "Watch the moving boundary pass behind the glass petals. Check the narrow rims, center opening and soft shadow.",
+    "source": "https://media.tongue.dev/gc9n81701ts5",
+    "sourceHash": "0588af8586d0ffc3a8da0f562c9734add1009f7c3d4197a08def0f1378cc909d",
+    "film": "iris",
+    "studio": "an9c80nfryzk",
+    "frames": 180,
+    "workers": 1,
+    "codec": "h264"
+  },
+  {
+    "key": "ladder",
+    "name": "Opacity",
+    "type": "Coverage steps",
+    "detail": "The backdrop moves beneath five opacity levels. The first well should stay empty, and the last sphere should hide the moving line.",
+    "source": "https://media.tongue.dev/d2bpc92s7e1w",
+    "sourceHash": "f5cecd624f430eb0b320906def4c5f680716a9e61af2f8803c5cf1afbffcdf7a",
+    "film": "ladder",
+    "studio": "mjtjt58kggfv",
+    "frames": 180,
+    "workers": 1,
+    "codec": "h264"
+  },
+  {
+    "key": "broadcast",
+    "name": "On air",
+    "type": "Overlay on footage",
+    "detail": "The animated lower third is a separate WebM over a camera recording. Watch the fine lettering and waveform against the moving footage.",
+    "source": "https://media.tongue.dev/vh6m2jbg5mfv",
+    "sourceHash": "95dcb856d848ea202d18818708949c90bbf4193f5fd5d7a9455a3c3623526c12",
+    "film": "broadcast",
+    "studio": "9m46qf3k8zvt",
+    "frames": 180,
+    "workers": 1,
+    "codec": "h264"
+  }
+]

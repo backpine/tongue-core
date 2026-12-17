@@ -1,0 +1,15 @@
+{
+  "location": "https://idea.backpine.com/files/5f505a65-9c6a-45ba-8787-45d4b10d82d8/content",
+  "checked": 51,
+  "sha256Matches": 51,
+  "loadedImages": 51,
+  "widths": [
+    1440,
+    390
+  ],
+  "frameStep": true,
+  "filters": 8,
+  "playlist": true,
+  "seek": true,
+  "errors": []
+}

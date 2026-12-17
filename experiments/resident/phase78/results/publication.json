@@ -1,0 +1,211 @@
+{
+  "idea": "225c446b-6fe3-425f-80a1-394856d3f1bd",
+  "clips": {
+    "air": {
+      "url": "https://idea.backpine.com/files/60c23fef-6b94-4f93-8413-75a100a3ce55/content",
+      "sha256": "5e994b66c3a305c55d9f58804feb9febd123929f78fa2a1186e701d3a80e8452"
+    },
+    "margin": {
+      "url": "https://idea.backpine.com/files/6850ddf2-706a-4475-ae86-04f38e686b8f/content",
+      "sha256": "caa7de7531f09a9fea773fa2b91b64ec065cfb9bf45f0ae2a93baf12acb51352"
+    },
+    "echo": {
+      "url": "https://idea.backpine.com/files/18b200ad-20ce-468d-afd9-96544551304a/content",
+      "sha256": "c513768ab88b59cd498f80bfa444bc0f1c83be0cf26078051e7144ef06cbf73f"
+    },
+    "desk": {
+      "url": "https://idea.backpine.com/files/f9b50554-596b-4e02-9342-6e4c89d9943b/content",
+      "sha256": "b49fbe36f81764f23a58b88f2d84c703c51bd26ab721e7c640905f4720472732"
+    },
+    "halo": {
+      "url": "https://idea.backpine.com/files/2080c7cb-efa1-48eb-a57e-2617785bb0ac/content",
+      "sha256": "0b4722a94b99f67602d22e39eb5e8bd5d139753896e9d8c7a8ce68c08d562c28"
+    },
+    "news": {
+      "url": "https://idea.backpine.com/files/77cf642e-d2a9-499f-bfe0-67becd1522ce/content",
+      "sha256": "76f71f276ce8cc177685ff5cb91764e12c01b96afa28793991cba39c67d065b4"
+    },
+    "orbit": {
+      "url": "https://idea.backpine.com/files/5e79c19f-5047-4bb6-9fcb-ad73c0319978/content",
+      "sha256": "90e847bb13b4e24d60106b41e6bae53319617e7ca5b6f13c28348249e7fe97de"
+    },
+    "signal": {
+      "url": "https://idea.backpine.com/files/8140a542-918a-4b29-9f56-5c9b315f99e1/content",
+      "sha256": "00251b71701cf46cc3013fcfaaa037337e11ee0de745f9c22aa3b2f1623c7c29"
+    },
+    "camera": {
+      "url": "https://idea.backpine.com/files/ce0f27fa-6f9c-4a18-8f86-cedc7860ec28/content",
+      "sha256": "8ff49c33ccca0a9e3a52da8fffe92194244fe2f480e07291ad15a47342a2a284"
+    },
+    "mosaic": {
+      "url": "https://idea.backpine.com/files/4c0bd05c-7de6-4c0d-acc7-ec41e1efc047/content",
+      "sha256": "b44f9e0d4b7aef66a9348d365e726c680b27595e6c0386b212ff7cb2ed816480"
+    },
+    "cadence": {
+      "url": "https://idea.backpine.com/files/0a5c2588-0109-42a2-abe9-7be3d56f3fd5/content",
+      "sha256": "532f6191f12d6a39df952543658ceef1d8a6845757f6ca42faf91a7ffe3652ad"
+    },
+    "detail": {
+      "url": "https://idea.backpine.com/files/64f4c326-8c69-446a-a956-5af80ab107b8/content",
+      "sha256": "9873a4b4f0973c641af4a54dd012cd6d77226e4174ab486bca118103f99f3f19"
+    },
+    "rewind": {
+      "url": "https://idea.backpine.com/files/b64d454e-b93b-430f-abc7-4045c5694889/content",
+      "sha256": "4306971af185edd45c82aae412ce130160e9e3375fa952f00f11350724576b19"
+    },
+    "hevc": {
+      "url": "https://idea.backpine.com/files/28ec015b-c4bc-4684-ade4-1919da4ccd92/content",
+      "sha256": "df4171a299c5d5f967e31e3e2dbcd75fc055981c27e7f0992a75b632de4f0571"
+    },
+    "parallel": {
+      "url": "https://idea.backpine.com/files/8c05eb31-a50d-4bcb-bb8d-7e999f12486e/content",
+      "sha256": "b44f9e0d4b7aef66a9348d365e726c680b27595e6c0386b212ff7cb2ed816480"
+    },
+    "flight": {
+      "url": "https://idea.backpine.com/files/cd8d4fb3-0950-4474-ae81-57f80ea0da4e/content",
+      "sha256": "db18ccb2b000ae9fbbaed85923c4abd78bdc964e74d4babc1b04428b9d920dbe"
+    },
+    "iris": {
+      "url": "https://idea.backpine.com/files/78a35938-98ef-446b-9bb3-371871f6ef55/content",
+      "sha256": "ff48287f52ae82de0c7d4546b297d42a6300261cd606119eb2fb20b0d2ecd3d5"
+    },
+    "ladder": {
+      "url": "https://idea.backpine.com/files/b40e8c19-ebec-4e42-8e01-0eb369324a6f/content",
+      "sha256": "2b803f8833eeb982bff148ee8952aee508c156f8dc93cceab1fd0e88933f96a9"
+    },
+    "broadcast": {
+      "url": "https://idea.backpine.com/files/35adf15d-8fda-4628-b818-94f940b58046/content",
+      "sha256": "b6e376c09499153293c4482dd0abf3f96be175816921147d88f352f38fec2ff4"
+    },
+    "prism": {
+      "url": "https://idea.backpine.com/files/b7dd7219-16cf-4e52-add8-12cd358af360/content",
+      "sha256": "a8f3f2f828c27a20292b580a7f43f531fbe845a409f5883aa7f844b35efd1e90"
+    },
+    "loop": {
+      "url": "https://idea.backpine.com/files/e76d683d-770a-4c70-83ad-915500ea5bd1/content",
+      "sha256": "72b5e5c1793a51ae4ba7ceb6bc8273c185b93f71d200e818cc614606d0535661"
+    },
+    "print": {
+      "url": "https://idea.backpine.com/files/e43850d6-09cb-4ab4-af5c-06cb872b3ee7/content",
+      "sha256": "60b82f6f6a062ff494e5c8163022e0fc06d92657e91533e79ba87b83319fd920"
+    },
+    "lift": {
+      "url": "https://idea.backpine.com/files/7ea46bf7-c0d2-40b4-9110-8a015f7857dc/content",
+      "sha256": "8691bd571d058dd7aeebcea21a3a6381b34564d8022b2e38cb45e8bbc8e65862"
+    },
+    "weight": {
+      "url": "https://idea.backpine.com/files/43d71bb2-724c-4fcf-8f19-8075f90ac508/content",
+      "sha256": "98c8f0626baf5614f02c993c1d0afea8a90627146b2eafc546631e0929114409"
+    },
+    "code": {
+      "url": "https://idea.backpine.com/files/dfe91933-367a-4e76-a448-a33f9a625cd9/content",
+      "sha256": "0598cb41ac230e97ccffab9bc8324c732894c6f746d872d4806837c56cf45853"
+    },
+    "tape": {
+      "url": "https://idea.backpine.com/files/b506481a-b7ec-4254-b6f5-e73e7255a10a/content",
+      "sha256": "bcec5eae0066c8e8340a2acfd5c6e278960c7f760d5cd0b490bccda3f3733ddf"
+    },
+    "spring": {
+      "url": "https://idea.backpine.com/files/049f1ecd-3ecb-43a3-8abe-75a7baf22300/content",
+      "sha256": "0a5361be9f31e1e77beda8c71d26f468dc968206533d1e806c9a09a2d5b5437c"
+    },
+    "dawn": {
+      "url": "https://idea.backpine.com/files/5cab48df-50ba-4619-93a4-4abf8d6f7fdb/content",
+      "sha256": "d1c1ffdb588daae80b04d69e387d59a3063816e96aa5e6a2058ee950c222af79"
+    },
+    "glass": {
+      "url": "https://idea.backpine.com/files/3d7a13e4-9a32-4c9b-bd44-7e5b5c14b574/content",
+      "sha256": "b03fd2dc7839e53caad048075db5002b349f2da7f33acf6707d9bba336daf781"
+    },
+    "coil": {
+      "url": "https://idea.backpine.com/files/591e7d99-42cd-4e6f-a2a7-1c6e7b7a10f8/content",
+      "sha256": "65b6c8fde81652bd1afd1575456572d48f8504d04392d07fe24e09455f899089"
+    },
+    "fold": {
+      "url": "https://idea.backpine.com/files/4ac41578-bbcd-496c-a0da-311b3c4384a1/content",
+      "sha256": "690d30facea19dd5ee16c62b175bb4197a7d1622c876e3a05d02de3975dc0b41"
+    },
+    "tide": {
+      "url": "https://idea.backpine.com/files/d1ca2e4b-cad5-44fc-96b4-593168531bb7/content",
+      "sha256": "1acbaf00ea5cec06fd74056f9cb9393b53edbae8f083885e9ce2729227508211"
+    },
+    "space": {
+      "url": "https://idea.backpine.com/files/9b95dde0-dd19-42f7-8804-7cb919771a5a/content",
+      "sha256": "be5bfd49861f4b10568742883f6481c8f0f538fe553f2e82f1f692249ca0a269"
+    },
+    "bars": {
+      "url": "https://idea.backpine.com/files/4dda73d7-93b1-477f-8380-be0c7eb2c60f/content",
+      "sha256": "bd6d9aef81ca980278d84654d56bec590afd1ef64f88c62a992bd43d0c8c6de2"
+    },
+    "race": {
+      "url": "https://idea.backpine.com/files/18154288-5990-4288-a91c-08a153ee98b4/content",
+      "sha256": "c27618985ddda86efd7b5ec665f263ff0494f6364043f43b03da3412ddf56cf5"
+    },
+    "timer": {
+      "url": "https://idea.backpine.com/files/a71610ab-274b-40aa-b901-434c9f9bc19c/content",
+      "sha256": "0acca77b6e40ffe61eeb7064bef073fe818c967c6a1ae7a3b1ed61d479e07acd"
+    },
+    "weather": {
+      "url": "https://idea.backpine.com/files/5d44a1ca-0dcb-4b7c-bcf9-d00c2e36e06e/content",
+      "sha256": "be8525b81252a1518ab20444b37503eecc13485093e96c29e66aae00ee7bde31"
+    },
+    "route": {
+      "url": "https://idea.backpine.com/files/bd640427-dd6b-4ad2-8bd5-9492bc07dd61/content",
+      "sha256": "86f42bb760473ed029d2a103812f0e60b21f5694b2317bfe1238dd0060236919"
+    },
+    "steps": {
+      "url": "https://idea.backpine.com/files/4d8f2195-b385-4a5e-bcd8-07eeee2ab350/content",
+      "sha256": "a9765340e43407711b16ed9783ebb6f993f3dcea4ef31ec33f86e5a8945e97f3"
+    },
+    "record": {
+      "url": "https://idea.backpine.com/files/60d487be-bbde-4bd6-8e9b-16d9d720e287/content",
+      "sha256": "f11f3928f525c49925dba07fd67afff427970b1c037144dc4c73294e9a3b2816"
+    },
+    "rack": {
+      "url": "https://idea.backpine.com/files/0a2b5217-990a-4968-8911-6208f32783ca/content",
+      "sha256": "08fb51fa349c67f839478d089dbe709ae5d61500edc34aff1bdf53a457dbcf41"
+    },
+    "bass": {
+      "url": "https://idea.backpine.com/files/500acf6c-9415-480a-a3cf-cca669c2bd1d/content",
+      "sha256": "af978161855aa03608b3708a8b9b2988be3cfa0f6a18686f72a72b381c3cf9f2"
+    },
+    "notes": {
+      "url": "https://idea.backpine.com/files/8a6f1b16-2ab1-4206-a788-b7452b4e4a8a/content",
+      "sha256": "d83e581c8abfd1d51d17094665a7291e4b5c82d1f80b944cbca9ea6dae7a3206"
+    },
+    "wave": {
+      "url": "https://idea.backpine.com/files/dd32cc91-0452-4063-af9f-616e9de6bd9f/content",
+      "sha256": "2babbb33034a7caed40edad0fd3ccb5d86ba18a747d7ae46774877a7c2c5c292"
+    },
+    "chime": {
+      "url": "https://idea.backpine.com/files/8a82cdbe-a12a-4dca-8310-e2f890d5fcd4/content",
+      "sha256": "cffc1270b48c9eeb8aa68a2c88618bdbfa0330f5647b1e4eb3948647005f8e0f"
+    },
+    "split": {
+      "url": "https://idea.backpine.com/files/82c57a58-8733-42c0-9e58-8b2addbebcc1/content",
+      "sha256": "d011c587b9e442b7546c7f4f7558fc050326bd065cfbf5e5b2c7e3e9931166b5"
+    },
+    "lens": {
+      "url": "https://idea.backpine.com/files/27b92a84-6277-464f-bf32-c731b6c41298/content",
+      "sha256": "c9a52ac529abd72c5a5d321e9f9fdb4adb57798ba48d6701fa6d4821573426cf"
+    },
+    "switch": {
+      "url": "https://idea.backpine.com/files/c0366cca-6531-4689-8701-b7d5cc69e5d7/content",
+      "sha256": "1ff385ce71bf6437bbac6fb23db8c4560802ff4d13aafade1cb69676993d9f26"
+    },
+    "curtain": {
+      "url": "https://idea.backpine.com/files/eeb08f04-2bb1-4d5c-ab9e-cc496f475749/content",
+      "sha256": "16905e0a6aeb594b59d3a46c3facd9cfefe3f8c7ec070a0ad8b180545c910418"
+    },
+    "double": {
+      "url": "https://idea.backpine.com/files/a63e9b43-eb89-4f11-adb0-85e05d670a27/content",
+      "sha256": "215154dab85c7509bb8f576996727e370bc80cc508d855a6482b9218ea0bf1a3"
+    },
+    "cuts": {
+      "url": "https://idea.backpine.com/files/08a44bd4-a081-4e2b-86e5-5639173dbfba/content",
+      "sha256": "7beb4a2cf88d0f7c930336eac01f8dc026dfe8887718e37990ad5b5676de1a6f"
+    }
+  },
+  "url": "https://idea.backpine.com/files/5f505a65-9c6a-45ba-8787-45d4b10d82d8/content",
+  "sha256": "fe88e574632532dd87214442bb0c9b482c3ed5908eb41f4464ecc993cc07dcdb"
+}

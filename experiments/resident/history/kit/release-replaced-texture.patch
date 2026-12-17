@@ -1,0 +1,15 @@
+--- a/crates/gpu-raster/src/render.rs
++++ b/crates/gpu-raster/src/render.rs
+@@ -486,6 +486,11 @@
+             glTexParameteri(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
+             glTexParameteri(TEXTURE_2D, TEXTURE_MAX_LEVEL, image.level_count() as i32 - 1);
+         }
+-        self.images.insert(id, GpuImage { tex, levels: (0..image.level_count()).filter_map(|i| image.level(i)).map(|l| (l.w, l.h)).collect() });
++        // The map owns the texture for this slot. Replacing the integer name alone
++        // leaves its GL object alive for the lifetime of the context.
++        let levels = (0..image.level_count()).filter_map(|i| image.level(i)).map(|l| (l.w, l.h)).collect();
++        if let Some(previous) = self.images.insert(id, GpuImage { tex, levels }) {
++            unsafe { glDeleteTextures(1, &previous.tex) };
++        }
+         Ok(())
+     }

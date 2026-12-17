@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "suite": "clock-v1",
+  "scope": "ffmpeg-component",
+  "route": "verify",
+  "status": "pass",
+  "proofOfTongueIntegration": false,
+  "deviceResidencyVerified": false,
+  "harness": "59cd9306a5da3a34b8a9a43ee62c3da9237a0f41403034ea56585aab2cf3bb1e",
+  "checks": [
+    "streams, duration, colour and faststart",
+    "96 frame timestamps and packet order",
+    "frame identity, flashes and pattern quality",
+    "stereo click alignment and sample count"
+  ],
+  "inputs": {
+    "pattern.mjs": "07e3eea0cc94e5b228c38a99d128d44f4b4bb59354745262c06f5c286c39d726",
+    "clock.mp4": "08313f81da4cf7dcd8d73791fb7412c53984b0ce38ffa32adde7d4ba36efb6c9",
+    "clicks.s16": "772186700640a1741caa4eb3bb086702d5ea2096c25e16c1b4db2e72fa28c7ca"
+  },
+  "outputSha256": "7e9ee87ca5849c2219eec8389e3c721aa0fb759ca5c1511f6ea7b9188712fbdf",
+  "minPsnr": 43.762309032049956,
+  "worstFrame": 48,
+  "pcmSha256": "495b3065d7dc745e30619288f47ae39d9d2c618a34e7d69e573d59efb942c0fb",
+  "clicks": [
+    {
+      "channel": 0,
+      "errorsInSamples": [
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "channel": 1,
+      "errorsInSamples": [
+        2,
+        2,
+        2
+      ]
+    }
+  ]
+}

@@ -1,0 +1,134 @@
+[
+  {
+    "alpha": false,
+    "width": 1920,
+    "height": 1080,
+    "w": 1280,
+    "h": 720,
+    "tick": 122,
+    "low": 5.76953125,
+    "high": 237.5234375,
+    "meanError": 1.5577509562174479
+  },
+  {
+    "alpha": true,
+    "width": 1080,
+    "height": 1080,
+    "w": 1072,
+    "h": 1072,
+    "tick": 90,
+    "low": 0,
+    "high": 255,
+    "meanError": 0.7313537257741145
+  },
+  {
+    "alpha": false,
+    "width": 1920,
+    "height": 1080,
+    "w": 1280,
+    "h": 720,
+    "tick": 120,
+    "low": 9.17578125,
+    "high": 255,
+    "meanError": 1.0621268886990016
+  },
+  {
+    "alpha": true,
+    "width": 1628,
+    "height": 600,
+    "w": 1280,
+    "h": 472,
+    "tick": 90,
+    "low": 0,
+    "high": 255,
+    "meanError": 0.33641419491525426
+  },
+  {
+    "alpha": false,
+    "width": 1920,
+    "height": 1080,
+    "w": 1280,
+    "h": 720,
+    "tick": 120,
+    "low": 7.25390625,
+    "high": 254.5546875,
+    "meanError": 0.7730119323730469
+  },
+  {
+    "alpha": true,
+    "width": 888,
+    "height": 252,
+    "w": 880,
+    "h": 250,
+    "tick": 90,
+    "low": 0,
+    "high": 255,
+    "meanError": 1.2643367897727273
+  },
+  {
+    "alpha": false,
+    "width": 1280,
+    "height": 720,
+    "w": 1280,
+    "h": 720,
+    "tick": 123,
+    "low": 8.21484375,
+    "high": 231.375,
+    "meanError": 1.316881120469835
+  },
+  {
+    "alpha": true,
+    "width": 1080,
+    "height": 1080,
+    "w": 1072,
+    "h": 1072,
+    "tick": 90,
+    "low": 0,
+    "high": 255,
+    "meanError": 0.7313537257741145
+  },
+  {
+    "alpha": false,
+    "width": 1920,
+    "height": 1080,
+    "w": 1280,
+    "h": 720,
+    "tick": 120,
+    "low": 2.44921875,
+    "high": 254.578125,
+    "meanError": 1.3238271077473958
+  },
+  {
+    "alpha": true,
+    "width": 1920,
+    "height": 1080,
+    "w": 1280,
+    "h": 720,
+    "tick": 122,
+    "low": 0,
+    "high": 255,
+    "meanError": 0.06733510335286458
+  },
+  {
+    "alpha": false,
+    "width": 960,
+    "height": 540,
+    "w": 960,
+    "h": 540,
+    "tick": 120,
+    "low": 7.32421875,
+    "high": 254.62890625,
+    "meanError": 0.3721522051022377
+  },
+  {
+    "alpha": false,
+    "width": 1920,
+    "height": 1080,
+    "w": 1280,
+    "h": 720,
+    "tick": 122,
+    "low": 0.9375,
+    "high": 255,
+    "meanError": 1.5833260260687934
+  }
+]

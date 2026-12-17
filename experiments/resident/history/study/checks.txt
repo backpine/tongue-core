@@ -1,0 +1,11 @@
+60-frame test v same decoded data True c1d1bf6c7cabb1f9155b956d74bdf8a078f0c7d665feda8ceaf909995a265609 c1d1bf6c7cabb1f9155b956d74bdf8a078f0c7d665feda8ceaf909995a265609
+60-frame test a same decoded data True 8e2b292f83fe76bf5c8bb93ad99c75733b11bd9ce8ea80e6b06c44cc5d8d351b 8e2b292f83fe76bf5c8bb93ad99c75733b11bd9ce8ea80e6b06c44cc5d8d351b
+cli.mp4 lib.mp4 only encoder tag differs True same video payload True same audio payload True piece counts 1 1
+cli-0-0.mp4 lib-0-0.mp4 only encoder tag differs True same video payload True same audio payload True piece counts 14 14
+cli-1230-0.mp4 lib-1230-0.mp4 only encoder tag differs True same video payload True same audio payload True piece counts 12 12
+cli-0-1.mp4 lib-0-1.mp4 only encoder tag differs True same video payload True same audio payload True piece counts 13 13
+cli-1230-1.mp4 lib-1230-1.mp4 only encoder tag differs True same video payload True same audio payload True piece counts 12 12
+cli-0-2.mp4 lib-0-2.mp4 only encoder tag differs False same video payload False same audio payload True piece counts 14 13
+cli-1230-2.mp4 lib-1230-2.mp4 only encoder tag differs False same video payload False same audio payload True piece counts 11 12
+cli-0-3.mp4 lib-0-3.mp4 only encoder tag differs False same video payload False same audio payload True piece counts 14 12
+cli-1230-3.mp4 lib-1230-3.mp4 only encoder tag differs True same video payload True same audio payload True piece counts 12 12

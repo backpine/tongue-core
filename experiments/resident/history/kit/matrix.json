@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "suite": "clock-v1",
+  "required": [
+    {"id":"cpu", "route":"cpu"},
+    {"id":"amd", "route":"vaapi", "pciVendor":"1002"}
+  ]
+}

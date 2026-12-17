@@ -1,0 +1,1694 @@
+{
+  "units": "Wall times in seconds. Soundtrack measures only the wait after drawing. Profile stages use milliseconds and may overlap across workers.",
+  "wall": {
+    "setup": 0.31934101099999973,
+    "drawing": 144.948650075,
+    "soundtrack": 0.003153451000000132,
+    "join": 1.6609943270000027
+  },
+  "films": {
+    "air": {
+      "sha256": "375e46439202b4eb582fbfae87796a9936c2eaab070b9e127a4bdc759d5407fb",
+      "seconds": 4.74746625,
+      "commandSeconds": 5.17678385,
+      "wall": {
+        "setup": 0.005044984,
+        "drawing": 4.715061407,
+        "soundtrack": 5.1464999999552675e-05,
+        "join": 0.028938207000000146
+      },
+      "surfaces": {
+        "decoded": 244,
+        "alphaDecoded": 244,
+        "alphaImports": 244,
+        "seeks": 0,
+        "cacheHits": 3,
+        "holds": 0,
+        "resized": 0,
+        "imports": 244,
+        "outputs": 244,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 1
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 258.9135929999967,
+        "upload": 760.890395000001,
+        "raster": 1063.3303520000006,
+        "encode": 2100.894049999998,
+        "finish": 8.401308999999856
+      }
+    },
+    "bars": {
+      "sha256": "986b7035528ff371b52bbfec5e9203b70b536a275dcd2e692f82eaf6b648eaf4",
+      "seconds": 1.475106577,
+      "commandSeconds": 1.8620539730000019,
+      "wall": {
+        "setup": 0.003920693000000028,
+        "drawing": 1.4653712559999998,
+        "soundtrack": 4.723699999999553e-05,
+        "join": 0.007207908000000088
+      },
+      "surfaces": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 254.9402819999986,
+        "upload": 9.535063000001287,
+        "raster": 27.839110999999264,
+        "encode": 690.3166259999998,
+        "finish": 13.170356999999967
+      }
+    },
+    "bass": {
+      "sha256": "667e6a3231fdd0030457a72d64c01000d2f87524516f3a830c87a42a39ebf00f",
+      "seconds": 1.395682689,
+      "commandSeconds": 1.8022906990000047,
+      "wall": {
+        "setup": 0.003782250000000033,
+        "drawing": 1.3795987850000002,
+        "soundtrack": 4.9230999999963385e-05,
+        "join": 0.014004877000000079
+      },
+      "surfaces": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 168.20574800000082,
+        "upload": 7.560204000000283,
+        "raster": 14.83012299999939,
+        "encode": 720.3745530000008,
+        "finish": 10.056098999999904
+      }
+    },
+    "broadcast": {
+      "sha256": "7f3f040315cda20ac0437d040cc91e082e4e66ff16b1a42f7ada4dc4b21fe633",
+      "seconds": 2.5210903599999996,
+      "commandSeconds": 4.491056222999999,
+      "wall": {
+        "setup": 0.007278912999999875,
+        "drawing": 2.461045483000001,
+        "soundtrack": 5.419999999958236e-05,
+        "join": 0.05451390300000003
+      },
+      "surfaces": {
+        "decoded": 363,
+        "alphaDecoded": 180,
+        "alphaImports": 180,
+        "seeks": 0,
+        "cacheHits": 38,
+        "holds": 0,
+        "resized": 180,
+        "imports": 360,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 2
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 63.89410600000059,
+        "upload": 1442.3783509999987,
+        "raster": 2.286733999997466,
+        "encode": 468.7707140000036,
+        "finish": 8.008858000000146
+      }
+    },
+    "cadence": {
+      "sha256": "910d02a5a48d2386df21788b18907acd6639e9efe4a0094f1595d6d925bac169",
+      "seconds": 1.5184905440000003,
+      "commandSeconds": 3.359485993000002,
+      "wall": {
+        "setup": 0.008099146000000019,
+        "drawing": 1.502434112,
+        "soundtrack": 5.891800000017611e-05,
+        "join": 0.009327526000000034
+      },
+      "surfaces": {
+        "decoded": 134,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 103,
+        "holds": 50,
+        "resized": 0,
+        "imports": 180,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 1
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 99.07673199999971,
+        "upload": 403.12710100000004,
+        "raster": 8.98251800000071,
+        "encode": 513.5653659999991,
+        "finish": 17.841355999999905
+      }
+    },
+    "camera": {
+      "sha256": "2f2b8d3f41a5d589372b725a0cac4186aa4a2cf3ddfb1e7b82de47ac296a2dda",
+      "seconds": 2.216265542,
+      "commandSeconds": 4.507556954000001,
+      "wall": {
+        "setup": 0.011240397999999914,
+        "drawing": 2.1440938750000003,
+        "soundtrack": 6.337699999949109e-05,
+        "join": 0.062367589999999834
+      },
+      "surfaces": {
+        "decoded": 244,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 63,
+        "holds": 0,
+        "resized": 0,
+        "imports": 244,
+        "outputs": 244,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 1
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 212.09730000000297,
+        "upload": 594.8231899999996,
+        "raster": 21.997833000000128,
+        "encode": 829.6487639999987,
+        "finish": 8.506652000000031
+      }
+    },
+    "chime": {
+      "sha256": "d41478f715d14a52b510806c5c0490f31971d73b541e289d26941eb499df5f19",
+      "seconds": 1.3289593069999999,
+      "commandSeconds": 1.7282991849999962,
+      "wall": {
+        "setup": 0.004149558999999954,
+        "drawing": 1.308584149,
+        "soundtrack": 4.8699999999826105e-05,
+        "join": 0.017757577000000083
+      },
+      "surfaces": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 174.37205100000023,
+        "upload": 6.838765000000876,
+        "raster": 18.191708999998298,
+        "encode": 634.9213030000002,
+        "finish": 13.551373000000012
+      }
+    },
+    "code": {
+      "sha256": "50f06dc6f72ff8610415e7626bd2798edd772adfe354faa927662f31f2cf229b",
+      "seconds": 1.8183196929999998,
+      "commandSeconds": 2.269170646999999,
+      "wall": {
+        "setup": 0.004920149999999978,
+        "drawing": 1.8036756159999998,
+        "soundtrack": 5.995100000018283e-05,
+        "join": 0.011434419000000163
+      },
+      "surfaces": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 282.6690539999991,
+        "upload": 15.34965299999999,
+        "raster": 35.98514899999958,
+        "encode": 914.1348600000003,
+        "finish": 10.318492000000106
+      }
+    },
+    "coil": {
+      "sha256": "cd1cd8995f69748c2ddc97949178fb19b53b6743d81b49f112ce0dfa71cd42ae",
+      "seconds": 6.273270948,
+      "commandSeconds": 6.658855273000001,
+      "wall": {
+        "setup": 0.003948271999999974,
+        "drawing": 6.250944958,
+        "soundtrack": 4.544400000031601e-05,
+        "join": 0.019712690000000293
+      },
+      "surfaces": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 384.8387990000007,
+        "upload": 11.324863999995898,
+        "raster": 4960.379573,
+        "encode": 390.3167950000055,
+        "finish": 13.723622999999861
+      }
+    },
+    "curtain": {
+      "sha256": "4065ced6717b3ad2161aea8e419b0d47df879fba7409403fb4bcce0fb93a7545",
+      "seconds": 2.4391725049999997,
+      "commandSeconds": 2.9307141059999995,
+      "wall": {
+        "setup": 0.005131635000000017,
+        "drawing": 2.418316748,
+        "soundtrack": 9.226999999964392e-05,
+        "join": 0.017531920000000353
+      },
+      "surfaces": {
+        "decoded": 410,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 2,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 332,
+        "outputs": 180,
+        "skipped": 66,
+        "rewinds": 0,
+        "starts": 4
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 213.69165899999996,
+        "upload": 2032.892866000001,
+        "raster": 5.3382479999985435,
+        "encode": 1094.153492,
+        "finish": 72.92002500000035
+      }
+    },
+    "cuts": {
+      "sha256": "6f0db78f0681705052f55584744f812fb7d7144bb68993c391f287475da62393",
+      "seconds": 1.733810449,
+      "commandSeconds": 2.199301250999997,
+      "wall": {
+        "setup": 0.006761153999999977,
+        "drawing": 1.7081174369999998,
+        "soundtrack": 6.0772000000270055e-05,
+        "join": 0.02019591199999968
+      },
+      "surfaces": {
+        "decoded": 157,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 44,
+        "holds": 35,
+        "resized": 0,
+        "imports": 182,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 3
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 22.658828999998946,
+        "upload": 536.8333120000009,
+        "raster": 4.030367000000183,
+        "encode": 629.6073399999998,
+        "finish": 19.529682000000093
+      }
+    },
+    "dawn": {
+      "sha256": "90e18e8c62ae74aac3c0cda9258fcdc8c6722e0a79d127e06af4840e02af9a18",
+      "seconds": 3.573152585,
+      "commandSeconds": 3.9588491100000027,
+      "wall": {
+        "setup": 0.003889802999999972,
+        "drawing": 3.5599784600000004,
+        "soundtrack": 4.7196999999869146e-05,
+        "join": 0.010596742000000176
+      },
+      "surfaces": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 266.19808800000044,
+        "upload": 7.150923000001512,
+        "raster": 2340.3608009999975,
+        "encode": 450.65659899999997,
+        "finish": 13.692160000000058
+      }
+    },
+    "desk": {
+      "sha256": "c0c45f2964813e88dae0352d921ccbe89f2fddbfef8b548deac86476d7b24641",
+      "seconds": 2.407293572,
+      "commandSeconds": 2.8398469289999992,
+      "wall": {
+        "setup": 0.004960121000000015,
+        "drawing": 2.3778894739999994,
+        "soundtrack": 4.9351000000115165e-05,
+        "join": 0.02623574899999994
+      },
+      "surfaces": {
+        "decoded": 244,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 63,
+        "holds": 0,
+        "resized": 0,
+        "imports": 244,
+        "outputs": 244,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 1
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 551.8657269999978,
+        "upload": 613.100052999999,
+        "raster": 32.87446000000119,
+        "encode": 688.7422930000022,
+        "finish": 7.8244989999998324
+      }
+    },
+    "detail": {
+      "sha256": "54cab55319e8a40fec04fac324087fb785cbc55c925a40f3c2aaa25304f45e36",
+      "seconds": 2.0683820050000006,
+      "commandSeconds": 3.7720224739999977,
+      "wall": {
+        "setup": 0.004648881000000074,
+        "drawing": 2.048573488,
+        "soundtrack": 4.900000000043292e-05,
+        "join": 0.01627068999999983
+      },
+      "surfaces": {
+        "decoded": 240,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 3,
+        "holds": 0,
+        "resized": 240,
+        "imports": 240,
+        "outputs": 240,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 1
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 245.98117900000187,
+        "upload": 668.9259019999997,
+        "raster": 28.460026999997638,
+        "encode": 629.8439030000015,
+        "finish": 9.657404999999926
+      }
+    },
+    "double": {
+      "sha256": "9970baadb4b91dec2b9457047a93b03ff0f444d3c559696346bd23e32a4d8e57",
+      "seconds": 2.304724933,
+      "commandSeconds": 2.763085063000006,
+      "wall": {
+        "setup": 0.005247268000000019,
+        "drawing": 2.2639969719999997,
+        "soundtrack": 5.0111999999899126e-05,
+        "join": 0.03692742500000031
+      },
+      "surfaces": {
+        "decoded": 317,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 103,
+        "holds": 50,
+        "resized": 0,
+        "imports": 360,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 2
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 206.7724889999999,
+        "upload": 821.9244899999993,
+        "raster": 21.52717799999988,
+        "encode": 709.4841240000003,
+        "finish": 20.933873000000403
+      }
+    },
+    "echo": {
+      "sha256": "4e2a9ed1a99181a40c198167d88277f173b5eee846f8dd53b6c0962ef378cdf2",
+      "seconds": 3.019572384,
+      "commandSeconds": 3.461628719999999,
+      "wall": {
+        "setup": 0.004766323,
+        "drawing": 2.9799455820000005,
+        "soundtrack": 4.873999999972511e-05,
+        "join": 0.03616683600000033
+      },
+      "surfaces": {
+        "decoded": 244,
+        "alphaDecoded": 244,
+        "alphaImports": 244,
+        "seeks": 0,
+        "cacheHits": 3,
+        "holds": 0,
+        "resized": 0,
+        "imports": 244,
+        "outputs": 244,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 1
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 187.27073300000313,
+        "upload": 790.7527519999994,
+        "raster": 56.35324099999798,
+        "encode": 1448.4000950000018,
+        "finish": 10.552654999999959
+      }
+    },
+    "flight": {
+      "sha256": "697fee8ad0ac3df2de5135d0484ad861872bdf118e42132753e029dfd9d3d610",
+      "seconds": 10.234763025,
+      "commandSeconds": 14.437692116,
+      "wall": {
+        "setup": 0.02095980200000031,
+        "drawing": 10.145133438999999,
+        "soundtrack": 8.92149999999674e-05,
+        "join": 0.07181274900000062
+      },
+      "surfaces": {
+        "decoded": 584,
+        "alphaDecoded": 244,
+        "alphaImports": 244,
+        "seeks": 0,
+        "cacheHits": 73,
+        "holds": 0,
+        "resized": 0,
+        "imports": 508,
+        "outputs": 294,
+        "skipped": 38,
+        "rewinds": 0,
+        "starts": 3
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 509.3541389999931,
+        "upload": 1561.2858530000012,
+        "raster": 5520.015438999999,
+        "encode": 1747.9005700000048,
+        "finish": 8.722977000001265
+      }
+    },
+    "fold": {
+      "sha256": "84de4d971bd6588bbf1f4007df791c61e86670a91a7a0e02cbb578dff5ba3d59",
+      "seconds": 2.391381379,
+      "commandSeconds": 2.7895972919999985,
+      "wall": {
+        "setup": 0.0044221059999999856,
+        "drawing": 2.3708944,
+        "soundtrack": 5.343799999991461e-05,
+        "join": 0.017374649999999745
+      },
+      "surfaces": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 254.84967700000118,
+        "upload": 6.5117490000016005,
+        "raster": 735.732769999998,
+        "encode": 852.1276819999994,
+        "finish": 11.937801000000036
+      }
+    },
+    "glass": {
+      "sha256": "6a937a2a33d2252c1be022a175cc533fcffb28ad3a9dfcc146081db7d7c98370",
+      "seconds": 1.665162559,
+      "commandSeconds": 2.0626076500000052,
+      "wall": {
+        "setup": 0.00404467900000003,
+        "drawing": 1.634329446,
+        "soundtrack": 5.136399999992136e-05,
+        "join": 0.031324760000000194
+      },
+      "surfaces": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 291.3272200000003,
+        "upload": 8.150379999997938,
+        "raster": 35.45239700000178,
+        "encode": 820.6917940000003,
+        "finish": 10.286070000000109
+      }
+    },
+    "halo": {
+      "sha256": "9f04f8c559f4beb0e86f8b21c3fbd6f46d0a574fa653584bab3ca0f0d18cf9e7",
+      "seconds": 2.661893123,
+      "commandSeconds": 3.095424991,
+      "wall": {
+        "setup": 0.004858392999999978,
+        "drawing": 2.636097683,
+        "soundtrack": 5.2176000000144995e-05,
+        "join": 0.022831779000000097
+      },
+      "surfaces": {
+        "decoded": 244,
+        "alphaDecoded": 244,
+        "alphaImports": 244,
+        "seeks": 0,
+        "cacheHits": 3,
+        "holds": 0,
+        "resized": 0,
+        "imports": 244,
+        "outputs": 244,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 1
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 231.77658400000132,
+        "upload": 755.0971459999982,
+        "raster": 123.37804799999992,
+        "encode": 1020.4371619999991,
+        "finish": 14.951395000000048
+      }
+    },
+    "hevc": {
+      "sha256": "e5e8c5607c1a60b3e4679c0ae3e86d81ef7690c66feebe7e83af6752e1152ba7",
+      "seconds": 2.420518081,
+      "commandSeconds": 2.9294111680000023,
+      "wall": {
+        "setup": 0.0057933179999999996,
+        "drawing": 2.3453309849999995,
+        "soundtrack": 0.00026227300000027754,
+        "join": 0.07079593699999986
+      },
+      "surfaces": {
+        "decoded": 244,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 63,
+        "holds": 0,
+        "resized": 0,
+        "imports": 244,
+        "outputs": 244,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 1
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 263.34209500000014,
+        "upload": 615.3849679999994,
+        "raster": 25.377728000002378,
+        "encode": 922.6565709999998,
+        "finish": 9.820786999999655
+      }
+    },
+    "iris": {
+      "sha256": "ef272f14d87653d213312ae96a523c41e078ec3c0bcf53fbff20fe26ac982ebd",
+      "seconds": 2.488723937,
+      "commandSeconds": 5.451944782999999,
+      "wall": {
+        "setup": 0.020690098000000035,
+        "drawing": 2.407822922,
+        "soundtrack": 7.252400000015768e-05,
+        "join": 0.06286841900000036
+      },
+      "surfaces": {
+        "decoded": 180,
+        "alphaDecoded": 180,
+        "alphaImports": 180,
+        "seeks": 0,
+        "cacheHits": 3,
+        "holds": 0,
+        "resized": 0,
+        "imports": 180,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 1
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 257.4654649999968,
+        "upload": 520.2347460000032,
+        "raster": 31.521293000000128,
+        "encode": 1105.4826750000013,
+        "finish": 11.082632999999987
+      }
+    },
+    "ladder": {
+      "sha256": "c0e24e5ed36bfb37e8e4c3ee6707b156f3e726cf611e854b7b2e4b42c3cacc22",
+      "seconds": 2.142292936,
+      "commandSeconds": 4.735948400999995,
+      "wall": {
+        "setup": 0.007181070999999975,
+        "drawing": 2.121986718,
+        "soundtrack": 5.406000000039057e-05,
+        "join": 0.014465453999999227
+      },
+      "surfaces": {
+        "decoded": 180,
+        "alphaDecoded": 180,
+        "alphaImports": 180,
+        "seeks": 0,
+        "cacheHits": 3,
+        "holds": 0,
+        "resized": 0,
+        "imports": 180,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 1
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 225.8791560000023,
+        "upload": 503.2242189999986,
+        "raster": 20.923191000000315,
+        "encode": 889.6946459999997,
+        "finish": 9.344013999999788
+      }
+    },
+    "lens": {
+      "sha256": "1f55acd83a1f428711dec4420477479dc78163c918d3ecbe773c5fb40b87d5f1",
+      "seconds": 3.0032013039999996,
+      "commandSeconds": 6.041326539000002,
+      "wall": {
+        "setup": 0.00870364699999982,
+        "drawing": 2.9380491149999997,
+        "soundtrack": 5.697500000042055e-05,
+        "join": 0.05881146400000034
+      },
+      "surfaces": {
+        "decoded": 363,
+        "alphaDecoded": 180,
+        "alphaImports": 180,
+        "seeks": 0,
+        "cacheHits": 3,
+        "holds": 0,
+        "resized": 0,
+        "imports": 360,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 2
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 290.20507000000015,
+        "upload": 1418.8768519999999,
+        "raster": 18.681188999998312,
+        "encode": 692.4040510000037,
+        "finish": 21.569458999999824
+      }
+    },
+    "lift": {
+      "sha256": "dd6180bb91b99add0126633f4c9b15f5a7d1d891877cc55875d2f378ee416400",
+      "seconds": 1.494010475,
+      "commandSeconds": 1.8875950230000016,
+      "wall": {
+        "setup": 0.004155439000000001,
+        "drawing": 1.4821126450000002,
+        "soundtrack": 4.996200000005046e-05,
+        "join": 0.009396189999999933
+      },
+      "surfaces": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 184.0831419999982,
+        "upload": 8.651428000000294,
+        "raster": 10.750507999999513,
+        "encode": 804.8262230000007,
+        "finish": 14.017499000000043
+      }
+    },
+    "loop": {
+      "sha256": "68fc26c88d530f2b9c000bb8aaecde9aa9d56908bc070e534f9ef9ff33e73c10",
+      "seconds": 2.4286439870000005,
+      "commandSeconds": 4.927181793999989,
+      "wall": {
+        "setup": 0.004815329999999903,
+        "drawing": 2.3554471550000002,
+        "soundtrack": 6.237499999951979e-05,
+        "join": 0.06984644000000026
+      },
+      "surfaces": {
+        "decoded": 244,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 3,
+        "holds": 0,
+        "resized": 0,
+        "imports": 244,
+        "outputs": 244,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 1
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 79.05794199999906,
+        "upload": 621.4852939999989,
+        "raster": 2.8912620000009497,
+        "encode": 1126.198170999999,
+        "finish": 16.759704000000056
+      }
+    },
+    "margin": {
+      "sha256": "a1c237495a501826125ae17b08da7b77bfc395cc34915a12a56fbc8c8d3981d8",
+      "seconds": 2.1896134860000003,
+      "commandSeconds": 2.6417110159999995,
+      "wall": {
+        "setup": 0.00487429000000003,
+        "drawing": 2.1513773449999998,
+        "soundtrack": 5.69749999999658e-05,
+        "join": 0.034949377000000365
+      },
+      "surfaces": {
+        "decoded": 244,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 63,
+        "holds": 0,
+        "resized": 0,
+        "imports": 244,
+        "outputs": 244,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 1
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 254.47679699999748,
+        "upload": 599.8080540000024,
+        "raster": 37.57753799999898,
+        "encode": 765.6813060000013,
+        "finish": 10.358596000000034
+      }
+    },
+    "mosaic": {
+      "sha256": "9bccdc42bc77b2ca064383a39ff711a778587f6fe7e8c1fb47b8ab5398f05d9b",
+      "seconds": 3.7118538430000005,
+      "commandSeconds": 6.842062051999999,
+      "wall": {
+        "setup": 0.0389899989999999,
+        "drawing": 3.618548401,
+        "soundtrack": 6.093200000032084e-05,
+        "join": 0.05659579599999961
+      },
+      "surfaces": {
+        "decoded": 724,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 65,
+        "holds": 0,
+        "resized": 0,
+        "imports": 720,
+        "outputs": 240,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 3
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 239.56799300000557,
+        "upload": 2134.5212420000025,
+        "raster": 22.84612899999729,
+        "encode": 696.8732700000004,
+        "finish": 17.545858999999837
+      }
+    },
+    "news": {
+      "sha256": "cf0e01bb5895e5b65421510bc4a60da9f859c0d3309380dbbca5f1a45f3f605b",
+      "seconds": 2.126068733,
+      "commandSeconds": 2.568768989999997,
+      "wall": {
+        "setup": 0.0054682880000000295,
+        "drawing": 2.085554892,
+        "soundtrack": 4.9460999999610066e-05,
+        "join": 0.03661788100000012
+      },
+      "surfaces": {
+        "decoded": 244,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 63,
+        "holds": 0,
+        "resized": 0,
+        "imports": 244,
+        "outputs": 244,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 1
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 202.01932100000084,
+        "upload": 573.7471660000009,
+        "raster": 20.855757999997877,
+        "encode": 789.5301990000016,
+        "finish": 9.655827000000045
+      }
+    },
+    "notes": {
+      "sha256": "fb85e0b01ff031f4adc2c476f4ae20961a637777a0b1077954f03c72c38b4960",
+      "seconds": 1.409075638,
+      "commandSeconds": 1.8084725489999982,
+      "wall": {
+        "setup": 0.0040239659999999735,
+        "drawing": 1.398555171,
+        "soundtrack": 4.877000000010412e-05,
+        "join": 0.00821345899999983
+      },
+      "surfaces": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 208.25986499999846,
+        "upload": 7.5746370000014736,
+        "raster": 18.275915999999143,
+        "encode": 670.0792429999998,
+        "finish": 11.161730000000034
+      }
+    },
+    "orbit": {
+      "sha256": "09a3ba6198116daebba826b5fd1a30cc942e0a6c5d0c6d4d812b65b497d75f55",
+      "seconds": 5.232737800999999,
+      "commandSeconds": 5.603782205000001,
+      "wall": {
+        "setup": 0.003938117999999975,
+        "drawing": 5.177252867999999,
+        "soundtrack": 5.4409999999734285e-05,
+        "join": 0.05307865100000072
+      },
+      "surfaces": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 240,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 332.5487210000027,
+        "upload": 11.755378999999891,
+        "raster": 1659.4597450000003,
+        "encode": 2651.2801669999976,
+        "finish": 20.226055000000088
+      }
+    },
+    "parallel": {
+      "sha256": "9bccdc42bc77b2ca064383a39ff711a778587f6fe7e8c1fb47b8ab5398f05d9b",
+      "seconds": 5.797824479,
+      "commandSeconds": 6.331969900000003,
+      "wall": {
+        "setup": 0.007016318000000013,
+        "drawing": 5.728609993,
+        "soundtrack": 9.722899999997025e-05,
+        "join": 0.06466119999999956
+      },
+      "surfaces": {
+        "decoded": 1351,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 6,
+        "cacheHits": 65,
+        "holds": 0,
+        "resized": 0,
+        "imports": 720,
+        "outputs": 240,
+        "skipped": 600,
+        "rewinds": 0,
+        "starts": 12
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 631.4744939999978,
+        "upload": 13611.024880000004,
+        "raster": 32.79556799999557,
+        "encode": 877.4796420000024,
+        "finish": 59.6017880000004
+      }
+    },
+    "print": {
+      "sha256": "b995161011da501f7f7f7bc36d87ed4af4d56c892b0002e3df3f19d13c8ae167",
+      "seconds": 1.9091487489999999,
+      "commandSeconds": 2.297961886000001,
+      "wall": {
+        "setup": 0.0038228359999999953,
+        "drawing": 1.8918467669999999,
+        "soundtrack": 4.4372000000294064e-05,
+        "join": 0.015002073000000109
+      },
+      "surfaces": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 195.74757699999856,
+        "upload": 7.325964000000226,
+        "raster": 28.658169999999927,
+        "encode": 1190.1478850000015,
+        "finish": 13.561916999999994
+      }
+    },
+    "prism": {
+      "sha256": "5eed4b7967137eac9ebe58ce40830927d34a76b60e19f16452abaa929d5b2366",
+      "seconds": 12.351060732000002,
+      "commandSeconds": 12.799054432000004,
+      "wall": {
+        "setup": 0.004268179000000032,
+        "drawing": 12.142143178,
+        "soundtrack": 5.2336999999170074e-05,
+        "join": 0.20688816900000165
+      },
+      "surfaces": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 240,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 460.64275199999753,
+        "upload": 9.104506000005415,
+        "raster": 5593.767733999999,
+        "encode": 5467.259438999996,
+        "finish": 18.07091599999876
+      }
+    },
+    "race": {
+      "sha256": "c0f6a5d0726ea6d3069a10878e725b9f83a99419faa196915cc137fd20476314",
+      "seconds": 1.508869101,
+      "commandSeconds": 1.9150451119999925,
+      "wall": {
+        "setup": 0.003769143999999983,
+        "drawing": 1.497406313,
+        "soundtrack": 4.8839999999927386e-05,
+        "join": 0.009132168000000093
+      },
+      "surfaces": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 257.0272850000005,
+        "upload": 12.569722999999442,
+        "raster": 35.70219499999922,
+        "encode": 705.4484430000008,
+        "finish": 11.323571000000129
+      }
+    },
+    "rack": {
+      "sha256": "d0eb037cf98cedac00bc3b4e808f937406af8856345fc4da4ea478dbb78f4d2c",
+      "seconds": 1.837147793,
+      "commandSeconds": 2.2322686050000047,
+      "wall": {
+        "setup": 0.0043090219999999705,
+        "drawing": 1.8244487879999998,
+        "soundtrack": 4.933100000016566e-05,
+        "join": 0.009762655999999878
+      },
+      "surfaces": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 559.2515829999998,
+        "upload": 12.066927000000248,
+        "raster": 32.8017350000012,
+        "encode": 732.2568819999982,
+        "finish": 9.639811000000009
+      }
+    },
+    "record": {
+      "sha256": "c7e1d8255cec9db15f1c487c78fd0eb01e401f70a989b562bf8398f2864fe6a5",
+      "seconds": 2.419792571,
+      "commandSeconds": 2.8103074190000044,
+      "wall": {
+        "setup": 0.004263336999999979,
+        "drawing": 2.396943335,
+        "soundtrack": 5.7666000000153875e-05,
+        "join": 0.020036535999999616
+      },
+      "surfaces": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 281.21733100000125,
+        "upload": 8.584201999998982,
+        "raster": 55.0691049999981,
+        "encode": 1550.2553510000023,
+        "finish": 12.151334000000134
+      }
+    },
+    "rewind": {
+      "sha256": "371cd5523216783598ec2874fdd6e18341447e1425df2e9156f2e81f107654a0",
+      "seconds": 2.840671513,
+      "commandSeconds": 3.2882271910000016,
+      "wall": {
+        "setup": 0.004824173999999971,
+        "drawing": 2.758898994,
+        "soundtrack": 5.078300000013769e-05,
+        "join": 0.07902947399999993
+      },
+      "surfaces": {
+        "decoded": 353,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 8,
+        "cacheHits": 231,
+        "holds": 0,
+        "resized": 0,
+        "imports": 239,
+        "outputs": 240,
+        "skipped": 113,
+        "rewinds": 7,
+        "starts": 1
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 143.37365299999936,
+        "upload": 1472.9267380000017,
+        "raster": 17.91175800000144,
+        "encode": 611.0716149999961,
+        "finish": 16.679093000000194
+      }
+    },
+    "route": {
+      "sha256": "e7e732ad92171476cd0ab22149cd0b6d267cd48e01c17345f68479c91cbb196b",
+      "seconds": 1.6129768600000003,
+      "commandSeconds": 2.0170326500000084,
+      "wall": {
+        "setup": 0.004256574000000001,
+        "drawing": 1.6013906619999998,
+        "soundtrack": 4.9601000000166095e-05,
+        "join": 0.008956265999999914
+      },
+      "surfaces": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 313.4233279999989,
+        "upload": 11.017552000000876,
+        "raster": 37.29313299999916,
+        "encode": 753.5789750000005,
+        "finish": 10.312889000000041
+      }
+    },
+    "signal": {
+      "sha256": "029fe7d8d978d9842ad6cfa40e96fc715a18334bcd2350ca0c76a3b649009ab6",
+      "seconds": 1.8208107390000003,
+      "commandSeconds": 2.2407227490000006,
+      "wall": {
+        "setup": 0.0036522050000000377,
+        "drawing": 1.8017820429999998,
+        "soundtrack": 4.373100000020713e-05,
+        "join": 0.016839238999999905
+      },
+      "surfaces": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 240,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 376.2084360000008,
+        "upload": 9.077753000000143,
+        "raster": 17.838915999998335,
+        "encode": 928.8088180000013,
+        "finish": 13.64294300000006
+      }
+    },
+    "space": {
+      "sha256": "78160a5eb91895272fd4173d3e8e722e8c64a278b37dbc34c8379fdb362cbf25",
+      "seconds": 1.9429652669999997,
+      "commandSeconds": 2.369435071,
+      "wall": {
+        "setup": 0.004122725000000002,
+        "drawing": 1.929231441,
+        "soundtrack": 5.157499999995707e-05,
+        "join": 0.011087365000000318
+      },
+      "surfaces": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 358.62985899999967,
+        "upload": 7.989744999999914,
+        "raster": 50.88137800000095,
+        "encode": 1008.1666439999996,
+        "finish": 11.605389999999943
+      }
+    },
+    "split": {
+      "sha256": "5c8d35e3304f3166755beaf94441439e93a20920e20d3e9418759ac92398d2a7",
+      "seconds": 2.365759321,
+      "commandSeconds": 2.838011952000001,
+      "wall": {
+        "setup": 0.005559671999999977,
+        "drawing": 2.327010175,
+        "soundtrack": 5.1754999999957365e-05,
+        "join": 0.03480679999999984
+      },
+      "surfaces": {
+        "decoded": 366,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 360,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 2
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 116.28247600000003,
+        "upload": 840.8296500000006,
+        "raster": 3.3527559999993173,
+        "encode": 845.8405080000009,
+        "finish": 31.17250100000001
+      }
+    },
+    "spring": {
+      "sha256": "f3eeeb4199af026f4acc2f10946ce6315ed10a8043449ea9f19e7218a74e1dec",
+      "seconds": 1.423297806,
+      "commandSeconds": 1.8120095889999939,
+      "wall": {
+        "setup": 0.004014443000000028,
+        "drawing": 1.412006505,
+        "soundtrack": 4.995200000007572e-05,
+        "join": 0.008564783000000034
+      },
+      "surfaces": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 173.01326799999788,
+        "upload": 7.79870099999988,
+        "raster": 21.963274999999953,
+        "encode": 753.2517869999996,
+        "finish": 13.20554100000004
+      }
+    },
+    "steps": {
+      "sha256": "95541b5f1c0995919a1c773b8df6758c1b5c0372beba38b432a78437c64c7329",
+      "seconds": 1.609563622,
+      "commandSeconds": 2.002300040999995,
+      "wall": {
+        "setup": 0.004245773999999983,
+        "drawing": 1.5966869220000002,
+        "soundtrack": 4.855900000006841e-05,
+        "join": 0.009992959999999811
+      },
+      "surfaces": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 345.2554700000018,
+        "upload": 11.10186399999941,
+        "raster": 33.14979999999923,
+        "encode": 703.9823400000018,
+        "finish": 8.472615000000133
+      }
+    },
+    "switch": {
+      "sha256": "48dbe3fb6e19bbae14e471f01d19e56a276bc1e29b79cc54ae834a7dca3f1322",
+      "seconds": 2.673751734,
+      "commandSeconds": 3.151678994000002,
+      "wall": {
+        "setup": 0.0063543010000000205,
+        "drawing": 2.652925765,
+        "soundtrack": 5.055300000003626e-05,
+        "join": 0.015560679000000164
+      },
+      "surfaces": {
+        "decoded": 500,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 103,
+        "holds": 50,
+        "resized": 0,
+        "imports": 540,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 3
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 198.43296400000054,
+        "upload": 1409.6169909999996,
+        "raster": 18.928029999997875,
+        "encode": 498.8342910000001,
+        "finish": 10.038924000000407
+      }
+    },
+    "tape": {
+      "sha256": "c76d92efd6727da582464aa9c89a6446b885c2018c8fe12164a4e384402c47d6",
+      "seconds": 9.351977424000001,
+      "commandSeconds": 9.758370501999998,
+      "wall": {
+        "setup": 0.004135534000000007,
+        "drawing": 9.319986056,
+        "soundtrack": 0.00017707599999994272,
+        "join": 0.02925288999999975
+      },
+      "surfaces": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 294.3281340000097,
+        "upload": 8.563551999999333,
+        "raster": 2194.528935999995,
+        "encode": 6234.752734999992,
+        "finish": 10.362547999999151
+      }
+    },
+    "tide": {
+      "sha256": "2a78a5087db39994a0ff46c917112c57c4a8ababf67892732c0ae63be58cd3c9",
+      "seconds": 1.9133168459999998,
+      "commandSeconds": 2.3197586480000028,
+      "wall": {
+        "setup": 0.004021629000000019,
+        "drawing": 1.857437786,
+        "soundtrack": 4.991199999994933e-05,
+        "join": 0.053682487999999924
+      },
+      "surfaces": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 637.2861559999988,
+        "upload": 3.5187140000004433,
+        "raster": 20.042255999999725,
+        "encode": 697.9427970000017,
+        "finish": 11.922692999999981
+      }
+    },
+    "timer": {
+      "sha256": "b30fc8c2553704a3a6d5761e16b9a04dd6ca97a23a604ee1b88da6a99733afe6",
+      "seconds": 1.5656034249999997,
+      "commandSeconds": 1.9672536090000068,
+      "wall": {
+        "setup": 0.004028693000000033,
+        "drawing": 1.5547231709999998,
+        "soundtrack": 5.8027000000038244e-05,
+        "join": 0.00830017399999997
+      },
+      "surfaces": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 282.9790179999999,
+        "upload": 9.880779999999334,
+        "raster": 36.32391300000057,
+        "encode": 740.1665369999997,
+        "finish": 11.497734000000037
+      }
+    },
+    "wave": {
+      "sha256": "10cbdabca46bbcd9871ad332375e29b5bf8bc24b2d7b1742ab7075f0046d0706",
+      "seconds": 2.019799786,
+      "commandSeconds": 2.4165681460000052,
+      "wall": {
+        "setup": 0.003823426999999981,
+        "drawing": 1.995707589,
+        "soundtrack": 5.026300000008632e-05,
+        "join": 0.025833129999999982
+      },
+      "surfaces": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 706.3228539999993,
+        "upload": 8.03158399999927,
+        "raster": 46.532590000000994,
+        "encode": 753.6394409999991,
+        "finish": 10.773774999999887
+      }
+    },
+    "weather": {
+      "sha256": "f09820669ddeccac2d6dc4544526d3b2135cf37cb154da600498f75f2db02ead",
+      "seconds": 1.465270392,
+      "commandSeconds": 1.8634692940000095,
+      "wall": {
+        "setup": 0.003973380999999961,
+        "drawing": 1.4517184770000002,
+        "soundtrack": 6.684399999994639e-05,
+        "join": 0.011103175999999848
+      },
+      "surfaces": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 176.24932100000075,
+        "upload": 9.360230999999317,
+        "raster": 13.164994999999067,
+        "encode": 773.3989160000001,
+        "finish": 12.730468999999857
+      }
+    },
+    "weight": {
+      "sha256": "920ccaf022973dfbc565fccece1292c628819f8701daf4e9ae36ef767ed40226",
+      "seconds": 1.9683251519999998,
+      "commandSeconds": 2.363394389000001,
+      "wall": {
+        "setup": 0.004171548999999971,
+        "drawing": 1.9516251279999997,
+        "soundtrack": 5.417000000034022e-05,
+        "join": 0.014329123999999865
+      },
+      "surfaces": {
+        "decoded": 0,
+        "alphaDecoded": 0,
+        "alphaImports": 0,
+        "seeks": 0,
+        "cacheHits": 0,
+        "holds": 0,
+        "resized": 0,
+        "imports": 0,
+        "outputs": 180,
+        "skipped": 0,
+        "rewinds": 0,
+        "starts": 0
+      },
+      "stageMilliseconds": {
+        "decode": 0,
+        "compose": 410.26918000000086,
+        "upload": 49.534200000000055,
+        "raster": 31.236058999999273,
+        "encode": 959.5741740000003,
+        "finish": 12.348512999999912
+      }
+    }
+  }
+}

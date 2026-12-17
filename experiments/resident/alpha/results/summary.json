@@ -1,0 +1,193 @@
+{
+  "hardware": {
+    "cpu": "AMD Ryzen 7 7730U with Radeon Graphics",
+    "os": "7.0.0-44-generic",
+    "bun": "1.4.5",
+    "device": "/dev/dri/renderD128",
+    "gpu": "vainfo: Driver version: Mesa Gallium driver 25.2.8-0ubuntu0.24.04.4 for AMD Radeon Graphics (radeonsi, renoir, ACO, DRM 3.64, 7.0.0-44-generic)",
+    "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers"
+  },
+  "studios": [
+    {
+      "key": "flight",
+      "name": "Orbit",
+      "type": "Layered captions",
+      "detail": "Follow the words from the speaker’s chest around his right shoulder and behind his cap. The room cuts to black at 2.8 s.",
+      "source": "https://media.tongue.dev/p0en81m5ytwz",
+      "sourceHash": "d4d5156121d6a38ce6fb77cfd21a5ee8707c44155c7ff46fbaa7b763b3d449f3",
+      "film": "flight",
+      "studio": "arr5v5bsawyj",
+      "frames": 294,
+      "alphaFrames": 244,
+      "imports": 508,
+      "workers": 1,
+      "codec": "h264",
+      "cues": [
+        {
+          "frame": 21,
+          "name": "In front"
+        },
+        {
+          "frame": 47,
+          "name": "Behind cap"
+        },
+        {
+          "frame": 113,
+          "name": "Blackout"
+        },
+        {
+          "frame": 167,
+          "name": "Room returns"
+        }
+      ],
+      "native": {
+        "workers": 8,
+        "times": [
+          8.849075948,
+          9.251996526,
+          9.094887472999998,
+          9.200592557,
+          9.049435539,
+          9.207371227
+        ],
+        "seconds": 9.147740015,
+        "fps": 32.13908566683287
+      },
+      "resident": {
+        "workers": 1,
+        "times": [
+          5.28300822,
+          6.964237389999999,
+          5.147426652999999,
+          5.109188461,
+          5.208628042,
+          5.198455114000001
+        ],
+        "seconds": 5.203541578,
+        "fps": 56.49998094432445
+      },
+      "speedup": 1.7579834575888922
+    },
+    {
+      "key": "iris",
+      "name": "Iris",
+      "type": "Fine edges",
+      "detail": "Watch the moving boundary pass behind the glass petals. Check the narrow rims, center opening and soft shadow.",
+      "source": "https://media.tongue.dev/gc9n81701ts5",
+      "sourceHash": "0588af8586d0ffc3a8da0f562c9734add1009f7c3d4197a08def0f1378cc909d",
+      "film": "iris",
+      "studio": "an9c80nfryzk",
+      "frames": 180,
+      "workers": 1,
+      "codec": "h264",
+      "native": {
+        "workers": 8,
+        "times": [
+          6.104737231,
+          5.472243731000001,
+          4.57652337,
+          3.555436124,
+          3.453127286,
+          3.4645627500000002
+        ],
+        "seconds": 4.065979747,
+        "fps": 44.26977289614128
+      },
+      "resident": {
+        "workers": 1,
+        "times": [
+          2.6486901069999997,
+          2.695046291,
+          2.6050337,
+          2.5864836880000004,
+          2.418378927,
+          2.4039232540000004
+        ],
+        "seconds": 2.595758694,
+        "fps": 69.34388794153452
+      },
+      "speedup": 1.5663935774917603
+    },
+    {
+      "key": "ladder",
+      "name": "Opacity",
+      "type": "Coverage steps",
+      "detail": "The backdrop moves beneath five opacity levels. The first well should stay empty, and the last sphere should hide the moving line.",
+      "source": "https://media.tongue.dev/d2bpc92s7e1w",
+      "sourceHash": "f5cecd624f430eb0b320906def4c5f680716a9e61af2f8803c5cf1afbffcdf7a",
+      "film": "ladder",
+      "studio": "mjtjt58kggfv",
+      "frames": 180,
+      "workers": 1,
+      "codec": "h264",
+      "native": {
+        "workers": 8,
+        "times": [
+          3.843542001,
+          3.084258764,
+          3.135599803,
+          2.566429448,
+          2.776174803,
+          2.62909564
+        ],
+        "seconds": 2.9302167834999997,
+        "fps": 61.42890212545942
+      },
+      "resident": {
+        "workers": 1,
+        "times": [
+          2.4044710400000002,
+          2.305331842,
+          2.3683707240000005,
+          2.2096158960000003,
+          2.227749802,
+          2.304924999
+        ],
+        "seconds": 2.3051284205,
+        "fps": 78.08675577430806
+      },
+      "speedup": 1.2711729018830167
+    },
+    {
+      "key": "broadcast",
+      "name": "On air",
+      "type": "Overlay on footage",
+      "detail": "The animated lower third is a separate WebM over a camera recording. Watch the fine lettering and waveform against the moving footage.",
+      "source": "https://media.tongue.dev/vh6m2jbg5mfv",
+      "sourceHash": "95dcb856d848ea202d18818708949c90bbf4193f5fd5d7a9455a3c3623526c12",
+      "film": "broadcast",
+      "studio": "9m46qf3k8zvt",
+      "frames": 180,
+      "workers": 1,
+      "codec": "h264",
+      "native": {
+        "workers": 8,
+        "times": [
+          6.392777173000001,
+          5.402916230999999,
+          4.925255202000001,
+          4.045543446,
+          4.504100107999999,
+          4.242077707
+        ],
+        "seconds": 4.714677655,
+        "fps": 38.17864404984438
+      },
+      "resident": {
+        "workers": 1,
+        "times": [
+          2.66355112,
+          2.666512312,
+          2.5507227479999997,
+          2.571327872,
+          2.57878049,
+          2.5768647639999998
+        ],
+        "seconds": 2.5778226269999998,
+        "fps": 69.82637133939627
+      },
+      "speedup": 1.8289379593532447
+    }
+  ],
+  "transparency": true
+}

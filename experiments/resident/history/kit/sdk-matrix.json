@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "suite": "clock-v1",
+  "required": [
+    {"id":"sdk-native", "route":"sdk", "raster":"native", "encoder":"x264"},
+    {"id":"sdk-wasm", "route":"sdk", "raster":"wasm", "encoder":"x264"},
+    {"id":"sdk-vaapi","route":"sdk","raster":"native","encoder":"vaapi-h264"},
+    {"id":"sdk-gpu-x264","route":"sdk","raster":"gpu","encoder":"x264"},
+    {"id":"sdk-gpu-vaapi","route":"sdk","raster":"gpu","encoder":"vaapi-h264"}
+  ]
+}

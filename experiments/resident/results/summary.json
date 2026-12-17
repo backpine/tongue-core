@@ -1,0 +1,200 @@
+{
+  "hardware": {
+    "node": "/dev/dri/renderD128",
+    "cpu": "AMD Ryzen 7 7730U with Radeon Graphics",
+    "os": "7.0.0-44-generic",
+    "bun": "1.4.5",
+    "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers",
+    "gpu": "vainfo: Driver version: Mesa Gallium driver 25.2.8-0ubuntu0.24.04.4 for AMD Radeon Graphics (radeonsi, renoir, ACO, DRM 3.64, 7.0.0-44-generic)"
+  },
+  "studios": [
+    {
+      "key": "orbit",
+      "name": "Orbit",
+      "type": "Motion graphics",
+      "studio": "rqjx74kqmh2p",
+      "version": "4315156",
+      "frames": 240,
+      "sources": 0,
+      "detail": "Watch the thin rotating rings, the gradients on the sphere and the small degree counter.",
+      "native": {
+        "times": [
+          18.923046595,
+          19.501731814,
+          18.798381575
+        ],
+        "seconds": 18.923046595,
+        "fps": 12.682947156268947,
+        "cpuSeconds": 142.23000000000002,
+        "cliSeconds": 19.19,
+        "distinctFiles": 1
+      },
+      "resident": {
+        "times": [
+          3.812443167,
+          4.517159411,
+          3.9535102509999995
+        ],
+        "seconds": 3.9535102509999995,
+        "fps": 60.705546403805194,
+        "cpuSeconds": 3.58,
+        "cliSeconds": 4.21,
+        "distinctFiles": 1
+      },
+      "staged": {
+        "times": [
+          4.350263556,
+          7.506547049000001,
+          5.2434340409999995
+        ],
+        "seconds": 5.2434340409999995,
+        "fps": 45.77153028404044,
+        "cpuSeconds": 5.57,
+        "cliSeconds": 5.63,
+        "distinctFiles": 1
+      },
+      "speedup": 4.786391179892251
+    },
+    {
+      "key": "signal",
+      "name": "Signal",
+      "type": "Audio sync",
+      "studio": "5q52w3h39m1g",
+      "version": "a4d148a",
+      "frames": 240,
+      "sources": 0,
+      "detail": "Listen for the 120 BPM accents. Each beat advances the bottom row by one step, every 15 frames.",
+      "native": {
+        "times": [
+          1.995178222,
+          1.8939215020000002,
+          2.058183686
+        ],
+        "seconds": 1.995178222,
+        "fps": 120.29000585191832,
+        "cpuSeconds": 16.77,
+        "cliSeconds": 2.27,
+        "distinctFiles": 2
+      },
+      "resident": {
+        "times": [
+          1.4984437870000002,
+          1.518327791,
+          1.521817183
+        ],
+        "seconds": 1.518327791,
+        "fps": 158.0686340740239,
+        "cpuSeconds": 3.13,
+        "cliSeconds": 1.78,
+        "distinctFiles": 1
+      },
+      "staged": {
+        "times": [
+          2.1100970390000002,
+          2.149072992,
+          2.2969705430000005
+        ],
+        "seconds": 2.149072992,
+        "fps": 111.67605795308418,
+        "cpuSeconds": 4.57,
+        "cliSeconds": 2.43,
+        "distinctFiles": 1
+      },
+      "speedup": 1.3140629011907483
+    },
+    {
+      "key": "camera",
+      "name": "Camera",
+      "type": "Talking head",
+      "studio": "psfj8rb9sa81",
+      "version": "4171d23",
+      "frames": 244,
+      "sources": 1,
+      "detail": "Compare skin tones, lip sync and individual word highlights in One Coherent Thought.",
+      "native": {
+        "times": [
+          4.551931101,
+          5.370043275,
+          4.80782812
+        ],
+        "seconds": 4.80782812,
+        "fps": 50.75056634928122,
+        "cpuSeconds": 47.67,
+        "cliSeconds": 5.1,
+        "distinctFiles": 1
+      },
+      "resident": {
+        "times": [
+          2.022305436,
+          2.094724052,
+          2.0301649680000002
+        ],
+        "seconds": 2.0301649680000002,
+        "fps": 120.18727731292424,
+        "cpuSeconds": 3.03,
+        "cliSeconds": 2.33,
+        "distinctFiles": 1
+      },
+      "staged": {
+        "times": [
+          4.611117192000001,
+          4.65814693,
+          4.914876577999999
+        ],
+        "seconds": 4.65814693,
+        "fps": 52.381344699232145,
+        "cpuSeconds": 9.67,
+        "cliSeconds": 4.95,
+        "distinctFiles": 1
+      },
+      "speedup": 2.3681957849644064
+    },
+    {
+      "key": "mosaic",
+      "name": "Mosaic",
+      "type": "Three videos",
+      "studio": "vcqgy0v6x2h9",
+      "version": "1962aee",
+      "frames": 240,
+      "sources": 3,
+      "detail": "Three H.264 sources play together. Check the moving crop, rounded corners and downscaled lettering.",
+      "native": {
+        "times": [
+          6.6335238940000005,
+          7.439847995,
+          6.986529882
+        ],
+        "seconds": 6.986529882,
+        "fps": 34.3518175766102,
+        "cpuSeconds": 77.34,
+        "cliSeconds": 7.31,
+        "distinctFiles": 2
+      },
+      "resident": {
+        "times": [
+          3.538185802,
+          3.7230233939999997,
+          3.600515548
+        ],
+        "seconds": 3.600515548,
+        "fps": 66.65712084851688,
+        "cpuSeconds": 3.5,
+        "cliSeconds": 3.92,
+        "distinctFiles": 1
+      },
+      "staged": {
+        "times": [
+          11.250116994,
+          8.637351749,
+          8.218921394999999
+        ],
+        "seconds": 8.637351749,
+        "fps": 27.78629456971997,
+        "cpuSeconds": 23.11,
+        "cliSeconds": 8.96,
+        "distinctFiles": 1
+      },
+      "speedup": 1.9404248610677017
+    }
+  ]
+}

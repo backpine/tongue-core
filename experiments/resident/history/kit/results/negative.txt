@@ -1,0 +1,5 @@
+Detected freeze (frame ID 21 at 22)
+Detected delay (audio offset over 1 ms)
+Detected silent (stream layout or codec)
+Detected missing-gpu (ENOENT)
+Detected unknown-route (expected CUDA ordinal)

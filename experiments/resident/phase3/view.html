@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tongue · Direct GPU encoding</title>
+<style>
+:root{--paper:#f6f7f4;--dim:#a4aec2;--line:#2b3240;--a:#87ccff;--b:#c8a7ff;--c:#c2f778;--bg:#0e1015;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--paper)}main{max-width:1480px;margin:auto;padding:20px 3% 48px}
+button,select{font:580 14px/1.25 system-ui;background:#202530;border:1px solid #343b49;color:inherit;padding:10px 14px;border-radius:8px;cursor:pointer}
+button:hover,select:hover{border-color:var(--paper)}button:disabled{opacity:.4;cursor:default}button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid white;outline-offset:3px}
+h1{font-size:clamp(24px,2.4vw,38px);line-height:1.15;letter-spacing:-.04em;margin:0 0 5px}
+p{color:var(--dim);margin:0}header,.flex,.toolbar,.choose,.labels>div,.box,.controls,.note{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.toolbar,.box,.note{justify-content:space-between}header{padding-bottom:15px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:9px;font-weight:720;letter-spacing:-.03em;font-size:19px}.brand svg{color:var(--c)}.brand span{color:var(--dim);font-weight:420}
+small,.tag,th{font:600 11px/1.4 ui-monospace,SFMono-Regular,monospace;letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}.tag{color:var(--c);border:1px solid #3c482e;padding:6px 10px;border-radius:6px}
+.toolbar{margin:20px 0 12px}#subtitle{font-size:14px;max-width:84ch;margin-bottom:14px}.choose{gap:6px}#scene{max-width:61vw}
+.a{--col:var(--a)}.b{--col:var(--b)}.c{--col:var(--c)}
+.labels{display:grid;grid-auto-columns:1fr;grid-auto-flow:column;gap:2px}.labels>div{color:var(--col);justify-content:space-between;background:#1b2029;border-top:2px solid var(--col);padding:9px 13px;gap:2px;font-size:14px;font-weight:640}
+.labels i{font:13px ui-monospace,monospace}
+#stage{position:relative;background:black}#screen{display:block;width:100%;max-height:58vh;object-fit:contain}#wipe{position:absolute;inset:0;width:100%;height:100%;cursor:ew-resize;opacity:0;margin:0}#stage:focus-within{outline:1px solid white}#wipeHint{font-size:13px;color:var(--dim)}
+.desk{padding:14px 16px 16px;border:1px solid var(--line);background:#171b23;border-radius:0 0 13px 13px}
+.timeline{height:54px;position:relative;background:#10141b;margin-bottom:14px;border-radius:5px;overflow:hidden}
+#wave,#seek{position:absolute;inset:0;width:100%;height:100%;margin:0}#seek{opacity:0;cursor:pointer}.timeline:focus-within{outline:1px solid white}
+#marker{position:absolute;top:0;bottom:0;left:0;pointer-events:none;background:#fff;width:2px}#marker:before{content:"";display:block;border-top:6px solid white;border-left:5px solid transparent;border-right:5px solid transparent;transform:translateX(-4px)}
+.controls{gap:9px}#play{background:#fff;color:var(--bg);min-width:102px}#clock{font-size:13px;letter-spacing:0;margin-right:auto;font-variant-numeric:tabular-nums}
+.listen{display:flex;align-items:center;gap:6px}.listen button{color:var(--col)}.listen button[aria-pressed=true]{color:#10141b;background:var(--col);border-color:transparent}
+#loop[aria-pressed=true]{background:#444b59}.volume{display:flex;align-items:center;gap:8px}#volume{width:78px;accent-color:#eee}
+#status{color:#ffbd9a}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;padding:20px 0}
+.metrics div{border-left:1px solid var(--line);padding-left:16px}.metrics div:first-child{border:0;padding:0}.metrics strong{display:block;font-size:clamp(18px,2vw,26px);letter-spacing:-.04em;font-weight:600;font-variant-numeric:tabular-nums}.metrics span,footer,.note{color:var(--dim);font-size:13px}
+details{border-block:1px solid var(--line);padding:16px 0;margin:12px 0}summary{cursor:pointer;font-weight:620}summary span{color:var(--dim);font-size:14px;font-weight:400;margin-left:12px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap;margin:15px 0}
+td,th{padding:10px;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left}td:nth-child(4),th:nth-child(4){color:var(--c)}
+td button{padding:0;background:none;border:0;font-size:14px}td button:hover{text-decoration:underline}tr.current{background:#202631} tfoot{font-weight:680}
+footer p{max-width:116ch;margin-top:8px}video,[hidden]{display:none!important}
+@media(max-width:840px){main{padding:14px 12px 30px}.toolbar{margin-top:12px}.labels>div{font-size:12px;padding:6px;line-height:1.3}.labels i{font-size:11px}.metrics{grid-template-columns:1fr 1fr;gap:12px}.metrics div:nth-child(3){padding:0;border:none}.desk{padding:10px}.controls{gap:7px}.listen{order:3;width:100%}.listen button{flex:1;padding-inline:4px}#screen{max-height:unset}#scene{max-width:68vw}button,select{padding:9px 11px}.note{gap:4px}.volume{order:4}summary span{display:block;margin:5px 0 0}.brand{font-size:17px}#clock{font-size:12px}.tag{font-size:10px}}
+@media(max-width:500px){.labels i{display:none}.labels>div{font-size:11px}.brand span{font-size:14px}.tag{padding:4px 6px}.metrics span{font-size:12px}.choose{width:100%}#scene{flex:1}.metrics small{font-size:10px}.toolbar{gap:13px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="brand"><svg width="28" height="26" viewBox="0 0 28 26" fill="currentColor" aria-hidden="true"><path d="M0 3h23l-4 6H0zM6 11h22l-4 6H6zm0 8h13l-4 6H6z"/></svg>Tongue <span>/ Encoder lab</span></div>
+ <span class="tag">Phase 03 · Direct VAAPI</span>
+ <div class="choose"><button id="prev" aria-label="Previous scene">←</button><button id="next" aria-label="Next scene">→</button><select id="scene" aria-label="Choose a scene"></select></div>
+</header>
+<div class="toolbar">
+ <div><small id="meta"></small><h1 id="name"></h1></div>
+ <div class="flex"><span id="wipeHint" hidden>Drag across the picture</span><select id="view" aria-label="Video comparison layout">
+ <option value="abc">All three pipelines</option><option value="ac">Current + direct</option><option value="bc">Phase 2 + direct</option><option value="acw">Wipe · current and direct</option><option value="bcw">Wipe · Phase 2 and direct</option><option value="c">Direct only</option></select></div>
+</div>
+<p id="subtitle"></p>
+<div class="labels" id="labels"></div>
+<div id="stage"><video muted playsinline preload="auto"></video><canvas id="screen" aria-label="Synchronized video previews"></canvas><input id="wipe" type="range" aria-label="Move comparison divider" min="0" max="100" step="0.2" value="50" hidden></div>
+<div class="desk">
+ <div class="timeline"><canvas id="wave" width="2400" height="108"></canvas><div id="marker"></div><input id="seek" type="range" min="0" step=".001" aria-label="Playback position"></div>
+ <div class="controls">
+ <button id="play" disabled>▶ Play</button><small id="clock"></small>
+ <div class="listen"><small>Audio</small><button class="a" id="a">A · Current</button><button class="b" id="b">B · Phase 2</button><button class="c" id="c">C · Direct</button></div>
+ <button id="loop" aria-pressed="true">Loop</button><label class="volume"><small>Vol</small><input id="volume" type="range" min="0" max="1" value=".8" step=".01"></label>
+ </div><span id="status" role="alert"></span>
+</div>
+<div class="metrics" id="metrics"></div>
+<div class="note"><span id="originals"></span><span>Space plays or pauses · A / B / C switches audio · ← / → steps one frame</span></div>
+<details id="details"><summary>All 14 scenes <span id="headline"></span></summary>
+<div class="scroll"><table><thead><tr><th>Scene</th><th>A · Current</th><th>B · Phase 2</th><th>C · Direct</th><th>C vs B time</th><th>Matching frames B / C</th><th>SSIM A / C</th></tr></thead><tbody id="rows"></tbody><tfoot id="totals"></tfoot></table></div>
+<p>Click any scene to open it. The three time columns show total render time in seconds. A negative change means the render took less time.</p>
+</details>
+<footer><p>All three timed runs produced identical files for each encoder. The separate instrumented run changed 182 colour samples in the first talking-head frame by at most 2 levels out of 255. Both encoders showed the same change under tracing. The traced audio matched exactly.</p>
+<p>A is the earlier current-pipeline render. B and C both use GPU rendering, native audio and native MP4 assembly. B uses libavcodec for encoding. C submits pictures directly to the AMD video encoder through VAAPI. Input video decoding still uses FFmpeg libraries.</p>
+<p>B and C show median wall time from three paired runs on the same AMD machine. A uses a previous single run with different worker counts. The three images share one preview clock. Video previews are reduced to 768 × 432 per panel. Frame comparisons use the original 1080p outputs. SSIM measures structural similarity, with 1.0 indicating a perfect match.</p>
+<p>Audio comes from the completed MP4s at 48 kHz stereo. Switching uses a 6 ms crossfade at equal gain. B and C have identical AAC data where marked. Orbit is a near-silent control.</p></footer>
+</main>
+<script>const scenes=__CASES__,sounds=__SOUNDS__,full=__FULL__;
+__PLAYER__
+</script>
+</body></html>

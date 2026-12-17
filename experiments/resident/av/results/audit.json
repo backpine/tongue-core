@@ -1,0 +1,42 @@
+{
+  "executables": {
+    "bun": 46,
+    "audio": 14
+  },
+  "matches": {
+    "broadcast": true,
+    "cadence": true,
+    "camera": true,
+    "detail": true,
+    "flight": false,
+    "hevc": true,
+    "iris": true,
+    "ladder": true,
+    "mosaic": true,
+    "orbit": true,
+    "parallel": true,
+    "prism": true,
+    "rewind": true,
+    "signal": true
+  },
+  "differentVideo": {
+    "flight": {
+      "aacIdentical": true,
+      "verifiedHash": "34435dc152c49702baf9077c50d9691781caf0a85080118380cc29e0a1cac198",
+      "minimumSSIM6dp": 1.0,
+      "extraRunMatchedOriginal": true
+    }
+  },
+  "freshAudioImport": {
+    "launches": {
+      "bun": 3,
+      "audio": 2
+    },
+    "firstFrame": 17,
+    "endExclusive": 94,
+    "lagSamples": [
+      0,
+      0
+    ]
+  }
+}

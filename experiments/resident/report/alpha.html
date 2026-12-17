@@ -1,0 +1,12 @@
+<details open><summary>How the transparency tests work</summary>
+<div class="notes">
+<p><strong>What to look for</strong>In One Coherent Thought — Orbit, select Behind cap and use Wipe to inspect the edge where the words disappear. The last 50 frames hold the camera and cutout while the text keeps moving. In Iris, the grid should show through the center and thin petals. In Opacity, watch the moving lines pass behind the spheres. In On air, check the lettering over the live footage. Each MP4 shows a finished composite. The source WebM links retain transparency.</p>
+<p><strong>Independent opacity checks</strong><span id="checks"></span> The masks include full transparency, full opacity, values near both extremes and a moving ramp. We also tested reverse playback, partial ranges, three workers and a half-size import.</p>
+<p><strong>What stays on the GPU</strong>Two VAAPI decoders process the VP9 color and mask. GLES premultiplies the colors by opacity before building mipmaps and compositing. Across the four films the audit counted <span id="exports"></span> direct exports and no application-level raw video readbacks. The control triggered the guard. This Radeon supports VP9 hardware decode. VP8 transparency is outside this test. Audio, layout, compressed packets and MP4 assembly still use the CPU.</p>
+<p><strong>How we measured speed</strong>A uses the existing eight-worker native renderer and libvpx. B uses one GPU worker. Both encode H.264 via VAAPI at QP 8 with 48 kHz stereo AAC. Timings are median SDK wall times across six alternating runs on this shared machine, including audio and assembly. Media preparation and publication are excluded. System load varied, especially during the first three rounds of Iris, Opacity and On air. Each renderer ran first in three rounds.</p>
+</div></details>
+<details><summary>All timing samples and frame checks</summary>
+<p>We checked all 294 frames of Orbit and all 180 frames of each other film. SSIM measures similarity on a scale with 1 as a perfect match. The stereo audio matched sample for sample. The comparison uses the saved preview renders. The measured GPU files matched them byte for byte.</p>
+<div class="tablewrap"><table><thead><tr><th>Film</th><th>A · seconds</th><th>B · seconds</th><th>Workers A / B</th><th>Lowest SSIM</th></tr></thead><tbody id="raw"></tbody></table></div>
+<p id="machine"></p>
+</details>
