@@ -43,6 +43,7 @@ export const Metrics = Schema.Struct({
   driver: Schema.String, device: Schema.String, decoded: counter, encoded: counter, hostFrames: counter,
   retainedSurfaces: counter, peakSurfaces: counter, surfaces: counter, imports: counter, waits: counter,
   peakSurfaceKiB: counter, peakVramKiB: counter, peakGttKiB: counter, maxRssKiB: counter, alphaFrames: counter, seeks: counter, hits: counter,
+  cpuVp9Frames: Schema.optional(counter),
   holds: counter, skipped: counter, starts: counter,
 });
 export type Metrics = typeof Metrics.Type;

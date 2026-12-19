@@ -37,4 +37,4 @@ bun tools/certify/run.ts run "$out/bundle" "$digest" "$out/reference" "$build" n
 bun tools/certify/reference.ts "$out/bundle" "$digest" "$out/reference" "$out/capture"
 bun tools/certify/nvidia.ts "$out/bundle" "$out/capture" "$kit/films" "$cli"
 mv "$kit/films" "$out/films"
-bun tools/certify/amd-smoke.ts "$out/bundle" nvidia "$out/films/black/stripe.webm"
+bun tools/certify/amd-smoke.ts "$out/bundle" nvidia

@@ -84,3 +84,10 @@ Decoder *decoder_open(Device *, const char *, int, int, double, int);
 int decoder_draw(Decoder *, int, GLuint, uint32_t *, unsigned);
 int decoder_ticks(const char *, double);
 void decoder_close(Decoder *);
+
+typedef struct Vp9 Vp9;
+Vp9 *vp9_open(void);
+void vp9_close(Vp9 *);
+int vp9_decode(Vp9 *, const uint8_t *, unsigned, unsigned, unsigned);
+int vp9_upload(Vp9 *, Device *, Planes *, bool);
+int upload_host(Device *, Planes *, const uint8_t *, size_t, const uint8_t *);

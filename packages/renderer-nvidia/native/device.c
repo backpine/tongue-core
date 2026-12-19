@@ -105,12 +105,14 @@ int planes_open(Device *d, Planes *p, int w, int h, unsigned count) {
     return 0;
 }
 
-// Mapping transfers ownership from GLES to CUDA. Both copies run on the
-// device. Unmapping hands the planes back before the next draw or encode.
-static int transfer(Device *d, Planes *p, CUdeviceptr ptr, size_t pitch, CUarray output) {
+// Mapping transfers ownership from GLES to CUDA. Only small VP9 sources
+// upload host planes. NVDEC and NVENC transfers stay on the device.
+static int transfer(Device *d, Planes *p, CUdeviceptr ptr, size_t pitch, CUarray output,
+                    const uint8_t *y, const uint8_t *uv) {
     CUresult rc = cuGraphicsMapResources(2, p->resources, NULL);
     if (rc) return problem("CUDA map failed (%d)", rc);
     for (int i = 0; i < 2 && !rc; i++) {
+        if (i && y && !uv) break;
         CUarray array;
         rc = cuGraphicsSubResourceGetMappedArray(&array, p->resources[i], 0, 0);
         if (rc) break;
@@ -121,6 +123,12 @@ static int transfer(Device *d, Planes *p, CUdeviceptr ptr, size_t pitch, CUarray
             copy.dstMemoryType = CU_MEMORYTYPE_ARRAY;
             copy.dstArray = output;
             copy.dstY = i ? p->height : 0;
+        } else if (y) {
+            copy.srcMemoryType = CU_MEMORYTYPE_HOST;
+            copy.srcHost = i ? uv : y;
+            copy.srcPitch = i ? (size_t)p->width : pitch;
+            copy.dstMemoryType = CU_MEMORYTYPE_ARRAY;
+            copy.dstArray = array;
         } else {
             copy.srcMemoryType = CU_MEMORYTYPE_DEVICE;
             copy.srcDevice = ptr;
@@ -140,9 +148,13 @@ static int transfer(Device *d, Planes *p, CUdeviceptr ptr, size_t pitch, CUarray
 }
 
 int upload_planes(Device *d, Planes *p, CUdeviceptr ptr, size_t pitch) {
-    return transfer(d, p, ptr, pitch, NULL);
+    return transfer(d, p, ptr, pitch, NULL, NULL, NULL);
+}
+
+int upload_host(Device *d, Planes *p, const uint8_t *y, size_t pitch, const uint8_t *uv) {
+    return transfer(d, p, 0, pitch, NULL, y, uv);
 }
 
 int pack_planes(Device *d, Planes *p, CUarray output) {
-    return transfer(d, p, 0, 0, output);
+    return transfer(d, p, 0, 0, output, NULL, NULL);
 }

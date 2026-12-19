@@ -17,7 +17,7 @@ const report = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Struct({
   raster: Schema.String, frames: Schema.Int, width: Schema.Int, height: Schema.Int,
   profile: Schema.Struct({ device: Schema.Struct({
     backendPackage: Schema.Struct({ name: Schema.String }), fallbackReason: Schema.optional(Schema.String),
-    workers: Schema.Array(Schema.Struct({ encoded: Schema.Int, decoded: Schema.Int, starts: Schema.Int, hostFrames: Schema.Int, retainedSurfaces: Schema.Int })),
+    workers: Schema.Array(Schema.Struct({ cpuVp9Frames: Schema.optional(Schema.Int), encoded: Schema.Int, decoded: Schema.Int, starts: Schema.Int, hostFrames: Schema.Int, retainedSurfaces: Schema.Int })),
   }) }),
 })));
 function run(args: string[], cwd?: string) {
@@ -141,7 +141,42 @@ export default <Film width={320} height={180} fps={30}>
   console.log("ok 320-180-30-h264-overlay");
 }
 
+// The RTX 5080 switches to NVDEC at 128x128. Render in reverse to
+// exercise keyframe resets, then check both coverage and presentation order.
+function checkNvidiaVp9(size: number) {
+  const dir = join(root, "vp9-" + size);
+  mkdirSync(dir);
+  const out = join(dir, "output.mp4");
+  run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+    "color=white:s=" + size + "x" + size + ":r=30:d=0.23,format=yuva420p,geq=lum=235:cb=128:cr=128:a='if(lt(X,W/2),N*40,0)'",
+    "-c:v", "libvpx-vp9", "-auto-alt-ref", "0", "-lossless", "1", join(dir, "alpha.webm")]);
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ private: true, type: "module" }));
+  writeFileSync(join(dir, "film.tsx"), `
+import { Film, Track, Clip, video } from "@tongue-core/film";
+export default <Film width={256} height={256} fps={30} background="#000000">
+  <Track id="alpha"><Clip video={video("alpha.webm")} in={0} out={0.2} reverse/></Track>
+</Film>;`);
+  const json = run([process.execPath, cli, "render", "film.tsx", "--renderer", "nvidia", "--workers", "1", "--out", out, "--json"], dir);
+  writeFileSync(join(dir, "result.json"), json);
+  const result = report(json.toString());
+  const worker = result.profile.device.workers[0];
+  assert.equal(result.raster, "gpu");
+  assert.equal(result.profile.device.fallbackReason, undefined);
+  assert(worker && worker.encoded === 6 && !worker.hostFrames && !worker.retainedSurfaces);
+  assert.equal(worker.cpuVp9Frames, size < 128 ? 6 : 0);
+  const pixels = run(["ffmpeg", "-v", "error", "-xerror", "-i", out, "-an", "-vf", "extractplanes=y", "-f", "rawvideo", "-"]);
+  assert.equal(pixels.length, 6 * 256 * 256);
+  for (let frame = 0; frame < 6; frame++) {
+    const row = (frame * 256 + 128) * 256;
+    assert(Math.abs(pixels.readUInt8(row + 64) - (16 + (6 - frame) * 40 * 219 / 255)) < 4, "Incorrect VP9 opacity at " + frame);
+    assert(Math.abs(pixels.readUInt8(row + 192) - 16) < 4, "Lost VP9 transparency at " + frame);
+  }
+  console.log("ok vp9-alpha-reverse-" + size);
+}
+
 if (nvidia) {
+  checkNvidiaVp9(64);
+  checkNvidiaVp9(128);
   checkNvidiaOverlay();
   const spec = { width: 320, height: 180, fps: 30 };
   const source = check(spec, "h264", 10);

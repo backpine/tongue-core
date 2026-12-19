@@ -8,6 +8,7 @@ typedef struct {
     CUvideoparser parser;
     CUvideodecoder codec;
     Planes planes;
+    Vp9 *vp9;
     int width, height, packet, slots[MAX_SLOTS];
     unsigned coded_width, coded_height;
     unsigned surfaces;
@@ -20,6 +21,7 @@ struct Decoder {
     Moment *order;
     uint32_t *keys;
     int width, height, cursor, previous, last, lanes;
+    bool small_vp9;
     Lane lane[2];
     uint8_t *annex;
     unsigned used, capacity, length;
@@ -96,6 +98,8 @@ static int lookup(Lane *l, int packet) {
     return -1;
 }
 static void close_lane(Lane *l) {
+    vp9_close(l->vp9);
+    l->vp9 = NULL;
     if (l->parser) cuvidDestroyVideoParser(l->parser);
     if (l->codec) cuvidDestroyDecoder(l->codec);
     if (l->device) planes_close(l->device, &l->planes);
@@ -108,6 +112,11 @@ static int reset(Decoder *d, int start) {
         Lane *l = &d->lane[i];
         close_lane(l);
         for (int j = 0; j < MAX_SLOTS; j++) l->slots[j] = -1;
+        if (d->small_vp9) {
+            l->vp9 = vp9_open();
+            if (!l->vp9 || planes_open(l->device, &l->planes, l->width, l->height, 1)) return -1;
+            continue;
+        }
         CUVIDPARSERPARAMS p = {
             .CodecType = d->info.codec == AVC ? cudaVideoCodec_H264 :
                 d->info.codec == HEVC ? cudaVideoCodec_HEVC : cudaVideoCodec_VP9,
@@ -181,6 +190,13 @@ static int submit(Decoder *d) {
         CUVIDSOURCEDATAPACKET p = {.flags = CUVID_PKT_ENDOFPICTURE,
             .payload = i ? packet.mask : packet.data, .payload_size = i ? packet.mask_size : packet.size};
         if (!p.payload || !p.payload_size) return problem("Empty video packet");
+        if (l->vp9) {
+            if (p.payload_size > MAX_PACKET) return problem("Oversized VP9 packet");
+            if (vp9_decode(l->vp9, p.payload, p.payload_size, l->width, l->height)) return -1;
+            l->slots[0] = l->packet;
+            l->device->decoded++;
+            continue;
+        }
         CUresult rc = cuvidParseVideoData(l->parser, &p);
         if (rc || lookup(l, d->cursor) < 0) {
             if (*gpu_error()) return -1;
@@ -228,6 +244,15 @@ Decoder *decoder_open(Device *device, const char *path, int w, int h, double fps
     if (!picture_size(w, h) || !picture_size(s->width, s->height) || s->full_range ||
         s->codec < AVC || s->codec > VP9 || !!alpha != (s->codec == VP9) || !!alpha != !!s->alpha ||
         !s->count || s->count > 1000000 || !s->scale || fps <= 0 || fps > 240) goto invalid;
+    if (s->codec == VP9) {
+        CUVIDDECODECAPS caps = {.eCodecType = cudaVideoCodec_VP9, .eChromaFormat = cudaVideoChromaFormat_420};
+        if (cuvidGetDecoderCaps(&caps) || !caps.bIsSupported ||
+            s->width > caps.nMaxWidth || s->height > caps.nMaxHeight) {
+            problem("Unsupported NVDEC VP9 codec or dimensions");
+            goto fail;
+        }
+        d->small_vp9 = s->width < caps.nMinWidth || s->height < caps.nMinHeight;
+    }
     d->last = ticks(s->duration, s, fps);
     d->previous = -1;
     d->width = w;
@@ -286,6 +311,11 @@ int decoder_draw(Decoder *d, int tick, GLuint target, uint32_t *stats, unsigned 
     for (int i = 0; i < d->lanes; i++) {
         Lane *l = &d->lane[i];
         int slot = lookup(l, want);
+        if (l->vp9) {
+            if (slot < 0) return problem("Missing VP9 frame %d", want);
+            if (vp9_upload(l->vp9, l->device, &l->planes, i != 0)) return -1;
+            continue;
+        }
         CUVIDPROCPARAMS params = {.progressive_frame = 1};
         CUdeviceptr ptr;
         unsigned pitch;
@@ -301,6 +331,7 @@ int decoder_draw(Decoder *d, int tick, GLuint target, uint32_t *stats, unsigned 
         if (cuvidUnmapVideoFrame64(l->codec, ptr)) return problem("Cannot release NVDEC frame");
         if (rc) return rc;
     }
+    stats[6] = d->small_vp9; // One uploaded color/mask pair, excluding holds.
     d->previous = want;
     return unpack_textures(d->lane[0].device, d->info.width, d->info.height, d->lane[0].planes.textures,
         d->lanes == 2 ? d->lane[1].planes.textures : NULL, target, d->width, d->height);

@@ -16,8 +16,6 @@ const run = Effect.gen(function* () {
   const filmPath = join(folder, "film.tsx");
   const out = join(root, "target.mp4");
   yield* fs.copy(join(process.argv[2] ?? ".bench/certify/bundle", "black"), folder);
-  // Use the same hardware-sized alpha fixture as the NVIDIA comparison.
-  if (nvidia && process.argv[4]) yield* fs.copyFile(process.argv[4], join(folder, "stripe.webm"));
   yield* fs.writeFileString(out, "original");
   const cpu = process.argv[3] === "cpu";
   const unavailable = yield* Effect.result(nativeRenderer({ device: nvidia ? "ffff:ff:ff.7" : "/dev/dri/invalid" }));

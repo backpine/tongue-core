@@ -35,21 +35,10 @@ const run = Effect.gen(function* () {
     const dir = join(out, c.id);
     cpSync(join(root, c.id), dir, { recursive: true });
     const movie = join(dir, "movie.mp4");
-    const render = () => Bun.spawnSync([process.execPath, cli, "render", "film.tsx", "--renderer", "nvidia",
+    const result = Bun.spawnSync([process.execPath, cli, "render", "film.tsx", "--renderer", "nvidia",
       "--workers", "1", "--json", "--out", movie], { cwd: dir, env: { ...process.env,
       TONGUE_FFMPEG: "/unavailable/ffmpeg", TONGUE_FFPROBE: "/unavailable/ffprobe" } });
-    let result = render();
     const alpha = c.id === "black" || c.id === "white";
-    const resized = alpha && result.exitCode !== 0 && result.stderr.includes("NVDEC needs at least 128x128");
-    if (resized) {
-      // Blackwell can't decode the original 160x90 VP9 stream. Qualify the
-      // alpha semantics separately at the film's full output dimensions.
-      const scale = Bun.spawnSync(["ffmpeg", "-v", "error", "-y", "-c:v", "libvpx-vp9", "-i",
-        join(root, c.id, "stripe.webm"), "-vf", "scale=320:180:flags=bilinear", "-pix_fmt", "yuva420p",
-        "-c:v", "libvpx-vp9", "-auto-alt-ref", "0", "-lossless", "1", join(dir, "stripe.webm")]);
-      assert.equal(scale.exitCode, 0, scale.stderr.toString());
-      result = render();
-    }
     assert.equal(result.exitCode, 0, c.id + " " + result.stderr);
     writeFileSync(join(dir, "result.json"), result.stdout);
     const { profile: { device } } = parse(result.stdout.toString());
@@ -58,6 +47,7 @@ const run = Effect.gen(function* () {
     assert(worker.imports && worker.peakSurfaces && !worker.retainedSurfaces && !worker.hostFrames && worker.encoded === c.frames);
     if (c.features.includes("video")) assert(worker.decoded && worker.starts);
     if (alpha) assert.equal(worker.alphaFrames, c.frames);
+    if (!alpha) assert.equal(worker.cpuVp9Frames, 0);
     devices.add([worker.driver, device.backendPackage.sha256].join(" "));
     const raw: Uint8Array = readFileSync(join(capture, c.id + ".i420"));
     const sound: Uint8Array = readFileSync(join(capture, c.id + ".pcm"));
@@ -68,7 +58,7 @@ const run = Effect.gen(function* () {
     const audio = deliverySound(c.id, sound, pcm);
     if (audio) errors.push(audio);
     errors.push(...picture.errors);
-    const label = c.id + (resized ? " (320x180 VP9, same reference thresholds)" : "");
+    const label = c.id + (worker.cpuVp9Frames ? " (CPU VP9 uploads: " + worker.cpuVp9Frames + ")" : "");
     console.log(label, errors.length ? errors.join(", ") : "ok", picture.max, picture.worstPsnr);
     if (errors.length) failures.push(label);
   }

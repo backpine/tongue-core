@@ -7,7 +7,7 @@ mkdir -p target/{bin,.deps/ffnvcodec}
   for header in dynlink_cuda.h dynlink_cuviddec.h dynlink_nvcuvid.h nvEncodeAPI.h; do
     test -s "ffnvcodec/$header" || curl -fsSL "https://raw.githubusercontent.com/FFmpeg/nv-codec-headers/n13.0.19.0/include/ffnvcodec/$header" -o "ffnvcodec/$header"
   done
-  debs=(libepoxy-dev_1.5.10-1build1_amd64.deb lib{egl,gl}-dev_1.7.0-1build1_amd64.deb)
+  debs=(libepoxy-dev_1.5.10-1build1_amd64.deb lib{egl,gl}-dev_1.7.0-1build1_amd64.deb libvpx-dev_1.14.0-1ubuntu2.3_amd64.deb)
   for deb in "${debs[@]}"; do
     test -f "$deb" || apt-get download "${deb%%_*}=$(cut -d_ -f2 <<<"$deb")"
   done
@@ -34,7 +34,7 @@ with open('target/.deps/shaders.h','w') as out:
 PY
 cc -std=c17 -O3 -Wall -Wextra -Werror -fPIC -shared -Wl,-z,defs \
   -isystem target/.deps -isystem target/.deps/usr/include -Inative native/*.c target/.deps/convert.c \
-  -l:libepoxy.so.0 -l:libcuda.so.1 -l:libnvcuvid.so.1 -l:libnvidia-encode.so.1 \
+  -ldl -l:libepoxy.so.0 -l:libcuda.so.1 -l:libnvcuvid.so.1 -l:libnvidia-encode.so.1 \
   -Ltarget/bin -ltongue_input -Wl,-rpath,'$ORIGIN' -o target/bin/libtongue_nvidia.so
 cd target/bin
 sha256sum libtongue_nvidia.so libtongue_input.so libgpu_raster.so > nvidia.sha256

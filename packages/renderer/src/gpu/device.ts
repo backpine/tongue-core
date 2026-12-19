@@ -27,6 +27,7 @@ export function openDevice(job: Job, bin: string): VideoDevice {
     if (closed) throw new Error("Device already closed");
     return handle;
   };
+  let cpuVp9Frames = 0;
   const counts = { alphaFrames: 0, seeks: 0, hits: 0, holds: 0, skipped: 0, starts: 0 };
   const lanes = new Map<number, Pointer | bigint>();
   let raster: ReturnType<typeof loadRaster> | undefined;
@@ -87,6 +88,7 @@ export function openDevice(job: Job, bin: string): VideoDevice {
       counts.holds += events[4] ?? 0;
       counts.skipped += events[5] ?? 0;
       if (info.alpha) counts.alphaFrames++;
+      if (job.backend === "nvidia") cpuVp9Frames += events[6] ?? 0;
       decodeMs += performance.now() - at;
     }
     return {
@@ -147,6 +149,7 @@ export function openDevice(job: Job, bin: string): VideoDevice {
       const driverName = driver.gpu_driver(current());
       if (!driverName) throw failure("Missing driver identity");
       return { ...counts,
+        ...(job.backend === "nvidia" && job.kind === "export" ? { cpuVp9Frames } : {}),
         ...(job.kind === "probe" ? { encodeLimit: { width: limits[0] ?? 0, height: limits[1] ?? 0,
           ...(job.backend === "nvidia" ? { minWidth: limits[2] ?? 0, minHeight: limits[3] ?? 0 } : {}) } } : {}),
         driver: new CString(driverName).toString(), device: job.device,
