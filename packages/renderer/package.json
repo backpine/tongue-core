@@ -1,6 +1,6 @@
 {
   "name": "@tongue-core/renderer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publishConfig": {
     "access": "public"
   },
@@ -42,7 +42,7 @@
   },
   "optionalDependencies": {
     "@tongue-core/media-linux-x64": "workspace:^0.1.0",
-    "@tongue-core/renderer-nvidia": "workspace:^0.1.0",
+    "@tongue-core/renderer-nvidia": "workspace:^0.2.0",
     "@tongue-core/renderer-amd": "workspace:^0.1.0-rc.16",
     "@tongue-core/renderer-cpu": "workspace:^0.1.0-rc.15",
     "@tongue-core/renderer-apple": "workspace:^0.1.0"
