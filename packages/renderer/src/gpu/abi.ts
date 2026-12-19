@@ -1,10 +1,13 @@
 // Loaded only in the isolated GPU worker. Handles never cross a process or thread boundary.
 import { dlopen, FFIType } from "bun:ffi";
+import type { Backend } from "../video/protocol.ts";
 import { join } from "node:path";
 
 const { ptr, u32, i32, f64, u64 } = FFIType;
-export function loadDriver(bin: string, apple = false) {
-  const device = dlopen(join(bin, apple ? "libtongue_apple.dylib" : "libtongue_amd.so"), {
+export function loadDriver(bin: string, backend: Backend) {
+  if (backend === "cpu") throw new Error("Expected a GPU backend");
+  const library = backend === "apple" ? "libtongue_apple.dylib" : "libtongue_" + backend + ".so";
+  const device = dlopen(join(bin, library), {
     gpu_protocol: { args: [], returns: i32 },
     gpu_open: { args: [ptr, u32], returns: ptr },
     gpu_driver: { args: [ptr], returns: ptr },

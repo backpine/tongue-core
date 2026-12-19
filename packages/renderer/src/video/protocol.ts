@@ -9,7 +9,7 @@ const source = Schema.Union([
 export const Codec = Schema.Literals(["h264", "hevc"]);
 export type Codec = typeof Codec.Type;
 export const BACKEND_API = 1;
-export const Backend = Schema.Literals(["cpu", "amd", "apple"]);
+export const Backend = Schema.Literals(["cpu", "amd", "nvidia", "apple"]);
 export type Backend = typeof Backend.Type;
 const shared = {
   backend: Backend,
@@ -33,8 +33,9 @@ export const Job = Schema.Union([VideoJob, PreviewJob]);
 export type Job = typeof Job.Type;
 export const prefix = "tongue-video ";
 const counter = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
+const axis = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1));
 export const EncodeLimit = Schema.Struct({
-  width: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)), height: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
+  width: axis, height: axis, minWidth: Schema.optional(axis), minHeight: Schema.optional(axis),
 });
 export type EncodeLimit = typeof EncodeLimit.Type;
 export const Metrics = Schema.Struct({
@@ -42,6 +43,7 @@ export const Metrics = Schema.Struct({
   driver: Schema.String, device: Schema.String, decoded: counter, encoded: counter, hostFrames: counter,
   retainedSurfaces: counter, peakSurfaces: counter, surfaces: counter, imports: counter, waits: counter,
   peakSurfaceKiB: counter, peakVramKiB: counter, peakGttKiB: counter, maxRssKiB: counter, alphaFrames: counter, seeks: counter, hits: counter,
+  cpuVp9Frames: Schema.optional(counter),
   holds: counter, skipped: counter, starts: counter,
 });
 export type Metrics = typeof Metrics.Type;

@@ -38,8 +38,8 @@ The first supported build host is Ubuntu 24.04 on x86-64 with the workspace inst
 
 ```sh
 bun install --frozen-lockfile
-bun run build:native            # media-linux-x64, raster-linux-x64, renderer-cpu, renderer-amd
-bun run verify:hw               # their hardware tests, including the media contract
+bun run build:native media-linux-x64 raster-linux-x64 renderer-cpu renderer-amd
+bun run verify:hw media-linux-x64 raster-linux-x64 renderer-cpu renderer-amd
 bun run verify renderer
 bash packages/renderer/qualify.sh
 ```
@@ -91,6 +91,44 @@ await Effect.runPromise(inspect.pipe(
 | Packaging | Closed segments with fixed parameter sets, no reordered pictures, even dimensions, integral frame rates that divide 48,000, up to two hours and one million combined packets. The tested fixtures use 30 fps SDR. |
 
 An 8 GiB sparse MP4 exercises seek and extent handling. A six-minute WAV exercises streaming beyond the previous five-minute limit. The upper bounds are rejection limits. They do not certify sustained operation at the maximum. The source for the shared reader, audio encoder and box writer originated in the experimental branch at 9abbc19.
+
+## NVIDIA on Linux x64
+
+Use `--renderer nvidia` for native NVIDIA import, Studio previews and export. The ordinary Linux `auto` order stays AMD then software. An explicit `nvenc-h264` or `nvenc-hevc` encoder on the native host also selects NVIDIA. Pin a device with a PCI address from the access report, for example `--device 0000:01:00.0`. A failed pin or export stops the job.
+
+```sh
+bun packages/cli/src/bin.ts doctor --renderer nvidia --json
+bun packages/cli/src/bin.ts render path/to/film.tsx --renderer nvidia --out movie.mp4 --json
+bun packages/cli/src/bin.ts render path/to/film.tsx --renderer nvidia --encoder nvenc-hevc --workers 2 --out hevc.mp4
+```
+
+For the SDK, import `nvidiaRenderer` from `@tongue-core/renderer/nvidia` or call `nativeRenderer({ renderer: "nvidia" })`. Provide the resulting layer around both film import and rendering, as in the AMD example below.
+
+The worker needs an NVIDIA driver with Video Codec SDK 13 support, NVDEC and NVENC, GLVND, GLES 3.2, headless EGL, CUDA graphics interoperability and libepoxy. It uses the driver libraries directly. No CUDA toolkit or display server is required. The rendering user needs access to the NVIDIA devices and the driver information under `/proc/driver/nvidia/gpus`. In a container, expose video, graphics, compute and the selected GPU. The AMD permissions helper only applies to DRM render nodes.
+
+Each worker matches EGL and CUDA by PCI address. For hardware decoding, it uses NVDEC and copies the mapped NV12 planes to GLES textures on the GPU. The shared Rust raster draws into the same context. A shader packs the result into NV12, then CUDA copies the two planes to a single CUDA array registered with NVENC. Mapping, unmapping and synchronizing prevent either codec from reusing a live buffer. Only compressed video returns to the host during export. Posters read back one image. The host retains audio, MP4 assembly, cancellation and atomic publication.
+
+### Tested profile
+
+- Tested on a GeForce RTX 5080 with driver 620.73.04 on Linux Mint 22.3 x86-64. Qualification probes both H.264 and HEVC. Use `doctor` to refresh the device report after a driver change.
+- Progressive 8-bit limited-range SDR input in H.264 or HEVC MP4, and paired VP9 alpha WebM. On this GPU, NVDEC requires at least 128×128 for VP9 and 144×144 for HEVC.
+- If either VP9 source dimension falls below the selected GPU's decoding minimum (for example, a 160×90 transparent WebM), the worker automatically uses `libvpx.so.9` to decode color and alpha on the CPU. Install `libvpx9` on Ubuntu 24.04 or Linux Mint 22 if needed. The worker uploads each requested picture at its original size. Studio previews, composition and NVENC output use the same GPU path. Other codecs, malformed clips and device failures do not trigger this fallback.
+- In the export JSON, `profile.device.workers[].cpuVp9Frames` counts uploaded color/alpha pairs per worker, excluding holds. `hostFrames` still counts GPU readbacks. No CPU renderer package or FFmpeg is needed for this fallback.
+- Even output dimensions at 24, 25, 30, 50 or 60 fps. On this device the round-trip minima are 146×128 for H.264 and 144×144 for HEVC. Both axes are capped at 4096 and the picture at 4096×2160 pixels total. Output uses closed groups with no B-frames. The default is H.264 with constant QP 12. Use `--qp` from 1 to 51.
+- One or two workers. The limit applies per coordinator. Other exporters and processes can consume NVENC sessions. If opening a session fails, stop competing encodes and rerun `doctor`. The surface estimate covers NV12 storage. The VRAM and GTT sample fields are unavailable on this backend and report zero.
+
+### Build and test
+
+The checkout includes the hardware-tested payload. To rebuild on an Ubuntu 24.04 compatible host, use Bun, Rust with Cargo, a C17 compiler, curl, Python 3, apt and dpkg. The build downloads pinned development headers into the ignored package target and verifies checksums before compilation. It builds the Rust reader and raster from source.
+
+```sh
+bun install --frozen-lockfile
+bun run build:native renderer-nvidia
+bun run verify:hw renderer-nvidia
+bun run verify:nvidia
+```
+
+The hardware suite needs FFmpeg and FFprobe for test inputs and independent inspection. The installed regression also uses strace and the reference suite's Ubuntu FFmpeg 6.1.1 build. It checks catalog repair, CLI and Studio, traces native library and device access, and compares against the pinned picture and audio hashes. It checks the original 160×90 VP9 inputs against black and white backgrounds without resizing them. The hardware suite also checks reverse playback and transparency at 64×64 and 128×128. Evidence is saved under `.bench`. Run the suites sequentially to avoid competing for sessions.
 
 ## AMD Linux SDR provider
 
@@ -159,7 +197,7 @@ Output requires even dimensions up to 4096×2304 (HEVC minimum 64×64) and integ
 
 ## Install and verify the offline CLI
 
-From the workspace root on the supported build host, build both providers, the Linux rasters, the CLI and its dependencies together. The offline CLI includes the native host and a pinned catalog. The standard CLI keeps its FFmpeg default.
+From the workspace root on the supported build host, build the desired providers, the Linux rasters, the CLI and its dependencies together. The offline CLI includes the native host and a pinned catalog. The standard CLI keeps its FFmpeg default.
 
 ```sh
 bun run pack:native
@@ -186,12 +224,13 @@ Review third-party terms before distribution. Neither workflow modifies system g
 
 ## Backend installation and upgrades
 
-The [release process](../../RELEASING.md) versions these three npm packages separately.
+The [release process](../../RELEASING.md) versions these npm packages separately.
 
 | Package | Responsibility |
 |---|---|
 | `@tongue-core/renderer` | Selection, installation, media, worker coordination and qualification |
 | `@tongue-core/renderer-amd` | AMD native decoder, GPU compositor and encoder |
+| `@tongue-core/renderer-nvidia` | NVDEC, GLES composition and NVENC on NVIDIA |
 | `@tongue-core/renderer-cpu` | Native software decoder and encoder, paired with SDK rasterization |
 
 On first use, the offline host checks AMD device access and selects the newest package in
@@ -219,7 +258,7 @@ source of executable code. Only accept values from trusted configuration. Digest
 corruption and do not authenticate a replacement of the entire installation. The workspace
 uses sibling build directories during development. No registry fetch runs during selection.
 
-For SDK integrations, import `nativeRenderer` from `@tongue-core/renderer/native`. Acquire a provider once per program in Effect, before importing any projects. Pass `renderer: "amd"` or `renderer: "cpu"` to pin a provider. Supply known export options as `video` to resolve software or hardware constraints before import. An explicit GPU policy requires the qualified AMD provider.
+For SDK integrations, import `nativeRenderer` from `@tongue-core/renderer/native`. Acquire a provider once per program in Effect, before importing any projects. Pass `renderer: "nvidia"`, `renderer: "amd"` or `renderer: "cpu"` to pin a provider. Supply known export options as `video` to resolve software or hardware constraints before import. An explicit GPU policy requires a qualified hardware provider.
 
 ```ts
 const provider = yield* nativeRenderer();
@@ -229,7 +268,7 @@ const result = yield* Effect.gen(function* () {
 }).pipe(Effect.provide(rendererLayer({ provider, policy: { native: true } })));
 ```
 
-The layer covers media preparation for Studio, build, inspection and stills. Stills use a host RGBA readback for the requested image and the embedded raster for PNG. Sheet labels are drawn locally. The no-readback guarantee applies to AMD video exports. The SDK and CLI can still run a caller's own film code and sound processors, so external programs in those extensions require a separate audit.
+The layer covers media preparation for Studio, build, inspection and stills. Stills use a host RGBA readback for the requested image and the embedded raster for PNG. Sheet labels are drawn locally. The no-readback guarantee applies to AMD and NVIDIA video exports. The SDK and CLI can still run a caller's own film code and sound processors, so external programs in those extensions require a separate audit.
 
 ## Tongue Renderer access on Linux
 

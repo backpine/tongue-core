@@ -54,8 +54,10 @@ export function checkInstall(all: readonly Packed[], published: Published) {
   const version = (name: string) => selected.get(name)?.staged.workspace.version ?? newest(published, name);
   const apple = selected.has("@tongue-core/renderer-apple");
   const amd = selected.has("@tongue-core/renderer-amd");
+  const nvidia = selected.has("@tongue-core/renderer-nvidia") && (!amd || process.env["TONGUE_TEST_NVIDIA"] === "1");
+  const gpu = apple ? "apple" : nvidia ? "nvidia" : amd ? "amd" : undefined;
   const cpu = selected.has("@tongue-core/renderer-cpu") || selected.has("@tongue-core/media-linux-x64");
-  const testCli = apple || amd || cpu || selected.has(cli) || selected.has("@tongue-core/renderer");
+  const testCli = gpu !== undefined || cpu || selected.has(cli) || selected.has("@tongue-core/renderer");
   const cliVersion = version(cli);
   const appleVersion = version("@tongue-core/renderer-apple");
   if (testCli && !cliVersion) throw new ReleaseError("Missing CLI for consumer tests");
@@ -92,7 +94,7 @@ export function checkInstall(all: readonly Packed[], published: Published) {
         checkApple(tongue, appleVersion, cwd);
         console.log("  " + tool + " automatic H.264 and pinned HEVC passed");
       }
-      for (const backend of [cpu ? "cpu" : "", amd ? "amd" : ""].filter(Boolean)) {
+      for (const backend of [cpu ? "cpu" : "", apple ? "" : gpu ?? ""].filter(Boolean)) {
         const info = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Struct({
           backendPackage: Schema.Struct({ name: Schema.String, version: Schema.String, source: Schema.Literal("package") }),
         })))(tongue("doctor", "--renderer", backend)).backendPackage;
@@ -100,10 +102,10 @@ export function checkInstall(all: readonly Packed[], published: Published) {
         if (info.name !== name || info.version !== version(name)) throw new ReleaseError("Wrong installed " + name);
       }
       console.log("  " + tool + " clean install passed");
-      if (tool === "npm" && (apple || amd)) {
-        console.log("  Verifying installed GPU output on " + (apple ? "Apple silicon" : "AMD"));
+      if (tool === "npm" && gpu) {
+        console.log("  Verifying installed GPU output on " + gpu);
         const output = must(["bun", "tools/certify/output.ts", bin], {
-          cwd: ROOT, env: { ...env, TONGUE_TEST_APPLE: apple ? "1" : "0" },
+          cwd: ROOT, env: { ...env, TONGUE_TEST_APPLE: apple ? "1" : "0", TONGUE_TEST_NVIDIA: nvidia ? "1" : "0" },
         });
         console.log("  " + output.split("\n").filter(line => line.startsWith("ok ")).length + " GPU output checks passed");
       }

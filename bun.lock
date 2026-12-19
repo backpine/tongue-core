@@ -129,6 +129,7 @@
         "@tongue-core/renderer-amd": "workspace:^0.1.0-rc.16",
         "@tongue-core/renderer-apple": "workspace:^0.1.0",
         "@tongue-core/renderer-cpu": "workspace:^0.1.0-rc.15",
+        "@tongue-core/renderer-nvidia": "workspace:^0.1.0",
       },
     },
     "packages/renderer-amd": {
@@ -150,6 +151,14 @@
     "packages/renderer-cpu": {
       "name": "@tongue-core/renderer-cpu",
       "version": "0.1.0-rc.15",
+      "devDependencies": {
+        "@tongue-core/cli": "workspace:*",
+        "@tongue-core/renderer": "workspace:*",
+      },
+    },
+    "packages/renderer-nvidia": {
+      "name": "@tongue-core/renderer-nvidia",
+      "version": "0.1.0",
       "devDependencies": {
         "@tongue-core/cli": "workspace:*",
         "@tongue-core/renderer": "workspace:*",
@@ -343,6 +352,8 @@
     "@tongue-core/renderer-apple": ["@tongue-core/renderer-apple@workspace:packages/renderer-apple"],
 
     "@tongue-core/renderer-cpu": ["@tongue-core/renderer-cpu@workspace:packages/renderer-cpu"],
+
+    "@tongue-core/renderer-nvidia": ["@tongue-core/renderer-nvidia@workspace:packages/renderer-nvidia"],
 
     "@tongue-core/sdk": ["@tongue-core/sdk@workspace:packages/sdk"],
 

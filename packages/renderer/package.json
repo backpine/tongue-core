@@ -22,6 +22,7 @@
     "./native": "./src/native.ts",
     "./cpu": "./src/cpu/provider.ts",
     "./apple": "./src/apple/provider.ts",
+    "./nvidia": "./src/gpu/provider.ts",
     "./amd": "./src/gpu/provider.ts"
   },
   "files": [
@@ -41,6 +42,7 @@
   },
   "optionalDependencies": {
     "@tongue-core/media-linux-x64": "workspace:^0.1.0",
+    "@tongue-core/renderer-nvidia": "workspace:^0.1.0",
     "@tongue-core/renderer-amd": "workspace:^0.1.0-rc.16",
     "@tongue-core/renderer-cpu": "workspace:^0.1.0-rc.15",
     "@tongue-core/renderer-apple": "workspace:^0.1.0"

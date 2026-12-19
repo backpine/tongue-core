@@ -48,6 +48,8 @@ export interface DeviceWorkerReport {
   readonly decoded: number;
   readonly encoded: number;
   readonly alphaFrames: number;
+  /** VP9 color/mask pairs uploaded after CPU decoding during NVIDIA export. */
+  readonly cpuVp9Frames?: number;
   readonly hostFrames: number;
   readonly starts: number;
   readonly seeks: number;

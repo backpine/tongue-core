@@ -67,3 +67,20 @@ test("AMD proxies preserve wide and tall geometry at the minimum encoder size", 
   expect(proxySize({ width: 1080, height: 1920, fps: 30 }, "amd")).toEqual({ width: 720, height: 1280 });
   expect(proxySize({ width: 128, height: 4096, fps: 30, alpha: "vp9" }, "amd")?.height).toBeLessThanOrEqual(2048);
 });
+
+test("NVIDIA applies per-codec limits after scaling and budgets two workers", () => {
+  const caps = {
+    h264: { width: 4096, height: 4096, minWidth: 145, minHeight: 49 },
+    hevc: { width: 8192, height: 8192, minWidth: 144, minHeight: 144 },
+  };
+  const small = { ...film, width: 288, height: 288 };
+  expect(Effect.runSync(Effect.isFailure(planExport(small, { scale: 0.5 }, null, "nvidia", [], 8, caps)))).toBe(true);
+  expect(Effect.runSync(planExport(small, { scale: 0.5, encoder: "nvenc-hevc" }, null, "nvidia", [], 8, caps)))
+    .toMatchObject({ width: 144, height: 144, codec: "hevc", raster: "gpu", encoder: "nvenc-hevc qp 12" });
+  expect(proxySize({ width: 128, height: 720, fps: 30 }, "nvidia", caps.h264)?.width).toBe(146);
+  expect(Effect.runSync(planExport(film, { workers: 2, settings: { qp: 8 } }, 8192, "nvidia")))
+    .toMatchObject({ workers: 2, codec: "h264", encoder: "nvenc-h264 qp 8" });
+  for (const options of [{ workers: 3 }, { settings: { qp: 52 } }, { scale: 3 }])
+    expect(Effect.runSync(Effect.isFailure(planExport(film, options, null, "nvidia")))).toBe(true);
+  expect(Effect.runSync(Effect.isFailure(planExport(film, { workers: 2 }, 2048, "nvidia")))).toBe(true);
+});

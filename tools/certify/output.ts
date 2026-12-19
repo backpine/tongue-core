@@ -7,7 +7,8 @@ import { Schema } from "effect";
 import { outputCases } from "../../packages/renderer/test/output-cases.ts";
 
 const apple = process.env["TONGUE_TEST_APPLE"] === "1";
-const backend = apple ? "apple" : "amd";
+const nvidia = process.env["TONGUE_TEST_NVIDIA"] === "1";
+const backend = nvidia ? "nvidia" : apple ? "apple" : "amd";
 const cli = resolve(process.argv[2] ?? "packages/cli/src/bin.ts");
 mkdirSync(".bench", { recursive: true });
 const root = mkdtempSync(resolve(".bench/output-"));
@@ -16,7 +17,7 @@ const report = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Struct({
   raster: Schema.String, frames: Schema.Int, width: Schema.Int, height: Schema.Int,
   profile: Schema.Struct({ device: Schema.Struct({
     backendPackage: Schema.Struct({ name: Schema.String }), fallbackReason: Schema.optional(Schema.String),
-    workers: Schema.Array(Schema.Struct({ encoded: Schema.Int, decoded: Schema.Int, starts: Schema.Int, hostFrames: Schema.Int, retainedSurfaces: Schema.Int })),
+    workers: Schema.Array(Schema.Struct({ cpuVp9Frames: Schema.optional(Schema.Int), encoded: Schema.Int, decoded: Schema.Int, starts: Schema.Int, hostFrames: Schema.Int, retainedSurfaces: Schema.Int })),
   }) }),
 })));
 function run(args: string[], cwd?: string) {
@@ -53,7 +54,7 @@ function check({ width, height, fps }: Case, codec: string, frames: number,
     'export default <Film width={' + width / scale + '} height={' + height / scale + '} fps={' + fps + '}><Track id="test">' + clip + '</Track></Film>;',
   ].join("\n"));
   const workers = frames > 10 ? 2 : 1;
-  const flags = codec === "h264" ? ["--renderer", "auto"] : ["--renderer", backend, "--encoder", apple ? "videotoolbox-hevc" : "vaapi-hevc"];
+  const flags = codec === "h264" ? ["--renderer", nvidia ? backend : "auto"] : ["--renderer", backend, "--encoder", nvidia ? "nvenc-hevc" : apple ? "videotoolbox-hevc" : "vaapi-hevc"];
   const json = run([process.execPath, cli, "render", file, "--json", "--scale", String(scale), "--workers", String(workers), "--out", out, ...flags], dir);
   writeFileSync(join(dir, "result.json"), json);
   const result = report(json.toString());
@@ -92,15 +93,108 @@ function check({ width, height, fps }: Case, codec: string, frames: number,
   console.log("ok", name);
   return name;
 }
+function checkNvidiaOverlay() {
+  const dir = join(root, "overlay");
+  mkdirSync(dir);
+  const source = join(dir, "input.mp4");
+  const out = join(dir, "output.mp4");
+  // Force reordering. The right half carries a moving pattern. A small
+  // white overlay on the left proves the compositor drew over the clip.
+  run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=30:duration=1",
+    "-c:v", "libx264", "-crf", "12", "-bf", "3", "-x264-params", "b-adapt=0", source]);
+  assert(Number(probe(source, "v:0", "has_b_frames")) > 0);
+  copyFileSync(join(import.meta.dir, "assets/ticks.flac"), join(dir, "ticks.flac"));
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ private: true, type: "module" }));
+  writeFileSync(join(dir, "film.tsx"), `
+import { Film, Track, Clip, Stage, scene, video, audio } from "@tongue-core/film";
+const badge = scene({ name: "badge", duration: 30, render: () =>
+  <Stage><div style={{ position: "absolute", left: 0, top: 0, width: 48, height: 48, background: "#ffffff" }}/></Stage> });
+export default <Film width={320} height={180} fps={30}>
+  <Track id="footage"><Clip video={video("input.mp4")} in={0} out={1}/></Track>
+  <Track id="badge"><Clip scene={badge} props={{}}/></Track>
+  <Track id="sound"><Clip audio={audio("ticks.flac")}/></Track>
+</Film>;`);
+  const json = run([process.execPath, cli, "render", "film.tsx", "--renderer", "nvidia", "--workers", "1", "--out", out, "--json"], dir);
+  writeFileSync(join(dir, "result.json"), json);
+  const device = report(json.toString()).profile.device;
+  assert.equal(device.backendPackage.name, "@tongue-core/renderer-nvidia");
+  assert.equal(device.fallbackReason, undefined);
+  const worker = device.workers[0];
+  assert(worker && worker.decoded >= 30 && worker.encoded === 30 && !worker.hostFrames && !worker.retainedSurfaces);
+  assert.equal(probe(out, "a:0", "sample_rate,duration_ts"), "48000,48000");
+  const luma = (path: string) => run(["ffmpeg", "-v", "error", "-xerror", "-i", path, "-an", "-vf",
+    "extractplanes=y", "-fps_mode", "passthrough", "-f", "rawvideo", "-"]);
+  const input = luma(source);
+  const output = luma(out);
+  assert.equal(output.length, 320 * 180 * 30);
+  assert.equal(input.length, output.length);
+  for (let frame = 0; frame < 30; frame++) {
+    const offset = frame * 320 * 180;
+    assert(Math.abs(output.readUInt8(offset + 16 * 320 + 16) - 235) < 4);
+    let delta = 0;
+    for (let y = 0; y < 180; y++) for (let x = 160; x < 320; x++) {
+      const at = offset + y * 320 + x;
+      delta += Math.abs(output.readUInt8(at) - input.readUInt8(at));
+    }
+    assert(delta / (160 * 180) < 3, "Reordered input mismatch at " + frame);
+  }
+  console.log("ok 320-180-30-h264-overlay");
+}
+
+// The RTX 5080 switches to NVDEC at 128x128. Render in reverse to
+// exercise keyframe resets, then check both coverage and presentation order.
+function checkNvidiaVp9(size: number) {
+  const dir = join(root, "vp9-" + size);
+  mkdirSync(dir);
+  const out = join(dir, "output.mp4");
+  run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+    "color=white:s=" + size + "x" + size + ":r=30:d=0.23,format=yuva420p,geq=lum=235:cb=128:cr=128:a='if(lt(X,W/2),N*40,0)'",
+    "-c:v", "libvpx-vp9", "-auto-alt-ref", "0", "-lossless", "1", join(dir, "alpha.webm")]);
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ private: true, type: "module" }));
+  writeFileSync(join(dir, "film.tsx"), `
+import { Film, Track, Clip, video } from "@tongue-core/film";
+export default <Film width={256} height={256} fps={30} background="#000000">
+  <Track id="alpha"><Clip video={video("alpha.webm")} in={0} out={0.2} reverse/></Track>
+</Film>;`);
+  const json = run([process.execPath, cli, "render", "film.tsx", "--renderer", "nvidia", "--workers", "1", "--out", out, "--json"], dir);
+  writeFileSync(join(dir, "result.json"), json);
+  const result = report(json.toString());
+  const worker = result.profile.device.workers[0];
+  assert.equal(result.raster, "gpu");
+  assert.equal(result.profile.device.fallbackReason, undefined);
+  assert(worker && worker.encoded === 6 && !worker.hostFrames && !worker.retainedSurfaces);
+  assert.equal(worker.cpuVp9Frames, size < 128 ? 6 : 0);
+  const pixels = run(["ffmpeg", "-v", "error", "-xerror", "-i", out, "-an", "-vf", "extractplanes=y", "-f", "rawvideo", "-"]);
+  assert.equal(pixels.length, 6 * 256 * 256);
+  for (let frame = 0; frame < 6; frame++) {
+    const row = (frame * 256 + 128) * 256;
+    assert(Math.abs(pixels.readUInt8(row + 64) - (16 + (6 - frame) * 40 * 219 / 255)) < 4, "Incorrect VP9 opacity at " + frame);
+    assert(Math.abs(pixels.readUInt8(row + 192) - 16) < 4, "Lost VP9 transparency at " + frame);
+  }
+  console.log("ok vp9-alpha-reverse-" + size);
+}
+
+if (nvidia) {
+  checkNvidiaVp9(64);
+  checkNvidiaVp9(128);
+  checkNvidiaOverlay();
+  const spec = { width: 320, height: 180, fps: 30 };
+  const source = check(spec, "h264", 10);
+  check(spec, "h264", 10, { input: source });
+  check(spec, "hevc", 12, { input: source, second: source });
+}
 for (const spec of outputCases) {
   const pair = [];
   for (const codec of ["h264", "hevc"]) {
     const long = spec.fps === 60 && spec.width === 1920;
     const frames = long ? 246 : spec.width <= 1920 ? 16 : 8;
-    const name = check(spec, codec, frames);
+    // Exercise the RTX 5080's first even, round-trippable dimensions.
+    const size = nvidia ? { ...spec, width: Math.max(spec.width, codec === "hevc" ? 144 : 146),
+      height: Math.max(spec.height, codec === "hevc" ? 144 : 128) } : spec;
+    const name = check(size, codec, frames);
     pair.push(name);
     if (long || spec.width === 128 || spec.height === 128 || spec.width === 1002 || spec.height === 3840 || (spec.width === 3840 && spec.fps === 30))
-      check(spec, codec, frames, { input: name });
+      check(size, codec, frames, { input: name });
   }
   if (spec.width === 3840 && spec.fps === 30) {
     const [input, second] = pair;

@@ -15,7 +15,7 @@ function defaultRenderer(): "auto" | "ffmpeg" {
   if (!(process.platform === "darwin" && process.arch === "arm64" && parseInt(release(), 10) >= 23 || process.platform === "linux" && process.arch === "x64")) return "ffmpeg";
   try {
     const entry = Bun.resolveSync("@tongue-core/renderer/native", import.meta.dir);
-    const built = ["cpu", "amd", "apple"].some(id => existsSync(join(dirname(entry), "../../renderer-" + id, "target/bin", id + ".sha256")));
+    const built = ["cpu", "amd", "nvidia", "apple"].some(id => existsSync(join(dirname(entry), "../../renderer-" + id, "target/bin", id + ".sha256")));
     return entry.endsWith(".js") || built ? "auto" : "ffmpeg";
   } catch {
     return "ffmpeg";
@@ -23,14 +23,14 @@ function defaultRenderer(): "auto" | "ffmpeg" {
 }
 
 export const rendererFlags = {
-  renderer: Flag.Literals("renderer", ["auto", "apple", "amd", "cpu", "ffmpeg"]).pipe(
+  renderer: Flag.Literals("renderer", ["auto", "apple", "amd", "nvidia", "cpu", "ffmpeg"]).pipe(
     Flag.withDefault(defaultRenderer()),
-    Flag.withDescription("auto qualifies Metal on Apple silicon and AMD or software on Linux. Pin apple, amd or cpu, or explicitly use the FFmpeg reference.")),
-  device: Flag.String("device").pipe(Flag.withDescription("Require this Metal identifier or AMD render node"), Flag.optional),
+    Flag.withDescription("auto qualifies Metal on Apple silicon and AMD or software on Linux. Pin apple, amd, nvidia or cpu, or explicitly use the FFmpeg reference.")),
+  device: Flag.String("device").pipe(Flag.withDescription("Require this Metal identifier, AMD render node or NVIDIA PCI address"), Flag.optional),
 };
 
 interface Flags {
-  readonly renderer: "auto" | "apple" | "amd" | "cpu" | "ffmpeg";
+  readonly renderer: "auto" | "apple" | "amd" | "nvidia" | "cpu" | "ffmpeg";
   readonly device: Option.Option<string>;
 }
 
@@ -54,7 +54,7 @@ export function withRenderer<A, E, R>(program: Effect.Effect<A, E, R>, flags: Fl
         plugin.requiredBackend(video ?? {}) === "cpu") return yield* program;
     const provider = yield* plugin.nativeRenderer({ renderer, device, video, refresh });
     return yield* program.pipe(Effect.provide(rendererLayer({
-      provider, policy: { native: true, gpuVideo: renderer === "apple" || renderer === "amd" || device !== undefined, device },
+      provider, policy: { native: true, gpuVideo: renderer === "apple" || renderer === "amd" || renderer === "nvidia" || device !== undefined, device },
     })));
   });
 }

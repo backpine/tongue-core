@@ -69,7 +69,7 @@ export const supervise = Effect.fn("NativeVideo.supervise")(function* (
 
 // Bound the number of live device contexts across concurrent SDK calls.
 // Acquire one permit per child, including previews and qualification probes.
-const slots = { apple: Semaphore.makeUnsafe(2), amd: Semaphore.makeUnsafe(4), cpu: Semaphore.makeUnsafe(16) };
+const slots = { nvidia: Semaphore.makeUnsafe(2), apple: Semaphore.makeUnsafe(2), amd: Semaphore.makeUnsafe(4), cpu: Semaphore.makeUnsafe(16) };
 export const runWorker = Effect.fn("NativeVideo.worker")(function* (job: Job, progress?: (frames: number) => Effect.Effect<void>, bin?: string) {
   const command = ChildProcess.make(process.execPath, [
     join(import.meta.dir, import.meta.file.endsWith(".ts") ? "worker.ts" : "worker.js"), JSON.stringify(job), ...(bin ? [bin] : []),

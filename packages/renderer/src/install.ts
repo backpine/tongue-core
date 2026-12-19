@@ -20,6 +20,7 @@ type Info = NonNullable<RendererProvider["backendPackage"]>;
 
 const libraries = {
   apple: ["libtongue_apple.dylib", "libtongue_input.dylib", "inspect", "audio"],
+  nvidia: ["libtongue_nvidia.so", "libgpu_raster.so", "libtongue_input.so"],
   amd: ["libtongue_amd.so", "libgpu_raster.so", "libtongue_input.so"],
   cpu: ["libtongue_cpu.so", "libtongue_input.so"],
 };
@@ -31,7 +32,7 @@ export function compatible(pkg: typeof BackendManifest.Type, backend: Backend) {
   const { tongue } = pkg;
   return pkg.name === "@tongue-core/renderer-" + backend && tongue.backend === backend &&
     tongue.api === BACKEND_API && (backend !== "apple" || tongue.output === 1) && (backend !== "amd" || tongue.output === 2) &&
-    tongue.media === MEDIA_PROTOCOL && tongue.render === RENDER_PROTOCOL &&
+    (backend !== "nvidia" || tongue.output === 1) && tongue.media === MEDIA_PROTOCOL && tongue.render === RENDER_PROTOCOL &&
     pkg.os.includes(process.platform) && pkg.cpu.includes(process.arch) &&
     /^\d+\.\d+\.\d+/.test(pkg.version) && Bun.semver.satisfies(pkg.version, pkg.version);
 }

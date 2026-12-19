@@ -1,4 +1,4 @@
-// Run through amd-env.sh. Copy fixtures first so even a negative import is isolated.
+// Run through the platform regression script. Copy fixtures first so even a negative import is isolated.
 import { join, resolve } from "node:path";
 import { Effect, FileSystem, Stream } from "effect";
 import { openFilm, rendererLayer, renderVideo, renderVideoEvents, TongueServices } from "@tongue-core/sdk";
@@ -9,14 +9,16 @@ const fail = (message: string) => new SuiteError({ message });
 const run = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const apple = process.argv[3] === "apple";
-  const root = apple ? yield* fs.makeTempDirectoryScoped({ directory: resolve(".bench"), prefix: "recovery-" }) : resolve(".bench/gpu");
+  const nvidia = process.argv[3] === "nvidia";
+  const standalone = apple || nvidia;
+  const root = standalone ? yield* fs.makeTempDirectoryScoped({ directory: resolve(".bench"), prefix: "recovery-" }) : resolve(".bench/gpu");
   const folder = join(root, "studio");
   const filmPath = join(folder, "film.tsx");
   const out = join(root, "target.mp4");
   yield* fs.copy(join(process.argv[2] ?? ".bench/certify/bundle", "black"), folder);
   yield* fs.writeFileString(out, "original");
   const cpu = process.argv[3] === "cpu";
-  const unavailable = yield* Effect.result(nativeRenderer({ device: "/dev/dri/invalid" }));
+  const unavailable = yield* Effect.result(nativeRenderer({ device: nvidia ? "ffff:ff:ff.7" : "/dev/dri/invalid" }));
   if (unavailable._tag !== "Failure") return yield* fail("Replaced the requested device");
   // Simulate losing the render node after the final progress event. No host
   // devices, permissions or driver state are modified.
@@ -24,10 +26,10 @@ const run = Effect.gen(function* () {
   const devices: FileSystem.FileSystem = {
     ...fs,
     exists: path => disconnected && path.endsWith("/libtongue_apple.dylib") ? Effect.succeed(false) : fs.exists(path),
-    open: (path, options) => fs.open(disconnected && path.startsWith("/dev/dri/renderD") ? join(root, "absent") : path, options),
+    open: (path, options) => fs.open(disconnected && path.startsWith(nvidia ? "/dev/nvidia" : "/dev/dri/renderD") ? join(root, "absent") : path, options),
   };
-  const backend = apple ? "apple" : cpu ? "cpu" : "amd";
-  const select = nativeRenderer({ renderer: backend, cache: apple ? join(root, "cache") : undefined }).pipe(Effect.provideService(FileSystem.FileSystem, devices));
+  const backend = apple ? "apple" : nvidia ? "nvidia" : cpu ? "cpu" : "amd";
+  const select = nativeRenderer({ renderer: backend, cache: standalone ? join(root, "cache") : undefined }).pipe(Effect.provideService(FileSystem.FileSystem, devices));
   const provider = yield* select;
   if (provider.qualification !== "fresh" || (yield* select).qualification !== "cached")
     return yield* fail("Qualification did not transition from fresh to cached");
@@ -82,14 +84,14 @@ const run = Effect.gen(function* () {
     if ((yield* fs.readDirectory(root)).some(n => n.startsWith(".gpu-"))) return yield* fail("Leaked a staging directory");
     // The isolated runtime provides a 64 KiB scratch filesystem. A one-second
     // stereo mix alone exceeds it. Then prove the next job can still publish.
-    // macOS uses a per-process file limit in a separate CLI invocation.
-    const pressure = apple ? join(root, "pressure") : "/pressure";
-    if (apple) yield* fs.makeDirectory(pressure);
+    // Standalone runs use a per-process file limit in a separate CLI invocation.
+    const pressure = standalone ? join(root, "pressure") : "/pressure";
+    if (standalone) yield* fs.makeDirectory(pressure);
     const limited = join(pressure, "target.mp4");
     yield* fs.writeFileString(limited, "previous");
-    const failed = apple
+    const failed = standalone
       ? Bun.spawnSync(["bash", "-c", 'ulimit -f 128 && exec "$@"', "pressure", process.execPath,
-        "packages/cli/src/bin.ts", "render", filmPath, "--renderer", "apple", "--out", limited]).exitCode !== 0
+        "packages/cli/src/bin.ts", "render", filmPath, "--renderer", backend, "--out", limited]).exitCode !== 0
       : (yield* Effect.result(renderVideo(warm, { out: limited })))._tag === "Failure";
     if (!failed || (yield* fs.readFileString(limited)) !== "previous" ||
         (yield* fs.readDirectory(pressure)).length !== 1)
