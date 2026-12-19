@@ -1,0 +1,18 @@
+{
+  "inputs": "c6bed5e4d19a130c5fbc002d05d6740b1ec693145403b4c0dcf34df5603e810a",
+  "files": {
+    "target/bin/libgpu_raster.so": "abd3615fd03489b2ae6830da04c2666c66f2ccdceed2d512ae63ff1352fddb8b",
+    "target/bin/libtongue_input.so": "0a8046c0870e9093a56536d341a399c3d465beeeac21ed3bde6772188b7a8f4e",
+    "target/bin/libtongue_nvidia.so": "3d4138dc812e18dd4debe096fc0b1b1614a0135c62206bde95085000240b386d",
+    "target/bin/nvidia.sha256": "15104ab16997caba7d38c5f8fae7a4263117e75c04f3ee3f0b50a656009d2b2b"
+  },
+  "built": {
+    "host": "linux-x64",
+    "at": "2026-12-19T05:25:13.224Z"
+  },
+  "tested": {
+    "files": "73ca3ae9bc535545ada34f38808e283d7db3770b0fe245962bf1c751dfaedfdc",
+    "host": "linux-x64",
+    "at": "2026-12-19T05:26:40.847Z"
+  }
+}

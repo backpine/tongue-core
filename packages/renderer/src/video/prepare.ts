@@ -4,9 +4,9 @@ import { PROXY_SEGMENT_SECONDS, type VideoAlpha } from "@tongue-core/engine";
 import { AssetFailure } from "@tongue-core/sdk";
 import { fitEven, type MediaFacts, type Preparation, type ProxyInput } from "@tongue-core/sdk/renderer";
 import { MEDIA_PROTOCOL, type makeMedia } from "../index.ts";
-import type { Backend } from "./protocol.ts";
+import type { Backend, EncodeLimit } from "./protocol.ts";
 import { segmentName } from "../mp4.ts";
-import { supportedRate, frameSize } from "../gpu/output.ts";
+import { supportedRate, frameSize, minimumSize } from "../gpu/output.ts";
 import type { runWorker } from "./run.ts";
 
 export type Media = Effect.Success<ReturnType<typeof makeMedia>>;
@@ -22,12 +22,13 @@ const assetError = (cause: { readonly message: string }, file: string) => error(
 
 // Packed VP9 alpha doubles the encoded height. An extreme aspect ratio
 // can require a longer proxy to keep the short dimension encodable.
-export function proxySize(video: ProxyInput, backend: Backend = "cpu") {
+export function proxySize(video: ProxyInput, backend: Backend = "cpu", limits?: EncodeLimit) {
   const max = video.alpha ? 1080 : 1280;
   const fit = fitEven(video.width, video.height, max);
   if (backend !== "cpu") {
-    if (Math.min(fit.width, fit.height) >= 128) return fit;
-    const scale = 128 / Math.min(video.width, video.height);
+    const { width: minWidth, height: minHeight } = minimumSize(limits);
+    if (fit.width >= minWidth && fit.height >= minHeight) return fit;
+    const scale = Math.max(minWidth / video.width, minHeight / video.height);
     const width = Math.min(4096, 2 * Math.round(video.width * scale / 2));
     const height = Math.min(video.alpha ? 2048 : 4096, 2 * Math.round(video.height * scale / 2));
     return { width, height };
@@ -38,8 +39,9 @@ export function proxySize(video: ProxyInput, backend: Backend = "cpu") {
   return width <= 1920 && height >= 128 && height <= max ? { width, height } : undefined;
 }
 
-export function prepareMedia(media: Media, device: string, revision: string, backend: Backend, worker: typeof runWorker): Preparation {
-  const preview = { backend, device, budgetMiB: 256 };
+export function prepareMedia(media: Media, device: string, revision: string, backend: Backend, worker: typeof runWorker, limits?: EncodeLimit): Preparation {
+  // A 4K VP9 preview can have two independent NVDEC picture buffers.
+  const preview = { backend, device, budgetMiB: backend === "nvidia" ? 1024 : 256 };
   const inspect = Effect.fn("NativeVideo.inspect")(function* (file: string) {
     const index = yield* media.inspect(file);
     const duration = Number(index.format.duration);
@@ -95,7 +97,7 @@ export function prepareMedia(media: Media, device: string, revision: string, bac
   const proxy = Effect.fn("NativeVideo.proxy")(function* (file: string, video: ProxyInput, dir: string) {
     const fs = yield* FileSystem.FileSystem;
     const out = yield* fs.makeTempDirectoryScoped();
-    const size = proxySize(video, backend);
+    const size = proxySize(video, backend, limits);
     if (!size) return yield* error(file, "Unsupported proxy aspect ratio");
     const { width, height } = size;
     const fps = backend !== "cpu" && supportedRate(video.fps) ? video.fps : 30;

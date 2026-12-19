@@ -8,6 +8,12 @@ export interface EncodeLimits {
   readonly hevc: EncodeLimit;
 }
 
+// NVENC can report odd minima even though 4:2:0 output must be even.
+export function minimumSize(limit?: EncodeLimit) {
+  const even = (value = 128) => Math.max(128, 2 * Math.ceil(value / 2));
+  return { width: even(limit?.minWidth), height: even(limit?.minHeight) };
+}
+
 export function supportedRate(fps: number) {
   return fps === 24 || fps === 25 || fps === 30 || fps === 50 || fps === 60;
 }

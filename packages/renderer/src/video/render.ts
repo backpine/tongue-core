@@ -10,7 +10,7 @@ import { MEDIA_PROTOCOL } from "../index.ts";
 import { type Media } from "./prepare.ts";
 import type { Backend } from "./protocol.ts";
 import type { EncodeLimits } from "../gpu/output.ts";
-import { planExport, profile, appleProfile, cpuProfile } from "./profile.ts";
+import { planExport, profiles } from "./profile.ts";
 import type { runWorker } from "./run.ts";
 
 // A failed or interrupted job releases its destination only after cleanup.
@@ -100,7 +100,7 @@ export function renderer(media: Media, device: string, preparation: Preparation,
     const result: VideoResult = {
       out, width, height, frames, duration: frames / fps, raster, encoder, workers, seconds, fps: frames / seconds, sound: mixed.sound,
       profile: { stages, decoders, budget, pieces: results.length,
-        device: { backendPackage, provider: backend === "apple" ? appleProfile : backend === "amd" ? profile : cpuProfile, node: device, workers: results.map(r => r.metrics) },
+        device: { backendPackage, provider: profiles[backend], node: device, workers: results.map(r => r.metrics) },
         wall: { setup: (drawing - started) / 1000, drawing: (drawn - drawing) / 1000,
           soundtrack: (ready - drawn) / 1000, join: (end - ready) / 1000 } },
     };

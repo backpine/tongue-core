@@ -5,8 +5,8 @@ real footage through **hardware decode, GPU composition and hardware encode** on
 device. Verify the resulting MP4 independently. Keep the new renderer opt-in until it
 passes the same tests as the existing renderers on installed packages.
 
-AMD on Linux x64 and [Apple silicon on macOS](apple-renderer.md) are working examples.
-NVIDIA is a proposed port. Adding an encoder name alone leaves import, Studio previews and composition
+AMD and [NVIDIA on Linux x64](../packages/renderer/README.md#nvidia-on-linux-x64) and [Apple silicon on macOS](apple-renderer.md) are working examples.
+Adding an encoder name alone leaves import, Studio previews and composition
 unverified.
 
 ## Where a platform fits
@@ -42,7 +42,7 @@ input codecs, output codecs, color range, dimensions, frame rates and concurrenc
 List unsupported cases and the expected error or fallback for each. Use one named
 machine for the first reproducible run.
 
-| Proposed target | First engineering question |
+| Target | First engineering question |
 | --- | --- |
 | NVIDIA on Linux x64 | Can [NVDEC and NVENC](https://developer.nvidia.com/video-codec-sdk) share device-resident frames with the chosen rasterizer? Prove the transfer and synchronization path. The SDK's existing [NVENC options](../packages/sdk/src/encode/encoders.ts) belong to the FFmpeg path. |
 | Apple silicon on macOS | Can [VideoToolbox](https://developer.apple.com/documentation/videotoolbox) decode and encode in hardware while Metal draws into [Core Video buffers](https://developer.apple.com/documentation/corevideo/cvmetaltexturecache-q3j)? Check actual hardware use. Budget separately for porting the host tools and package installation. |
@@ -55,7 +55,7 @@ once the first file decodes correctly.
 
 ## 2. Make platform selection explicit
 
-The host knows `apple`, `amd` and `cpu`. Distinguish generic GPU requests from
+The host knows `apple`, `amd`, `nvidia` and `cpu`. Distinguish generic GPU requests from
 vendor-specific hardware pins when adding a new ID. Keep the existing defaults covered by [selection tests](../packages/renderer/test/selection.test.ts).
 
 1. Extend the [backend schema](../packages/renderer/src/video/protocol.ts), the

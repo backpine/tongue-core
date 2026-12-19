@@ -8,6 +8,7 @@ import { digest, MEDIA_PROTOCOL } from "../index.ts";
 import type { Media } from "./prepare.ts";
 import { EncodeLimit, type Backend, type Codec } from "./protocol.ts";
 import { budgetMiB } from "./profile.ts";
+import { nvidiaAccess } from "../gpu/nvidia.ts";
 import { canOpen } from "../gpu/access.ts";
 import { runWorker } from "./run.ts";
 
@@ -23,7 +24,7 @@ const probe = Effect.fn("NativeVideo.probe")(function* (media: Media, backend: B
   const stream = (yield* media.inspect(path)).streams[0];
   if (stream?.codec_name !== codec || stream.nb_frames !== "1" || stream.width !== width || stream.height !== height)
     return yield* new RenderFailure({ message: "Invalid device probe output" });
-  if (backend === "apple" && codec === "hevc") {
+  if ((backend === "apple" || backend === "nvidia") && codec === "hevc") {
     const roundTrip = yield* fs.makeTempDirectoryScoped();
     yield* runWorker({ backend, protocol: MEDIA_PROTOCOL, device, codec, budgetMiB, kind: "probe", width, height,
       file: path, out: roundTrip, alpha: false, frame: 0, segment: 120 }, undefined, bin);
@@ -49,6 +50,7 @@ const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Struct({
   key: Schema.String, time: Schema.Int, driver: Schema.NonEmptyString,
 })));
 const libraries = {
+  nvidia: ["libcuda.so.1", "libnvcuvid.so.1", "libnvidia-encode.so.1", "libepoxy.so.0", "libEGL_nvidia.so.0"],
   amd: ["libva.so.2", "libva-drm.so.2", "libgbm.so.1", "libEGL_mesa.so.0", "dri/radeonsi_dri.so", "dri/radeonsi_drv_video.so"],
   cpu: ["libopenh264.so.7", "libde265.so.0", "libvpx.so.9", "libyuv.so.0", "libx264.so.164", "libx265.so.199"],
 };
@@ -65,8 +67,9 @@ function identity(backend: Backend, device: string, revision: string, fixture: s
   const files = libraries[backend].map(lib => join("/usr/lib/x86_64-linux-gnu", lib));
   const boot = readFileSync("/proc/sys/kernel/random/boot_id", "utf8");
   if (backend === "amd") files.push(device);
-  const card = backend === "amd" ? readFileSync(join("/sys/class/drm", basename(device), "device/uevent"), "utf8") : "";
-  const env = Object.entries(process.env).filter(([key]) => /^(LIBVA|LIBGL|MESA|DRI_|AMD_|GALLIUM)/.test(key)).sort();
+  const card = backend === "nvidia" ? readFileSync(join("/proc/driver/nvidia/gpus", device, "information"), "utf8") :
+    backend === "amd" ? readFileSync(join("/sys/class/drm", basename(device), "device/uevent"), "utf8") : "";
+  const env = Object.entries(process.env).filter(([key]) => /^(LIBVA|LIBGL|MESA|DRI_|AMD_|GALLIUM|CUDA_|NVIDIA_|__EGL|__GL)/.test(key)).sort();
   const stamps = files.map(file => {
     const s = statSync(file, { bigint: true });
     return [s.dev, s.ino, s.size, s.ctimeNs].join("/");
@@ -99,12 +102,15 @@ export const qualify = Effect.fn("NativeVideo.qualify")(function* (
       yield* fs.rename(file, path);
     }).pipe(Effect.scoped, Effect.ignore);
   }
+  const accessible = backend === "amd" ? canOpen(device) : backend === "nvidia"
+    ? nvidiaAccess(device).pipe(Effect.map(report => report.nodes.some(n => n.status === "ready")))
+    : Effect.succeed(true);
   const worker: typeof runWorker = (job, progress) => Effect.gen(function* () {
-    if (backend === "amd" && !(yield* canOpen(device)))
+    if (!(yield* accessible))
       return yield* new RenderFailure({ message: "Lost access to " + device + ". Run tongue doctor." });
     const result = yield* runWorker(job, progress, bin);
     // CPU workers report their codec library (libx264 or libx265) in the driver field.
-    if ((backend !== "cpu" && result.metrics.driver !== driver) || (backend === "amd" && !(yield* canOpen(device))) ||
+    if ((backend !== "cpu" && result.metrics.driver !== driver) || !(yield* accessible) ||
         (backend === "apple" && !(yield* fs.exists(join(bin, "libtongue_apple.dylib")).pipe(Effect.orElseSucceed(() => false)))))
       return yield* new RenderFailure({ message: "GPU or driver changed during rendering. Run tongue doctor." });
     return result;

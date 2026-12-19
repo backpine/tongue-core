@@ -68,17 +68,18 @@ On Linux x64, install both with `bun add @tongue-core/cli@next @tongue-core/rend
 Run `bun run tongue doctor --json` from the project to check the selected backend.
 
 The native bundle installs a compatible backend on first use. To prepare one in
-advance, run `tongue renderer install --renderer amd` or `tongue renderer install --renderer cpu`.
+advance, run `tongue renderer install --renderer nvidia`, `tongue renderer install --renderer amd` or `tongue renderer install --renderer cpu`.
 Add `--json` to inspect the package version, digest and cache directory. The CLI
 uses the archives in the bundle, so keep them with the installation for repairs.
 
 - On Linux x64, `--renderer auto` qualifies AMD first and uses native software when the device is unavailable or the output is outside the AMD profile. This is the native install's default. It never chooses FFmpeg.
+- `--renderer nvidia` requires [NVIDIA on Linux x64](../renderer/README.md#nvidia-on-linux-x64). Use `tongue doctor --renderer nvidia --json` to find the PCI address for `--device`. H.264 is the default. Use `--encoder nvenc-hevc` for HEVC.
 - `--renderer amd` requires AMD. Use `--device /dev/dri/renderD128` to require a specific node. A hardware encoder or GPU raster also requires hardware.
 - `--renderer cpu` uses the native software codecs with the native or WebAssembly raster. Explicit x264, x265, CRF or software raster settings select software in auto mode.
 - `--renderer ffmpeg` selects the reference pipeline with FFmpeg and ffprobe on PATH.
 
 The same selection applies to build, check, info, stills, render and studio.
-Native export defaults to one worker and H.264, QP 12 on AMD and CRF 14 in software.
+Native export defaults to one worker and H.264, QP 12 on AMD and NVIDIA and CRF 14 in software.
 The JSON result includes the actual backend, transfers, memory counters and
 any fallback reason under `profile.device`. When an export worker fails the
 command stops and preserves any existing output.

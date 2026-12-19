@@ -1,0 +1,49 @@
+{
+  "name": "@tongue-core/renderer-nvidia",
+  "version": "0.1.0",
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "MIT",
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "tongue": {
+    "backend": "nvidia",
+    "api": 1,
+    "output": 1,
+    "media": 1,
+    "render": 1
+  },
+  "files": [
+    "README.md",
+    "target/bin/libtongue_nvidia.so",
+    "target/bin/libtongue_input.so",
+    "target/bin/libgpu_raster.so",
+    "target/bin/nvidia.sha256"
+  ],
+  "scripts": {
+    "build": "bash build.sh",
+    "test": "cd ../.. && TONGUE_TEST_NVIDIA=1 bun tools/certify/output.ts"
+  },
+  "native": {
+    "inputs": [
+      "packages/renderer-nvidia/native",
+      "packages/renderer-nvidia/build.sh",
+      "packages/renderer/native",
+      "packages/renderer-nvidia/headers.sha256",
+      "packages/renderer-amd/native/convert.c",
+      "packages/renderer-amd/native/shaders",
+      "crates/gpu-raster",
+      "crates/raster",
+      "crates/media"
+    ]
+  },
+  "devDependencies": {
+    "@tongue-core/cli": "workspace:*",
+    "@tongue-core/renderer": "workspace:*"
+  }
+}

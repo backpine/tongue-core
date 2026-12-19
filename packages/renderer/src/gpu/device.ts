@@ -14,7 +14,7 @@ function string0(value: string) {
 }
 
 export function openDevice(job: Job, bin: string): VideoDevice {
-  const driver = loadDriver(bin, job.backend === "apple");
+  const driver = loadDriver(bin, job.backend);
   if (BACKEND_API !== driver.gpu_protocol()) throw new Error("Incompatible GPU runtime");
   function failure(operation: string) {
     const reason = driver.gpu_error();
@@ -141,13 +141,14 @@ export function openDevice(job: Job, bin: string): VideoDevice {
     metrics() {
       const stats = new Uint32Array(11);
       if (driver.gpu_metrics(current(), stats, stats.length) < 0) throw failure("Device metrics");
-      const limits = new Uint32Array(2);
+      const limits = new Uint32Array(job.backend === "nvidia" ? 4 : 2);
       if (job.kind === "probe" && driver.gpu_encode_limits(current(), Number(job.codec === "hevc"), limits) < 0)
         throw failure("Encoder limits");
       const driverName = driver.gpu_driver(current());
       if (!driverName) throw failure("Missing driver identity");
       return { ...counts,
-        ...(job.kind === "probe" ? { encodeLimit: { width: limits[0] ?? 0, height: limits[1] ?? 0 } } : {}),
+        ...(job.kind === "probe" ? { encodeLimit: { width: limits[0] ?? 0, height: limits[1] ?? 0,
+          ...(job.backend === "nvidia" ? { minWidth: limits[2] ?? 0, minHeight: limits[3] ?? 0 } : {}) } } : {}),
         driver: new CString(driverName).toString(), device: job.device,
         retainedSurfaces: stats[0] ?? -1, peakSurfaces: stats[1] ?? -1, surfaces: stats[2] ?? -1,
         imports: stats[3] ?? -1, waits: stats[4] ?? -1, encoded: stats[5] ?? -1, decoded: stats[6] ?? -1,

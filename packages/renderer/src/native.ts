@@ -7,13 +7,14 @@ import {
 import { type Preparation } from "@tongue-core/sdk/renderer";
 import { appleRenderer } from "./apple/provider.ts";
 import { cpuRenderer } from "./cpu/provider.ts";
-import { amdRenderer, type AMDOptions } from "./gpu/provider.ts";
+import { amdRenderer, nvidiaRenderer, type LinuxGPUOptions } from "./gpu/provider.ts";
 import { supportsAMD } from "./gpu/output.ts";
-
+import { nvidiaAddress } from "./gpu/nvidia.ts";
+export { nvidiaAccess } from "./gpu/nvidia.ts";
 export { gpuAccess } from "./gpu/access.ts";
 
-export interface NativeOptions extends AMDOptions {
-  readonly renderer?: "auto" | "apple" | "amd" | "cpu";
+export interface NativeOptions extends LinuxGPUOptions {
+  readonly renderer?: "auto" | "apple" | "amd" | "nvidia" | "cpu";
   /** If known before import, respect explicit hardware or software requirements immediately. */
   readonly video?: VideoOptions;
 }
@@ -25,7 +26,9 @@ export function requiredBackend(options: VideoOptions) {
   const hardware = raster === "gpu" || settings?.qp != null || (encoder && !["x264", "x265", "auto"].includes(encoder));
   if (hardware && software) return "conflict";
   if (encoder?.startsWith("videotoolbox-")) return settings?.qp != null ? "conflict" : "apple";
-  if (settings?.qp != null || (hardware && encoder && encoder !== "auto")) return "amd";
+  if (encoder?.startsWith("nvenc-")) return "nvidia";
+  if (encoder?.startsWith("vaapi-")) return "amd";
+  if (encoder && encoder !== "auto" && hardware) return "conflict";
   return hardware ? "gpu" : software ? "cpu" : "auto";
 }
 
@@ -46,15 +49,21 @@ function fallback(cpu: RendererProvider, fallbackReason: string): RendererProvid
 // Device choice is final before the first export worker starts. In particular,
 // a failed or interrupted export never starts a second render behind the caller's back.
 export const nativeRenderer = Effect.fn("Native.select")(function* (options: NativeOptions = {}) {
-  const request = options.renderer ?? "auto";
+  const pin = options.device !== undefined && nvidiaAddress.test(options.device);
+  const request = pin && (!options.renderer || options.renderer === "auto") ? "nvidia" : options.renderer ?? "auto";
   const apple = process.platform === "darwin" && process.arch === "arm64";
   const choice = requiredBackend(options.video ?? {});
-  const hint = choice === "gpu" ? (request === "apple" || (request === "auto" && apple) ? "apple" : "amd") : choice;
-  if (hint === "conflict" || (request !== "auto" && hint !== "auto" && hint !== request) ||
+  // NVIDIA remains opt-in via a vendor, PCI address or NVENC pin.
+  const generic = request === "nvidia" ? "nvidia" :
+    request === "apple" || (request === "auto" && apple) ? "apple" : "amd";
+  const hint = choice === "gpu" ? generic : choice;
+  if ((pin && request !== "nvidia") || (hint === "apple" && options.video?.settings?.qp != null) ||
+      hint === "conflict" || (request !== "auto" && hint !== "auto" && hint !== request) ||
       (options.device !== undefined && (request === "cpu" || hint === "cpu")))
     return yield* new InvalidRequest({ message: "Conflicting device, raster or encoder options" });
   if (request === "cpu" || hint === "cpu") return yield* cpuRenderer(options.cache, options.refresh);
   if (request === "apple" || hint === "apple") return yield* appleRenderer(options);
+  if (request === "nvidia" || hint === "nvidia") return yield* nvidiaRenderer(options);
   if (request === "amd" || hint === "amd") return yield* amdRenderer(options);
   if (apple) return yield* appleRenderer(options);
   if (options.device !== undefined) return yield* amdRenderer(options);
@@ -92,7 +101,7 @@ export const nativeRenderer = Effect.fn("Native.select")(function* (options: Nat
       const need = requiredBackend(video);
       const size = sizeAtScale(film.plan, video.scale ?? 1);
       const issue = softwareFilms.get(film);
-      if (issue && (need === "amd" || need === "apple" || need === "gpu")) return yield* new InvalidRequest({ message: "GPU import failed. " + issue });
+      if (issue && (need === "nvidia" || need === "amd" || need === "apple" || need === "gpu")) return yield* new InvalidRequest({ message: "GPU import failed. " + issue });
       const reason = issue ?? (need === "cpu" ? "Software settings requested" :
         !supportsAMD(size, film.plan.fps, video.encoder === "vaapi-hevc", primary.outputs) || (video.workers ?? 1) > 4
           ? "Output is outside the AMD device, size, frame rate or worker limits" : undefined);

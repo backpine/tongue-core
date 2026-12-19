@@ -23,6 +23,7 @@
     "check:casts": "bun scripts/no-casts.ts packages apps scripts tools",
     "pack:native": "bun scripts/pack-native.ts",
     "verify:native": "bash tools/certify/regress.sh",
+    "verify:nvidia": "bash tools/certify/nvidia.sh",
     "verify:apple:native": "bash tools/certify/apple.sh",
     "bench:apple": "python3 tools/certify/apple-bench.py"
   },

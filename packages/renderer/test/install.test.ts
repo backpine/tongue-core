@@ -75,3 +75,10 @@ test("verify before extraction, support concurrent installs, repair damage and i
     expect(second.bin).not.toBe(one.bin);
     expect((yield* install(yield* catalog(entry))).bin).toBe(one.bin);
   }).pipe(Effect.scoped, Effect.provide(TongueServices.layer))));
+
+test("the NVIDIA catalog requires its own backend and output revision", () => {
+  const entry: Entry = { ...cpu, name: "@tongue-core/renderer-nvidia", tongue: { ...cpu.tongue, backend: "nvidia", output: 1 } };
+  const wrong = { ...entry, version: "0.2.0", tongue: { ...entry.tongue, output: 2 } };
+  expect(selectPackage({ format: 1, packages: [cpu, wrong] }, "nvidia")).toBeUndefined();
+  expect(selectPackage({ format: 1, packages: [entry, wrong] }, "nvidia")).toEqual(entry);
+});
