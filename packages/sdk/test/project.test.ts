@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { lstatSync, mkdtempSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { basename, join } from "node:path";
 import { BunServices } from "@effect/platform-bun";
 import { demuxMp4, parseProxyInfo } from "@tongue-core/engine";
 import { planFilm } from "@tongue-core/film";
@@ -43,7 +43,7 @@ describe("init", () => {
   test("a project from a template: its files, tongue.json, and editor types that point at this @tongue-core/film", async () => {
     const dir = await made("social-post");
     expect(JSON.parse(readFileSync(join(dir, "tongue.json"), "utf8"))).toEqual({ name: basename(dir), tongue: await Effect.runPromise(sdkVersion), template: "social-post" });
-    expect(resolve(readlinkSync(join(dir, ".tongue/types/film"))).replaceAll("\\", "/")).toEndWith("packages/film");
+    expect(readlinkSync(join(dir, ".tongue/types/film"))).toEndWith(join("packages", "film"));
     expect((await run(openProject(dir))).kind).toBe("project");
   });
 

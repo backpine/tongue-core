@@ -56,15 +56,21 @@ export const fileModuleHost = (dir: string): ModuleHost => ({
 
 /** The folder of the @tongue-core/film this SDK uses: what a project's editor types come from. */
 const filmPackage = dirname(dirname(fileURLToPath(import.meta.resolve("@tongue-core/film"))));
+const pointsToFilm = (target: string | null) => target !== null && relative(target, filmPackage) === "";
 
 /** Points the project's `.tongue/types/film` at this SDK's @tongue-core/film (tsconfig.json reads it). */
 export const linkFilmTypes = Effect.fn("linkFilmTypes")(function* (root: string) {
   const fs = yield* FileSystem.FileSystem;
   const link = join(root, TYPES_LINK);
-  if ((yield* linkTarget(link)) === filmPackage) return;
-  yield* fs.remove(link, { force: true });
+  const current = yield* linkTarget(link);
+  if (pointsToFilm(current)) return;
+  if (current !== null) yield* fs.remove(link, { force: true });
   yield* fs.makeDirectory(dirname(link), { recursive: true });
-  yield* linkDir(filmPackage, link);
+  // A simultaneous build may have installed the same link after we checked.
+  yield* linkDir(filmPackage, link).pipe(Effect.catchIf(
+    (error) => error.reason._tag === "AlreadyExists",
+    (error) => Effect.flatMap(linkTarget(link), (target) => pointsToFilm(target) ? Effect.void : Effect.fail(error)),
+  ));
 });
 
 export interface BuiltProject {
