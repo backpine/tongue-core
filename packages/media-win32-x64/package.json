@@ -1,0 +1,36 @@
+{
+  "name": "@tongue-core/media-win32-x64",
+  "version": "0.1.0",
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "MIT",
+  "os": [
+    "win32"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "files": [
+    "target/bin",
+    "target/sources",
+    "audio-sources.sha256",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "bun build.ts",
+    "test": "bun test"
+  },
+  "native": {
+    "inputs": [
+      "packages/media-win32-x64/build.ts",
+      "packages/media-win32-x64/vcpkg.json",
+      "packages/media-win32-x64/audio-sources.sha256",
+      "scripts/msvc.ts",
+      "crates/media"
+    ]
+  },
+  "devDependencies": {
+    "@tongue-core/renderer": "workspace:*"
+  }
+}

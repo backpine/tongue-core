@@ -28,7 +28,7 @@ const ffmpeg = (...args: ReadonlyArray<string>) => {
 };
 /** The MD5 of each video frame of an MP4, in order. */
 const frameHashes = (file: string): ReadonlyArray<string> =>
-  new TextDecoder().decode(ffmpeg("-i", file, "-map", "0:v", "-f", "framemd5", "-")).split("\n").filter((l) => l && !l.startsWith("#")).map((l) => l.split(",").at(-1)?.trim() ?? "");
+  new TextDecoder().decode(ffmpeg("-i", file, "-map", "0:v", "-f", "framemd5", "-")).split(/\r?\n/).filter((l) => l && !l.startsWith("#")).map((l) => l.split(",").at(-1)?.trim() ?? "");
 
 /** The tiny fixture (a 50-frame film: a title, then the "tiny-pattern" clip from frame 20, which
  *  changes every frame), copied and opened, so a test can do what it likes to its media. */

@@ -13,11 +13,20 @@ typedef struct {
     uint64_t draw_ns, convert_ns, frames;
 } Timer;
 static _Thread_local Timer timer;
+#ifdef _WIN32
+static double now_ms(void) {
+    LARGE_INTEGER count, rate;
+    QueryPerformanceCounter(&count);
+    QueryPerformanceFrequency(&rate);
+    return count.QuadPart * 1000.0 / rate.QuadPart;
+}
+#else
 static double now_ms(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return ts.tv_sec * 1000.0 + ts.tv_nsec / 1000000.0;
 }
+#endif
 
 // The host only requests timers for export. A missing extension, unavailable
 // result or disjoint clock invalidates GPU totals for this entire worker.

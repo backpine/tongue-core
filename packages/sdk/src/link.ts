@@ -1,6 +1,6 @@
 import { constants, copyFile, link, symlink } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-import { Effect, FileSystem, PlatformError } from "effect";
+import { Effect, FileSystem, PlatformError, Schedule } from "effect";
 import { isRecord } from "./guards.ts";
 
 // Project types, build assets and cached media. Resolve SDK paths against the working
@@ -78,4 +78,16 @@ export const linkTarget = Effect.fn("linkTarget")(function* (path: string) {
   const target = yield* fs.readLink(path).pipe(Effect.orElseSucceed(() => null));
   if (target === null) return null;
   return resolve(dirname(path), process.platform === "win32" ? windowsLinkPath(target) : target);
+});
+
+/** `fs.rename`, retried briefly on Windows. There, renaming a file or folder that was just
+ *  written fails with EPERM or EBUSY while another process (an antivirus scan, a worker that is
+ *  still exiting) holds a handle to it; the handle closes within moments. Elsewhere it is a plain rename. */
+export const renameSettled = Effect.fnUntraced(function* (from: string, to: string) {
+  const fs = yield* FileSystem.FileSystem;
+  if (process.platform !== "win32") return yield* fs.rename(from, to);
+  return yield* fs.rename(from, to).pipe(Effect.retry({
+    while: (error) => error.reason._tag === "PermissionDenied" || error.reason._tag === "Busy",
+    schedule: Schedule.exponential("25 millis"), times: 8,
+  }));
 });

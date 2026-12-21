@@ -62,8 +62,19 @@ export const loadDriver = driver.load;
 export const loadCapabilities = capabilities.load;
 export const loadSoftwareCounters = softwareCounters.load;
 export const loadTimer = timer.load;
-export function loadRaster(bin: string, apple = false) {
-  return raster.load(join(bin, apple ? "libtongue_apple.dylib" : "libgpu_raster.so"));
+export function loadRaster(bin: string, file: string) {
+  return raster.load(join(bin, file));
+}
+
+// Windows has no rpath. Load each DLL so that its imports resolve from its own
+// directory (LOAD_WITH_ALTERED_SEARCH_PATH); later dlopen calls reuse the loaded module.
+export function preloadDependencies(bin: string, libraries: readonly string[]) {
+  if (process.platform !== "win32") return;
+  const kernel = dlopen("kernel32.dll", { LoadLibraryExW: { args: [ptr, ptr, u32], returns: ptr } });
+  for (const file of libraries.filter(name => name.endsWith(".dll")).reverse()) {
+    if (!kernel.symbols.LoadLibraryExW(Buffer.from(join(bin, file) + "\0", "utf16le"), null, 0x8))
+      throw new Error("Cannot load " + file + " or a library it needs");
+  }
 }
 
 export const symbols = {

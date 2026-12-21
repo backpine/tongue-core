@@ -91,6 +91,13 @@ describe("remote-media workflow", () => {
     expect(first.build.manifest.originals).toEqual(second.build.manifest.originals);
   }, 60_000);
 
+  test("a portable build without a media store reports a storage failure", async () => {
+    const dir = await project("missing-store", true);
+    const failure = await run(Effect.flip(buildFilm(dir, { media: { cacheDir: options.cacheDir } })));
+    expect(failure).toMatchObject({ _tag: "MediaFailure", asset: "media store", reason: "storage", retryable: false });
+    expect(await Bun.file(join(dir, "dist/build.json")).exists()).toBe(false);
+  }, 60_000);
+
   test("an invalid storage adapter cannot produce a broken portable build", async () => {
     const dir = await project("invalid-publisher", true);
     const failure = await run(Effect.flip(buildFilm(dir, { media: { cacheDir: options.cacheDir, publish: () => Effect.succeed("file:///not-portable") } })));

@@ -1,4 +1,4 @@
-import { version } from "node:os";
+import { uptime, version } from "node:os";
 import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -63,6 +63,18 @@ function identity(backend: Backend, device: string, revision: string, fixture: s
     return createHash("sha256").update(JSON.stringify(["apple-probe-2", MEDIA_PROTOCOL, process.versions.bun,
       device, revision, fixture, version()])).digest("hex");
   }
+  if (process.platform === "win32") {
+    // The driver's user-mode libraries change with every driver install. Boot time to the minute.
+    const system = join(process.env["SystemRoot"] ?? "C:\\Windows", "System32");
+    const stamps = ["nvcuda.dll", "nvcuvid.dll", "nvEncodeAPI64.dll"].map(file => {
+      const s = statSync(join(system, file), { bigint: true });
+      return [file, s.size, s.mtimeNs].join("/");
+    });
+    const boot = Math.round((Date.now() / 1000 - uptime()) / 60);
+    const env = Object.entries(process.env).filter(([key]) => /^(CUDA_|NVIDIA_|SHIM_)/i.test(key)).sort();
+    return createHash("sha256").update(JSON.stringify(["windows-1", MEDIA_PROTOCOL, process.versions.bun, boot, device,
+      revision, fixture, env, stamps])).digest("hex");
+  }
   if (["LD_LIBRARY_PATH", "LD_PRELOAD", "LIBVA_DRIVERS_PATH", "LIBGL_DRIVERS_PATH"].some(k => process.env[k])) return;
   const files = libraries[backend].map(lib => join("/usr/lib/x86_64-linux-gnu", lib));
   const boot = readFileSync("/proc/sys/kernel/random/boot_id", "utf8");
@@ -83,7 +95,9 @@ export const qualify = Effect.fn("NativeVideo.qualify")(function* (
 ) {
   const fs = yield* FileSystem.FileSystem;
   const dir = join(media.cacheRoot, "qualification");
-  const path = join(dir, backend + "-" + basename(device) + ".probe");
+  // PCI addresses contain colons, which NTFS reads as a stream name.
+  const name = process.platform === "win32" ? device.replace(/[^\w.-]/g, "_") : basename(device);
+  const path = join(dir, backend + "-" + name + ".probe");
   const invalidate = fs.remove(path, { force: true }).pipe(Effect.ignore);
   const fixture = yield* digest(join(import.meta.dir, "../../fixtures/probe.mp4"));
   const key = yield* Effect.try(() => identity(backend, device, revision, fixture)).pipe(Effect.orElseSucceed(() => undefined));

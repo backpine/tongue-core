@@ -22,7 +22,7 @@ describe("scene", () => {
   });
 
   test("instantiate checks props and kit, then binds them", () => {
-    const kit = { ink: "#111", hero: image("hero.jpg") };
+    const kit = { ink: "#111", hero: image("scene-hero.jpg") };
     const bound = Hero.instantiate({ headline: "Hi", seconds: 3 }, kit);
     expect(bound.duration).toBe(90);
     expect(bound.scene).toBe(Hero);
@@ -32,7 +32,7 @@ describe("scene", () => {
   });
 
   test("bad props and a bad kit are reported by path", () => {
-    expect(() => Hero.instantiate({ headline: 1 }, { ink: "#111", hero: image("hero.jpg") })).toThrow(SchemaError);
+    expect(() => Hero.instantiate({ headline: 1 }, { ink: "#111", hero: image("scene-hero.jpg") })).toThrow(SchemaError);
     expect(() => Hero.instantiate({ headline: "Hi" }, { ink: "nope" })).toThrow(
       'The kit scene "hero" needs: ink: expected a color (#rgb, #rgba, #rrggbb, #rrggbbaa, rgb(), rgba(), black, white or transparent), got the text "nope"; hero: is missing (expected an image (from image()))',
     );

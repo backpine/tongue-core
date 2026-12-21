@@ -11,12 +11,12 @@ type NativeName = typeof nativeNames[number];
 
 // Public releases without the separate package keep their existing default.
 // An installed native package must qualify, even if its binaries are damaged.
-function defaultRenderer(): "auto" | "ffmpeg" {
+function defaultRenderer(platform: NodeJS.Platform): "auto" | "ffmpeg" {
   const native = Schema.Struct({ dependencies: Schema.Struct({ "@tongue-core/renderer": Schema.String }) });
   const pkg = readFileSync(new URL("../package.json", import.meta.url), "utf8");
   if (Option.isSome(Schema.decodeUnknownOption(Schema.fromJsonString(native))(pkg)) ||
       process.env["TONGUE_RENDERER_CATALOG"] || process.env["TONGUE_RENDERER_SHA256"]) return "auto";
-  if (!(process.platform === "darwin" && process.arch === "arm64" && parseInt(release(), 10) >= 23 || process.platform === "linux" && process.arch === "x64")) return "ffmpeg";
+  if (!(platform === "darwin" && process.arch === "arm64" && parseInt(release(), 10) >= 23 || platform === "linux" && process.arch === "x64")) return "ffmpeg";
   try {
     const entry = Bun.resolveSync("@tongue-core/renderer/native", import.meta.dir);
     const built = nativeNames.some(id => existsSync(join(dirname(entry), "../../renderer-" + id, "target/bin", id + ".sha256")));
@@ -28,14 +28,25 @@ function defaultRenderer(): "auto" | "ffmpeg" {
 
 export const rendererFlags = {
   renderer: Flag.Literals("renderer", ["auto", ...nativeNames, "ffmpeg"]).pipe(
-    Flag.withDefault(defaultRenderer()),
-    Flag.withDescription("auto qualifies Metal on Apple silicon and AMD or software on Linux. Pin apple, amd, nvidia or cpu, or explicitly use the FFmpeg reference.")),
+    Flag.optional,
+    Flag.withDescription("auto qualifies Metal on Apple silicon, AMD or software on Linux, and NVIDIA on Windows. Pin apple, amd, nvidia or cpu, or explicitly use the FFmpeg reference.")),
   device: Flag.String("device").pipe(Flag.withDescription("Require this Metal identifier, AMD render node or NVIDIA PCI address"), Flag.optional),
 };
 
 interface Flags {
-  readonly renderer: "auto" | NativeName | "ffmpeg";
+  readonly renderer: Option.Option<"auto" | NativeName | "ffmpeg">;
   readonly device: Option.Option<string>;
+}
+
+/** Explicit --renderer wins; otherwise --device or --hardware-decode asks for native auto, else the host default.
+ *  On Windows an NVENC pin also asks for native auto, which selects NVIDIA: the native package works
+ *  with older drivers than FFmpeg's own NVENC, which needs the newest API. */
+export function resolveRenderer(flags: Flags, video?: VideoOptions, platform: NodeJS.Platform = process.platform): "auto" | NativeName | "ffmpeg" {
+  const explicit = Option.getOrUndefined(flags.renderer);
+  if (explicit !== undefined) return explicit;
+  if (Option.isSome(flags.device) || video?.hardwareDecode) return "auto";
+  if (platform === "win32" && video?.encoder?.startsWith("nvenc-")) return "auto";
+  return defaultRenderer(platform);
 }
 
 export const loadRenderer = (backend: string) => Effect.tryPromise({
@@ -45,7 +56,7 @@ export const loadRenderer = (backend: string) => Effect.tryPromise({
 
 export function withRenderer<A, E, R>(program: Effect.Effect<A, E, R>, flags: Flags, video?: VideoOptions, refresh = false) {
   return Effect.gen(function* () {
-    const { renderer } = flags;
+    const renderer = resolveRenderer(flags, video);
     const device = Option.getOrUndefined(flags.device);
     if (renderer === "ffmpeg") {
       if (video?.hardwareDecode) return yield* new InvalidRequest({ message: "--hardware-decode requires a native GPU renderer" });

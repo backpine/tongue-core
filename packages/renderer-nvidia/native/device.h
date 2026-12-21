@@ -1,6 +1,16 @@
 #pragma once
+#ifdef _WIN32
+// WGL replaces EGL on Windows. The shared GLES code compares the current context.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include "wgl.h"
+#define eglGetCurrentContext wglGetCurrentContext
+#define PRINTF_LIKE
+#else
 #include <epoxy/egl.h>
 #include <epoxy/gl.h>
+#define PRINTF_LIKE __attribute__((format(printf,1,2)))
+#endif
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,8 +48,14 @@ API(cuvidDestroyVideoParser);
 #undef API
 
 typedef struct {
+#ifdef _WIN32
+    HGLRC context;
+    HWND window;
+    HDC dc;
+#else
     EGLContext context;
     EGLDisplay display;
+#endif
     CUcontext cuda;
     NV_ENCODE_API_FUNCTION_LIST api;
     char driver[512];
@@ -60,7 +76,7 @@ typedef struct {
 } Planes;
 
 const char *gpu_error(void);
-int problem(const char *, ...) __attribute__((format(printf,1,2)));
+int problem(const char *, ...) PRINTF_LIKE;
 int gpu_setup(Device *);
 int planes_open(Device *, Planes *, int, int, unsigned);
 void planes_close(Device *, Planes *);

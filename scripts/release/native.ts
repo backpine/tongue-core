@@ -1,6 +1,7 @@
+import { isUtf8 } from "node:buffer";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { isAbsolute, join, relative } from "node:path";
 import { must, run } from "./shell.ts";
 import { checkGpuExports } from "./gpu.ts";
 import { hostsOf, HOST, isJsonObject, readJsonObject, ReleaseError, ROOT, runsOn, text, type JsonObject, type Native } from "./workspace.ts";
@@ -49,7 +50,7 @@ export type NativeState =
   | { readonly kind: "unbuilt" };
 
 const sha256 = (data: string | Uint8Array): string => createHash("sha256").update(data).digest("hex");
-const packageDir = (p: Platform): string => (p.dir.startsWith("/") ? p.dir : join(ROOT, p.dir));
+const packageDir = (p: Platform): string => (isAbsolute(p.dir) ? p.dir : join(ROOT, p.dir));
 const nativeConfig = (p: Platform): Native => {
   if (!p.native) throw new ReleaseError(`${p.name} isn't a platform package (no "native" field)`);
   return p.native;
@@ -69,7 +70,7 @@ export function payloadFiles(p: Platform): { readonly files: ReadonlyArray<strin
   const missing: Array<string> = [];
   const walk = (path: string) => {
     if (statSync(path).isDirectory()) for (const name of readdirSync(path)) walk(join(path, name));
-    else files.push(relative(dir, path));
+    else files.push(relative(dir, path).replaceAll("\\", "/"));
   };
   for (const entry of payloadEntries(p)) {
     const path = join(dir, entry);
@@ -86,7 +87,8 @@ export function digestOf(files: Readonly<Record<string, string>>): string {
 
 /** The digest of a platform package's source: every file under its "native.inputs" that git
  *  treats as source (tracked, or new and not ignored), by path and content. Build output under
- *  those paths (target/, node_modules) is ignored, so a Mac and a Linux box agree on it. */
+ *  those paths (target/, node_modules) is ignored. Git may check out the same source with
+ *  LF or CRLF, even within one tree. Normalize UTF-8 text here only, never payload bytes. */
 export function inputsDigest(p: Platform, root: string = ROOT): string {
   const listed = must(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...nativeConfig(p).inputs], { cwd: root });
   const paths = [...new Set(listed.split("\0").filter(Boolean))].sort();
@@ -94,7 +96,9 @@ export function inputsDigest(p: Platform, root: string = ROOT): string {
   const files: Record<string, string> = {};
   for (const path of paths) {
     const abs = join(root, path);
-    if (existsSync(abs)) files[path] = sha256(readFileSync(abs)); // a tracked file deleted in the working tree isn't an input
+    if (!existsSync(abs)) continue; // a tracked file deleted in the working tree isn't an input
+    const bytes = readFileSync(abs);
+    files[path] = sha256(!bytes.includes(0) && isUtf8(bytes) ? bytes.toString("utf8").replaceAll("\r\n", "\n") : bytes);
   }
   return digestOf(files);
 }

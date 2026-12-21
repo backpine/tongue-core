@@ -157,6 +157,33 @@ bun run verify:nvidia
 
 The hardware suite needs FFmpeg and FFprobe for test inputs and independent inspection. The installed regression also uses strace and the reference suite's Ubuntu FFmpeg 6.1.1 build. It checks catalog repair, CLI and Studio, traces native library and device access, and compares against the pinned picture and audio hashes. It checks the original 160×90 VP9 inputs against black and white backgrounds without resizing them. The hardware suite also checks reverse playback and transparency at 64×64 and 128×128. Evidence is saved under `.bench`. Run the suites sequentially to avoid competing for sessions.
 
+## NVIDIA on Windows x64
+
+`@tongue-core/renderer-nvidia-win32-x64` runs the same NVDEC, GLES and NVENC worker on Windows 10 or 11 x64. Automatic selection on Windows means NVIDIA, since it is the only native backend there: `--renderer auto`, `--renderer nvidia`, a `--device` PCI address and an `nvenc-h264` or `nvenc-hevc` encoder all select it. Without any of these the CLI keeps the FFmpeg reference path.
+
+```sh
+bun packages/cli/src/bin.ts doctor --renderer nvidia --json
+bun packages/cli/src/bin.ts render path/to/film.tsx --renderer nvidia --out movie.mp4
+bun packages/cli/src/bin.ts render path/to/film.tsx --encoder nvenc-hevc --workers 2 --out hevc.mp4
+```
+
+- The worker and media tools require the x64 Microsoft Visual C++ runtime. If Windows reports a missing `VCRUNTIME140.dll`, install the x64 Microsoft Visual C++ Redistributable.
+- The worker needs an NVIDIA driver 551.76 or newer (NVENC API 12.2) and uses the driver's own `nvcuda.dll`, `nvcuvid.dll` and `nvEncodeAPI64.dll`. No CUDA toolkit is needed. The GLES 3.2 context comes from WGL on a hidden window.
+- On laptops with integrated graphics the worker asks Windows for the NVIDIA GPU before it creates the context, then checks that OpenGL and CUDA share it. If they do not, it says so; set the Windows graphics preference for `bun.exe` to High performance.
+- `@tongue-core/media-win32-x64` carries the audio and inspect helpers with their libsndfile, soxr and fdk-aac DLLs. VP9 below the NVDEC minimum decodes with libvpx linked into the worker.
+- Qualification is cached per device and is invalidated when the driver DLLs change.
+- Tested on an RTX 4000 Ada Generation Laptop GPU (Intel Arc integrated graphics alongside) with driver 553.05 on Windows 11 Enterprise: the full `TONGUE_TEST_NVIDIA=1 bun tools/certify/output.ts` suite (61 cases, H.264 and HEVC up to 4096×2160 at 60 fps, VP9 alpha at 64–128, overlay with audio) passes, and the 1080p demo film renders at about 80 fps with two workers.
+
+Building needs Visual Studio Build Tools (MSVC v143 and a Windows SDK), Rust for `x86_64-pc-windows-msvc`, Bun and vcpkg (`VCPKG_ROOT`, or `C:\tools\vcpkg`):
+
+```sh
+bun packages/media-win32-x64/build.ts
+bun packages/renderer-nvidia-win32-x64/build.ts
+TONGUE_TEST_NVIDIA=1 bun tools/certify/output.ts
+```
+
+On Windows, run Bun with stdin closed or attached to a terminal (`</dev/null` in scripts): Bun waits about 30 seconds on an inherited stdin pipe that never closes.
+
 ## AMD Linux SDR provider
 
 Phase 6 adds an opt-in video backend in this workspace. The first tested device is AMD Renoir on Linux x86-64 with Mesa radeonsi. The SDK retains its FFmpeg default. The native CLI probes the device automatically. No markup changes are needed.
@@ -258,6 +285,8 @@ The [release process](../../RELEASING.md) versions these npm packages separately
 | `@tongue-core/renderer` | Selection, installation, media, worker coordination and qualification |
 | `@tongue-core/renderer-amd` | AMD native decoder, GPU compositor and encoder |
 | `@tongue-core/renderer-nvidia` | NVDEC, GLES composition and NVENC on NVIDIA |
+| `@tongue-core/renderer-nvidia-win32-x64` | The NVIDIA worker built for Windows x64 |
+| `@tongue-core/media-win32-x64` | Audio and inspect helpers for Windows x64 |
 | `@tongue-core/renderer-cpu` | Native software decoder and encoder, paired with SDK rasterization |
 
 On first use, the offline host checks AMD device access and selects the newest package in

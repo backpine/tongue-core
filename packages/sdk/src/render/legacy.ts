@@ -1,4 +1,4 @@
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { sizeAtScale, type FrameSize } from "@tongue-core/engine";
 import { Cause, Effect, Fiber, FileSystem, Queue, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
@@ -129,7 +129,7 @@ const runWorker = Effect.fn("runWorker")(function* (index: number, job: WorkerJo
     const last = reported.last;
     if (last) return yield* new RenderFailure({ message: last.frame === null ? `A render worker failed: ${last.message}` : `Frame ${last.frame}: ${last.message}` });
     const errors = yield* Fiber.join(stderr).pipe(Effect.orElseSucceed(() => ""));
-    return yield* fail(`exited with ${code}: ${errors.trim().split("\n").slice(-12).join("\n")}`);
+    return yield* fail(`exited with ${code}: ${errors.trim().split(/\r?\n/).slice(-12).join("\n")}`);
   }
 }, Effect.scoped);
 
@@ -176,7 +176,8 @@ export const renderLegacy = Effect.fn("renderLegacy")(function* (film: OpenFilm,
   const renders = join(film.project.workDir, "render");
   yield* fs.makeDirectory(renders, { recursive: true });
   const work = yield* fs.makeTempDirectoryScoped({ directory: renders, prefix: "render-" });
-  yield* fs.makeDirectory(dirname(out), { recursive: true });
+  // Resolved: Bun on Windows fails a recursive mkdir of "." (a bare --out file name) with EEXIST.
+  yield* fs.makeDirectory(dirname(resolve(out)), { recursive: true });
 
   const most = raster.maxWorkers ?? Infinity;
   const segmentSize = options.segment ?? { min: Math.max(1, Math.round(plan.fps / 4)), max: Math.max(1, Math.round(plan.fps / 2)) };
@@ -230,7 +231,7 @@ export const renderLegacy = Effect.fn("renderLegacy")(function* (film: OpenFilm,
   yield* emit({ _tag: "Joining" });
   const ordered = yield* inOrder(pieces, from, to);
   const list = join(work, "pieces.txt");
-  yield* fs.writeFileString(list, ordered.map((p) => `file '${p.out}'`).join("\n") + "\n");
+  yield* fs.writeFileString(list, ordered.map((p) => `file '${p.out.replaceAll("\\", "/").replaceAll("'", "'\\''")}'`).join("\n") + "\n");
   const staging = yield* fs.makeTempDirectoryScoped({ directory: dirname(out), prefix: ".tongue-export-" });
   const pending = join(staging, basename(out));
   yield* runTool(ffmpeg, ["-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", list, "-i", audio, "-map", "0:v", "-map", "1:a", "-c", "copy", "-movflags", "+faststart", pending]);

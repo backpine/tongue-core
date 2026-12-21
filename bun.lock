@@ -91,6 +91,13 @@
         "@tongue-core/renderer": "workspace:*",
       },
     },
+    "packages/media-win32-x64": {
+      "name": "@tongue-core/media-win32-x64",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@tongue-core/renderer": "workspace:*",
+      },
+    },
     "packages/project": {
       "name": "@tongue-core/project",
       "version": "0.1.0-rc.15",
@@ -126,10 +133,12 @@
       },
       "optionalDependencies": {
         "@tongue-core/media-linux-x64": "workspace:^0.1.0",
+        "@tongue-core/media-win32-x64": "workspace:^0.1.0",
         "@tongue-core/renderer-amd": "workspace:^0.1.1",
         "@tongue-core/renderer-apple": "workspace:^0.1.0",
         "@tongue-core/renderer-cpu": "workspace:^0.1.0",
         "@tongue-core/renderer-nvidia": "workspace:^0.2.0",
+        "@tongue-core/renderer-nvidia-win32-x64": "workspace:^0.1.0",
       },
     },
     "packages/renderer-amd": {
@@ -159,6 +168,14 @@
     "packages/renderer-nvidia": {
       "name": "@tongue-core/renderer-nvidia",
       "version": "0.2.2",
+      "devDependencies": {
+        "@tongue-core/cli": "workspace:*",
+        "@tongue-core/renderer": "workspace:*",
+      },
+    },
+    "packages/renderer-nvidia-win32-x64": {
+      "name": "@tongue-core/renderer-nvidia-win32-x64",
+      "version": "0.1.0",
       "devDependencies": {
         "@tongue-core/cli": "workspace:*",
         "@tongue-core/renderer": "workspace:*",
@@ -341,6 +358,8 @@
 
     "@tongue-core/media-linux-x64": ["@tongue-core/media-linux-x64@workspace:packages/media-linux-x64"],
 
+    "@tongue-core/media-win32-x64": ["@tongue-core/media-win32-x64@workspace:packages/media-win32-x64"],
+
     "@tongue-core/project": ["@tongue-core/project@workspace:packages/project"],
 
     "@tongue-core/raster-linux-x64": ["@tongue-core/raster-linux-x64@workspace:packages/raster-linux-x64"],
@@ -354,6 +373,8 @@
     "@tongue-core/renderer-cpu": ["@tongue-core/renderer-cpu@workspace:packages/renderer-cpu"],
 
     "@tongue-core/renderer-nvidia": ["@tongue-core/renderer-nvidia@workspace:packages/renderer-nvidia"],
+
+    "@tongue-core/renderer-nvidia-win32-x64": ["@tongue-core/renderer-nvidia-win32-x64@workspace:packages/renderer-nvidia-win32-x64"],
 
     "@tongue-core/sdk": ["@tongue-core/sdk@workspace:packages/sdk"],
 

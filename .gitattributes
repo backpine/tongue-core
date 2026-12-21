@@ -1,0 +1,3 @@
+# Built payloads are hashed byte for byte (manifests, licenses, sources): never convert line endings.
+packages/*/target/** -text
+*.sha256 text eol=lf

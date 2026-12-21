@@ -2,11 +2,21 @@
 // bytes until the next read. Seeking does not retain any uncompressed frames.
 use super::*;
 use std::{
-    ffi::{c_char, CStr, OsStr},
+    ffi::{c_char, CStr},
     fs::File,
-    os::unix::ffi::OsStrExt,
     ptr,
 };
+
+// The host passes paths as NUL-terminated bytes: raw on Unix, UTF-8 on Windows.
+#[cfg(unix)]
+fn native_path(bytes: &[u8]) -> Option<&Path> {
+    use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+    Some(Path::new(OsStr::from_bytes(bytes)))
+}
+#[cfg(windows)]
+fn native_path(bytes: &[u8]) -> Option<&Path> {
+    std::str::from_utf8(bytes).ok().map(Path::new)
+}
 
 #[repr(C)]
 pub struct Description {
@@ -120,9 +130,9 @@ pub unsafe extern "C" fn tongue_input_open(
     if path.is_null() || out.is_null() {
         return ptr::null_mut();
     }
-    let path = Path::new(OsStr::from_bytes(CStr::from_ptr(path).to_bytes()));
+    let path = native_path(CStr::from_ptr(path).to_bytes());
     let result = std::panic::catch_unwind(|| -> Result<_> {
-        let reader = Box::new(Reader::open(path)?);
+        let reader = Box::new(Reader::open(path.ok_or("input path is not UTF-8")?)?);
         *out = reader.description()?;
         Ok(reader)
     })

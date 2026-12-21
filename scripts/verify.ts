@@ -39,7 +39,7 @@ bun run verify:hw [packages…] [--no-stamp]
 
 function step(name: string, cmd: ReadonlyArray<string>, cwd = root, env: Readonly<Record<string, string>> = {}): boolean {
   const started = performance.now();
-  const r = Bun.spawnSync([...cmd], { cwd, stdout: "pipe", stderr: "pipe", env: { ...process.env, ...env } });
+  const r = Bun.spawnSync([...cmd], { cwd, stdin: "ignore", stdout: "pipe", stderr: "pipe", env: { ...process.env, ...env } });
   const ms = (performance.now() - started).toFixed(0);
   if (r.exitCode === 0) {
     console.log(`  ok    ${name}  (${ms} ms)`);
@@ -76,7 +76,7 @@ function sourceFiles(dir: string): ReadonlyArray<string> {
 }
 
 function determinism(): void {
-  const files = DETERMINISTIC.flatMap(sourceFiles).filter((f) => !DETERMINISM_EXEMPT.some((re) => re.test(f)));
+  const files = DETERMINISTIC.flatMap(sourceFiles).filter((f) => !DETERMINISM_EXEMPT.some((re) => re.test(f.replaceAll("\\", "/"))));
   const banned = /\bMath\.(sin|cos|tan|asin|acos|atan|atan2|exp|expm1|log|log1p|log2|log10|pow|sinh|cosh|tanh|cbrt|hypot)\b/;
   const hits = files.flatMap((f) => readFileSync(join(root, f), "utf8").split("\n").flatMap((line, i) =>
     banned.test(line.replace(/\/\/.*$/, "")) ? [`${relative(root, join(root, f))}:${i + 1}: ${line.trim()}`] : []));
@@ -148,7 +148,7 @@ function changedFiles(base: string): ReadonlyArray<string> {
   if (mergeBase.code !== 0) throw new ReleaseError(`can't compare with ${base}: ${mergeBase.out}`);
   const diff = run(["git", "diff", "--name-only", mergeBase.out], { cwd: root }).out;
   const untracked = run(["git", "ls-files", "--others", "--exclude-standard"], { cwd: root }).out;
-  return [...diff.split("\n"), ...untracked.split("\n")].filter(Boolean);
+  return [...diff.split(/\r?\n/), ...untracked.split(/\r?\n/)].filter(Boolean);
 }
 
 function main(argv: ReadonlyArray<string>): void {

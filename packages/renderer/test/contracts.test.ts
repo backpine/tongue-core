@@ -10,10 +10,16 @@ import { gpu, capabilities, deviceMetrics, uploads } from "../src/gpu/layout.ts"
 import { requiredBackend } from "../src/native.ts";
 
 const root = join(import.meta.dir, "../../..");
+test("NVIDIA ships a separate package for Windows x64", () => {
+  expect(packageName("nvidia", "linux")).toBe("@tongue-core/renderer-nvidia");
+  expect(packageName("nvidia", "win32")).toBe("@tongue-core/renderer-nvidia-win32-x64");
+  expect(packageName("amd", "win32")).toBe("@tongue-core/renderer-amd");
+});
+
 test("every device package matches the planner, selector and SDK choices", () => {
   for (const backend of Backend.literals) {
     const definition = backends[backend];
-    const source = readFileSync(join(root, "packages/renderer-" + backend, "package.json"), "utf8");
+    const source = readFileSync(join(root, "packages", packageName(backend).replace("@tongue-core/", ""), "package.json"), "utf8");
     const manifest = Schema.decodeUnknownSync(Schema.fromJsonString(BackendManifest))(source);
     expect(manifest.name).toBe(packageName(backend));
     expect(manifest.tongue.backend).toBe(backend);

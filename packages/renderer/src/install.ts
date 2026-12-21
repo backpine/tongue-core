@@ -52,7 +52,7 @@ const verify = Effect.fn("Backend.verify")(function* (backend: Backend, bin: str
   if (pin !== undefined && pin !== hash(manifest)) return yield* invalid(backend, "Invalid backend manifest digest");
   for (const file of backends[backend].libraries) {
     const sha = yield* digest(join(bin, file));
-    if (!manifest.split("\n").includes(sha + "  " + file)) return yield* invalid(backend, "Checksum mismatch for " + file);
+    if (!manifest.split(/\r?\n/).includes(sha + "  " + file)) return yield* invalid(backend, "Checksum mismatch for " + file);
   }
   return hash(manifest);
 });
@@ -60,10 +60,10 @@ const verify = Effect.fn("Backend.verify")(function* (backend: Backend, bin: str
 const localPackage = Effect.fn("Backend.localPackage")(function* (backend: Backend, source: "workspace" | "package") {
   const fs = yield* FileSystem.FileSystem;
   const path = source === "workspace"
-    ? join(import.meta.dir, "../../renderer-" + backend, "package.json")
+    ? join(import.meta.dir, "../..", packageName(backend).replace("@tongue-core/", ""), "package.json")
     : yield* Effect.try({
       try: () => Bun.resolveSync(packageName(backend) + "/package.json", import.meta.dir),
-      catch: () => invalid(backend, "Missing renderer-" + backend + " dependency. Reinstall @tongue-core/renderer."),
+      catch: () => invalid(backend, "Missing " + packageName(backend) + " dependency. Reinstall @tongue-core/renderer."),
     });
   const pkg = yield* decodeManifest(yield* fs.readFileString(path));
   if (!compatible(pkg, backend)) return yield* invalid(backend, "Incompatible backend package " + path);

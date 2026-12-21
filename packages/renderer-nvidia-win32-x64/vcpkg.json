@@ -1,0 +1,6 @@
+{
+  "name": "tongue-renderer-nvidia-win32-x64",
+  "version-string": "0",
+  "dependencies": ["libepoxy", "libvpx"],
+  "builtin-baseline": "5e414067b97f3bf65f33057b407bc51e56abf413"
+}

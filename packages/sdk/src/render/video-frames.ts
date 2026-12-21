@@ -144,11 +144,12 @@ class Decoder {
     if (this.proc.exitCode === null) this.proc.kill("SIGKILL");
     this.signal("room");
     await this.pipe.close();
+    await this.proc.exited.catch(() => undefined);
   }
 }
 
 /** The end of ffmpeg's stderr, on one line. */
-const lastWords = (stderr: string): string => stderr.trim().split("\n").slice(-4).join(" | ") || "it printed nothing";
+const lastWords = (stderr: string): string => stderr.trim().split(/\r?\n/).slice(-4).join(" | ") || "it printed nothing";
 
 export class FfmpegVideoFrames implements VideoFrameSource {
   /** Decoders started (one per video per seek), and frames decoded only to reach another. */

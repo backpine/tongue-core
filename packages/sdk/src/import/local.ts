@@ -4,6 +4,7 @@ import type { Asset } from "@tongue-core/film";
 import { PROXY_SEGMENT_SECONDS, importedFiles, importedPath, videoPosterPath, videoProxyDir } from "@tongue-core/engine";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { AssetFailure, messageOf } from "../errors.ts";
+import { renameSettled } from "../link.ts";
 import type { Project } from "../project.ts";
 import { decodeImage, fontToTtf, imageToQoi } from "./convert.ts";
 import { audioToWav, imageViaFfmpeg, importVideo, makeProxy, probeMedia, proxyInfo } from "./media.ts";
@@ -126,8 +127,8 @@ export const importLocalAssets = Effect.fn("importLocalAssets")(function* (proje
         yield* Effect.uninterruptible(Effect.gen(function* () {
           const backup = path.join(temp, "previous");
           const exists = yield* fs.exists(target);
-          if (exists) yield* fs.rename(target, backup);
-          yield* fs.rename(ready, target).pipe(Effect.tapError(() => exists ? fs.rename(backup, target) : Effect.void));
+          if (exists) yield* renameSettled(target, backup);
+          yield* renameSettled(ready, target).pipe(Effect.tapError(() => exists ? renameSettled(backup, target) : Effect.void));
         }));
         break;
       }
@@ -143,7 +144,7 @@ export const importLocalAssets = Effect.fn("importLocalAssets")(function* (proje
     const temp = yield* fs.makeTempDirectoryScoped({ directory: project.assetsDir, prefix: ".import-" });
     const pending = path.join(temp, "manifest.json");
     yield* fs.writeFileString(pending, JSON.stringify(manifest, null, 2));
-    yield* fs.rename(pending, manifestPath);
+    yield* renameSettled(pending, manifestPath);
   }).pipe(Effect.scoped);
   const durations = new Map<string, number>();
   for (const r of results) if (r.entry.duration !== undefined) durations.set(r.key, r.entry.duration);

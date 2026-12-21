@@ -36,6 +36,11 @@ async function filesUnder(root: string, prefix = ""): Promise<ReadonlyArray<stri
   return out.sort();
 }
 
+const missingStore = (source: string) => new MediaFailure({
+  asset: "media store", source, reason: "storage", retryable: false,
+  message: "A portable remote-media build needs a media store. Set TONGUE_MEDIA_DIR and TONGUE_MEDIA_URL, provide media.store/media.publish, or declare an asset's prepared manifest URL.",
+});
+
 export const publishMediaFile = (file: string, hash: string, bytes: number, options: MediaOptions): Effect.Effect<string, MediaFailure> => Effect.gen(function* () {
   const extension = extname(file);
   const contentType = extension === ".json" ? "application/json" : extension === ".mp4" ? "video/mp4" : extension === ".wav" ? "audio/wav" : "application/octet-stream";
@@ -44,7 +49,7 @@ export const publishMediaFile = (file: string, hash: string, bytes: number, opti
     if (!Schema.is(MediaUrl)(url)) return yield* new MediaFailure({ asset: "media store", source: url, reason: "invalid", retryable: false, message: "A media publisher must return an absolute HTTP(S) URL without embedded credentials." });
     return url;
   }
-  if (!options.store) return yield* new MediaFailure({ asset: "media store", source: file, reason: "storage", retryable: false, message: "A portable remote-media build needs a media store. Set TONGUE_MEDIA_DIR and TONGUE_MEDIA_URL, provide media.store/media.publish, or declare an asset's prepared manifest URL." });
+  if (!options.store) return yield* missingStore(file);
   const store = options.store;
   if (!Schema.is(MediaUrl)(store.baseUrl)) return yield* new MediaFailure({ asset: "media store", source: store.baseUrl, reason: "invalid", retryable: false, message: "The media store baseUrl must be an absolute HTTP(S) URL without embedded credentials." });
   const name = `${hash}${extension}`;
@@ -174,6 +179,7 @@ export const importRemoteAsset = Effect.fn("importRemoteAsset")(function* (proje
     }
   } else {
     const acquired = yield* acquireMedia(key, asset.source, asset.sha256, options);
+    if (portable && !options.store && !options.publish) return yield* missingStore(acquired.file);
     const prepared = yield* generated(asset, acquired, options);
     cached = prepared.cached;
     duration = prepared.media.duration;

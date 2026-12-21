@@ -1,11 +1,30 @@
 // Only undersized VP9 needs libvpx. Keep it optional on NVDEC-only installations.
 #include "device.h"
-#include <dlfcn.h>
 #include <vpx/vp8dx.h>
 #include <vpx/vpx_decoder.h>
+#ifdef _WIN32
+// vcpkg builds libvpx for MSVC only as a static library, so Windows links it in.
+typedef int Library;
+#define dlopen(name, flags) 1
+#define dlclose(library) ((void)(library))
+#define LIBVPX "libvpx"
+static void *dlsym(Library library, const char *name) {
+    (void)library;
+    if (!strcmp(name, "vpx_codec_vp9_dx")) return (void *)vpx_codec_vp9_dx;
+    if (!strcmp(name, "vpx_codec_dec_init_ver")) return (void *)vpx_codec_dec_init_ver;
+    if (!strcmp(name, "vpx_codec_decode")) return (void *)vpx_codec_decode;
+    if (!strcmp(name, "vpx_codec_get_frame")) return (void *)vpx_codec_get_frame;
+    if (!strcmp(name, "vpx_codec_destroy")) return (void *)vpx_codec_destroy;
+    return NULL;
+}
+#else
+#include <dlfcn.h>
+#define LIBVPX "libvpx.so.9 (libvpx9)"
+typedef void *Library;
+#endif
 
 struct Vp9 {
-    void *library;
+    Library library;
     __typeof__(&vpx_codec_decode) decode;
     __typeof__(&vpx_codec_get_frame) frame;
     __typeof__(&vpx_codec_destroy) destroy;
@@ -32,7 +51,7 @@ Vp9 *vp9_open(void) {
         dlclose(v->library);
     }
     free(v);
-    problem("VP9 input below the NVDEC minimum requires a working libvpx.so.9 (libvpx9)");
+    problem("VP9 input below the NVDEC minimum requires a working " LIBVPX);
     return NULL;
 }
 

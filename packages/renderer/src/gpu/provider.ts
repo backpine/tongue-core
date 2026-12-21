@@ -13,7 +13,8 @@ const install = Effect.fn("LinuxGPU.install")(function* (backend: "amd" | "nvidi
   const nvidia = backend === "nvidia";
   const { id: profile, vendor, host } = backends[backend];
   const unavailable = (message: string) => new BackendUnavailable({ backend: profile, message });
-  if (process.platform + "-" + process.arch !== host) return yield* unavailable("Requires " + vendor + " Linux x86-64");
+  if (process.platform + "-" + process.arch !== host)
+    return yield* unavailable("Requires " + vendor + (nvidia ? " on Linux or Windows x86-64" : " Linux x86-64"));
   const access = yield* (nvidia ? nvidiaAccess(options.device) : gpuAccess(options.device));
   const { nodes } = access;
   if (!nodes.length) return yield* unavailable((nvidia ? "No NVIDIA PCI device available" : "No AMD render node available") + (options.device ? " at " + options.device : ""));

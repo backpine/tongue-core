@@ -54,11 +54,13 @@ export const nativeRenderer = Effect.fn("Native.select")(function* (options: Nat
   const pin = options.device !== undefined && nvidiaAddress.test(options.device);
   const request = pin && (!options.renderer || options.renderer === "auto") ? "nvidia" : options.renderer ?? "auto";
   const apple = process.platform === "darwin" && process.arch === "arm64";
+  // On Windows NVIDIA is the only native backend, so automatic selection means NVIDIA there.
+  const windows = process.platform === "win32";
   const hardwareDecode = options.hardwareDecode || options.video?.hardwareDecode;
   const choice = requiredBackend({ ...options.video, hardwareDecode });
   const deviceOptions = { ...options, hardwareDecode };
-  // NVIDIA remains opt-in via a vendor, PCI address or NVENC pin.
-  const generic = request === "nvidia" ? "nvidia" :
+  // On Linux NVIDIA remains opt-in via a vendor, PCI address or NVENC pin.
+  const generic = request === "nvidia" || (request === "auto" && windows) ? "nvidia" :
     request === "apple" || (request === "auto" && apple) ? "apple" : "amd";
   const hint = choice === "gpu" ? generic : choice;
   if ((pin && request !== "nvidia") || (hint === "apple" && options.video?.settings?.qp != null) ||
@@ -70,6 +72,7 @@ export const nativeRenderer = Effect.fn("Native.select")(function* (options: Nat
   if (request === "nvidia" || hint === "nvidia") return yield* nvidiaRenderer(deviceOptions);
   if (request === "amd" || hint === "amd") return yield* amdRenderer(deviceOptions);
   if (apple) return yield* appleRenderer(deviceOptions);
+  if (windows) return yield* nvidiaRenderer(deviceOptions);
   if (options.device !== undefined) return yield* amdRenderer(deviceOptions);
 
   const gpu = yield* Effect.result(amdRenderer(deviceOptions));
