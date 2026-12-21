@@ -2,4 +2,4 @@
 "@tongue-core/sdk": patch
 ---
 
-Build and import films on Windows without Developer Mode or an administrator. Directory links (a project's `.tongue/types/film`, a kept build's assets) are now NTFS junctions there, and file links fall back to a hard link, then a copy, when Windows refuses a symbolic link. Other platforms still get symbolic links.
+Build and import films on local Windows volumes without Developer Mode or administrator rights. The SDK uses NTFS junctions for editor types and build assets. When Windows refuses a file symlink, the SDK tries a hard link and then a copy. Reimporting a linked asset from a local file also preserves the original cached media on all platforms.

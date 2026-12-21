@@ -33,10 +33,13 @@ export const importLocalAssets = Effect.fn("importLocalAssets")(function* (proje
   const manifestPath = path.join(project.assetsDir, "manifest.json");
   const empty: Manifest = { version: 1, assets: {} };
   const previous = yield* fs.readFileString(manifestPath).pipe(Effect.flatMap(decodeImportManifest), Effect.orElseSucceed(() => empty));
-  const write = Effect.fn("write")(function* (relative: string, bytes: Uint8Array) {
-    const target = path.join(project.assetsDir, relative);
-    yield* fs.makeDirectory(path.dirname(target), { recursive: true });
-    yield* fs.writeFile(target, bytes);
+  // An earlier remote import may have linked this name to the shared media cache. Replace
+  // the directory entry on success so a local import never writes through that link.
+  const stageFile = Effect.fn("import.stageFile")(function* (output: string) {
+    const directory = path.dirname(output);
+    yield* fs.makeDirectory(directory, { recursive: true });
+    const temp = yield* fs.makeTempDirectoryScoped({ directory, prefix: ".import-" });
+    return path.join(temp, path.basename(output));
   });
 
   // Cache the complete native import, including poster and all proxy segments.
@@ -70,28 +73,28 @@ export const importLocalAssets = Effect.fn("importLocalAssets")(function* (proje
     }
     const read = fs.readFile(source).pipe(Effect.mapError((e) => new AssetFailure({ asset: key, message: `Could not read ${source}: ${e.message}` })));
     const convert = (run: () => Uint8Array) => Effect.try({ try: run, catch: (e) => new AssetFailure({ asset: key, message: `${asset.kind} "${asset.name}" (${asset.source}): ${messageOf(e)}` }) });
+    const pending = asset.kind === "video" ? output : yield* stageFile(output);
     let duration: number | undefined;
     switch (asset.kind) {
       case "font": {
         const bytes = yield* read;
-        yield* write(importedPath(asset), yield* convert(() => fontToTtf(bytes)));
+        yield* fs.writeFile(pending, yield* convert(() => fontToTtf(bytes)));
         break;
       }
       case "image": {
         const bytes = yield* read;
         const decoded = yield* Effect.try({ try: () => decodeImage(bytes, path.extname(source).toLowerCase()), catch: (e) => new AssetFailure({ asset: key, message: `${asset.source}: ${messageOf(e)}` }) });
         const image = decoded ?? (yield* imageViaFfmpeg(key, source));
-        yield* write(importedPath(asset), yield* convert(() => imageToQoi(image, asset.maxSize)));
+        yield* fs.writeFile(pending, yield* convert(() => imageToQoi(image, asset.maxSize)));
         break;
       }
       case "audio": {
         if (provider) {
-          yield* fs.makeDirectory(path.dirname(output), { recursive: true });
-          duration = yield* provider.audio(source, output);
+          duration = yield* provider.audio(source, pending);
           break;
         }
         duration = (yield* probeMedia(key, source)).duration;
-        yield* write(importedPath(asset), yield* audioToWav(source));
+        yield* fs.writeFile(pending, yield* audioToWav(source));
         break;
       }
       case "video": {
@@ -129,6 +132,7 @@ export const importLocalAssets = Effect.fn("importLocalAssets")(function* (proje
         break;
       }
     }
+    if (asset.kind !== "video") yield* fs.rename(pending, output);
     const entry = { fingerprint, duration, outputs: provider ? yield* outputs(asset) : undefined };
     return { key, entry, imported: true };
   }).pipe(Effect.scoped, withPreparationFallback), { concurrency: 4 });
