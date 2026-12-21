@@ -4,7 +4,7 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { symbols } from "../renderer/src/gpu/abi.ts";
-import { fetchPinned, importLibrary, msvcEnv, run, stage, vcpkg } from "../../scripts/msvc.ts";
+import { cargoEnv, fetchPinned, importLibrary, msvcEnv, run, stage, vcpkg } from "../../scripts/msvc.ts";
 
 const here = import.meta.dir;
 const root = join(here, "../..");
@@ -24,8 +24,8 @@ for (const line of pins.split(/\r?\n/)) {
 
 const env = msvcEnv();
 const prefix = vcpkg(here, join(deps, "vcpkg"));
-run("cargo", ["build", "--locked", "--release", "--lib", "--manifest-path", join(root, "crates/media/Cargo.toml")]);
-run("cargo", ["rustc", "--crate-type", "cdylib", "--manifest-path", join(root, "crates/gpu-raster/Cargo.toml"), "--release", "--lib", "--locked"]);
+run("cargo", ["build", "--locked", "--release", "--lib", "--manifest-path", join(root, "crates/media/Cargo.toml")], { env: cargoEnv() });
+run("cargo", ["rustc", "--crate-type", "cdylib", "--manifest-path", join(root, "crates/gpu-raster/Cargo.toml"), "--release", "--lib", "--locked"], { env: cargoEnv() });
 
 // Shaders, as native/gles/embed.py emits them for Linux.
 const shaders = join(root, "native/gles/shaders");

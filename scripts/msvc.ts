@@ -3,7 +3,7 @@
 // and the payload checksum manifest. Windows only; Linux and macOS packages use build.sh.
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
 export type Env = Record<string, string>;
@@ -23,6 +23,16 @@ export function run(cmd: string, args: readonly string[], options: { cwd?: strin
 function currentEnv(): Env {
   const env: Env = {};
   for (const [key, value] of Object.entries(process.env)) if (value !== undefined) env[key] = value;
+  return env;
+}
+
+/** The environment for cargo: rustc rewrites the builder's home folder (the Cargo registry and
+ *  rustup sources, which panic messages embed) to `~`, so published binaries carry no user name. */
+export function cargoEnv(): Env {
+  const env = currentEnv();
+  const flags = env["CARGO_ENCODED_RUSTFLAGS"]?.split("\x1f") ?? env["RUSTFLAGS"]?.split(" ") ?? [];
+  env["CARGO_ENCODED_RUSTFLAGS"] = [...flags.filter(Boolean), `--remap-path-prefix=${homedir()}=~`].join("\x1f");
+  delete env["RUSTFLAGS"];
   return env;
 }
 

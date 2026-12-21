@@ -3,7 +3,7 @@
 // Windows has no rpath, so the helpers' DLLs sit beside them.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { msvcEnv, run, sha256, stage, vcpkg, vcpkgRoot, type Env } from "../../scripts/msvc.ts";
+import { cargoEnv, msvcEnv, run, sha256, stage, vcpkg, vcpkgRoot, type Env } from "../../scripts/msvc.ts";
 
 const here = import.meta.dir;
 const root = join(here, "../..");
@@ -11,7 +11,7 @@ const deps = join(here, "target/.deps");
 mkdirSync(join(deps, "obj"), { recursive: true });
 const env = msvcEnv();
 const prefix = vcpkg(here, join(deps, "vcpkg"));
-run("cargo", ["build", "--locked", "--release", "--manifest-path", join(root, "crates/media/Cargo.toml")]);
+run("cargo", ["build", "--locked", "--release", "--manifest-path", join(root, "crates/media/Cargo.toml")], { env: cargoEnv() });
 const audio = join(deps, "audio.exe");
 run("cl", ["/nologo", "/std:c17", "/O2", "/MD", "/W3", "/D_CRT_SECURE_NO_WARNINGS", `/Fo${join(deps, "obj")}\\`,
   `/I${join(prefix, "include")}`, join(root, "crates/media/audio.c"), `/Fe${audio}`, "/link",
