@@ -166,7 +166,7 @@
     },
     "packages/sdk": {
       "name": "@tongue-core/sdk",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "dependencies": {
         "@effect/platform-bun": "4.0.6",
         "@effect/platform-node-shared": "4.0.6",
