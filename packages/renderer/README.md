@@ -167,6 +167,7 @@ bun packages/cli/src/bin.ts render path/to/film.tsx --renderer nvidia --out movi
 bun packages/cli/src/bin.ts render path/to/film.tsx --encoder nvenc-hevc --workers 2 --out hevc.mp4
 ```
 
+- The worker and media tools require the x64 Microsoft Visual C++ runtime. If Windows reports a missing `VCRUNTIME140.dll`, install the x64 Microsoft Visual C++ Redistributable.
 - The worker needs an NVIDIA driver 551.76 or newer (NVENC API 12.2) and uses the driver's own `nvcuda.dll`, `nvcuvid.dll` and `nvEncodeAPI64.dll`. No CUDA toolkit is needed. The GLES 3.2 context comes from WGL on a hidden window.
 - On laptops with integrated graphics the worker asks Windows for the NVIDIA GPU before it creates the context, then checks that OpenGL and CUDA share it. If they do not, it says so; set the Windows graphics preference for `bun.exe` to High performance.
 - `@tongue-core/media-win32-x64` carries the audio and inspect helpers with their libsndfile, soxr and fdk-aac DLLs. VP9 below the NVDEC minimum decodes with libvpx linked into the worker.
