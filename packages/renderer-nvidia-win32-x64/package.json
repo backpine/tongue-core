@@ -1,0 +1,55 @@
+{
+  "name": "@tongue-core/renderer-nvidia-win32-x64",
+  "version": "0.1.0",
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "MIT",
+  "os": [
+    "win32"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "tongue": {
+    "backend": "nvidia",
+    "api": 1,
+    "output": 1,
+    "capabilities": 2,
+    "media": 1,
+    "render": 1
+  },
+  "files": [
+    "README.md",
+    "target/bin/tongue_nvidia.dll",
+    "target/bin/tongue_input.dll",
+    "target/bin/gpu_raster.dll",
+    "target/bin/nvidia.sha256"
+  ],
+  "scripts": {
+    "build": "bun build.ts",
+    "test": "cd ../.. && TONGUE_TEST_NVIDIA=1 bun tools/certify/output.ts"
+  },
+  "native": {
+    "device": "nvidia",
+    "inputs": [
+      "packages/renderer-nvidia-win32-x64/build.ts",
+      "packages/renderer-nvidia-win32-x64/vcpkg.json",
+      "packages/renderer-nvidia/native",
+      "packages/renderer-nvidia-win32-x64/headers.sha256",
+      "packages/renderer/src/gpu/abi.ts",
+      "scripts/msvc.ts",
+      "native/include/input.h",
+      "native/include/gpu.h",
+      "native/include/capabilities.h",
+      "native/gles",
+      "crates/gpu-raster",
+      "crates/raster",
+      "crates/media"
+    ]
+  },
+  "devDependencies": {
+    "@tongue-core/cli": "workspace:*",
+    "@tongue-core/renderer": "workspace:*"
+  }
+}

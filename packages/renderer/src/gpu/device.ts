@@ -3,9 +3,9 @@
 import { CString, toArrayBuffer, type Pointer } from "bun:ffi";
 import { encodeVerbs, type LoadedAssets, type PathVerb, type VideoFrameRequest } from "@tongue-core/engine";
 import { join } from "node:path";
-import { backends } from "../backends/definitions.ts";
+import { backends, rasterLibrary } from "../backends/definitions.ts";
 import { gpu as layout, deviceMetrics, capabilities, uploads } from "./layout.ts";
-import { loadCapabilities, loadDriver, loadRaster, loadSoftwareCounters, loadTimer } from "./abi.ts";
+import { loadCapabilities, loadDriver, loadRaster, loadSoftwareCounters, loadTimer, preloadDependencies } from "./abi.ts";
 import { BACKEND_API } from "../video/protocol.ts";
 import type { Job, VideoJob } from "../video/protocol.ts";
 
@@ -20,6 +20,7 @@ export function openDevice(job: Job, bin: string): VideoDevice {
   if (job.backend === "cpu") throw new Error("Expected a GPU backend");
   const definition = backends[job.backend];
   const path = join(bin, definition.libraries[0]);
+  preloadDependencies(bin, definition.libraries);
   const driver = loadDriver(path);
   if (BACKEND_API !== driver.gpu_protocol()) throw new Error("Incompatible GPU runtime");
   function failure(operation: string) {
@@ -52,7 +53,7 @@ export function openDevice(job: Job, bin: string): VideoDevice {
   }
   function start(request: VideoJob, assets: LoadedAssets): VideoSession {
     if (surface) throw new Error("Session already active");
-    const gpu = loadRaster(bin, job.backend === "apple");
+    const gpu = loadRaster(bin, rasterLibrary(job.backend));
     raster = gpu;
     const root = gpu.tongue_gpu_attach();
     if (!root) throw failure("Raster initialization");
@@ -152,7 +153,7 @@ export function openDevice(job: Job, bin: string): VideoDevice {
         kind === "proxy" ? -1 : frame, pixels, pixels?.length ?? 0, string0(out), segment, Number(codec === "hevc"), request.fps ?? 30);
       if (result < 0) throw failure(kind);
       if (kind === "probe") {
-        const gpu = loadRaster(bin, job.backend === "apple");
+        const gpu = loadRaster(bin, rasterLibrary(job.backend));
         const root = gpu.tongue_gpu_attach();
         if (!root) throw failure("Raster probe initialization");
         try {

@@ -1,6 +1,5 @@
 #include "../../../native/gles/timing.h"
 #include "device.h"
-#include <arpa/inet.h>
 
 struct Encoder {
     Device *device;
@@ -174,10 +173,11 @@ int encoder_write(Encoder *e, GLuint root) {
     timing_drain();
     NV_ENC_LOCK_BITSTREAM lock = {.version = NV_ENC_LOCK_BITSTREAM_VER, .outputBitstream = e->output};
     NV(api->nvEncLockBitstream(e->session, &lock));
-    uint32_t length = htonl(lock.bitstreamSizeInBytes);
+    uint32_t size = lock.bitstreamSizeInBytes;
+    uint8_t length[4] = {size >> 24, size >> 16, size >> 8, size};
     bool key = lock.pictureType == NV_ENC_PIC_TYPE_IDR;
     bool ok = (e->frame || key) && lock.outputTimeStamp == e->frame && lock.bitstreamSizeInBytes &&
-        fwrite(&length, sizeof length, 1, e->file) == 1 && fputc(key, e->file) != EOF &&
+        fwrite(length, sizeof length, 1, e->file) == 1 && fputc(key, e->file) != EOF &&
         fwrite(lock.bitstreamBufferPtr, lock.bitstreamSizeInBytes, 1, e->file) == 1;
     NV(api->nvEncUnlockBitstream(e->session, e->output));
     NV(api->nvEncUnmapInputResource(e->session, e->mapped));

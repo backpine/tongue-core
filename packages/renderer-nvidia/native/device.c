@@ -1,6 +1,10 @@
 #include "device.h"
 #include <stdarg.h>
+#ifdef _WIN32
+#define strcasecmp _stricmp
+#else
 #include <strings.h>
+#endif
 
 static _Thread_local char message[1024];
 int problem(const char *fmt, ...) {
@@ -34,14 +38,102 @@ int gpu_metrics(Device *d, uint32_t *out, unsigned n) {
 void gpu_close(Device *d) {
     if (!d) return;
     if (d->cuda) cuCtxDestroy_v2(d->cuda);
+#ifdef _WIN32
+    if (d->context) {
+        wglMakeCurrent(NULL, NULL);
+        wglDeleteContext(d->context);
+    }
+    if (d->dc) ReleaseDC(d->window, d->dc);
+    if (d->window) DestroyWindow(d->window);
+#else
     if (d->display) {
         eglMakeCurrent(d->display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
         if (d->context) eglDestroyContext(d->display, d->context);
         eglTerminate(d->display);
     }
+#endif
     free(d);
 }
 
+static int attach(Device *d, int ordinal, const char *address) {
+    char name[128];
+    if (cuCtxCreate_v2(&d->cuda, 0, ordinal) || cuDeviceGetName(name, sizeof name, ordinal))
+        return problem("Cannot create CUDA context on %s", address);
+    snprintf(d->driver, sizeof d->driver, "%s %s %s", name, address, glGetString(GL_VERSION));
+    d->api.version = NV_ENCODE_API_FUNCTION_LIST_VER;
+    if (NvEncodeAPICreateInstance(&d->api))
+        return problem("NVENC API %d.%d unavailable", NVENCAPI_MAJOR_VERSION, NVENCAPI_MINOR_VERSION);
+    return gpu_setup(d);
+}
+
+#ifdef _WIN32
+// OpenGL ES 3.2 through WGL on a hidden window. On hybrid laptops opengl32.dll picks
+// the integrated GPU for bun.exe unless the process asks NVIDIA Optimus for the
+// high-performance GPU before its first context. CUDA then confirms which device
+// the context runs on, so a context on another GPU fails instead of copying across.
+extern tcuDeviceGetCount cuDeviceGetCount;
+extern tcuGLGetDevices_v2 cuGLGetDevices_v2;
+
+typedef HGLRC (WINAPI *CreateContextAttribs)(HDC, HGLRC, const int *);
+typedef const char *(WINAPI *ExtensionsString)(HDC);
+enum {
+    WGL_CONTEXT_MAJOR_VERSION_ARB = 0x2091, WGL_CONTEXT_MINOR_VERSION_ARB = 0x2092,
+    WGL_CONTEXT_PROFILE_MASK_ARB = 0x9126, WGL_CONTEXT_ES2_PROFILE_BIT_EXT = 0x0004,
+};
+
+static int context(Device *d) {
+    SetEnvironmentVariableA("SHIM_MCCOMPAT", "0x800000001");
+    HINSTANCE instance = GetModuleHandleA(NULL);
+    WNDCLASSA wc = {.style = CS_OWNDC, .lpfnWndProc = DefWindowProcA, .hInstance = instance,
+        .lpszClassName = "tongue-nvidia"};
+    RegisterClassA(&wc);
+    d->window = CreateWindowExA(0, wc.lpszClassName, "", 0, 0, 0, 1, 1, NULL, NULL, instance, NULL);
+    d->dc = d->window ? GetDC(d->window) : NULL;
+    if (!d->dc) return problem("Cannot create the hidden OpenGL window (%lu)", GetLastError());
+    PIXELFORMATDESCRIPTOR pfd = {.nSize = sizeof pfd, .nVersion = 1,
+        .dwFlags = PFD_SUPPORT_OPENGL | PFD_DRAW_TO_WINDOW, .iPixelType = PFD_TYPE_RGBA, .cColorBits = 32};
+    int format = ChoosePixelFormat(d->dc, &pfd);
+    if (!format || !SetPixelFormat(d->dc, format, &pfd)) return problem("No OpenGL pixel format");
+    HGLRC legacy = wglCreateContext(d->dc);
+    if (!legacy || !wglMakeCurrent(d->dc, legacy)) return problem("Cannot create a WGL context");
+    int attrs[] = {WGL_CONTEXT_MAJOR_VERSION_ARB, 3, WGL_CONTEXT_MINOR_VERSION_ARB, 2,
+        WGL_CONTEXT_PROFILE_MASK_ARB, WGL_CONTEXT_ES2_PROFILE_BIT_EXT, 0};
+    ExtensionsString extensions = (ExtensionsString)wglGetProcAddress("wglGetExtensionsStringARB");
+    CreateContextAttribs create = (CreateContextAttribs)wglGetProcAddress("wglCreateContextAttribsARB");
+    // The entry point table loads on the final context. Ask opengl32.dll directly here.
+    PFNGLGETSTRINGPROC string = (PFNGLGETSTRINGPROC)GetProcAddress(GetModuleHandleA("opengl32.dll"), "glGetString");
+    const char *renderer = string ? (const char *)string(GL_RENDERER) : NULL;
+    char name[128];
+    snprintf(name, sizeof name, "%s", renderer ? renderer : "no OpenGL renderer");
+    const char *list = extensions ? extensions(d->dc) : NULL;
+    d->context = create && list && strstr(list, "WGL_EXT_create_context_es2_profile") ? create(d->dc, NULL, attrs) : NULL;
+    wglMakeCurrent(NULL, NULL);
+    wglDeleteContext(legacy);
+    if (!d->context || !wglMakeCurrent(d->dc, d->context))
+        return problem("Cannot create an OpenGL ES 3.2 context on %s", name);
+    return tongue_load_gl();
+}
+
+static int setup(Device *d, const char *bus) {
+    int count = 0;
+    if (cuInit(0) || cuDeviceGetCount(&count)) return problem("Cannot enumerate CUDA devices");
+    for (int ordinal = 0; ordinal < count; ordinal++) {
+        char address[32];
+        if (cuDeviceGetPCIBusId(address, sizeof address, ordinal) || strcasecmp(bus, address)) continue;
+        if (context(d)) return -1;
+        CUdevice devices[8];
+        unsigned found = 0;
+        bool same = false;
+        if (!cuGLGetDevices_v2(&found, devices, 8, CU_GL_DEVICE_LIST_ALL))
+            for (unsigned i = 0; i < found && i < 8; i++) same |= devices[i] == ordinal;
+        if (!same)
+            return problem("OpenGL runs on %s, not the NVIDIA GPU at %s. Set the Windows graphics preference "
+                "for bun.exe to High performance.", glGetString(GL_RENDERER), bus);
+        return attach(d, ordinal, address);
+    }
+    return problem("No CUDA device at %s", bus);
+}
+#else
 // EGL_NV_device_cuda gives the CUDA ordinal for this exact EGL device.
 // Re-check its PCI address in every worker, including after ordinal remapping.
 static int setup(Device *d, const char *bus) {
@@ -51,7 +143,7 @@ static int setup(Device *d, const char *bus) {
         return problem("Cannot enumerate CUDA/EGL devices");
     for (int i = 0; i < count; i++) {
         EGLAttrib ordinal;
-        char address[32], name[128];
+        char address[32];
         if (!eglQueryDeviceAttribEXT(devices[i], EGL_CUDA_DEVICE_NV, &ordinal) ||
             cuDeviceGetPCIBusId(address, sizeof address, ordinal) || strcasecmp(bus, address)) continue;
         d->display = eglGetPlatformDisplayEXT(EGL_PLATFORM_DEVICE_EXT, devices[i], NULL);
@@ -61,15 +153,11 @@ static int setup(Device *d, const char *bus) {
         d->context = eglCreateContext(d->display, EGL_NO_CONFIG_KHR, EGL_NO_CONTEXT, attrs);
         if (!d->context || !eglMakeCurrent(d->display, EGL_NO_SURFACE, EGL_NO_SURFACE, d->context))
             return problem("Cannot attach NVIDIA GLES 3.2 context (%#x)", eglGetError());
-        if (cuCtxCreate_v2(&d->cuda, 0, ordinal) || cuDeviceGetName(name, sizeof name, ordinal))
-            return problem("Cannot create CUDA context on %s", bus);
-        snprintf(d->driver, sizeof d->driver, "%s %s %s", name, address, glGetString(GL_VERSION));
-        d->api.version = NV_ENCODE_API_FUNCTION_LIST_VER;
-        if (NvEncodeAPICreateInstance(&d->api)) return problem("NVENC API 13 unavailable");
-        return gpu_setup(d);
+        return attach(d, (int)ordinal, address);
     }
     return problem("No CUDA-enabled EGL device at %s", bus);
 }
+#endif
 Device *gpu_open(const char *bus, unsigned budget) {
     message[0] = 0;
     Device *d = calloc(1, sizeof *d);

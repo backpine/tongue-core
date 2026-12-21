@@ -1,11 +1,21 @@
 // Only undersized VP9 needs libvpx. Keep it optional on NVDEC-only installations.
 #include "device.h"
+#ifdef _WIN32
+#define dlopen(name, flags) LoadLibraryA("vpx.dll")
+#define dlsym(library, name) ((void *)GetProcAddress(library, name))
+#define dlclose FreeLibrary
+#define LIBVPX "vpx.dll"
+typedef HMODULE Library;
+#else
 #include <dlfcn.h>
+#define LIBVPX "libvpx.so.9 (libvpx9)"
+typedef void *Library;
+#endif
 #include <vpx/vp8dx.h>
 #include <vpx/vpx_decoder.h>
 
 struct Vp9 {
-    void *library;
+    Library library;
     __typeof__(&vpx_codec_decode) decode;
     __typeof__(&vpx_codec_get_frame) frame;
     __typeof__(&vpx_codec_destroy) destroy;
@@ -32,7 +42,7 @@ Vp9 *vp9_open(void) {
         dlclose(v->library);
     }
     free(v);
-    problem("VP9 input below the NVDEC minimum requires a working libvpx.so.9 (libvpx9)");
+    problem("VP9 input below the NVDEC minimum requires a working " LIBVPX);
     return NULL;
 }
 

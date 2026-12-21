@@ -26,6 +26,12 @@ export interface Definition {
 const linux = "linux-x64";
 const input = "libtongue_input.so";
 const raster = "libgpu_raster.so";
+// NVIDIA also runs on Windows x64: the same NVDEC, CUDA, GLES and NVENC sources on WGL,
+// shipped as @tongue-core/renderer-nvidia-win32-x64.
+const windows = process.platform === "win32";
+export const windowsLibraries = {
+  driver: "tongue_nvidia.dll", raster: "gpu_raster.dll", input: "tongue_input.dll",
+};
 export const backends: Record<Backend, Definition> = {
   amd: {
     id: "amd-linux-sdr", kind: "gpu", host: linux, vendor: "AMD", maxWorkers: 4, quality: "qp",
@@ -36,8 +42,11 @@ export const backends: Record<Backend, Definition> = {
     surfaces: surfaceBudget, previewMiB: 256,
   },
   nvidia: {
-    id: "nvidia-linux-sdr", kind: "gpu", host: linux, vendor: "NVIDIA", maxWorkers: 2, quality: "qp",
-    libraries: ["libtongue_nvidia.so", raster, input], output: 1, capabilities: 2, timers: true,
+    id: windows ? "nvidia-windows-sdr" : "nvidia-linux-sdr", kind: "gpu", host: windows ? "win32-x64" : linux,
+    vendor: "NVIDIA", maxWorkers: 2, quality: "qp", output: 1, capabilities: 2, timers: true,
+    libraries: windows
+      ? [windowsLibraries.driver, windowsLibraries.raster, windowsLibraries.input]
+      : ["libtongue_nvidia.so", raster, input],
     encoders: { h264: "nvenc-h264", hevc: "nvenc-hevc" }, softwareVp9: true, roundTripHevc: true,
     supports({ width, height }, fps, codec, outputs) {
       const limit = outputs?.[codec];
@@ -69,7 +78,11 @@ export const backends: Record<Backend, Definition> = {
   },
 };
 
-export const packageName = (backend: Backend) => "@tongue-core/renderer-" + backend;
+export const packageName = (backend: Backend, platform: string = process.platform) =>
+  "@tongue-core/renderer-" + backend + (backend === "nvidia" && platform === "win32" ? "-win32-x64" : "");
+/** The library that holds the raster entry points for a GPU backend's worker. */
+export const rasterLibrary = (backend: Backend) =>
+  backend === "apple" ? "libtongue_apple.dylib" : backend === "nvidia" && windows ? windowsLibraries.raster : raster;
 export const codecs = (definition: Definition): Codec[] => definition.encoders.hevc ? ["h264", "hevc"] : ["h264"];
 
 export function outputIssue(definition: Definition, size: EncodeLimit, fps: number, codec: Codec, workers: number, limits?: EncodeLimits) {
