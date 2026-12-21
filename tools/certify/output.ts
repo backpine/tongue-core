@@ -1,11 +1,12 @@
 // Host-side conformance test. Only the verifier uses FFmpeg. Run the same
 // scenarios against source or the local, independently packaged CLI.
 import assert from "node:assert/strict";
-import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { EncodeLimit } from "../../packages/renderer/src/video/protocol.ts";
+import { minimumSize } from "../../packages/renderer/src/gpu/output.ts";
 import { Device, validRoute } from "./result.ts";
 import { backends } from "../../packages/renderer/src/backends/definitions.ts";
 import { Schema } from "effect";
@@ -31,6 +32,11 @@ function run(args: string[], cwd?: string) {
 }
 const probe = (path: string, stream: string, keys: string) =>
   run(["ffprobe", "-v", "error", "-select_streams", stream, "-show_entries", "stream=" + keys, "-of", "csv=p=0", path]).toString().trim();
+
+const diagnosis = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Struct({
+  backends: Schema.Struct({ limits: Schema.Struct({ h264: EncodeLimit, hevc: EncodeLimit, vp9: Schema.optional(EncodeLimit) }) }),
+})));
+const { limits } = diagnosis(run([process.execPath, cli, "doctor", "--renderer", backend, "--json"]).toString()).backends;
 
 interface Case { width: number; height: number; fps: number }
 function check({ width, height, fps }: Case, codec: string, frames: number,
@@ -175,9 +181,10 @@ export default <Film width={256} height={256} fps={30} background="#000000">
   assert.equal(result.raster, "gpu");
   assert.equal(result.profile.device.fallbackReason, undefined);
   assert(worker && worker.encoded === 6 && !worker.hostFrames && !worker.retainedSurfaces);
-  assert.equal(worker.cpuVp9Frames, size < 128 ? 6 : 0);
+  const small = size < (limits.vp9?.minWidth ?? 128) || size < (limits.vp9?.minHeight ?? 128);
+  assert.equal(worker.cpuVp9Frames, small ? 6 : 0);
   assert.equal(worker.videoUploads?.[0]?.frames ?? 0, worker.cpuVp9Frames);
-  if (size < 128) {
+  if (small) {
     assert(worker.softwareVideoFrames && worker.softwareVideoFrames >= 6);
     const strict = Bun.spawnSync([process.execPath, cli, "render", "film.tsx", "--renderer", "nvidia", "--hardware-decode",
       "--out", out, "--json"], { cwd: dir });
@@ -195,8 +202,8 @@ export default <Film width={256} height={256} fps={30} background="#000000">
 }
 
 if (nvidia) {
-  checkNvidiaVp9(64);
-  checkNvidiaVp9(128);
+  const boundary = 2 * Math.ceil(Math.max(limits.vp9?.minWidth ?? 128, limits.vp9?.minHeight ?? 128) / 2);
+  for (const size of new Set([64, 128, boundary, boundary - 2])) if (size >= 2) checkNvidiaVp9(size);
   checkNvidiaOverlay();
   const spec = { width: 320, height: 180, fps: 30 };
   const source = check(spec, "h264", 10);
@@ -208,9 +215,8 @@ for (const spec of outputCases) {
   for (const codec of ["h264", "hevc"]) {
     const long = spec.fps === 60 && spec.width === 1920;
     const frames = long ? 246 : spec.width <= 1920 ? 16 : 8;
-    // Exercise the RTX 5080's first even, round-trippable dimensions.
-    const size = nvidia ? { ...spec, width: Math.max(spec.width, codec === "hevc" ? 144 : 146),
-      height: Math.max(spec.height, codec === "hevc" ? 144 : 128) } : spec;
+    const min = minimumSize(codec === "hevc" ? limits.hevc : limits.h264);
+    const size = { ...spec, width: Math.max(spec.width, min.width), height: Math.max(spec.height, min.height) };
     const name = check(size, codec, frames);
     pair.push(name);
     if (long || spec.width === 128 || spec.height === 128 || spec.width === 1002 || spec.height === 3840 || (spec.width === 3840 && spec.fps === 30))
@@ -232,5 +238,5 @@ for (const path of [import.meta.path, "packages/renderer/test/output-cases.ts", 
 const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8" }).trim();
 const evidence = { suite: "native-output/2", digest: suite.digest("hex"), revision: git("rev-parse", "HEAD"),
   dirty: Boolean(git("status", "--porcelain")), bun: Bun.version, requested: backend,
-  installation: process.argv[2] ? "installed" : "workspace", ffmpegPathsDisabled: true, cases };
+  limits, installation: process.argv[2] ? "installed" : "workspace", ffmpegPathsDisabled: true, cases };
 writeFileSync(join(root, "evidence.json"), JSON.stringify(evidence, null, 2));

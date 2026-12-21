@@ -12,13 +12,13 @@ import { nvidiaAccess } from "../gpu/nvidia.ts";
 import { canOpen } from "../gpu/access.ts";
 import { runWorker } from "./run.ts";
 
-const probe = Effect.fn("NativeVideo.probe")(function* (media: Media, backend: Backend, device: string, codec: Codec, bin: string, output?: number) {
+const probe = Effect.fn("NativeVideo.probe")(function* (media: Media, backend: Backend, device: string, codec: Codec, bin: string, capabilities?: number) {
   const fs = yield* FileSystem.FileSystem;
   const out = yield* fs.makeTempDirectoryScoped();
   const definition = backends[backend];
   const budgetMiB = definition.previewMiB;
   const { width, height } = definition.probeSize?.(codec) ?? { width: 320, height: 180 };
-  const { metrics } = yield* runWorker({ backend, output, protocol: MEDIA_PROTOCOL, device, codec, budgetMiB, kind: "probe", width, height,
+  const { metrics } = yield* runWorker({ backend, capabilities, protocol: MEDIA_PROTOCOL, device, codec, budgetMiB, kind: "probe", width, height,
     file: join(import.meta.dir, "../../fixtures/probe.mp4"), out, alpha: false, frame: 0, segment: 120 }, undefined, bin);
   const path = join(out, "probe.mp4");
   yield* media.packageMovie({ video: [join(out, "00000.bin")], audio: null, fps: 30, frames: 1, codec, width, height }, path);
@@ -27,16 +27,16 @@ const probe = Effect.fn("NativeVideo.probe")(function* (media: Media, backend: B
     return yield* new RenderFailure({ message: "Invalid device probe output" });
   if (definition.roundTripHevc && codec === "hevc") {
     const roundTrip = yield* fs.makeTempDirectoryScoped();
-    yield* runWorker({ backend, output, protocol: MEDIA_PROTOCOL, device, codec, budgetMiB, kind: "probe", width, height,
+    yield* runWorker({ backend, capabilities, protocol: MEDIA_PROTOCOL, device, codec, budgetMiB, kind: "probe", width, height,
       file: path, out: roundTrip, alpha: false, frame: 0, segment: 120 }, undefined, bin);
   }
   return metrics;
 }, Effect.scoped);
 
 // Each declared codec must qualify on the same device and driver.
-const testCodecs = Effect.fn("NativeVideo.qualify")(function* (media: Media, backend: Backend, device: string, bin: string, output?: number) {
+const testCodecs = Effect.fn("NativeVideo.qualify")(function* (media: Media, backend: Backend, device: string, bin: string, capabilities?: number) {
   const [avc, hevc] = yield* Effect.forEach(codecs(backends[backend]), codec =>
-    probe(media, backend, device, codec, bin, output), { concurrency: 2 });
+    probe(media, backend, device, codec, bin, capabilities), { concurrency: 2 });
   if (!avc || (backend !== "cpu" && hevc && avc.driver !== hevc.driver))
     return yield* new RenderFailure({ message: "Missing codec or driver changed during qualification" });
   const outputs = avc.encodeLimit ? { h264: avc.encodeLimit, hevc: hevc?.encodeLimit, vp9: avc.vp9Limit } : undefined;
@@ -79,7 +79,7 @@ function identity(backend: Backend, device: string, revision: string, fixture: s
 }
 
 export const qualify = Effect.fn("NativeVideo.qualify")(function* (
-  media: Media, backend: Backend, device: string, revision: string, bin: string, refresh = false, output?: number,
+  media: Media, backend: Backend, device: string, revision: string, bin: string, refresh = false, capabilities?: number,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const dir = join(media.cacheRoot, "qualification");
@@ -92,7 +92,7 @@ export const qualify = Effect.fn("NativeVideo.qualify")(function* (
     Effect.flatMap(decode), Effect.orElseSucceed(() => undefined)) : undefined;
   const cached = record && record.key === key && now >= record.time && now - record.time < 86400000 &&
     (backend === "cpu" || (record.outputs && (!backends[backend].encoders.hevc || record.outputs.hevc))) ? record : undefined;
-  const { driver, outputs } = cached ?? (yield* testCodecs(media, backend, device, bin, output).pipe(Effect.onError(() => invalidate)));
+  const { driver, outputs } = cached ?? (yield* testCodecs(media, backend, device, bin, capabilities).pipe(Effect.onError(() => invalidate)));
   if (key && !cached) {
     yield* Effect.gen(function* () {
       yield* fs.makeDirectory(dir, { recursive: true });
@@ -108,7 +108,7 @@ export const qualify = Effect.fn("NativeVideo.qualify")(function* (
   const worker: typeof runWorker = (job, progress) => Effect.gen(function* () {
     if (!(yield* accessible))
       return yield* new RenderFailure({ message: "Lost access to " + device + ". Run tongue doctor." });
-    const result = yield* runWorker({ ...job, output }, progress, bin);
+    const result = yield* runWorker({ ...job, capabilities }, progress, bin);
     // CPU workers report their codec library (libx264 or libx265) in the driver field.
     if ((backend !== "cpu" && result.metrics.driver !== driver) || !(yield* accessible) ||
         (backend === "apple" && !(yield* fs.exists(join(bin, "libtongue_apple.dylib")).pipe(Effect.orElseSucceed(() => false)))))

@@ -24,21 +24,22 @@ export const qualifiedProvider = Effect.fn("Native.provider")(function* (
   backend: Backend, device: string, installation: Effect.Success<ReturnType<typeof installBackend>>,
   options: DeviceOptions, access?: RendererProvider["access"],
 ) {
-  const { bin, info, output } = installation;
+  const { bin, info, capabilities } = installation;
   const definition = backends[backend];
   const { id, encoders } = definition;
   const cache = options.cache ?? process.env["TONGUE_MEDIA_CACHE"] ?? join(homedir(), ".cache/tongue");
   const media = yield* makeMedia(backend === "apple" ? { cache, bin, apple: true } : { cache });
-  const key = [id, media.runtime, info.name, info.version, info.api, info.sha256, output, "draw-probe-1"].join("/");
+  const key = [id, media.runtime, info.name, info.version, info.api, info.sha256, capabilities, "draw-probe-1"].join("/");
   const gpu = definition.quality !== "crf";
   const strict = options.hardwareDecode === true;
-  if (strict && definition.softwareVp9 && output !== definition.output)
+  if (strict && definition.softwareVp9 && capabilities !== definition.capabilities)
     return yield* new BackendUnavailable({ backend: id, message: "Upgrade the device package to verify hardware-only decode." });
-  const { driver, cached, worker, outputs } = yield* qualify(media, backend, device, key, bin, options.refresh, output);
+  const { driver, cached, worker, outputs } = yield* qualify(media, backend, device, key, bin, options.refresh, capabilities);
   const revision = createHash("sha256").update([key, device, driver, strict].join("/")).digest("hex");
   const preparation = prepareMedia(media, device, revision, backend, worker, outputs?.h264, strict, outputs?.vp9);
   const native = !gpu && nativeRasterAvailable();
   const report: BackendsReport = {
+    limits: outputs,
     auto: { raster: gpu ? "gpu" : native ? "native" : "wasm", encoder: encoders.h264 },
     rasters: gpu ? [{ name: "gpu", available: true, exact: false, summary: driver }] : [
       { name: "native", available: native, exact: true, summary: "CPU raster" },

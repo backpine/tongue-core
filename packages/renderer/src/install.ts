@@ -6,7 +6,7 @@ import { digest, MEDIA_PROTOCOL } from "./index.ts";
 import { backends, packageName } from "./backends/definitions.ts";
 import { BACKEND_API, Backend } from "./video/protocol.ts";
 
-const Contract = Schema.Struct({ backend: Backend, api: Schema.Int, output: Schema.optional(Schema.Int), media: Schema.Int, render: Schema.Int });
+const Contract = Schema.Struct({ backend: Backend, api: Schema.Int, output: Schema.optional(Schema.Int), capabilities: Schema.optional(Schema.Int), media: Schema.Int, render: Schema.Int });
 export const BackendManifest = Schema.Struct({
   name: Schema.String, version: Schema.String, tongue: Contract,
   os: Schema.Array(Schema.String), cpu: Schema.Array(Schema.String),
@@ -25,10 +25,10 @@ const decodeManifest = Schema.decodeUnknownEffect(Schema.fromJsonString(BackendM
 
 export function compatible(pkg: typeof BackendManifest.Type, backend: Backend) {
   const { tongue } = pkg;
-  const { output, previousOutput } = backends[backend];
+  const { output, capabilities } = backends[backend];
   return pkg.name === packageName(backend) && tongue.backend === backend &&
     tongue.api === BACKEND_API &&
-    (tongue.output === output || (previousOutput !== undefined && tongue.output === previousOutput)) &&
+    tongue.output === output && (tongue.capabilities === undefined || tongue.capabilities === capabilities) &&
     tongue.media === MEDIA_PROTOCOL && tongue.render === RENDER_PROTOCOL &&
     pkg.os.includes(process.platform) && pkg.cpu.includes(process.arch) &&
     /^\d+\.\d+\.\d+/.test(pkg.version) && Bun.semver.satisfies(pkg.version, pkg.version);
@@ -70,7 +70,7 @@ const localPackage = Effect.fn("Backend.localPackage")(function* (backend: Backe
   const bin = join(dirname(path), "target/bin");
   const sha256 = yield* verify(backend, bin);
   const info: Info = { name: pkg.name, version: pkg.version, api: BACKEND_API, sha256, directory: bin, source };
-  return { bin, info, output: pkg.tongue.output };
+  return { bin, info, capabilities: pkg.tongue.capabilities };
 });
 
 const extract = Effect.fn("Backend.extract")(function* (pkg: typeof Entry.Type, root: string, bin: string) {
@@ -84,7 +84,8 @@ const extract = Effect.fn("Backend.extract")(function* (pkg: typeof Entry.Type, 
   const json = files.get("package/package.json");
   if (!json) return yield* invalid(backend, "Missing backend package.json");
   const meta = yield* decodeManifest(yield* Effect.tryPromise(() => json.text()));
-  if (!compatible(meta, backend) || meta.tongue.output !== pkg.tongue.output || meta.version !== pkg.version)
+  if (!compatible(meta, backend) || meta.tongue.output !== pkg.tongue.output ||
+      meta.tongue.capabilities !== pkg.tongue.capabilities || meta.version !== pkg.version)
     return yield* invalid(backend, "Incompatible archive for " + pkg.name + "@" + pkg.version);
   yield* fs.makeDirectory(parent, { recursive: true, mode: 0o700 });
   const tmp = yield* fs.makeTempDirectoryScoped({ directory: parent, prefix: ".install-" });
@@ -141,5 +142,5 @@ export const installBackend = Effect.fn("Backend.install")(function* (backend: B
     name: pkg.name, version: pkg.version, api: BACKEND_API, sha256: pkg.sha256,
     directory: bin, source: cached ? "cache" : "installed",
   };
-  return { bin, info, output: pkg.tongue.output };
+  return { bin, info, capabilities: pkg.tongue.capabilities };
 });

@@ -13,7 +13,7 @@ export const Backend = Schema.Literals(["cpu", "amd", "nvidia", "apple"]);
 export type Backend = typeof Backend.Type;
 const shared = {
   hardwareDecode: Schema.optional(Schema.Boolean),
-  backend: Backend, output: Schema.optional(Schema.Int),
+  backend: Backend, capabilities: Schema.optional(Schema.Int),
   protocol: Schema.Literal(MEDIA_PROTOCOL), device: Schema.String, budgetMiB: Schema.Int,
   width: Schema.Int, height: Schema.Int, out: Schema.String, codec: Codec,
 };

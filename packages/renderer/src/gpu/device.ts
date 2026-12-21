@@ -26,7 +26,7 @@ export function openDevice(job: Job, bin: string): VideoDevice {
     const reason = driver.gpu_error();
     return new Error(operation + " · " + (reason ? new CString(reason).toString() : "unknown device error"));
   }
-  const extended = definition.output !== undefined && job.output === definition.output;
+  const extended = definition.capabilities !== undefined && job.capabilities === definition.capabilities;
   const timing = job.kind === "export" && job.gpuTiming;
   const timer = timing && extended && definition.timers ? loadTimer(path) : undefined;
   const handle = driver.gpu_open(string0(job.device), job.budgetMiB);

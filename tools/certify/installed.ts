@@ -61,7 +61,7 @@ const program = Effect.gen(function* () {
   // them through the installed CLI, then switch back to the original bundle.
   const entry = Schema.Struct({
     name: Schema.String, version: Schema.String, file: Schema.String, manifest: Schema.String,
-    tongue: Schema.Struct({ backend: Schema.String, api: Schema.Int, output: Schema.optional(Schema.Int), media: Schema.Int, render: Schema.Int }),
+    tongue: Schema.Struct({ backend: Schema.String, api: Schema.Int, output: Schema.optional(Schema.Int), capabilities: Schema.optional(Schema.Int), media: Schema.Int, render: Schema.Int }),
     os: Schema.Array(Schema.String), cpu: Schema.Array(Schema.String), sha256: Schema.String,
   });
   const catalog = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Struct({

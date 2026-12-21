@@ -9,7 +9,7 @@ export interface Definition {
   readonly host: string;
   readonly libraries: readonly [string, ...string[]];
   readonly output?: number;
-  readonly previousOutput?: number;
+  readonly capabilities?: number;
   readonly maxWorkers: number;
   readonly quality: "qp" | "automatic" | "crf";
   readonly encoders: { readonly h264: EncoderName; readonly hevc?: EncoderName };
@@ -28,7 +28,7 @@ const raster = "libgpu_raster.so";
 export const backends: Record<Backend, Definition> = {
   amd: {
     id: "amd-linux-sdr", host: linux, vendor: "AMD", maxWorkers: 4, quality: "qp",
-    libraries: ["libtongue_amd.so", raster, input], output: 3, previousOutput: 2, timers: true,
+    libraries: ["libtongue_amd.so", raster, input], output: 2, capabilities: 2, timers: true,
     encoders: { h264: "vaapi-h264", hevc: "vaapi-hevc" },
     supports: (size, fps, codec, outputs) => supportsAMD(size, fps, codec === "hevc", outputs),
     probeSize: codec => codec === "hevc" ? { width: 1920, height: 1080 } : { width: 320, height: 180 },
@@ -36,7 +36,7 @@ export const backends: Record<Backend, Definition> = {
   },
   nvidia: {
     id: "nvidia-linux-sdr", host: linux, vendor: "NVIDIA", maxWorkers: 2, quality: "qp",
-    libraries: ["libtongue_nvidia.so", raster, input], output: 2, previousOutput: 1, timers: true,
+    libraries: ["libtongue_nvidia.so", raster, input], output: 1, capabilities: 2, timers: true,
     encoders: { h264: "nvenc-h264", hevc: "nvenc-hevc" }, softwareVp9: true, roundTripHevc: true,
     supports({ width, height }, fps, codec, outputs) {
       const limit = outputs?.[codec];
@@ -50,7 +50,7 @@ export const backends: Record<Backend, Definition> = {
   },
   apple: {
     id: "apple-macos-sdr", host: "darwin-arm64", vendor: "Apple", maxWorkers: 2, quality: "automatic",
-    libraries: ["libtongue_apple.dylib", "libtongue_input.dylib", "inspect", "audio"], output: 2, previousOutput: 1,
+    libraries: ["libtongue_apple.dylib", "libtongue_input.dylib", "inspect", "audio"], output: 1, capabilities: 2,
     encoders: { h264: "videotoolbox-h264", hevc: "videotoolbox-hevc" }, roundTripHevc: true,
     supports: (size, fps, codec, outputs) => supportsApple(size, fps, outputs?.[codec]),
     surfaces: (w, h, pixels) => Math.max(256, Math.ceil((pixels * 24 + w * h * 12) / 1048576) + 32),

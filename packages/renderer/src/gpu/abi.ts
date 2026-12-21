@@ -42,7 +42,7 @@ export function loadRaster(bin: string, apple = false) {
   }).symbols;
 }
 
-// Resolve extensions only for a manifest that advertises the new output revision.
+// Resolve extensions only for a manifest that advertises the sized capabilities ABI.
 export function loadCapabilities(file: string) {
   return dlopen(file, {
     gpu_capabilities: { args: [ptr, i32, ptr, u32, u32], returns: i32 },

@@ -14,7 +14,8 @@
   "tongue": {
     "backend": "apple",
     "api": 1,
-    "output": 2,
+    "output": 1,
+    "capabilities": 2,
     "media": 1,
     "render": 1
   },

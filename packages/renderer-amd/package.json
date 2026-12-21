@@ -14,7 +14,8 @@
   "tongue": {
     "backend": "amd",
     "api": 1,
-    "output": 3,
+    "output": 2,
+    "capabilities": 2,
     "media": 1,
     "render": 1
   },

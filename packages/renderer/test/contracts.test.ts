@@ -18,6 +18,8 @@ test("every device package matches the planner, selector and SDK choices", () =>
     expect(manifest.name).toBe(packageName(backend));
     expect(manifest.tongue.backend).toBe(backend);
     expect(manifest.tongue.output).toBe(definition.output);
+    expect(manifest.tongue.capabilities).toBe(definition.capabilities);
+    if (definition.capabilities) expect(definition.capabilities).toBe(gpu.CAPS_VERSION);
     expect(manifest.tongue.api).toBe(BACKEND_API);
     expect(manifest.os[0] + "-" + manifest.cpu[0]).toBe(definition.host);
     for (const file of definition.libraries) expect(source).toContain("target/bin/" + file);
