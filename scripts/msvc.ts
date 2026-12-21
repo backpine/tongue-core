@@ -17,7 +17,7 @@ export function run(cmd: string, args: readonly string[], options: { cwd?: strin
     stdout: options.capture ? "pipe" : "inherit", stderr: "inherit",
   });
   if (result.exitCode !== 0) throw new Error(`${cmd} ${args.join(" ")} exited with ${result.exitCode}`);
-  return options.capture ? result.stdout.toString() : "";
+  return options.capture ? (result.stdout?.toString() ?? "") : "";
 }
 
 function currentEnv(): Env {

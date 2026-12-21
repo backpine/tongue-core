@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { Effect, FileSystem } from "effect";
 import { TongueServices } from "@tongue-core/sdk";
 import { type Catalog, installBackend, selectPackage } from "../src/install.ts";
+import { packageName } from "../src/backends/definitions.ts";
 
 type Entry = typeof Catalog.Type.packages[number];
 const hash = (data: string | Uint8Array) => new Bun.CryptoHasher("sha256").update(data).digest("hex");
@@ -77,7 +78,7 @@ test("verify before extraction, support concurrent installs, repair damage and i
   }).pipe(Effect.scoped, Effect.provide(TongueServices.layer))));
 
 test("the NVIDIA catalog requires its own backend and output revision", () => {
-  const entry: Entry = { ...cpu, name: "@tongue-core/renderer-nvidia", tongue: { ...cpu.tongue, backend: "nvidia", output: 1 } };
+  const entry: Entry = { ...cpu, name: packageName("nvidia"), tongue: { ...cpu.tongue, backend: "nvidia", output: 1 } };
   const wrong = { ...entry, version: "0.2.0", tongue: { ...entry.tongue, output: 2 } };
   const extension = { ...entry, version: "0.2.0", tongue: { ...entry.tongue, capabilities: 2 } };
   const future = { ...extension, version: "0.3.0", tongue: { ...entry.tongue, capabilities: 3 } };

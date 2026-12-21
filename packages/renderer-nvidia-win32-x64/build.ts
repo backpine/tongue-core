@@ -43,9 +43,9 @@ const sources = ["device.c", "decode.c", "encode.c", "vp9.c", "wgl.c"].map(f => 
   .concat(["convert.c", "timing.c"].map(f => join(root, "native/gles", f)));
 const media = join(root, "crates/media/target/release");
 const out = join(deps, "tongue_nvidia.dll");
-run("cl", ["/nologo", "/std:c17", "/O2", "/W3", "/WX", "/wd4244", "/wd4267", "/wd4996", "/D_CRT_SECURE_NO_WARNINGS", "/LD",
+run("cl", ["/nologo", "/std:c17", "/O2", "/MD", "/W3", "/WX", "/wd4244", "/wd4267", "/wd4996", "/D_CRT_SECURE_NO_WARNINGS", "/LD",
   `/Fo${obj}\\`, `/I${deps}`, `/I${join(prefix, "include")}`, `/I${native}`, ...sources, `/Fe${out}`,
-  "/link", `/DEF:${join(deps, "tongue_nvidia.def")}`, join(media, "tongue_input.dll.lib"),
+  "/link", `/DEF:${join(deps, "tongue_nvidia.def")}`, join(media, "tongue_input.dll.lib"), join(prefix, "lib/vpx.lib"),
   ...drivers, "opengl32.lib", "user32.lib", "gdi32.lib"], { env });
 
 stage(join(here, "target/bin"), [

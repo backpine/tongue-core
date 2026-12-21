@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { EncodeLimit, type Codec } from "../../packages/renderer/src/video/protocol.ts";
 import { minimumSize } from "../../packages/renderer/src/gpu/output.ts";
 import { Device, validRoute } from "./result.ts";
-import { backends, codecs } from "../../packages/renderer/src/backends/definitions.ts";
+import { backends, codecs, packageName } from "../../packages/renderer/src/backends/definitions.ts";
 import { Schema } from "effect";
 import { outputCases } from "../../packages/renderer/test/output-cases.ts";
 
@@ -139,7 +139,7 @@ export default <Film width={320} height={180} fps={30}>
   const json = run([process.execPath, cli, "render", "film.tsx", "--renderer", "nvidia", "--workers", "1", "--out", out, "--json"], dir);
   writeFileSync(join(dir, "result.json"), json);
   const device = report(json.toString()).profile.device;
-  assert.equal(device.backendPackage.name, "@tongue-core/renderer-nvidia");
+  assert.equal(device.backendPackage.name, packageName("nvidia"));
   assert.equal(device.fallbackReason, undefined);
   const worker = device.workers[0];
   assert(worker && worker.decoded >= 30 && worker.encoded === 30 && !worker.hostFrames && !worker.retainedSurfaces);

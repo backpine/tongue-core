@@ -4,7 +4,7 @@ import {
   InvalidRequest, checkVideoInputs, defaultVideoOut, RenderFailure, STAGES, type OpenFilm,
   type BackendPackage, type RenderEvent, type VideoResult, type VideoOptions,
 } from "@tongue-core/sdk";
-import { availableMemory, noTimes, planSound, renderSoundtrack, type Preparation } from "@tongue-core/sdk/renderer";
+import { availableMemory, noTimes, planSound, renameSettled, renderSoundtrack, type Preparation } from "@tongue-core/sdk/renderer";
 import { MEDIA_PROTOCOL } from "../index.ts";
 import { type Media } from "./prepare.ts";
 import type { Backend } from "./protocol.ts";
@@ -91,7 +91,7 @@ export function renderer(
     if (!video || Number(video.nb_frames) !== frames || video.width !== width || video.height !== height ||
         video.codec_name !== codec || !index.streams.some(s => s.codec_name === "aac"))
       return yield* new RenderFailure({ message: "Packaged movie failed stream validation" });
-    yield* fs.rename(pending, out);
+    yield* renameSettled(pending, out);
     const end = performance.now();
     const seconds = (end - started) / 1000;
     const stages = noTimes();

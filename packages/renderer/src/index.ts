@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
 import { Context, Effect, FileSystem, Layer, Schema, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { renameSettled } from "@tongue-core/sdk/renderer";
 import { Movie, type ProxyBatch, segmentName } from "./mp4.ts";
 
 export { Movie };
@@ -34,7 +35,7 @@ export type AccessUnit = typeof Packet.Type;
 const failed = (operation: string, message: string) => new MediaError({ operation, message });
 const command = Effect.fn("NativeMedia.command")(function* (file: string, args: string[]) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const proc = yield* spawner.spawn(ChildProcess.make(file, args, { forceKillAfter: "2 seconds" }));
+  const proc = yield* spawner.spawn(ChildProcess.make(file, args, { forceKillAfter: "2 seconds", stdin: "ignore" }));
   const output = proc.stdout.pipe(Stream.decodeText(), Stream.mkString);
   const diagnostic = proc.stderr.pipe(Stream.decodeText(), Stream.runFold(() => "", (tail, chunk) => (tail + chunk).slice(-2048)));
   const [stdout, stderr, code] = yield* Effect.all([output, diagnostic, proc.exitCode], { concurrency: 3 }).pipe(
@@ -69,30 +70,37 @@ export interface MediaOptions {
 }
 export interface Stem { readonly path: string; readonly gain: number }
 
+// Windows keeps the helpers' libraries beside them; every manifest entry is checked.
+const windowsMedia = (manifest: string) => manifest.split(/\r?\n/).filter(line => /^[a-f0-9]{64}  \S/.test(line)).map(line => line.slice(66));
+
 export const makeMedia = Effect.fn("NativeMedia.install")(function* (options: MediaOptions) {
   const fs = yield* FileSystem.FileSystem;
   const apple = options.apple ?? process.platform === "darwin";
+  const windows = !apple && process.platform === "win32";
+  const tools = apple ? "renderer-apple" : windows ? "media-win32-x64" : "media-linux-x64";
   const bin = yield* Effect.try({
     try: () => {
       if (options.bin) return resolve(options.bin);
-      if (import.meta.file.endsWith(".ts")) return join(import.meta.dir, apple ? "../../renderer-apple/target/bin" : "../../media-linux-x64/target/bin");
-      const pkg = apple ? "@tongue-core/renderer-apple" : "@tongue-core/media-linux-x64";
-      return join(dirname(Bun.resolveSync(pkg + "/package.json", import.meta.dir)), "target/bin");
+      if (import.meta.file.endsWith(".ts")) return join(import.meta.dir, "../..", tools, "target/bin");
+      return join(dirname(Bun.resolveSync("@tongue-core/" + tools + "/package.json", import.meta.dir)), "target/bin");
     },
     catch: () => failed("install", "Missing native media tools for " + process.platform + "/" + process.arch),
   });
+  const exe = (name: string) => windows ? name + ".exe" : name;
   const manifest = yield* fs.readFileString(join(bin, apple ? "apple.sha256" : "manifest.sha256"));
-  for (const name of apple ? ["inspect", "audio"] : ["inspect", "audio", "lib/libfdk-aac.so.2", "lib/libsndfile.so.1", "lib/libsoxr.so.0"]) {
+  const required = apple ? ["inspect", "audio"] : windows ? ["inspect.exe", "audio.exe", ...windowsMedia(manifest)]
+    : ["inspect", "audio", "lib/libfdk-aac.so.2", "lib/libsndfile.so.1", "lib/libsoxr.so.0"];
+  for (const name of new Set(required)) {
     const hash = yield* digest(join(bin, name));
     if (!manifest.split("\n").includes(hash + "  " + name)) return yield* failed("install", "Checksum mismatch for " + name);
   }
   const runtime = createHash("sha256").update(manifest).digest("hex");
   const cache = resolve(options.cache, "pcm-v" + MEDIA_PROTOCOL, runtime);
-  const audio = join(bin, "audio");
+  const audio = join(bin, exe("audio"));
 
   /** Request metadata alone, or a page of up to 1024 samples per track starting in decode order. */
   const inspect = Effect.fn("NativeMedia.inspect")(function* (path: string, start?: number) {
-    const result = yield* command(join(bin, "inspect"), start === undefined ? [path] : [path, "--packets", String(start)]);
+    const result = yield* command(join(bin, exe("inspect")), start === undefined ? [path] : [path, "--packets", String(start)]);
     return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Index))(result);
   });
 
@@ -109,7 +117,7 @@ export const makeMedia = Effect.fn("NativeMedia.install")(function* (options: Me
     const dir = yield* fs.makeTempDirectoryScoped({ directory, prefix: ".media-" });
     const path = join(dir, "output");
     yield* run(path);
-    yield* fs.rename(path, out);
+    yield* renameSettled(path, out);
     return out;
   }, Effect.scoped);
 
@@ -125,7 +133,7 @@ export const makeMedia = Effect.fn("NativeMedia.install")(function* (options: Me
     const tmp = join(dir, "audio.wav");
     if (!apple && source.format.format_name === "mp4") {
       const spool = join(dir, "audio.bin");
-      yield* command(join(bin, "inspect"), [path, "--aac", spool]);
+      yield* command(join(bin, exe("inspect")), [path, "--aac", spool]);
       yield* command(audio, ["decode-aac", spool, tmp]);
     } else {
       const track = source.streams.find(s => s.codec_type === "audio");
@@ -134,8 +142,8 @@ export const makeMedia = Effect.fn("NativeMedia.install")(function* (options: Me
     }
     if ((yield* digest(path)) !== key) return yield* failed("prepare", "Source changed during conversion");
     yield* fs.writeFileString(tmp + ".sha256", yield* digest(tmp));
-    yield* fs.rename(tmp, wav);
-    yield* fs.rename(tmp + ".sha256", stamp);
+    yield* renameSettled(tmp, wav);
+    yield* renameSettled(tmp + ".sha256", stamp);
     return { path: wav, hit: false };
   }, Effect.scoped);
 
@@ -152,7 +160,7 @@ export const makeMedia = Effect.fn("NativeMedia.install")(function* (options: Me
     yield* command(process.execPath, [packer, JSON.stringify(batch), tmp, "proxy"]);
     for (let i = 0; i * batch.segment < batch.frames; i++) {
       const file = segmentName(i) + ".mp4";
-      yield* fs.rename(join(tmp, file), join(directory, file));
+      yield* renameSettled(join(tmp, file), join(directory, file));
     }
   }, Effect.scoped);
 

@@ -13,7 +13,7 @@ const env = msvcEnv();
 const prefix = vcpkg(here, join(deps, "vcpkg"));
 run("cargo", ["build", "--locked", "--release", "--manifest-path", join(root, "crates/media/Cargo.toml")]);
 const audio = join(deps, "audio.exe");
-run("cl", ["/nologo", "/std:c17", "/O2", "/W3", "/D_CRT_SECURE_NO_WARNINGS", `/Fo${join(deps, "obj")}\\`,
+run("cl", ["/nologo", "/std:c17", "/O2", "/MD", "/W3", "/D_CRT_SECURE_NO_WARNINGS", `/Fo${join(deps, "obj")}\\`,
   `/I${join(prefix, "include")}`, join(root, "crates/media/audio.c"), `/Fe${audio}`, "/link",
   ...["sndfile.lib", "soxr.lib", "fdk-aac.lib"].map(lib => join(prefix, "lib", lib))], { env });
 

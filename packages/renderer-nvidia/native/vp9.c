@@ -1,18 +1,27 @@
 // Only undersized VP9 needs libvpx. Keep it optional on NVDEC-only installations.
 #include "device.h"
+#include <vpx/vp8dx.h>
+#include <vpx/vpx_decoder.h>
 #ifdef _WIN32
-#define dlopen(name, flags) LoadLibraryA("vpx.dll")
-#define dlsym(library, name) ((void *)GetProcAddress(library, name))
-#define dlclose FreeLibrary
-#define LIBVPX "vpx.dll"
-typedef HMODULE Library;
+// vcpkg builds libvpx for MSVC only as a static library, so Windows links it in.
+typedef int Library;
+#define dlopen(name, flags) 1
+#define dlclose(library) ((void)(library))
+#define LIBVPX "libvpx"
+static void *dlsym(Library library, const char *name) {
+    (void)library;
+    if (!strcmp(name, "vpx_codec_vp9_dx")) return (void *)vpx_codec_vp9_dx;
+    if (!strcmp(name, "vpx_codec_dec_init_ver")) return (void *)vpx_codec_dec_init_ver;
+    if (!strcmp(name, "vpx_codec_decode")) return (void *)vpx_codec_decode;
+    if (!strcmp(name, "vpx_codec_get_frame")) return (void *)vpx_codec_get_frame;
+    if (!strcmp(name, "vpx_codec_destroy")) return (void *)vpx_codec_destroy;
+    return NULL;
+}
 #else
 #include <dlfcn.h>
 #define LIBVPX "libvpx.so.9 (libvpx9)"
 typedef void *Library;
 #endif
-#include <vpx/vp8dx.h>
-#include <vpx/vpx_decoder.h>
 
 struct Vp9 {
     Library library;
