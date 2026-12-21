@@ -17,6 +17,33 @@ identifies the library checksum manifest. Upgrade or repair those packages throu
 the package manager. Keep the lockfile to reproduce an installation. The host still
 needs the system libraries and GPU permissions described below.
 
+## Check the actual processing path
+
+```sh
+tongue doctor --renderer amd --json
+tongue render film.tsx --renderer amd --hardware-decode --gpu-timing --json
+```
+
+Pin a provider when fallback would invalidate a comparison. The SDK equivalent is
+`nativeRenderer({ renderer: "amd", video: { hardwareDecode: true } })` before opening
+the film. Keep that provider around the whole program. Pass `gpuTiming: true` to
+`renderVideo` to collect timings. The default selection policy stays the same.
+
+- `--hardware-decode` requires a qualified GPU for preparation and export. In particular,
+  a small VP9 alpha source that needs CPU decoding on NVIDIA is rejected before export.
+  Older NVIDIA packages without the counters must be upgraded for this mode.
+- `profile.device` identifies the preparation provider and revision, export provider,
+  package, device, fallback reason if any, and one report per worker. Inspect
+  `softwareVideoFrames`, `videoUploads` by reason and `hostFrames` separately. A held
+  frame can be reused without a new upload. A seek can decode multiple pictures.
+- `--gpu-timing` adds milliseconds for drawing and output conversion on supported
+  Linux GLES devices. The host also times the existing conversion wait, codec submission
+  and compressed output drain. Unavailable counters are null. Worker times overlap.
+  Divide delivered frames by elapsed wall time for throughput.
+- Native video import checks every four-second segment and the final partial segment
+  before replacing the previous preview. A recoverable device failure in automatic mode
+  retries inspection, poster and segments together under the CPU cache revision.
+
 ## Apple silicon
 
 On macOS 14 or later, use native arm64 Bun. The CLI discovers the Metal
@@ -44,8 +71,8 @@ bun run verify renderer
 bash packages/renderer/qualify.sh
 ```
 
-`build.sh` and `sources.sh` build the `@tongue-core/media-linux-x64` payload; `build-cpu.sh` and
-`build-amd.sh` build the backends. Each payload and its `build.json` are committed (see
+`build.sh` and `sources.sh` build the `@tongue-core/media-linux-x64` payload; each device package
+owns its backend build script. Each payload and its `build.json` are committed (see
 [the publishing lifecycle](../../RELEASING.md)). The build uses the Cargo lockfile and the exact Ubuntu package versions and SHA-256 values in audio.sha256. If a pinned build is retired from a mirror, provide the matching .deb in packages/renderer/target/.deps or review an update to the lock. The media binaries and libraries are in `packages/media-linux-x64/target/bin`. A local manifest detects damaged installations and also versions the PCM cache. It is generated on the build host. Distribution will need an independently trusted artifact digest and a review of codec redistribution terms.
 
 The qualification script requires Docker and strace. It mounts the tools and their library dependencies into a pinned image, disables external networking, makes the workspace read-only, limits memory to 768 MiB and audits process launches and library loads. It prints an evidence directory. The renderer's own tests are portable. The media contract (`test/contracts/media.ts`) runs from the platform packages that ship media tools, through `bun run verify:hw`.
@@ -137,7 +164,7 @@ Phase 6 adds an opt-in video backend in this workspace. The first tested device 
 On the Ubuntu build host above, also provide pkg-config, Python 3, libepoxy, GBM, libdrm and GStreamer codecparsers development files. The script extracts pinned VA headers locally. Runtime requirements include a writable AMD DRM render node, Mesa EGL/GLES 3.2, GBM, DMA-BUF import, libva-drm, the radeonsi VA driver and GStreamer codecparsers. Only the bitstream parsers from GStreamer are used. No GStreamer pipeline or codec plugin is involved.
 
 ```sh
-bash packages/renderer/build-amd.sh
+bash packages/renderer-amd/build.sh
 bun packages/cli/src/bin.ts render path/to/film.tsx --renderer amd --out out/film.mp4 --json
 ```
 
@@ -181,7 +208,7 @@ The prototype informed the codec parameter builders and shaders. Device ownershi
 
 ## Software video on Linux x86-64
 
-Run `bash packages/renderer/build-cpu.sh` with a C++20 compiler and the shared libraries for OpenH264, libde265, libvpx, libyuv, x264 and x265. The exact development packages are pinned in video.sha256. The runtime checks the shared object hashes. Qualification encodes, packages and inspects a frame with each encoder. Use `cpuRenderer()` from `@tongue-core/renderer/cpu` with `rendererLayer({ provider, policy: { native: true } })`.
+Run `bash packages/renderer-cpu/build.sh` with a C++20 compiler and the shared libraries for OpenH264, libde265, libvpx, libyuv, x264 and x265. The exact development packages are pinned in video.sha256. The runtime checks the shared object hashes. Qualification encodes, packages and inspects a frame with each encoder. Use `cpuRenderer()` from `@tongue-core/renderer/cpu` with `rendererLayer({ provider, policy: { native: true } })`.
 
 AVC and HEVC in MP4 and paired VP9 alpha in WebM share the packet index with the AMD implementation. All inputs are sampled at 30 Hz. Software workers decode on demand, retain a bounded set of pictures per slot, and seek from a keyframe on a reverse miss. The native or embedded WebAssembly CPU raster consumes I420 or I420A. Direct x264 and x265 bindings write ordered AVC or HEVC pieces for the shared AAC/MP4 path. The x264 quantizer is capped at CRF plus two to preserve small text. The default is x264 veryfast at CRF 14. Automatic scheduling chooses one to four workers.
 
