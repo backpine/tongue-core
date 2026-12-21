@@ -2,9 +2,10 @@
 // drivers while a frame is live. Only progress and compressed output leave the worker.
 import { join } from "node:path";
 import { Effect, Schema } from "effect";
-import { FilmRenderer, loadAssets } from "@tongue-core/engine";
+import { FilmComposer, loadAssets } from "@tongue-core/engine";
 import { loadPlan, Stopwatch } from "@tongue-core/sdk/renderer";
 import type { VideoDevice } from "./device.ts";
+import { backends, outputIssue } from "../backends/definitions.ts";
 import { frameSize } from "../gpu/output.ts";
 import { openDevice } from "../gpu/device.ts";
 import { openSoftware } from "../cpu/device.ts";
@@ -23,7 +24,7 @@ async function execute(job: Job, device: VideoDevice): Promise<Result> {
   if (plan.fps !== job.fps || job.from < 0 || job.to > plan.length || job.from >= job.to) throw new Error("Invalid render range");
   const assets = await loadAssets(plan.assets, path => Bun.file(join(job.assetsDir, path)).bytes(), { audio: false });
   const session = device.start(job, assets);
-  const renderer = await FilmRenderer.create(plan, assets, session);
+  const renderer = new FilmComposer(plan, assets, session);
   for (let frame = job.from; frame < job.to; frame++) {
     let at = performance.now();
     const drawing = renderer.displayList(frame, { scale: job.scale });
@@ -50,8 +51,14 @@ const run = Effect.gen(function* () {
   const bin = process.argv[3] ?? (import.meta.file.endsWith(".ts")
     ? join(import.meta.dir, "../../../renderer-" + job.backend + "/target/bin") : undefined);
   if (!bin) return yield* Effect.fail(new Error("Missing backend path"));
-  const validSize = job.backend !== "cpu" ? frameSize(job.width, job.height)
-    : job.width >= 2 && job.height >= 2 && job.width <= 4096 && job.height <= 2304;
+  if (job.kind === "export") {
+    const definition = backends[job.backend];
+    const issue = outputIssue(definition, job, job.fps, job.codec, 1);
+    if (issue || (job.raster === "gpu") !== (definition.quality !== "crf"))
+      return yield* Effect.fail(new Error(issue?.message ?? "Wrong raster for device"));
+  }
+  const validSize = job.kind === "export" || (job.backend !== "cpu" ? frameSize(job.width, job.height)
+    : job.width >= 2 && job.height >= 2 && job.width <= 4096 && job.height <= 2304);
   if (!validSize || job.budgetMiB < 1 || job.budgetMiB > 2048)
     return yield* Effect.fail(new Error("Invalid device limits"));
   const result = yield* Effect.acquireUseRelease(

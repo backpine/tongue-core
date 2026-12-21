@@ -17,7 +17,7 @@ const metrics: Metrics = { device: probe.device, driver: "test", decoded: 1, enc
 
 test("closed pieces cover every requested frame once, including ranges shorter than the pool", () => {
   for (let count = 1; count < 90; count++) {
-    const plan = Effect.runSync(planExport(timeline, { from: 3, to: count + 3, workers: 4, encoder: "vaapi-hevc" }, 8192));
+    const plan = Effect.runSync(planExport(timeline, { from: 3, to: count + 3, workers: 4, encoder: "vaapi-hevc" }, 8192, "amd"));
     expect(plan.workers).toBe(Math.min(count, 4));
     expect(plan.codec).toBe("hevc");
     expect(plan.pieces.flatMap(p => Array.from({ length: p.to - p.from }, (_, i) => i + p.from)))
@@ -29,9 +29,9 @@ test("unqualified requests fail before a worker can start", () => {
   const bad: VideoOptions[] = [{ from: -1 }, { to: 98 }, { from: 4.5 }, { workers: 5 }, { workers: 0 }, { raster: "native" },
     { scale: 0 }, { scale: 0.1, encoder: "vaapi-hevc" }, { settings: { qp: 52 } }, { settings: { crf: 0 } },
     { encoder: "vaapi-h264-cpuconv" }, { audioBitrate: "48k" }, { segment: { min: 3, max: 4 } }];
-  for (const options of bad) expect(Effect.runSync(Effect.result(planExport(timeline, options, null)))._tag).toBe("Failure");
-  expect(Effect.runSync(Effect.result(planExport(timeline, { workers: 4 }, 1024)))._tag).toBe("Failure");
-  expect(Effect.runSync(Effect.result(planExport({ ...timeline, fps: 48 }, {}, null)))._tag).toBe("Failure");
+  for (const options of bad) expect(Effect.runSync(Effect.result(planExport(timeline, options, null, "amd")))._tag).toBe("Failure");
+  expect(Effect.runSync(Effect.result(planExport(timeline, { workers: 4 }, 1024, "amd")))._tag).toBe("Failure");
+  expect(Effect.runSync(Effect.result(planExport({ ...timeline, fps: 48 }, {}, null, "amd")))._tag).toBe("Failure");
   expect(Schema.is(Job)({ ...probe, protocol: 2 })).toBe(false);
 });
 
@@ -65,3 +65,10 @@ test("supervision bounds diagnostics, terminates stalled workers and rejects bro
     const flood = yield* run('process.stdout.write("x".repeat(2000000))');
     expect(flood.message).toContain("Oversized worker message");
   }).pipe(Effect.provide(TongueServices.layer))), 15000);
+
+test("hardware decode requires affirmative evidence even for native previews", () => {
+  const strict = { ...probe, hardwareDecode: true };
+  for (const changes of [{}, { softwareVideoFrames: 1 }, { softwareVideoFrames: 0, videoUploads: [{ reason: "software", frames: 1 }] }])
+    expect(checkResult(strict, { metrics: { ...metrics, ...changes }, stages: noTimes() })).toBeDefined();
+  expect(checkResult(strict, { metrics: { ...metrics, softwareVideoFrames: 0, videoUploads: [] }, stages: noTimes() })).toBeUndefined();
+});

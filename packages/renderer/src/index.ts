@@ -77,14 +77,7 @@ export const makeMedia = Effect.fn("NativeMedia.install")(function* (options: Me
       if (options.bin) return resolve(options.bin);
       if (import.meta.file.endsWith(".ts")) return join(import.meta.dir, apple ? "../../renderer-apple/target/bin" : "../../media-linux-x64/target/bin");
       const pkg = apple ? "@tongue-core/renderer-apple" : "@tongue-core/media-linux-x64";
-      try {
-        return join(dirname(Bun.resolveSync(pkg + "/package.json", import.meta.dir)), "target/bin");
-      } catch (cause) {
-        if (apple) throw cause;
-        // The Apple-first release uses the existing Linux-only host as the
-        // source of the same checksummed media tools until the split ships.
-        return join(dirname(Bun.resolveSync("tongue-linux-runtime", import.meta.dir)), "../target/bin");
-      }
+      return join(dirname(Bun.resolveSync(pkg + "/package.json", import.meta.dir)), "target/bin");
     },
     catch: () => failed("install", "Missing native media tools for " + process.platform + "/" + process.arch),
   });

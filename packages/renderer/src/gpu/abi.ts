@@ -1,13 +1,10 @@
 // Loaded only in the isolated GPU worker. Handles never cross a process or thread boundary.
 import { dlopen, FFIType } from "bun:ffi";
-import type { Backend } from "../video/protocol.ts";
 import { join } from "node:path";
 
 const { ptr, u32, i32, f64, u64 } = FFIType;
-export function loadDriver(bin: string, backend: Backend) {
-  if (backend === "cpu") throw new Error("Expected a GPU backend");
-  const library = backend === "apple" ? "libtongue_apple.dylib" : "libtongue_" + backend + ".so";
-  const device = dlopen(join(bin, library), {
+export function loadDriver(file: string) {
+  const device = dlopen(file, {
     gpu_protocol: { args: [], returns: i32 },
     gpu_open: { args: [ptr, u32], returns: ptr },
     gpu_driver: { args: [ptr], returns: ptr },
@@ -42,5 +39,26 @@ export function loadRaster(bin: string, apple = false) {
     tongue_gpu_output_texture: { args: [ptr], returns: u32 },
     tongue_gpu_error_ptr: { args: [ptr], returns: ptr },
     tongue_gpu_error_len: { args: [ptr], returns: u64 },
+  }).symbols;
+}
+
+// Resolve extensions only for a manifest that advertises the new output revision.
+export function loadCapabilities(file: string) {
+  return dlopen(file, {
+    gpu_capabilities: { args: [ptr, i32, ptr, u32, u32], returns: i32 },
+  }).symbols;
+}
+
+export function loadSoftwareCounters(file: string) {
+  return dlopen(file, {
+    gpu_software_video: { args: [ptr, ptr, u32], returns: i32 },
+  }).symbols;
+}
+
+export function loadTimer(file: string) {
+  return dlopen(file, {
+    gpu_timing_begin: { args: [], returns: i32 },
+    gpu_timing_draw: { args: [i32], returns: FFIType.void },
+    gpu_timing_end: { args: [ptr, u32], returns: i32 },
   }).symbols;
 }

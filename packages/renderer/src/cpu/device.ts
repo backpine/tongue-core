@@ -126,8 +126,6 @@ export async function openSoftware(job: Job, bin: string): Promise<VideoDevice> 
         hasImage: id => raster.hasImage(id),
         loadImage: (id, data) => raster.loadImage(id, data),
         render: list => raster.render(list),
-        rgba8: () => raster.rgba8(),
-        yuv420: () => raster.yuv420(),
         encode: () => write(raster.yuv420()),
         dispose: release,
         finish() { finish(); release(); },
@@ -169,7 +167,7 @@ export async function openSoftware(job: Job, bin: string): Promise<VideoDevice> 
       return undefined;
     },
     metrics(): Metrics {
-      return { ...counts, device: job.device, driver: job.codec === "hevc" ? "libx265" : "libx264",
+      return { ...counts, softwareVideoFrames: counts.decoded, videoUploads: [], device: job.device, driver: job.codec === "hevc" ? "libx265" : "libx264",
         retainedSurfaces: lanes.size, peakSurfaces: 0, surfaces: 0, imports: 0, waits: 0,
         peakSurfaceKiB: 0, peakVramKiB: 0, peakGttKiB: 0, maxRssKiB: process.resourceUsage().maxRSS };
     },

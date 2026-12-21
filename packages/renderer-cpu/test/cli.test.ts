@@ -24,7 +24,9 @@ function tongue(...args: ReadonlyArray<string>): Run {
 }
 
 test("native diagnosis, malformed media and recovery with the CPU provider", () => {
-  expect(tongue("doctor", "--renderer", "cpu").out).toMatchObject({ ok: true, provider: "cpu-linux-sdr", native: true });
+  const doctor = tongue("doctor", "--renderer", "cpu").out;
+  expect(doctor).not.toHaveProperty("access");
+  expect(doctor).toMatchObject({ ok: true, provider: "cpu-linux-sdr", native: true });
   const dir = mkdtempSync(join(scratch, "tiny-"));
   cpSync(join(root, "packages/sdk/test/fixtures/tiny"), dir, { recursive: true, filter: (src) => !/[/\\](\.tongue|out)$/.test(src) });
   const film = join(dir, "film.tsx");
@@ -32,6 +34,7 @@ test("native diagnosis, malformed media and recovery with the CPU provider", () 
   const original = readFileSync(video);
   const out = join(scratch, "native.mp4");
   const args = ["render", film, "--renderer", "cpu", "--scale", "0.25", "--raster", "wasm", "--encoder", "x264", "--workers", "1", "--out", out];
+  expect(tongue(...args, "--hardware-decode").err).toMatchObject({ error: { tag: "InvalidRequest" } });
   writeFileSync(video, new Uint8Array(2048).fill(1));
   const failed = tongue(...args);
   expect(failed.code).toBe(2);

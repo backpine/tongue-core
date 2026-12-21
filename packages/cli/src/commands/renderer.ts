@@ -1,10 +1,10 @@
 import { Effect, Option } from "effect";
 import { Command, Flag } from "effect/cli";
-import { loadRenderer, rendererFlags } from "../renderer.ts";
+import { loadRenderer, nativeNames, rendererFlags } from "../renderer.ts";
 import { report } from "../root.ts";
 
 const install = Command.make("install", {
-  renderer: Flag.Literals("renderer", ["auto", "apple", "amd", "nvidia", "cpu"]).pipe(Flag.withDefault("auto")),
+  renderer: Flag.Literals("renderer", ["auto", ...nativeNames]).pipe(Flag.withDefault("auto")),
   device: rendererFlags.device,
 }, Effect.fn("renderer.install")(function* ({ renderer, device }) {
   const plugin = yield* loadRenderer(renderer);
