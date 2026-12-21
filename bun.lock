@@ -59,7 +59,7 @@
     },
     "packages/cli": {
       "name": "@tongue-core/cli",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "bin": {
         "tongue": "./src/bin.ts",
       },
@@ -82,7 +82,7 @@
     },
     "packages/film": {
       "name": "@tongue-core/film",
-      "version": "0.1.0-rc.15",
+      "version": "0.1.0",
     },
     "packages/media-linux-x64": {
       "name": "@tongue-core/media-linux-x64",
@@ -93,7 +93,7 @@
     },
     "packages/media-win32-x64": {
       "name": "@tongue-core/media-win32-x64",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "devDependencies": {
         "@tongue-core/renderer": "workspace:*",
       },
@@ -121,7 +121,7 @@
     },
     "packages/renderer": {
       "name": "@tongue-core/renderer",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "dependencies": {
         "@tongue-core/engine": "workspace:^",
         "@tongue-core/film": "workspace:^",
@@ -133,12 +133,12 @@
       },
       "optionalDependencies": {
         "@tongue-core/media-linux-x64": "workspace:^0.1.0",
-        "@tongue-core/media-win32-x64": "workspace:^0.1.0",
+        "@tongue-core/media-win32-x64": "workspace:^0.2.0",
         "@tongue-core/renderer-amd": "workspace:^0.1.1",
         "@tongue-core/renderer-apple": "workspace:^0.1.0",
         "@tongue-core/renderer-cpu": "workspace:^0.1.0",
         "@tongue-core/renderer-nvidia": "workspace:^0.2.0",
-        "@tongue-core/renderer-nvidia-win32-x64": "workspace:^0.1.0",
+        "@tongue-core/renderer-nvidia-win32-x64": "workspace:^0.2.0",
       },
     },
     "packages/renderer-amd": {
@@ -175,7 +175,7 @@
     },
     "packages/renderer-nvidia-win32-x64": {
       "name": "@tongue-core/renderer-nvidia-win32-x64",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "devDependencies": {
         "@tongue-core/cli": "workspace:*",
         "@tongue-core/renderer": "workspace:*",
@@ -183,7 +183,7 @@
     },
     "packages/sdk": {
       "name": "@tongue-core/sdk",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "dependencies": {
         "@effect/platform-bun": "4.0.6",
         "@effect/platform-node-shared": "4.0.6",
