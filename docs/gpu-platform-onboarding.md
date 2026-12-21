@@ -58,16 +58,17 @@ once the first file decodes correctly.
 The host knows `apple`, `amd`, `nvidia` and `cpu`. Distinguish generic GPU requests from
 vendor-specific hardware pins when adding a new ID. Keep the existing defaults covered by [selection tests](../packages/renderer/test/selection.test.ts).
 
-1. Extend the [backend schema](../packages/renderer/src/video/protocol.ts), the
-   [native selector](../packages/renderer/src/native.ts) and the CLI's
-   [renderer flags](../packages/cli/src/renderer.ts), [install command](../packages/cli/src/commands/renderer.ts)
-   and [doctor report](../packages/cli/src/commands/doctor.ts). Separate a generic GPU
-   request from a vendor-specific encoder or device pin. Reject conflicting settings.
-2. Implement a provider alongside the [AMD provider](../packages/renderer/src/gpu/provider.ts).
-   Give it a stable profile ID and platform-specific device discovery. Keep
-   [AMD render-node checks](../packages/renderer/src/gpu/access.ts) scoped to AMD.
-   Report device access, package version and digest, tested codecs and why a device
-   was rejected.
+1. Add the ID to the [backend schema](../packages/renderer/src/video/protocol.ts) and
+   [CLI choices](../packages/cli/src/renderer.ts). Declare the host, libraries, codecs,
+   quality settings, geometry checks, worker limit and memory estimate in the
+   [backend definitions](../packages/renderer/src/backends/definitions.ts).
+   Selection, planning and worker validation share these rules. A profile that only
+   advertises H.264 must reject HEVC even when the underlying driver offers it.
+2. Implement discovery alongside the [Linux GPU provider](../packages/renderer/src/gpu/provider.ts).
+   Pass the resolved device, verified installation and device-specific access report to
+   [qualifiedProvider](../packages/renderer/src/backends/provider.ts). It owns the probe,
+   preparation revision, film opener, capability report and export setup. The CLI reads
+   the access report from the selected provider.
 3. Keep explicit renderer and device requests strict. For `auto`, define a deterministic
    order among compatible devices. Allow native software fallback only when available
    and permitted, and report `fallbackReason`. If import must restart, use the new
@@ -80,11 +81,22 @@ Use Effect schemas or type guards at JSON, worker and native boundaries. Follow 
 ## 3. Build the smallest working backend
 
 - **Package and load it.** Follow [renderer-amd](../packages/renderer-amd/package.json)
-  and its [build script](../packages/renderer/build-amd.sh). Add a
+  and its [build script](../packages/renderer-amd/build.sh). Add a
   `@tongue-core/renderer-<id>` package, platform metadata, native libraries and a
-  checksum manifest. Extend the [installer](../packages/renderer/src/install.ts)
-  with compatible API, media and render revisions and a file allowlist. AMD's
-  output revision is specific to AMD. Keep native code selection outside film projects.
+  checksum manifest. List every source input in the package manifest. Shared Linux
+  shaders and conversion live in [native/gles](../native/gles). Set `native.device`
+  and add inventory detection in [devices.ts](../scripts/release/devices.ts).
+  The [installer](../packages/renderer/src/install.ts) checks the declared libraries,
+  backend API, output, media, render and optional capabilities revisions.
+- **Keep the ABI stable.** The [C header](../native/include/gpu.h) and
+  [host layout](../packages/renderer/src/gpu/layout.ts) use the same word offsets.
+  Keep the meaning of every released word. Version additions and negotiate the layout
+  before calling any new symbol. Version 2 of `tongue.capabilities` takes an explicit
+  size and returns both encoder axes and optional VP9 decoder limits. The host still
+  supports earlier limits calls. `bun run build:native` uses `nm` to check the exported
+  symbols against the [worker bindings](../packages/renderer/src/gpu/abi.ts) even
+  when reusing an existing build. Update the [contract tests](../packages/renderer/test/contracts.test.ts)
+  and exercise the packaged library on its target device.
 - **Implement the device.** Use [AMD's adapter](../packages/renderer/src/gpu/device.ts)
   as the example for `VideoDevice` and `VideoSession`. On AMD the
   [native codec code](../packages/renderer-amd/native) and [GPU rasterizer](../crates/gpu-raster)
@@ -101,10 +113,10 @@ Use Effect schemas or type guards at JSON, worker and native boundaries. Follow 
   frame on both sides.
 - **Prove hardware use.** Extend [qualification](../packages/renderer/src/video/probe.ts)
   to run a real decode and encode, package the result and inspect it. The current
-  probe requires both H.264 and HEVC. For a narrower first release, make qualification
-  codec-specific and reject unqualified codecs. Invalidate cached results when the
-   device, driver, runtime or backend changes. Reprobe when identity is uncertain.
-   Check that `tongue doctor --json` reports the expected device and codecs.
+  GPU probe also draws a rectangle and checks for an output texture. Every advertised
+  codec has to pass. Invalidate cached results when the device, driver, runtime or
+  backend changes. Reprobe when identity is uncertain. Check that
+  `tongue doctor --json` reports the selected device, codecs and measured limits.
 
 ## 4. Cover Studio, custom sizes and resource limits
 
@@ -120,7 +132,7 @@ and the actual device. Preserve the visible rectangle when padding. The
 the new device's limits independently.
 
 Budget decoder surfaces, overlapping clips, render targets and encoder queues per
-worker. Set a measured concurrency cap in the [worker supervisor](../packages/renderer/src/video/run.ts).
+worker. Set a measured concurrency cap in the backend definition. The planner and [worker supervisor](../packages/renderer/src/video/run.ts) both use it.
 Test reduced concurrency under memory pressure and explicit requests that cannot fit.
 Validate progress, frame counts, device identity, peak memory and complete cleanup.
 

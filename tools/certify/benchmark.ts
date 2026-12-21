@@ -1,23 +1,30 @@
-// Copy next to a clean installed CLI. Each input is a studio directory containing film.tsx.
+// Run this script from a clean installed CLI directory. Each input is a studio directory containing film.tsx.
 // Run untraced on the reference host. The separate isolation test proves native dependencies.
 import { basename, join } from "node:path";
 import { BunServices } from "@effect/platform-bun";
 import { Console, Effect, FileSystem, Schema, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-const parse = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Struct({
-  ok: Schema.Literal(true), frames: Schema.Int, width: Schema.Int, height: Schema.Int, workers: Schema.Int,
-  raster: Schema.String, encoder: Schema.String, seconds: Schema.Number,
-  profile: Schema.Struct({ device: Schema.optional(Schema.Struct({
-    provider: Schema.String, workers: Schema.Array(Schema.Struct({ hostFrames: Schema.Int, encoded: Schema.Int })),
-  })) }),
-})));
-const variants = [
-  { name: "ffmpeg-x264", flags: ["--renderer", "ffmpeg", "--raster", "native", "--encoder", "x264", "--crf", "14"] },
-  { name: "ffmpeg-vaapi", flags: ["--renderer", "ffmpeg", "--raster", "gpu", "--encoder", "vaapi-h264", "--qp", "12"] },
-  { name: "native-amd", flags: ["--renderer", "amd", "--qp", "12"] },
-  { name: "native-cpu", flags: ["--renderer", "cpu", "--crf", "14"] },
-];
+import { Measurement, validRoute } from "./result.ts";
+import { backends } from "../../packages/renderer/src/backends/definitions.ts";
+import type { Backend } from "../../packages/renderer/src/video/protocol.ts";
+
+const parse = Schema.decodeUnknownEffect(Schema.fromJsonString(Measurement));
+interface Variant { name: string; flags: string[]; backend?: Backend }
+
+export function benchmarkCases(gpu: string, nativeOnly = false, timing = false): Variant[] {
+  if (gpu !== "amd" && gpu !== "nvidia" && gpu !== "apple") throw new Error("Expected amd, nvidia or apple");
+  const flags = ["--renderer", gpu];
+  if (backends[gpu].quality === "qp") flags.push("--qp", "12");
+  if (timing) flags.push("--gpu-timing");
+  const variants: Variant[] = [{ name: "native-" + gpu, backend: gpu, flags }];
+  if (nativeOnly) return variants;
+  if (gpu !== "apple") variants.push({ name: "native-cpu", backend: "cpu", flags: ["--renderer", "cpu", "--crf", "14"] });
+  variants.unshift({ name: "ffmpeg-x264", flags: ["--renderer", "ffmpeg", "--raster", gpu === "apple" ? "wasm" : "native", "--encoder", "x264", "--crf", "14"] });
+  if (gpu === "amd") variants.splice(1, 0, { name: "ffmpeg-vaapi", flags: ["--renderer", "ffmpeg", "--raster", "gpu", "--encoder", "vaapi-h264", "--qp", "12"] });
+  return variants;
+}
+
 const benchmark = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -26,8 +33,9 @@ const benchmark = Effect.gen(function* () {
   if (!out || !studios.length || !Number.isInteger(frames) || frames < 1 || !Number.isInteger(runs) || runs < 1)
     return yield* Effect.fail(new Error("Expected fresh output directory, frames, runs and studio paths"));
   yield* fs.makeDirectory(out);
-  const rows = [];
-  const run = Effect.fn("benchmark.render")(function* (name: string, flags: string[], film: string, movie: string) {
+  const variants = benchmarkCases(process.env["TONGUE_BENCH_GPU"] ?? "amd",
+    process.env["TONGUE_BENCH_NATIVE_ONLY"] === "1", process.env["TONGUE_GPU_TIMING"] === "1");
+  const run = Effect.fn("benchmark.render")(function* ({ name, flags, backend }: Variant, film: string, movie: string) {
     const start = performance.now();
     const p = yield* spawner.spawn(ChildProcess.make(process.execPath, ["node_modules/.bin/tongue", "--json", "render",
       film, "--to", String(frames), "--workers", "1", "--out", movie, ...flags]));
@@ -37,24 +45,26 @@ const benchmark = Effect.gen(function* () {
     if (status) return yield* Effect.fail(new Error(name + " " + stderr.slice(-1300)));
     const data = yield* parse(stdout);
     const device = data.profile.device;
-    const gpu = name === "native-amd";
     if (data.frames !== frames || data.width !== 1920 || data.height !== 1080 || data.workers !== 1 ||
-        (name.startsWith("native") !== Boolean(device)) || (gpu && device?.provider !== "amd-linux-sdr") ||
-        (device && device.workers.some(w => w.encoded !== frames || w.hostFrames !== (gpu ? 0 : frames))))
+        (backend ? !validRoute(backend, device, frames, 1) : device !== undefined))
       return yield* Effect.fail(new Error("Invalid sample " + stdout));
-    return { wall, seconds: data.seconds, encoder: data.encoder, raster: data.raster };
+    return { wall, seconds: data.seconds, encoder: data.encoder, raster: data.raster, flags, profile: data.profile,
+      cliFps: frames / wall, exportFps: frames / data.seconds };
   }, Effect.scoped);
+  type Sample = Effect.Success<ReturnType<typeof run>> & { studio: string; variant: string; run: number; frames: number };
+  const rows: Sample[] = [];
   // Separate imports protect the warm cache from other providers' asset revisions.
   for (const studio of studios) {
     const cases = [];
     for (const variant of variants) {
       const dir = join(out, basename(studio) + "-" + variant.name);
       yield* fs.copy(studio, dir);
+      yield* fs.remove(join(dir, ".tongue"), { recursive: true, force: true });
       cases.push({ ...variant, film: join(dir, "film.tsx"), movie: dir + ".mp4" });
     }
     for (let i = 0; i <= runs; i++) {
       for (const entry of (i % 2 ? [...cases].reverse() : cases)) {
-        const measurement = yield* run(entry.name, entry.flags, entry.film, entry.movie);
+        const measurement = yield* run(entry, entry.film, entry.movie);
         const row = { studio: basename(studio), variant: entry.name, frames, run: i, ...measurement };
         rows.push(row);
         yield* Console.log(JSON.stringify(row));
@@ -62,5 +72,13 @@ const benchmark = Effect.gen(function* () {
       }
     }
   }
+  const summary = variants.map(({ name }) => {
+    const warm = rows.filter(row => row.variant === name && row.run > 0);
+    const total = warm.reduce((sum, row) => sum + row.frames, 0);
+    return { name, frames: total, runs: warm.length,
+      cliFps: total / warm.reduce((sum, row) => sum + row.wall, 0),
+      exportFps: total / warm.reduce((sum, row) => sum + row.seconds, 0) };
+  });
+  yield* fs.writeFileString(join(out, "summary.json"), JSON.stringify(summary, null, 2));
 });
-await Effect.runPromise(benchmark.pipe(Effect.provide(BunServices.layer)));
+if (import.meta.main) await Effect.runPromise(benchmark.pipe(Effect.provide(BunServices.layer)));

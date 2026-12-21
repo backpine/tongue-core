@@ -3,9 +3,10 @@ import { dirname, join, resolve } from "node:path";
 import { Effect, FileSystem, Schema } from "effect";
 import { BackendUnavailable, RENDER_PROTOCOL, type RendererProvider } from "@tongue-core/sdk";
 import { digest, MEDIA_PROTOCOL } from "./index.ts";
+import { backends, packageName } from "./backends/definitions.ts";
 import { BACKEND_API, Backend } from "./video/protocol.ts";
 
-const Contract = Schema.Struct({ backend: Backend, api: Schema.Int, output: Schema.optional(Schema.Int), media: Schema.Int, render: Schema.Int });
+const Contract = Schema.Struct({ backend: Backend, api: Schema.Int, output: Schema.optional(Schema.Int), capabilities: Schema.optional(Schema.Int), media: Schema.Int, render: Schema.Int });
 export const BackendManifest = Schema.Struct({
   name: Schema.String, version: Schema.String, tongue: Contract,
   os: Schema.Array(Schema.String), cpu: Schema.Array(Schema.String),
@@ -18,21 +19,17 @@ const Pin = Schema.Struct({ tongueRenderers: Schema.Struct({ sha256: Schema.Stri
 const Host = Schema.Struct({ tongueCatalog: Schema.optional(Schema.Boolean) });
 type Info = NonNullable<RendererProvider["backendPackage"]>;
 
-const libraries = {
-  apple: ["libtongue_apple.dylib", "libtongue_input.dylib", "inspect", "audio"],
-  nvidia: ["libtongue_nvidia.so", "libgpu_raster.so", "libtongue_input.so"],
-  amd: ["libtongue_amd.so", "libgpu_raster.so", "libtongue_input.so"],
-  cpu: ["libtongue_cpu.so", "libtongue_input.so"],
-};
 const hash = (data: Uint8Array | string) => new Bun.CryptoHasher("sha256").update(data).digest("hex");
 const invalid = (backend: Backend, message: string) => new BackendUnavailable({ backend, message });
 const decodeManifest = Schema.decodeUnknownEffect(Schema.fromJsonString(BackendManifest));
 
 export function compatible(pkg: typeof BackendManifest.Type, backend: Backend) {
   const { tongue } = pkg;
-  return pkg.name === "@tongue-core/renderer-" + backend && tongue.backend === backend &&
-    tongue.api === BACKEND_API && (backend !== "apple" || tongue.output === 1) && (backend !== "amd" || tongue.output === 2) &&
-    (backend !== "nvidia" || tongue.output === 1) && tongue.media === MEDIA_PROTOCOL && tongue.render === RENDER_PROTOCOL &&
+  const { output, capabilities } = backends[backend];
+  return pkg.name === packageName(backend) && tongue.backend === backend &&
+    tongue.api === BACKEND_API &&
+    tongue.output === output && (tongue.capabilities === undefined || tongue.capabilities === capabilities) &&
+    tongue.media === MEDIA_PROTOCOL && tongue.render === RENDER_PROTOCOL &&
     pkg.os.includes(process.platform) && pkg.cpu.includes(process.arch) &&
     /^\d+\.\d+\.\d+/.test(pkg.version) && Bun.semver.satisfies(pkg.version, pkg.version);
 }
@@ -46,14 +43,14 @@ const verify = Effect.fn("Backend.verify")(function* (backend: Backend, bin: str
   const fs = yield* FileSystem.FileSystem;
   if (pin !== undefined) {
     // The native loader also searches this directory for transitive dependencies.
-    const allowed = [...libraries[backend], backend + ".sha256"];
+    const allowed = [...backends[backend].libraries, backend + ".sha256"];
     const entries = yield* fs.readDirectory(bin);
     if (entries.length !== allowed.length || !entries.every(name => allowed.includes(name)))
       return yield* invalid(backend, "Unexpected backend directory contents");
   }
   const manifest = yield* fs.readFileString(join(bin, backend + ".sha256"));
   if (pin !== undefined && pin !== hash(manifest)) return yield* invalid(backend, "Invalid backend manifest digest");
-  for (const file of libraries[backend]) {
+  for (const file of backends[backend].libraries) {
     const sha = yield* digest(join(bin, file));
     if (!manifest.split("\n").includes(sha + "  " + file)) return yield* invalid(backend, "Checksum mismatch for " + file);
   }
@@ -65,7 +62,7 @@ const localPackage = Effect.fn("Backend.localPackage")(function* (backend: Backe
   const path = source === "workspace"
     ? join(import.meta.dir, "../../renderer-" + backend, "package.json")
     : yield* Effect.try({
-      try: () => Bun.resolveSync("@tongue-core/renderer-" + backend + "/package.json", import.meta.dir),
+      try: () => Bun.resolveSync(packageName(backend) + "/package.json", import.meta.dir),
       catch: () => invalid(backend, "Missing renderer-" + backend + " dependency. Reinstall @tongue-core/renderer."),
     });
   const pkg = yield* decodeManifest(yield* fs.readFileString(path));
@@ -73,7 +70,7 @@ const localPackage = Effect.fn("Backend.localPackage")(function* (backend: Backe
   const bin = join(dirname(path), "target/bin");
   const sha256 = yield* verify(backend, bin);
   const info: Info = { name: pkg.name, version: pkg.version, api: BACKEND_API, sha256, directory: bin, source };
-  return { bin, info };
+  return { bin, info, capabilities: pkg.tongue.capabilities };
 });
 
 const extract = Effect.fn("Backend.extract")(function* (pkg: typeof Entry.Type, root: string, bin: string) {
@@ -87,14 +84,15 @@ const extract = Effect.fn("Backend.extract")(function* (pkg: typeof Entry.Type, 
   const json = files.get("package/package.json");
   if (!json) return yield* invalid(backend, "Missing backend package.json");
   const meta = yield* decodeManifest(yield* Effect.tryPromise(() => json.text()));
-  if (!compatible(meta, backend) || meta.version !== pkg.version)
+  if (!compatible(meta, backend) || meta.tongue.output !== pkg.tongue.output ||
+      meta.tongue.capabilities !== pkg.tongue.capabilities || meta.version !== pkg.version)
     return yield* invalid(backend, "Incompatible archive for " + pkg.name + "@" + pkg.version);
   yield* fs.makeDirectory(parent, { recursive: true, mode: 0o700 });
   const tmp = yield* fs.makeTempDirectoryScoped({ directory: parent, prefix: ".install-" });
   const stage = join(tmp, "bin");
   yield* fs.makeDirectory(stage);
   // Extract only these names, never archive paths, links or package scripts.
-  for (const file of [...libraries[backend], backend + ".sha256"]) {
+  for (const file of [...backends[backend].libraries, backend + ".sha256"]) {
     const entry = files.get("package/target/bin/" + file);
     if (!entry) return yield* invalid(backend, "Missing " + file);
     yield* fs.writeFile(join(stage, file), yield* Effect.tryPromise(() => entry.bytes()));
@@ -144,5 +142,5 @@ export const installBackend = Effect.fn("Backend.install")(function* (backend: B
     name: pkg.name, version: pkg.version, api: BACKEND_API, sha256: pkg.sha256,
     directory: bin, source: cached ? "cache" : "installed",
   };
-  return { bin, info };
+  return { bin, info, capabilities: pkg.tongue.capabilities };
 });

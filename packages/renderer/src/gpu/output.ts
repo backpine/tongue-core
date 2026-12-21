@@ -5,7 +5,8 @@ import type { EncodeLimit } from "../video/protocol.ts";
 
 export interface EncodeLimits {
   readonly h264: EncodeLimit;
-  readonly hevc: EncodeLimit;
+  readonly hevc?: EncodeLimit;
+  readonly vp9?: EncodeLimit;
 }
 
 // NVENC can report odd minima even though 4:2:0 output must be even.

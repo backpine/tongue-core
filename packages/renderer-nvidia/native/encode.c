@@ -1,3 +1,4 @@
+#include "../../../native/gles/timing.h"
 #include "device.h"
 #include <arpa/inet.h>
 
@@ -158,6 +159,7 @@ int encoder_write(Encoder *e, GLuint root) {
     Planes *p = &e->planes;
     if (draw_nv12(e->device, root, p->textures, p->width, p->height) ||
         pack_planes(e->device, p, e->input)) return -1;
+    timing_submit();
     NV_ENC_MAP_INPUT_RESOURCE map = {.version = NV_ENC_MAP_INPUT_RESOURCE_VER, .registeredResource = e->registered};
     NV(api->nvEncMapInputResource(e->session, &map));
     e->mapped = map.mappedResource;
@@ -168,6 +170,8 @@ int encoder_write(Encoder *e, GLuint root) {
         .encodePicFlags = e->frame ? 0 : NV_ENC_PIC_FLAG_FORCEIDR | NV_ENC_PIC_FLAG_OUTPUT_SPSPPS
     };
     NV(api->nvEncEncodePicture(e->session, &pic));
+    timing_submitted();
+    timing_drain();
     NV_ENC_LOCK_BITSTREAM lock = {.version = NV_ENC_LOCK_BITSTREAM_VER, .outputBitstream = e->output};
     NV(api->nvEncLockBitstream(e->session, &lock));
     uint32_t length = htonl(lock.bitstreamSizeInBytes);
@@ -179,13 +183,16 @@ int encoder_write(Encoder *e, GLuint root) {
     NV(api->nvEncUnmapInputResource(e->session, e->mapped));
     e->mapped = NULL;
     if (!ok) return problem("Invalid or unwritable NVENC access unit");
+    timing_drained();
     e->frame++;
     e->device->encoded++;
     return 0;
 }
 int encoder_finish(Encoder *e) {
+    timing_drain();
     NV_ENC_PIC_PARAMS eos = {.version = NV_ENC_PIC_PARAMS_VER, .encodePicFlags = NV_ENC_PIC_FLAG_EOS};
     NV(e->device->api.nvEncEncodePicture(e->session, &eos));
+    timing_drained();
     int rc = fclose(e->file);
     e->file = NULL;
     return rc ? problem("Cannot finish encoded segment") : 0;

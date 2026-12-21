@@ -36,6 +36,7 @@ precision highp float;
 precision highp int;
 layout(std430, binding = 0) readonly buffer Params { vec4 P[]; };
 
+// BEGIN geometry
 vec2 applyInv(vec4 i0, vec4 i1, vec2 p) { return vec2(i0.x * p.x + i0.z * p.y + i1.x, i0.y * p.x + i0.w * p.y + i1.y); }
 
 float sdRR(vec4 g, vec4 r, vec2 p) {
@@ -74,6 +75,7 @@ float clipCov(int o, int n, vec2 p) {
   }
   return c;
 }
+// END geometry
 "#;
 
 pub fn draw_fs() -> String {
@@ -89,6 +91,7 @@ flat in ivec4 vInfo;
 out vec4 outColor;
 layout(early_fragment_tests) in;
 
+// BEGIN paint
 float expD(float x) {
   if (x > 88.0) return 1e38;
   if (x < -87.0) return 0.0;
@@ -331,7 +334,9 @@ vec4 blended(vec4 s, int mode) {
   return vec4(s.rgb * (1.0 - da) + sa * da * b, sa);
 }
 
+// END paint
 void main() {
+// BEGIN draw
   vec2 p = gl_FragCoord.xy + uOrigin;
   int kind = vInfo.x;
   int o = vInfo.y;
@@ -427,6 +432,7 @@ void main() {
     if (cov <= 0.0) discard;
   }
   outColor = color * cov;
+// END draw
 }
 "#
     )

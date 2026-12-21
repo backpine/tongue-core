@@ -1,6 +1,8 @@
 //! Reading the display list. Every read is checked; bad input becomes an error, never a panic.
 //! The opcode numbers match docs/display-list.md and packages/engine/src/paint/list.ts.
 
+use crate::geom::{Affine, Homography};
+use crate::layer::{Blend, Effects};
 use crate::paint::{Paint, Stop};
 use crate::path::Verb;
 
@@ -116,7 +118,7 @@ impl<'a> Reader<'a> {
         if !(2..=16).contains(&n) {
             return Err(Fail::new(E_VALUE, format!("a gradient needs 2 to 16 stops, got {n}")));
         }
-        let mut stops = Vec::with_capacity(n as usize);
+        let mut stops = Vec::with_capacity(capacity(n)?);
         for _ in 0..n {
             stops.push(Stop { offset: self.f32()?, color: self.color()? });
         }
@@ -128,7 +130,7 @@ impl<'a> Reader<'a> {
         if n > MAX_VERBS {
             return Err(Fail::new(E_VALUE, format!("path has too many verbs ({n})")));
         }
-        let mut out = Vec::with_capacity(n.min(4096) as usize);
+        let mut out = Vec::with_capacity(capacity(n.min(4096))?);
         for _ in 0..n {
             let at = self.pos;
             out.push(match self.u32()? {
@@ -150,4 +152,138 @@ impl<'a> Reader<'a> {
         }
         Ok(n)
     }
+}
+
+/// One decoded op.
+pub enum Op {
+    Transform(Affine),
+    FillRRect { rect: [f32; 4], radii: [f32; 4], paint: Paint },
+    StrokeRRect { rect: [f32; 4], radii: [f32; 4], width: f32, paint: Paint },
+    Shadow { rect: [f32; 4], radius: f32, sigma: f32, color: [f32; 4] },
+    FillPath { even_odd: bool, paint: Paint, verbs: Vec<Verb> },
+    Glyphs { font: u32, size: f32, color: [f32; 4], run: Vec<(u32, f32, f32)> },
+    Image { id: u32, src: [f32; 4], dst: [f32; 4], radius: f32, opacity: f32 },
+    PushClip { rect: [f32; 4], radius: f32 },
+    PopClip,
+    PushLayer { rect: [f32; 4], effects: Effects },
+    PopLayer { projective: Option<Homography> },
+    /// Pops a layer and multiplies its parent by its alpha (inverted: by one minus its alpha).
+    PopMask { invert: bool },
+}
+
+/// Reads the header and decodes the ops.
+pub fn parse(bytes: &[u8], width: u32, height: u32) -> Result<([f32; 4], Vec<Op>), Fail> {
+    let mut r = Reader::new(bytes);
+    if r.u32()? != MAGIC {
+        return Err(Fail::new(E_HEADER, "not a tongue display list (bad magic)"));
+    }
+    let version = r.u32()?;
+    if version != VERSION {
+        return Err(Fail::new(E_HEADER, format!("display list version {version}, raster speaks {VERSION}")));
+    }
+    let (w, h) = (r.u32()?, r.u32()?);
+    if w != width || h != height {
+        return Err(Fail::new(E_HEADER, format!("display list is {w}x{h} but the surface is {}x{}", width, height)));
+    }
+    let clear = r.color()?;
+    let ops = decode(&mut r)?;
+    if !r.at_end() {
+        return Err(Fail::new(E_VALUE, format!("{} stray bytes after END", bytes.len() - r.offset())));
+    }
+    Ok((clear, ops))
+}
+
+fn decode(r: &mut Reader) -> Result<Vec<Op>, Fail> {
+    let mut ops = Vec::new();
+    loop {
+        let at = r.offset();
+        let op = r.u32()?;
+        let f4 = |r: &mut Reader| -> Result<[f32; 4], Fail> { Ok([r.f32()?, r.f32()?, r.f32()?, r.f32()?]) };
+        ops.push(match op {
+            OP_END => break,
+            OP_TRANSFORM => Op::Transform(Affine { a: r.f32()?, b: r.f32()?, c: r.f32()?, d: r.f32()?, e: r.f32()?, f: r.f32()? }),
+            OP_FILL_RRECT => {
+                let rect = f4(r)?;
+                let radii = f4(r)?;
+                Op::FillRRect { rect, radii, paint: r.paint()? }
+            }
+            OP_STROKE_RRECT => {
+                let rect = f4(r)?;
+                let radii = f4(r)?;
+                let width = r.f32()?;
+                Op::StrokeRRect { rect, radii, width, paint: r.paint()? }
+            }
+            OP_SHADOW_RRECT => {
+                let rect = f4(r)?;
+                let (radius, sigma) = (r.f32()?, r.f32()?);
+                Op::Shadow { rect, radius, sigma, color: r.color()? }
+            }
+            OP_FILL_PATH => {
+                let rule = r.u32()?;
+                if rule > 1 {
+                    return Err(Fail::new(E_VALUE, format!("unknown fill rule {rule} at byte {at}")));
+                }
+                let paint = r.paint()?;
+                Op::FillPath { even_odd: rule == 1, paint, verbs: r.verbs()? }
+            }
+            OP_GLYPHS => {
+                let font = r.u32()?;
+                let size = r.f32()?;
+                let color = r.color()?;
+                let n = r.glyph_count()?;
+                let mut run = Vec::with_capacity(capacity(n.min(65536))?);
+                for _ in 0..n {
+                    run.push((r.u32()?, r.f32()?, r.f32()?));
+                }
+                Op::Glyphs { font, size, color, run }
+            }
+            OP_IMAGE => {
+                let id = r.u32()?;
+                let src = f4(r)?;
+                let dst = f4(r)?;
+                Op::Image { id, src, dst, radius: r.f32()?, opacity: r.f32()? }
+            }
+            OP_PUSH_CLIP => {
+                let rect = f4(r)?;
+                Op::PushClip { rect, radius: r.f32()? }
+            }
+            OP_POP_CLIP => Op::PopClip,
+            OP_PUSH_LAYER => {
+                let rect = f4(r)?;
+                let (opacity, brightness, saturate, blur) = (r.f32()?, r.f32()?, r.f32()?, r.f32()?);
+                let (contrast, hue_cos, hue_sin) = (r.f32()?, r.f32()?, r.f32()?);
+                let mode = r.u32()?;
+                let blend = Blend::from_u32(mode).ok_or_else(|| Fail::new(E_VALUE, format!("unknown blend mode {mode} at byte {at}")))?;
+                Op::PushLayer { rect, effects: Effects { opacity, brightness, saturate, blur, contrast, hue_cos, hue_sin, blend } }
+            }
+            OP_POP_LAYER => {
+                let mode = r.u32()?;
+                let projective = match mode {
+                    0 => None,
+                    1 => {
+                        let mut m = [0.0f32; 9];
+                        for v in &mut m {
+                            *v = r.f32()?;
+                        }
+                        Some(Homography { m })
+                    }
+                    _ => return Err(Fail::new(E_VALUE, format!("unknown POP_LAYER mode {mode} at byte {at}"))),
+                };
+                Op::PopLayer { projective }
+            }
+            OP_POP_MASK => {
+                let flag = r.u32()?;
+                if flag > 1 {
+                    return Err(Fail::new(E_VALUE, format!("POP_MASK flag {flag} at byte {at}")));
+                }
+                Op::PopMask { invert: flag == 1 }
+            }
+            _ => return Err(Fail::new(E_OPCODE, format!("unknown opcode {op} at byte {at}"))),
+        });
+    }
+    Ok(ops)
+}
+
+fn capacity(count: u32) -> Result<usize, Fail> {
+    usize::try_from(count).map_err(|_| Fail::new(E_VALUE, "list count exceeds host capacity"))
 }

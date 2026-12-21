@@ -6,7 +6,16 @@ import { ffmpegPath } from "./tools.ts";
 // What this machine can render with: every raster and encoder, probed for real (an encoder is
 // tried with a short encode through its exact arguments).
 
+export interface VideoLimits {
+  readonly width: number;
+  readonly height: number;
+  readonly minWidth?: number;
+  readonly minHeight?: number;
+}
+
 export interface BackendsReport {
+  /** Physical axes measured on the current device. Profiles can impose additional limits. */
+  readonly limits?: { readonly h264: VideoLimits; readonly hevc?: VideoLimits; readonly vp9?: VideoLimits };
   readonly rasters: ReadonlyArray<{ readonly name: RasterName; readonly available: boolean; readonly exact: boolean; readonly summary: string }>;
   readonly encoders: ReadonlyArray<{ readonly name: EncoderName; readonly available: boolean; readonly hardware: boolean; readonly tested: boolean; readonly summary: string }>;
   /** What `auto` picks here. */

@@ -15,6 +15,7 @@
     "backend": "nvidia",
     "api": 1,
     "output": 1,
+    "capabilities": 2,
     "media": 1,
     "render": 1
   },
@@ -30,13 +31,15 @@
     "test": "cd ../.. && TONGUE_TEST_NVIDIA=1 bun tools/certify/output.ts"
   },
   "native": {
+    "device": "nvidia",
     "inputs": [
       "packages/renderer-nvidia/native",
       "packages/renderer-nvidia/build.sh",
-      "packages/renderer/native",
+      "native/include/input.h",
+      "native/include/gpu.h",
+      "native/include/capabilities.h",
+      "native/gles",
       "packages/renderer-nvidia/headers.sha256",
-      "packages/renderer-amd/native/convert.c",
-      "packages/renderer-amd/native/shaders",
       "crates/gpu-raster",
       "crates/raster",
       "crates/media"

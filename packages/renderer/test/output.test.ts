@@ -14,7 +14,7 @@ for (const { width, height, fps } of outputCases) {
     for (const hevc of [false, true]) {
       expect(supportsAMD({ width, height }, fps, hevc)).toBe(true);
       const result = Effect.runSync(planExport({ ...film, width, height, fps },
-        { encoder: hevc ? "vaapi-hevc" : "vaapi-h264" }, 8192));
+        { encoder: hevc ? "vaapi-hevc" : "vaapi-h264" }, 8192, "amd"));
       expect(result).toMatchObject({ width, height, fps, gop: 2 * fps, raster: "gpu", codec: hevc ? "hevc" : "h264" });
     }
   });
@@ -26,7 +26,7 @@ test("selection applies codec-specific device ceilings after scaling", () => {
   expect(supportsAMD(size, 30, false, limits)).toBe(true);
   expect(supportsAMD(size, 30, true, limits)).toBe(false);
   expect(supportsAMD({ width: 2160, height: 3840 }, 30, false, limits)).toBe(false);
-  expect(Effect.runSync(planExport(film, { scale: 2 }, 8192))).toMatchObject(size);
+  expect(Effect.runSync(planExport(film, { scale: 2 }, 8192, "amd"))).toMatchObject(size);
   expect(Effect.runSync(Effect.isFailure(planExport(film, { scale: 2, encoder: "vaapi-hevc" }, 8192, "amd", [], 8, limits)))).toBe(true);
 });
 
@@ -35,7 +35,7 @@ test("reject invalid visible sizes, rates and frame budgets before opening an en
     expect(supportsAMD({ width, height }, 30, false)).toBe(false);
   }
   for (const fps of [0, 23.976, 29.97, 48, 120])
-    expect(Effect.runSync(Effect.isFailure(planExport({ ...film, fps }, {}, 8192)))).toBe(true);
+    expect(Effect.runSync(Effect.isFailure(planExport({ ...film, fps }, {}, 8192, "amd")))).toBe(true);
 });
 
 test("large inputs and output reserve surfaces and reduce concurrency under memory pressure", () => {

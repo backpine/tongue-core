@@ -7,7 +7,7 @@ import { frameAtSeconds, PLACEHOLDER_SIZE, placeholderFrame, postersOnly, type V
 import { scaling } from "../paint/geometry.ts";
 import { DisplayList } from "../paint/list.ts";
 import { Painter, premul, type Resources } from "../paint/paint.ts";
-import type { RasterBackend } from "../raster/backend.ts";
+import type { DrawingBackend, RasterBackend } from "../raster/backend.ts";
 import { Raster, RasterError } from "../raster/raster.ts";
 import { outlineInEm } from "../text/fonts.ts";
 import { composeFrame } from "./compose.ts";
@@ -54,18 +54,13 @@ const IMAGE_KEY = "image:";
 /** What an image slot holds once its image is let go. */
 const NOTHING = encodeQoi({ width: 1, height: 1, data: new Uint8Array(4) });
 
-export class FilmRenderer {
+export class FilmComposer<B extends DrawingBackend> {
   private readonly imageIds = new Map<string, number>();
   /** What each raster image currently holds. */
   private readonly loaded = new Map<number, string>();
   private surface = { width: 0, height: 0 };
 
-  private constructor(readonly plan: FilmPlan, readonly assets: LoadedAssets, readonly backend: RasterBackend) {}
-
-  /** A renderer on the given raster backend (the embedded wasm raster by default). */
-  static async create(plan: FilmPlan, assets: LoadedAssets, raster?: RasterBackend): Promise<FilmRenderer> {
-    return new FilmRenderer(plan, assets, raster ?? (await Raster.create()));
-  }
+  constructor(readonly plan: FilmPlan, readonly assets: LoadedAssets, readonly backend: B) {}
 
   /** Surface size at a render scale (always even, for video). */
   sizeAt(scale: number): FrameSize {
@@ -226,7 +221,7 @@ export class FilmRenderer {
     return kept;
   }
 
-  /** Renders a frame into the raster; read it with rgba8(), yuv420() or png(). */
+  /** Renders a frame into the active raster. */
   render(frame: number, options: FrameOptions = {}): void {
     this.draw(this.displayList(frame, options));
   }
@@ -234,6 +229,14 @@ export class FilmRenderer {
   /** Rasterizes a frame already built with displayList(). */
   draw(out: DrawnFrame): void {
     this.backend.render(this.upload(out));
+  }
+
+}
+
+export class FilmRenderer extends FilmComposer<RasterBackend> {
+  /** A renderer on the given raster backend (the embedded wasm raster by default). */
+  static async create(plan: FilmPlan, assets: LoadedAssets, raster?: RasterBackend): Promise<FilmRenderer> {
+    return new FilmRenderer(plan, assets, raster ?? (await Raster.create()));
   }
 
   rgba8(): Uint8Array { return this.backend.rgba8(); }

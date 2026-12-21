@@ -57,7 +57,9 @@ const nativeStill = Effect.fn("nativeStill")(function* (
     const info = assets.videos.get(asset.name)?.info;
     const file = files[asset.name];
     if (!info || !file) return yield* fail("Missing video " + asset.name);
-    const image = yield* media.poster(file, index / info.fps, info.width, info.height, info.alpha);
+    const read = (producer: Preparation) => producer.poster(file, index / info.fps, info.width, info.height, info.alpha);
+    const image = yield* read(media).pipe(Effect.catch(error =>
+      error.deviceFailure && media.fallback ? Effect.flatMap(media.fallback(error), read) : Effect.fail(error)));
     images.set(key(asset, index), encodeQoi(image));
   }
   return yield* Effect.try({ try: () => {

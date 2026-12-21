@@ -5,12 +5,12 @@ import {
   type BackendPackage, type RenderEvent, type VideoResult, type VideoOptions,
 } from "@tongue-core/sdk";
 import { availableMemory, noTimes, planSound, renderSoundtrack, type Preparation } from "@tongue-core/sdk/renderer";
-import { appleMemory } from "../apple/memory.ts";
 import { MEDIA_PROTOCOL } from "../index.ts";
 import { type Media } from "./prepare.ts";
 import type { Backend } from "./protocol.ts";
 import type { EncodeLimits } from "../gpu/output.ts";
-import { planExport, profiles } from "./profile.ts";
+import { backends } from "../backends/definitions.ts";
+import { planExport } from "./profile.ts";
 import type { runWorker } from "./run.ts";
 
 // A failed or interrupted job releases its destination only after cleanup.
@@ -24,10 +24,14 @@ const claim = (path: string) => Effect.acquireRelease(
   () => Effect.sync(() => destinations.delete(path)),
 );
 
-export function renderer(media: Media, device: string, preparation: Preparation, backend: Backend, worker: typeof runWorker, info: BackendPackage, outputs?: EncodeLimits) {
+export function renderer(
+  media: Media, device: string, preparation: Preparation, backend: Backend, worker: typeof runWorker,
+  info: BackendPackage, outputs?: EncodeLimits, hardwareDecode = false,
+) {
   const { name, version, api, sha256 } = info;
   const backendPackage = { name, version, api, sha256 };
   return Effect.fn("NativeVideo.render")(function* (film: OpenFilm, options: VideoOptions, emit: (event: RenderEvent) => Effect.Effect<void>) {
+    if (options.hardwareDecode && !hardwareDecode) return yield* new InvalidRequest({ message: "Require hardware decode before opening the film" });
     const started = performance.now();
     const fs = yield* FileSystem.FileSystem;
     const out = options.out ?? defaultVideoOut(film);
@@ -41,7 +45,7 @@ export function renderer(media: Media, device: string, preparation: Preparation,
       if (!video) return yield* new RenderFailure({ message: "Missing video track in " + file });
       pixels.push(video.width * video.height * (video.alpha ? 2 : 1));
     }
-    const plan = yield* planExport(film.plan, options, backend === "apple" ? appleMemory() : availableMemory(), backend, pixels, undefined, outputs);
+    const plan = yield* planExport(film.plan, options, availableMemory(), backend, pixels, undefined, outputs);
     const { from, to, width, height, frames, workers, pieces, scale, qp, codec, bitrate, bps, budget } = plan;
     const { raster, encoder, preset, gop, threads, fps, budgetMiB } = plan;
     const samples = 48000 / fps;
@@ -64,7 +68,7 @@ export function renderer(media: Media, device: string, preparation: Preparation,
     const results = yield* Effect.forEach(pieces, (piece, i) => Effect.gen(function* () {
       const path = join(work, i + ".bin");
       const result = yield* worker({
-        kind: "export", backend, fps, raster, preset, gop, threads, protocol: MEDIA_PROTOCOL, device, budgetMiB, width, height, codec, scale, qp, ...piece, out: path,
+        kind: "export", hardwareDecode, gpuTiming: options.gpuTiming, backend, fps, raster, preset, gop, threads, protocol: MEDIA_PROTOCOL, device, budgetMiB, width, height, codec, scale, qp, ...piece, out: path,
         source: film.source, assetsDir: film.project.assetsDir, inputs,
       }, n => {
         progress[i] = n;
@@ -100,7 +104,11 @@ export function renderer(media: Media, device: string, preparation: Preparation,
     const result: VideoResult = {
       out, width, height, frames, duration: frames / fps, raster, encoder, workers, seconds, fps: frames / seconds, sound: mixed.sound,
       profile: { stages, decoders, budget, pieces: results.length,
-        device: { backendPackage, provider: profiles[backend], node: device, workers: results.map(r => r.metrics) },
+        device: {
+          backendPackage, hardwareDecode, surfaceBudgetMiB: budgetMiB,
+          preparedBy: backends[backend].id, preparationRevision: preparation.revision,
+          provider: backends[backend].id, node: device, workers: results.map(r => r.metrics),
+        },
         wall: { setup: (drawing - started) / 1000, drawing: (drawn - drawing) / 1000,
           soundtrack: (ready - drawn) / 1000, join: (end - ready) / 1000 } },
     };

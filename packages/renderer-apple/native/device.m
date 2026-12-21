@@ -23,7 +23,7 @@ int problem(const char *format, ...) {
     return -1;
 }
 const char *gpu_error(void) { return error; }
-int gpu_protocol(void) { return 1; }
+int gpu_protocol(void) { return GPU_API; }
 const char *gpu_identity(void) {
     @autoreleasepool {
         id<MTLDevice> device = MTLCreateSystemDefaultDevice();
@@ -36,18 +36,20 @@ const char *gpu_identity(void) {
 const char *gpu_driver(Device *d) { return d == &state ? driver : NULL; }
 
 int gpu_metrics(Device *d, uint32_t *out, unsigned n) {
-    REQUIRE(d && n == 11 && out, "Missing Metal metrics");
-    uint32_t stats[] = {d->live,
-                        d->peak,
-                        d->total,
-                        d->imports,
-                        d->waits,
-                        d->encoded,
-                        d->decoded,
-                        d->readbacks,
-                        (d->high + 1023) / 1024,
-                        (d->metal + 1023) / 1024,
-                        0};
+    REQUIRE(d && n == GPU_METRICS && out, "Missing Metal metrics");
+    uint32_t stats[GPU_METRICS] = {
+        [GPU_LIVE] = d->live,
+        [GPU_PEAK] = d->peak,
+        [GPU_TOTAL] = d->total,
+        [GPU_IMPORTS] = d->imports,
+        [GPU_WAITS] = d->waits,
+        [GPU_ENCODED] = d->encoded,
+        [GPU_FRAMES] = d->decoded,
+        [GPU_READBACKS] = d->readbacks,
+        [GPU_SURFACE_KIB] = (d->high + 1023) / 1024,
+        [GPU_VRAM_KIB] = (d->metal + 1023) / 1024,
+        [GPU_GTT_KIB] = 0,
+    };
     memcpy(out, stats, sizeof stats);
     return 0;
 }
@@ -331,3 +333,5 @@ bool metal_end(void) {
     end_pass();
     return commands != nil;
 }
+
+#include "../../../native/include/capabilities.h"

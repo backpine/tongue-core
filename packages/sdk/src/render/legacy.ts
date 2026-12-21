@@ -9,12 +9,14 @@ import {
 import { BackendUnavailable, InvalidRequest, messageOf, RenderFailure } from "../errors.ts";
 import { autoRaster, rasterPlugin, type RasterName, type RasterPlugin } from "../raster/rasters.ts";
 import { defaultVideoOut, type OpenFilm } from "../project.ts";
-import { plan as planSound, type SoundRule } from "../sound/Sound.ts";
+import type { VideoOptions } from "./options.ts";
+export type { VideoOptions } from "./options.ts";
+import { plan as planSound } from "../sound/Sound.ts";
 import { renderSoundtrack } from "../sound/soundtrack.ts";
 import { ffmpegPath, ffprobePath, runTool } from "../tools.ts";
 import { entry } from "./entries.ts";
 import { availableMemory, budget, encoderFrames, logicalCores, videoSize } from "./budget.ts";
-import { STAGES, type RenderEvent, type RenderProfile, type RenderStart, type VideoResult } from "./events.ts";
+import { STAGES, type RenderEvent, type RenderProfile, type VideoResult } from "./events.ts";
 import { checkVideoInputs } from "./inputs.ts";
 import { workerMessage, parseReport, planSegments, type Segment, type WorkerJob, type WorkerStats } from "./protocol.ts";
 import { Runs } from "./runs.ts";
@@ -48,31 +50,6 @@ interface Piece {
 //               ◀─progress──  worker 2 …                              piece-000280.mp4
 //               soundtrack:   sounds + audio clips ─▶ mix ─▶ AAC        audio.m4a
 //               join:         concat + audio ─(stream copy)─▶ film.mp4
-
-export interface VideoOptions {
-  /** The MP4 to write (default: out/<name>.mp4 under the film's root, see defaultVideoOut). */
-  readonly out?: string;
-  /** Of the film's size (default 1). */
-  readonly scale?: number;
-  /** Frames [from, to) of the film (default: all of it). */
-  readonly from?: number;
-  readonly to?: number;
-  readonly raster?: "auto" | RasterName;
-  readonly encoder?: "auto" | EncoderName;
-  readonly settings?: Partial<EncoderSettings>;
-  /** Render processes (default: one per physical core). */
-  readonly workers?: number;
-  /** Segment length bounds in frames: how much a worker is given to draw at a time (default a
-   *  quarter to half a second). Smaller segments share the work out more evenly at the end. */
-  readonly segment?: { readonly min: number; readonly max: number };
-  readonly audioBitrate?: string;
-  /** Sound processing: stems of selected clips, and the whole mix, through processors, in order
-   *  (see Sound and AudioProcessor). Default: none, and the soundtrack is mixed as it always is. */
-  readonly sound?: ReadonlyArray<SoundRule>;
-  /** Once the request is checked and the raster and encoder are chosen, before any frame is drawn. */
-  readonly onStart?: (start: RenderStart) => void;
-  readonly onProgress?: (progress: { readonly frames: number; readonly total: number; readonly fps: number }) => void;
-}
 
 /** One worker per physical core: each draws on one thread while its encoder uses the other. (A
  *  render runs fewer when the machine hasn't the memory for them; see budget.ts.) */
@@ -170,6 +147,7 @@ const inOrder = (pieces: ReadonlyArray<Piece>, from: number, to: number): Effect
 
 /** Renders a film to video, telling `emit` how it goes. */
 export const renderLegacy = Effect.fn("renderLegacy")(function* (film: OpenFilm, options: VideoOptions, emit: (event: RenderEvent) => Effect.Effect<void>) {
+  if (options.hardwareDecode) return yield* new InvalidRequest({ message: "Hardware decode requires a native GPU provider" });
   const fs = yield* FileSystem.FileSystem;
   const started = performance.now();
   const plan = film.plan;

@@ -43,7 +43,7 @@ const check = Effect.gen(function* () {
   const results = yield* Effect.forEach(bundle.cases, (studio, index) => Effect.gen(function* () {
     const raw = yield* fs.readFile(join(pin, studio.id + ".i420"));
     if (sha(raw) !== expected.get(studio.id)?.video) return yield* new SuiteError({ message: "Stale reference " + studio.id });
-    const options = variants(studio, index, false).filter((_, i) => i * bundle.cases.length + index < 750);
+    const options = variants(studio, index, "amd").filter((_, i) => i * bundle.cases.length + index < 750);
     return yield* Effect.forEach(options, (request, i) => Effect.gen(function* () {
       const name = studio.id + "-" + i;
       const scale = request.scale ?? 1, from = request.from ?? 0, frames = (request.to ?? 0) - from;

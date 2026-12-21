@@ -1,7 +1,7 @@
-import { MediaPreparation } from "./preparation.ts";
+import { MediaPreparation, preparationKey, withPreparationFallback } from "./preparation.ts";
 import type { ImportReport } from "./types.ts";
 import type { Asset } from "@tongue-core/film";
-import { importedFiles, importedPath, videoPosterPath, videoProxyDir } from "@tongue-core/engine";
+import { PROXY_SEGMENT_SECONDS, importedFiles, importedPath, videoPosterPath, videoProxyDir } from "@tongue-core/engine";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { AssetFailure, messageOf } from "../errors.ts";
 import type { Project } from "../project.ts";
@@ -61,7 +61,7 @@ export const importLocalAssets = Effect.fn("importLocalAssets")(function* (proje
     const stat = yield* fs.stat(source).pipe(Effect.mapError(() => new AssetFailure({ asset: key, message: `${asset.kind} "${asset.name}": no file at ${asset.source} (relative to ${project.root}).` })));
     const modified = stat.mtime._tag === "Some" ? stat.mtime.value.getTime() : 0;
     const provider = yield* MediaPreparation;
-    const fingerprint = `${source}:${Number(stat.size)}:${modified}:${optionsOf(asset)}${provider?.revision ?? ""}`;
+    const fingerprint = `${source}:${Number(stat.size)}:${modified}:${optionsOf(asset)}${preparationKey(asset.kind, provider)}`;
     const known = previous.assets[key];
     const output = path.join(project.assetsDir, importedPath(asset));
     if (known?.fingerprint === fingerprint) {
@@ -97,29 +97,41 @@ export const importLocalAssets = Effect.fn("importLocalAssets")(function* (proje
       case "video": {
         const video = yield* importVideo(key, source, asset.maxSize);
         duration = video.duration;
-        // The proxy, made fresh into its folder; its segments' facts go into info.json.
-        const proxyDir = path.join(project.assetsDir, videoProxyDir(asset));
-        const parent = path.dirname(proxyDir);
+        const target = path.dirname(output);
+        const parent = path.dirname(target);
         yield* fs.makeDirectory(parent, { recursive: true });
-        const temp = yield* fs.makeTempDirectoryScoped({ directory: parent, prefix: ".proxy-" });
-        const staging = path.join(temp, "proxy");
-        yield* fs.makeDirectory(staging);
-        yield* makeProxy(source, video.info, staging).pipe(Effect.mapError((e) => new AssetFailure({ asset: key, message: `video "${asset.name}": its proxy couldn't be made: ${e.message}` })));
-        const names = (yield* fs.readDirectory(staging)).filter((n) => n.endsWith(".mp4")).sort();
+        const temp = yield* fs.makeTempDirectoryScoped({ directory: parent, prefix: ".video-" });
+        const ready = path.join(temp, "ready");
+        const staging = path.join(ready, "proxy");
+        yield* fs.makeDirectory(staging, { recursive: true });
+        yield* makeProxy(source, video.info, staging).pipe(Effect.mapError(e => new AssetFailure({
+          asset: key, deviceFailure: e instanceof AssetFailure && e.deviceFailure,
+          message: 'video "' + asset.name + '": its proxy could not be made: ' + e.message,
+        })));
+        const names = (yield* fs.readDirectory(staging)).filter(n => n.endsWith(".mp4")).sort();
         async function* segments() { for (const name of names) yield await Bun.file(path.join(staging, name)).bytes(); }
         const proxy = yield* proxyInfo(asset.name, segments());
-        yield* fs.remove(proxyDir, { recursive: true, force: true });
-        yield* fs.rename(staging, proxyDir);
-        // The facts and the proxy only: never the source's absolute path, which names this
-        // machine and is wrong on any other (renders find the source themselves, see videoInputs).
-        yield* write(importedPath(asset), new TextEncoder().encode(JSON.stringify({ ...video.info, proxy: video.info.alpha ? { ...proxy, alphaLayout: "below" } : proxy })));
-        yield* write(videoPosterPath(asset), video.poster);
+        const { fps, frames } = video.info;
+        const length = fps * PROXY_SEGMENT_SECONDS;
+        if (provider && (proxy.segments.length !== Math.ceil(frames / length) || proxy.segments.some(({ first, frames: count }, i) =>
+          names[i] !== String(i).padStart(5, "0") + ".mp4" || first !== i * length || count !== Math.min(length, frames - first))))
+          return yield* new AssetFailure({ asset: key, message: "Proxy segments do not cover " + frames + " frames at " + fps + " fps" });
+        const info = { ...video.info, proxy: video.info.alpha ? { ...proxy, alphaLayout: "below" } : proxy };
+        yield* fs.writeFileString(path.join(ready, path.basename(output)), JSON.stringify(info));
+        yield* fs.writeFile(path.join(ready, path.basename(videoPosterPath(asset))), video.poster);
+        // Keep the last complete set until its replacement has passed every check.
+        yield* Effect.uninterruptible(Effect.gen(function* () {
+          const backup = path.join(temp, "previous");
+          const exists = yield* fs.exists(target);
+          if (exists) yield* fs.rename(target, backup);
+          yield* fs.rename(ready, target).pipe(Effect.tapError(() => exists ? fs.rename(backup, target) : Effect.void));
+        }));
         break;
       }
     }
     const entry = { fingerprint, duration, outputs: provider ? yield* outputs(asset) : undefined };
     return { key, entry, imported: true };
-  }).pipe(Effect.scoped), { concurrency: 4 });
+  }).pipe(Effect.scoped, withPreparationFallback), { concurrency: 4 });
 
   const manifest: Manifest = { version: 1, assets: Object.fromEntries(results.map((r) => [r.key, r.entry])) };
   yield* fs.makeDirectory(project.assetsDir, { recursive: true });

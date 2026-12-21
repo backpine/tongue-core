@@ -2,7 +2,7 @@ import { Effect, Queue, Stream } from "effect";
 import { BackendUnavailable } from "../errors.ts";
 import type { OpenFilm, OpenOptions } from "../project.ts";
 import type { RenderEvent } from "./events.ts";
-import type { VideoOptions } from "./legacy.ts";
+import type { VideoOptions } from "./options.ts";
 import { Renderer, legacyRenderer, type RendererProvider } from "./provider.ts";
 
 export { defaultWorkers, EncoderError, type VideoOptions } from "./legacy.ts";
@@ -25,6 +25,8 @@ const render = Effect.fn("renderVideo")(function* (film: OpenFilm, options: Vide
   const provider = yield* Renderer;
   if ((owners.get(film) ?? legacyRenderer) !== provider)
     return yield* new BackendUnavailable({ backend: provider.id, message: "Open and render the film with the same renderer." });
+  if (options.hardwareDecode && !provider.hardwareDecode)
+    return yield* new BackendUnavailable({ backend: provider.id, message: "Select a native provider with hardwareDecode before opening the film." });
   return yield* provider.render(film, options, emit);
 }, Effect.scoped);
 

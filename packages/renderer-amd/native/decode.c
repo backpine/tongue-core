@@ -200,7 +200,6 @@ Decoder *decoder_open(Device *device, const char *path, int w, int h, double fps
     }
     return d;
 }
-enum { DECODED, SEEK, REWIND, HIT, HOLD, SKIP, RESIZE, COUNTERS };
 static int lookup(Decoder *d, int wanted) {
     for (int i = 0; i < d->lane[0].allocated; i++)
         if (d->cache[i].number == wanted)
@@ -223,11 +222,11 @@ static int vacant(Decoder *d, int want, uint32_t *stats) {
     if ((slot < 0 || d->lane[0].allocated < d->limit) && d->lane[0].allocated < MAX_SLOTS)
         return d->lane[0].allocated;
     if (slot >= 0 && !d->cache[slot].shown)
-        stats[SKIP]++;
+        stats[GPU_SKIP]++;
     return slot;
 }
 int decoder_draw(Decoder *d, int index, GLuint target, uint32_t *stats, unsigned slots) {
-    CHECK(slots == COUNTERS && stats && target && index >= 0 && index < d->last, "bad decode request %d/%d", index,
+    CHECK(slots == GPU_EVENTS && stats && target && index >= 0 && index < d->last, "bad decode request %d/%d", index,
           d->last);
     memset(stats, 0, sizeof(*stats) * slots);
     int a = 0, b = d->count;
@@ -244,9 +243,9 @@ int decoder_draw(Decoder *d, int index, GLuint target, uint32_t *stats, unsigned
             int start = want > d->limit - 2 ? want - d->limit + 2 : 0;
             while (start > 0 && !d->keys[start])
                 start--;
-            stats[SEEK]++;
+            stats[GPU_SEEK]++;
             if (want < d->cursor)
-                stats[REWIND]++;
+                stats[GPU_REWIND]++;
             d->cursor = start;
             for (int i = 0; i < d->lane[0].allocated; i++)
                 d->cache[i].number = -1;
@@ -266,7 +265,7 @@ int decoder_draw(Decoder *d, int index, GLuint target, uint32_t *stats, unsigned
     }
     d->previous = a;
     if (pos >= 0 && d->cursor > end)
-        stats[HIT]++;
+        stats[GPU_HIT]++;
     if (d->cursor <= end) {
         while (d->cursor <= end) {
             int slot = vacant(d, want, stats);
@@ -281,7 +280,7 @@ int decoder_draw(Decoder *d, int index, GLuint target, uint32_t *stats, unsigned
                     return -1;
             }
             d->cache[slot] = (Cached){d->cursor++, false};
-            stats[DECODED]++;
+            stats[GPU_DECODED]++;
             d->lane[0].device->decoded++;
         }
         pos = lookup(d, want);
@@ -289,9 +288,9 @@ int decoder_draw(Decoder *d, int index, GLuint target, uint32_t *stats, unsigned
     }
     d->cache[pos].shown = true;
     if (d->order[a].tick != index)
-        stats[HOLD]++;
+        stats[GPU_HOLD]++;
     if (d->width != (int)d->desc.width || d->height != (int)d->desc.height)
-        stats[RESIZE]++;
+        stats[GPU_DETAIL]++;
     for (int j = 0; j < d->lanes; j++)
         if (ready(&d->lane[j], pos) < 0)
             return -1;

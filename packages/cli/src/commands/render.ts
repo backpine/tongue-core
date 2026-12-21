@@ -6,9 +6,8 @@ import { filmArgument, openOptions, propsFlag, sceneFlag, sourceFlag } from "../
 import { report, wantsJson } from "../root.ts";
 
 const rasters: ReadonlyArray<"auto" | RasterName> = ["auto", ...RASTER_NAMES];
-// The native encoders are also available when the installed SDK predates
-// VideoToolbox support in its standalone FFmpeg encoder list.
-const encoders = [...new Set<"auto" | EncoderName>(["auto", ...ENCODER_NAMES, "videotoolbox-h264", "videotoolbox-hevc"])];
+const encoders: ReadonlyArray<"auto" | EncoderName> = ["auto", ...ENCODER_NAMES];
+
 
 /** How a render is going, for people (silent with --json): what it renders, frames as they're
  *  drawn (one line rewritten in a terminal), and sound processing as it runs. */
@@ -43,10 +42,12 @@ const progress = (label: string, tty: boolean) => {
 };
 
 function videoOptions(flags: {
+  readonly hardwareDecode: boolean; readonly gpuTiming: boolean;
   readonly scale: number; readonly raster: "auto" | RasterName; readonly encoder: "auto" | EncoderName;
   readonly crf: Option.Option<number>; readonly preset: Option.Option<string>; readonly qp: Option.Option<number>;
 }) {
   return {
+    hardwareDecode: flags.hardwareDecode, gpuTiming: flags.gpuTiming,
     scale: flags.scale, raster: flags.raster, encoder: flags.encoder,
     settings: {
       ...Option.match(flags.crf, { onNone: () => ({}), onSome: (crf) => ({ crf }) }),
@@ -72,7 +73,9 @@ export const render = Command.make("render", { ...rendererFlags,
     Flag.withDefault("auto"),
   ),
   encoder: Flag.Literals("encoder", encoders).pipe(Flag.withDescription("Who encodes (auto: the first that works on this machine)"), Flag.withDefault("auto")),
-  workers: Flag.Int("workers").pipe(Flag.withSchema(Schema.Int.pipe(Schema.check(Schema.isGreaterThan(0)))), Flag.withDescription("Render processes (default: one native worker)"), Flag.optional),
+  hardwareDecode: Flag.Boolean("hardware-decode").pipe(Flag.withDefault(false), Flag.withDescription("Require hardware video decoding during native import and export")),
+  gpuTiming: Flag.Boolean("gpu-timing").pipe(Flag.withDefault(false), Flag.withDescription("Collect device timings when supported")),
+  workers: Flag.Int("workers").pipe(Flag.withSchema(Schema.Int.pipe(Schema.check(Schema.isGreaterThan(0)))), Flag.withDescription("Render processes (automatically limited by film length, processor and memory)"), Flag.optional),
   crf: Flag.Int("crf").pipe(Flag.withDescription("x264 quality: lower is better and bigger (default 14)"), Flag.optional),
   preset: Flag.String("preset").pipe(Flag.withDescription("x264 preset (default veryfast)"), Flag.optional),
   qp: Flag.Int("qp").pipe(Flag.withDescription("Hardware encoders' constant QP (native default 12)"), Flag.optional),

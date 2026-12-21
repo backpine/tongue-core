@@ -1,7 +1,7 @@
-import type { LoadedAssets, RasterBackend } from "@tongue-core/engine";
+import type { LoadedAssets, DrawingBackend } from "@tongue-core/engine";
 import type { Metrics, PreviewJob, VideoJob } from "./protocol.ts";
 
-export interface VideoSession extends RasterBackend {
+export interface VideoSession extends DrawingBackend {
   readonly decodeMs: number;
   beginFrame(images: ReadonlyMap<number, unknown>): void;
   encode(): void;

@@ -46,8 +46,10 @@ typedef struct {
     GLuint unpack, downsample, output, fbo, vao, resize, scratch;
     int capacity_w, capacity_h;
     uint32_t live, peak, allocated, imports, syncs, encoded, decoded, readbacks;
+    uint32_t software_frames, uploads;
     uint64_t bytes, peak_bytes, budget;
 } Device;
+#include "../../../native/include/gpu.h"
 
 typedef struct {
     GLuint textures[2];

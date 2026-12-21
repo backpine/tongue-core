@@ -16,6 +16,12 @@ incorrect cropping, repeated frames and timing drift. Selected cases import the
 output again, including portrait 4K, 128×4096, 4096×128 and footage crossing a
 proxy segment boundary. A two-worker 4K fade joins H.264 and HEVC sources.
 The test prints a fresh `.bench/output-*` directory containing the movies and reports.
+After the last independent check passes, `evidence.json` records the suite digest,
+repository revision, working tree status, installed or workspace CLI, requested backend,
+limits, actual driver, package digest, preparation policy and per-case counters.
+The reader checks each worker's contiguous share of the film and compares peak
+surface memory with the per-worker budget recorded by the planner.
+Keep this with the run logs. The release stamp in `build.json` identifies the tested payload.
 
 Run `bun run verify:native` from the repository root on a Linux x64 AMD host. This
 rebuilds the native kit, runs the focused checks on the installed CLI, runs
@@ -129,7 +135,7 @@ Build the [renderer](../../packages/renderer/README.md) on the host. The isolate
 With the short bundle and pinned capture from above, run the candidate in isolation, then compare on the host.
 
 ```sh
-bash packages/renderer/build-amd.sh
+bash packages/renderer-amd/build.sh
 bash tools/certify/amd-env.sh "$base/amd" tools/certify/amd.ts "$base/bundle" "$digest" "$build"
 bun tools/certify/check.ts "$base/bundle" "$base/capture" "$base/reference" "$base/amd/movies" "$build" amd
 bash tools/certify/amd-env.sh "$base/smoke" tools/certify/amd-smoke.ts "$base/bundle"
@@ -176,7 +182,7 @@ The first shared peak limit of 3,200 audio codes rejected the stereo and mixed t
 Build the software provider and run the same locked short bundle without exposing the render node. Use the capture and reference paths from the short run. The verifier runs separately with FFmpeg available.
 
 ```sh
-bash packages/renderer/build-cpu.sh
+bash packages/renderer-cpu/build.sh
 CPU_ONLY=1 bash tools/certify/amd-env.sh "$base/software" tools/certify/cpu.ts "$base/bundle" "$digest" "$build"
 bun tools/certify/check.ts "$base/bundle" "$base/capture" "$base/reference" "$base/software/movies" "$build" cpu
 ```
@@ -191,7 +197,8 @@ Run `bun run pack:native` from the workspace root. Each test below creates or us
 installed=$(mktemp -d)
 cp -r dist/native-linux-x64/bundle/. "$installed/"
 (cd "$installed" && bun install --frozen-lockfile --ignore-scripts)
-cp tools/certify/{installed,benchmark}.ts "$installed/"
+cp tools/certify/installed.ts "$installed/"
+benchmark=$PWD/tools/certify/benchmark.ts
 TONGUE_PACKED_ROOT="$installed" bash tools/certify/amd-env.sh "$base/cli-amd" installed.ts
 CPU_ONLY=1 TONGUE_PACKED_ROOT="$installed" bash tools/certify/amd-env.sh "$base/cli-cpu" installed.ts
 CPU_ONLY=1 bash tools/certify/amd-env.sh "$base/software-smoke" tools/certify/amd-smoke.ts "$base/bundle" cpu
@@ -209,8 +216,15 @@ Use the same installed CLI on a machine with FFmpeg, ffprobe and access to the A
 
 ```sh
 cp -r "$history/bundle"/{bars,cuts,flight} "$installed/"
-(cd "$installed" && bun benchmark.ts results 90 3 bars cuts flight)
+(cd "$installed" && bun "$benchmark" results 90 3 bars cuts flight)
 ```
+
+Set `TONGUE_BENCH_GPU` to `amd` (the default), `nvidia` or `apple`.
+Use `TONGUE_BENCH_NATIVE_ONLY=1` to run only that device. Set `TONGUE_GPU_TIMING=1`
+for a separate timing run. The first run includes import. The warm summary in
+`summary.json` divides total frames by elapsed seconds separately for the CLI and
+the exporter. Keep the machine, source, settings and worker count fixed when comparing
+two builds. A device without a usable GPU clock reports null drawing and conversion times.
 
 The runner makes independent copies, times the first import separately as run 0 and alternates the order of subsequent invocations. Compare the medians of runs 1–3 in results/measurements.json. The `wall` field covers CLI process creation through exit, including qualification, loading, soundtrack and packaging. The `seconds` field is the exporter's own interval. All variants use one worker. The two GPU paths use VAAPI H.264 at QP 12. The two software paths use the native CPU raster and x264 veryfast at CRF 14. Rate control and GOP implementation differ across the pipelines. Short export timings are workload-specific.
 

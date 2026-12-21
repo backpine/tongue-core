@@ -36,7 +36,7 @@ All of them run from the repo root on either machine.
 | `bun run verify [packages…]` | Repo checks, then types and portable tests for the **chain**: the workspaces changed since `origin/main` (committed or not) and every workspace that uses them. `--all` checks every workspace. `--base <ref>` compares with another ref. `--e2e` adds the end-to-end checks. `--with-hw` adds this machine's hardware tests in the chain. |
 | `bun run verify:full` | `verify --all --e2e`: everything that can run on this machine except the hardware tests. |
 | `bun run build:native [packages…]` | Build this machine's platform packages whose source changed since their committed build (`--force` rebuilds anyway), and record each one in its `build.json`. |
-| `bun run verify:hw [packages…]` | This machine's hardware tests: every platform package for this host, or the named ones. A pass is stamped in `build.json` (`--no-stamp` skips the stamp). |
+| `bun run verify:hw [packages…]` | Run the available hardware suites, or require each named package. A pass is stamped in `build.json` (`--no-stamp` skips the stamp). |
 | `bun run release [packages…]` | Version, verify, pack, install, push `main`, publish and tag. With names, it publishes only those packages and any unpublished dependencies they need. `--dry-run` does everything up to publishing and changes nothing. `--skip-hw` is explained under "Skipping hardware tests". `--yes` doesn't ask for confirmation. `--otp <code>` is for when npm asks for a one-time password. |
 | `bun run release pack [packages…]` | Tarballs of the current versions in `dist/release/tarballs`, to try in another project. |
 | `bun run release smoke` | Install the packages as published in a clean folder and use them (part of `verify --e2e`). |
@@ -63,8 +63,8 @@ There are two kinds of package.
   The `native` field lists the inputs a payload is built from:
 
   ```json
-  "native": { "inputs": ["packages/renderer-cpu/native", "packages/renderer/build-cpu.sh", "crates/media"] },
-  "scripts": { "build": "bash ../renderer/build-cpu.sh", "test": "bun test" },
+  "native": { "inputs": ["packages/renderer-cpu/native", "packages/renderer-cpu/build.sh", "crates/media"] },
+  "scripts": { "build": "bash build.sh", "test": "bun test" },
   "devDependencies": { "@tongue-core/cli": "workspace:*", "@tongue-core/renderer": "workspace:*" }
   ```
 
@@ -140,9 +140,12 @@ needs.
 - **Portable tests** live in each workspace's `test/` and run with `bun test`, through
   `bun run verify`. They must not skip themselves because a device or a binary is missing.
 - **Hardware tests** live in the platform package's `test/`, and its `scripts.test` runs them through
-  `bun run verify:hw`, only on that package's host. They have no skip guards: on its host a
-  missing device is a failure, not a skip. The CLI-level checks are `tools/certify/output.ts` for
-  AMD and Apple, and `test/cli.test.ts` for the CPU backend.
+  `bun run verify:hw`. Host OS and architecture determine which binaries can be built and
+  packed. A GPU package also declares `native.device`. Automatic runs report absent devices
+  as pending. Naming a package explicitly requires that device, and a present device with
+  broken permissions or drivers fails qualification. Only a successful suite can stamp a
+  payload. The CLI checks live in `tools/certify/output.ts` for AMD, NVIDIA and Apple,
+  and in `test/cli.test.ts` for CPU.
 - **Shared contract suites** live with the code they check and are imported by every platform
   package that has to meet them. For example `packages/renderer/test/contracts/media.ts` is run by
   both `media-linux-x64` and `renderer-apple`.

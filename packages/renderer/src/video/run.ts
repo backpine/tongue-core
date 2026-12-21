@@ -2,7 +2,8 @@ import { join } from "node:path";
 import { Effect, Fiber, Schema, Semaphore, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { RenderFailure } from "@tongue-core/sdk";
-import { type Job, prefix, Report, type Result } from "./protocol.ts";
+import { backends } from "../backends/definitions.ts";
+import { type Backend, type Job, prefix, Report, type Result } from "./protocol.ts";
 
 const fail = (message: string) => new RenderFailure({ message });
 const parse = Schema.decodeUnknownEffect(Schema.fromJsonString(Report));
@@ -10,6 +11,8 @@ const parse = Schema.decodeUnknownEffect(Schema.fromJsonString(Report));
 export function checkResult(job: Job, { metrics: m }: Result) {
   if (m.device !== job.device || !m.driver || m.retainedSurfaces !== 0 || m.peakSurfaceKiB > job.budgetMiB * 1024)
     return fail("Device identity, release or surface budget check failed");
+  if (job.hardwareDecode && (job.backend === "cpu" || m.softwareVideoFrames !== 0 || m.videoUploads?.length !== 0))
+    return fail("Hardware decode required but software video processing was reported or unverified");
   if (job.backend === "cpu") {
     const expected = job.kind === "export" ? job.to - job.from : job.kind === "poster" ? 0 : job.kind === "probe" ? 1 : m.encoded;
     if ((job.kind !== "export" && !m.decoded) || (job.kind === "proxy" && !m.encoded) || m.imports || m.peakSurfaces || m.encoded !== expected || m.hostFrames !== (job.kind === "poster" ? 1 : expected))
@@ -69,12 +72,19 @@ export const supervise = Effect.fn("NativeVideo.supervise")(function* (
 
 // Bound the number of live device contexts across concurrent SDK calls.
 // Acquire one permit per child, including previews and qualification probes.
-const slots = { nvidia: Semaphore.makeUnsafe(2), apple: Semaphore.makeUnsafe(2), amd: Semaphore.makeUnsafe(4), cpu: Semaphore.makeUnsafe(16) };
+const slots = new Map<Backend, Semaphore.Semaphore>();
+function permits(backend: Backend) {
+  const existing = slots.get(backend);
+  if (existing) return existing;
+  const created = Semaphore.makeUnsafe(backends[backend].maxWorkers);
+  slots.set(backend, created);
+  return created;
+}
 export const runWorker = Effect.fn("NativeVideo.worker")(function* (job: Job, progress?: (frames: number) => Effect.Effect<void>, bin?: string) {
   const command = ChildProcess.make(process.execPath, [
     join(import.meta.dir, import.meta.file.endsWith(".ts") ? "worker.ts" : "worker.js"), JSON.stringify(job), ...(bin ? [bin] : []),
   ], { forceKillAfter: "2 seconds" });
   // Exports report every 15 frames. A proxy reports only after the entire input.
   const idleMs = job.kind === "proxy" ? 7200000 : job.kind === "export" ? 180000 : 60000;
-  return yield* supervise(job, command, idleMs, progress).pipe(slots[job.backend].withPermits(1));
+  return yield* supervise(job, command, idleMs, progress).pipe(permits(job.backend).withPermits(1));
 });

@@ -13,10 +13,17 @@ import { join, relative } from "node:path";
 import { dependents, members, owners, testCommand, type Member } from "./release/graph.ts";
 import { describeState, nativeState, stampTested } from "./release/native.ts";
 import { run } from "./release/shell.ts";
+import { availableDevices, missingDevice } from "./release/devices.ts";
 import { HOST, hostsOf, ReleaseError, runsOn, SCOPE } from "./release/workspace.ts";
 
 const root = join(import.meta.dir, "..");
 let failed = 0;
+const pendingHardware: string[] = [];
+
+function pending(name: string, reason: string) {
+  pendingHardware.push(name);
+  console.log("  pending  " + name + " (" + reason + ")");
+}
 
 const USAGE = `bun run verify [packages…] [--all] [--base <ref>] [--e2e] [--with-hw]
   Repo checks, then the types and portable tests of the workspaces changed since origin/main
@@ -153,15 +160,21 @@ function main(argv: ReadonlyArray<string>): void {
   for (const f of flags) if (!["--all", "--base", "--e2e", "--with-hw", "--hw", "--no-stamp", "--help"].includes(f)) throw new ReleaseError(`unknown flag ${f}\n${USAGE}`);
   if (flags.has("--help")) return console.log(USAGE);
   const all = members();
+  const devices = availableDevices();
+  const missing = (m: Member) => missingDevice(m.native, devices);
 
   if (flags.has("--hw")) {
-    const here = all.filter(m => m.native && runsOn(m.manifest));
+    const here = all.filter(m => m.native);
     const wanted = args.length ? named(args, all) : here.map(m => m.name);
     console.log(`tongue verify:hw on ${HOST}`);
     for (const name of wanted) {
       const m = all.find(m => m.name === name);
       if (!m?.native) fail(name, "isn't a platform package; its tests run with `bun run verify`");
-      else if (!runsOn(m.manifest)) fail(name, `its hardware tests run on ${hostsOf(m.manifest)}`);
+      else if (!runsOn(m.manifest) || missing(m)) {
+        const reason = !runsOn(m.manifest) ? hostsOf(m.manifest) : "no " + m.native.device + " device";
+        if (args.length) fail(name, reason);
+        else pending(name, reason);
+      }
       else hardware(m, !flags.has("--no-stamp"));
     }
     return;
@@ -170,7 +183,9 @@ function main(argv: ReadonlyArray<string>): void {
   const start = flags.has("--all") ? all.map(m => m.name) : args.length ? named(args, all) : [...owners(changedFiles(base), all)];
   const chain = all.filter(m => dependents(start, all).has(m.name));
   const portable = chain.filter(m => !m.native);
-  const hardwareHere = chain.filter(m => m.native && runsOn(m.manifest));
+  const hardwareHere = chain.filter(m => m.native && runsOn(m.manifest) && !missing(m));
+  for (const m of chain.filter(m => m.native && runsOn(m.manifest) && missing(m)))
+    pending(m.name, "no " + m.native?.device + " device");
   const elsewhere = chain.filter(m => m.native && !runsOn(m.manifest));
   console.log(`tongue verify on ${HOST}`);
   console.log(!chain.length ? `  no workspace changed since ${base}: repo checks only`
@@ -182,7 +197,7 @@ function main(argv: ReadonlyArray<string>): void {
   if (flags.has("--e2e")) for (const s of E2E) step(s.name, s.cmd, s.cwd ? join(root, s.cwd) : root);
   const short = (ms: ReadonlyArray<Member>) => ms.map(m => m.name.replace(SCOPE + "/", "")).join(" ");
   if (hardwareHere.length && !flags.has("--with-hw")) console.log(`  hardware tests in the chain: bun run verify:hw ${short(hardwareHere)}`);
-  if (elsewhere.length) console.log(`  not run here: ${elsewhere.map(m => m.name.replace(SCOPE + "/", "") + " (" + hostsOf(m.manifest) + ")").join(", ")}`);
+  for (const m of elsewhere) pending(m.name, hostsOf(m.manifest));
 }
 
 try {
@@ -191,5 +206,6 @@ try {
   console.error("verify: " + (error instanceof Error ? error.message : String(error)));
   process.exit(2);
 }
-console.log(failed === 0 ? "\nall checks passed" : `\n${failed} check(s) failed`);
+console.log(failed === 0 ? "\nall executed checks passed" : `\n${failed} check(s) failed`);
+if (pendingHardware.length) console.log("Hardware checks pending for " + pendingHardware.join(", "));
 process.exit(failed === 0 ? 0 : 1);

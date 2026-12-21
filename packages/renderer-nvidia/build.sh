@@ -14,9 +14,6 @@ mkdir -p target/{bin,.deps/ffnvcodec}
   sha256sum -c ../../headers.sha256
   for deb in "${debs[@]}"; do dpkg-deb -x "$deb" .; done
 )
-# Both providers attach to the same GLES raster and read the same packet ABI.
-# Compile the shared conversion/preview code against our device.h.
-cp ../renderer-amd/native/convert.c target/.deps/
 # Link the shared Rust raster against the versioned GLVND runtime libraries.
 echo 'INPUT ( libEGL.so.1 )' >target/.deps/libEGL.so
 echo 'INPUT ( libGLESv2.so.2 )' >target/.deps/libGLESv2.so
@@ -25,15 +22,9 @@ LIBRARY_PATH="$PWD/target/.deps${LIBRARY_PATH:+:$LIBRARY_PATH}" cargo rustc --cr
   --manifest-path ../../crates/gpu-raster/Cargo.toml --release --lib --locked
 cp ../../crates/gpu-raster/target/release/libgpu_raster.so target/bin/
 cp ../../crates/media/target/release/libtongue_input.so target/bin/
-python3 - <<'PY'
-from pathlib import Path
-import json
-with open('target/.deps/shaders.h','w') as out:
-    for file in sorted(Path('../renderer-amd/native/shaders').glob('*')):
-        print('static const char '+file.name.replace('.','_')+'[] = '+json.dumps(file.read_text())+';',file=out)
-PY
+python3 ../../native/gles/embed.py > target/.deps/shaders.h
 cc -std=c17 -O3 -Wall -Wextra -Werror -fPIC -shared -Wl,-z,defs \
-  -isystem target/.deps -isystem target/.deps/usr/include -Inative native/*.c target/.deps/convert.c \
+  -isystem target/.deps -isystem target/.deps/usr/include -Inative native/*.c ../../native/gles/*.c \
   -ldl -l:libepoxy.so.0 -l:libcuda.so.1 -l:libnvcuvid.so.1 -l:libnvidia-encode.so.1 \
   -Ltarget/bin -ltongue_input -Wl,-rpath,'$ORIGIN' -o target/bin/libtongue_nvidia.so
 cd target/bin

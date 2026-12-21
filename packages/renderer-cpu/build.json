@@ -1,5 +1,5 @@
 {
-  "inputs": "1c4160bc840084e3d9d739f28a4b789d3a3f83b40192d0358971f639af8b7dc9",
+  "inputs": "40485ce4ad74cacbdf489743be787b6ea15665e9d45012b184aa60eceab18986",
   "files": {
     "target/bin/cpu.sha256": "7e7f58bdffc60b8ec921c81bf860603668af348bec3874febe55a052bf0fea4f",
     "target/bin/libtongue_cpu.so": "51823123a778d62ee2f8fadc86c56b84e128682cb817421f42744b21b65a592d",
@@ -7,7 +7,7 @@
   },
   "built": {
     "host": "linux-x64",
-    "at": "2026-12-17T19:48:16.144Z"
+    "at": "2026-12-21T00:03:31.703Z"
   },
   "tested": {
     "files": "95010ba96b4006f7939a36a7ff142a5e927786d07536914eb1f78216a9be2f52",

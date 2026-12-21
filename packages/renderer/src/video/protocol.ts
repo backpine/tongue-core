@@ -9,14 +9,17 @@ const source = Schema.Union([
 export const Codec = Schema.Literals(["h264", "hevc"]);
 export type Codec = typeof Codec.Type;
 export const BACKEND_API = 1;
+export const MAX_SURFACE_MIB = 2048;
 export const Backend = Schema.Literals(["cpu", "amd", "nvidia", "apple"]);
 export type Backend = typeof Backend.Type;
 const shared = {
-  backend: Backend,
+  hardwareDecode: Schema.optional(Schema.Boolean),
+  backend: Backend, capabilities: Schema.optional(Schema.Int),
   protocol: Schema.Literal(MEDIA_PROTOCOL), device: Schema.String, budgetMiB: Schema.Int,
   width: Schema.Int, height: Schema.Int, out: Schema.String, codec: Codec,
 };
 export const VideoJob = Schema.Struct({
+  gpuTiming: Schema.optional(Schema.Boolean),
   ...shared, kind: Schema.Literal("export"), source, assetsDir: Schema.String,
   inputs: Schema.Record(Schema.String, Schema.String),
   fps: Schema.Int, raster: Schema.Literals(["gpu", "native", "wasm"]),
@@ -39,7 +42,13 @@ export const EncodeLimit = Schema.Struct({
 });
 export type EncodeLimit = typeof EncodeLimit.Type;
 export const Metrics = Schema.Struct({
-  encodeLimit: Schema.optional(EncodeLimit),
+  encodeLimit: Schema.optional(EncodeLimit), vp9Limit: Schema.optional(EncodeLimit),
+  softwareVideoFrames: Schema.optional(counter),
+  videoUploads: Schema.optional(Schema.Array(Schema.Struct({ reason: Schema.String, frames: counter }))),
+  timing: Schema.optional(Schema.Struct({
+    draw: Schema.NullOr(Schema.Number), convert: Schema.NullOr(Schema.Number), wait: Schema.NullOr(Schema.Number),
+    submit: Schema.NullOr(Schema.Number), drain: Schema.NullOr(Schema.Number),
+  })),
   driver: Schema.String, device: Schema.String, decoded: counter, encoded: counter, hostFrames: counter,
   retainedSurfaces: counter, peakSurfaces: counter, surfaces: counter, imports: counter, waits: counter,
   peakSurfaceKiB: counter, peakVramKiB: counter, peakGttKiB: counter, maxRssKiB: counter, alphaFrames: counter, seeks: counter, hits: counter,

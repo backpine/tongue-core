@@ -1,4 +1,5 @@
 #include "device.h"
+#include "timing.h"
 #include "shaders.h"
 
 static int stage(GLuint program, GLenum kind, const char *src) {
@@ -103,6 +104,7 @@ int unpack_textures(Device *d, int src_width, int src_height, const GLuint color
 int draw_nv12(Device *d, GLuint root, const GLuint textures[2], int width, int height) {
     if (!root || eglGetCurrentContext() != d->context)
         return problem("no composite or lost GLES context");
+    timing_conversion();
     glActiveTexture(GL_TEXTURE0);
     glDisable(GL_BLEND);
     glDisable(GL_DEPTH_TEST);
@@ -128,7 +130,9 @@ int draw_nv12(Device *d, GLuint root, const GLuint textures[2], int width, int h
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glBindVertexArray(0);
+    timing_wait();
     glFinish();
+    timing_collect();
     GLenum e = glGetError();
     return e ? problem("NV12 pack error %#x", e) : rc;
 }
@@ -178,9 +182,9 @@ int gpu_preview_rate(Device *d, const char *file, int w, int h, int alpha, int t
     Encoder *encoder = NULL;
     GLuint program = 0, fb = 0, output = 0, input = preview_texture(w, h, true);
     glGenFramebuffers(1, &fb);
-    uint32_t stats[7];
+    uint32_t stats[GPU_EVENTS];
     if (pixels) {
-        if (decoder_draw(decoder, tick < frames ? tick : frames - 1, input, stats, 7) < 0) goto done;
+        if (decoder_draw(decoder, tick < frames ? tick : frames - 1, input, stats, GPU_EVENTS) < 0) goto done;
         glBindFramebuffer(GL_FRAMEBUFFER, fb);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, input, 0);
         rc = poster(d, w, h, pixels, size);
@@ -199,7 +203,7 @@ int gpu_preview_rate(Device *d, const char *file, int w, int h, int alpha, int t
             encoder = encoder_open_rate(d, path, w, height, alpha ? 17 : 22, hevc, (fps + 1) / 2, fps);
             if (!encoder) goto done;
         }
-        if (decoder_draw(decoder, i, input, stats, 7) < 0) goto done;
+        if (decoder_draw(decoder, i, input, stats, GPU_EVENTS) < 0) goto done;
         glBindFramebuffer(GL_FRAMEBUFFER, fb);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, output, 0);
         glViewport(0, 0, w, height);
