@@ -50,6 +50,13 @@ export interface DeviceWorkerReport {
   readonly alphaFrames: number;
   /** VP9 color/mask pairs uploaded after CPU decoding during NVIDIA export. */
   readonly cpuVp9Frames?: number;
+  readonly softwareVideoFrames?: number;
+  readonly videoUploads?: ReadonlyArray<{ readonly reason: string; readonly frames: number }>;
+  /** Milliseconds. Null GPU values mean the hardware clock was unavailable. */
+  readonly timing?: {
+    readonly draw: number | null; readonly convert: number | null;
+    readonly wait: number | null; readonly submit: number | null; readonly drain: number | null;
+  };
   readonly hostFrames: number;
   readonly starts: number;
   readonly seeks: number;
@@ -81,6 +88,9 @@ export interface RenderProfile {
   /** Hardware evidence provided by a native renderer, one record per worker. */
   readonly device?: {
     readonly provider: string;
+    readonly preparedBy?: string;
+    readonly preparationRevision?: string;
+    readonly hardwareDecode?: boolean;
     readonly backendPackage?: BackendPackage;
     readonly fallbackReason?: string;
     readonly node: string;

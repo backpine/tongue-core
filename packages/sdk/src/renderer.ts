@@ -1,5 +1,7 @@
 // Host operations for an installed renderer. Keep film planning, sound buses and public
 // request semantics in the SDK. The provider owns media I/O, workers and device lifetimes.
+export { openFilm } from "./project.ts";
+export type { RenderVideo, VideoOptions } from "./render/options.ts";
 export { MediaPreparation, type Preparation, type ProxyInput } from "./import/preparation.ts";
 export { fitEven } from "./import/convert.ts";
 export { type MediaFacts } from "./import/media.ts";

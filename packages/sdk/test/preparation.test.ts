@@ -6,6 +6,7 @@ import { Effect } from "effect";
 import { BunServices } from "@effect/platform-bun";
 import { video } from "@tongue-core/film";
 import { importedPath, videoPosterPath, decodeQoi } from "@tongue-core/engine";
+import { importRemoteAsset } from "../src/media/prepare.ts";
 import { importLocalAssets } from "../src/import/local.ts";
 import { MediaPreparation, type Preparation } from "../src/import/preparation.ts";
 import { AssetFailure } from "../src/errors.ts";
@@ -58,5 +59,19 @@ test("a device retry replaces the whole video and keeps strict and automatic cac
     await expect(run({ ...fixture(24, "invalid", "short"), fallback: () => Effect.die("unexpected retry") })).rejects.toThrow("cover");
     expect(read()).toBe(before);
     expect(readdirSync(join(assetsDir, "video"))).toEqual([asset.name]);
+    const server = Bun.serve({ port: 0, fetch: () => new Response("fixture") });
+    try {
+      const remote = { ...asset, source: server.url.href + "input.mp4" };
+      const options = { cacheDir: join(root, "remote") };
+      const generate = (producer: Preparation) => Effect.runPromise(importRemoteAsset(project, remote, options, false).pipe(
+        Effect.provideService(MediaPreparation, producer), Effect.provide(BunServices.layer)));
+      const automatic = { ...fixture(60, "gpu", "proxy"), fallback: () => Effect.succeed(fixture(30, "cpu")) };
+      expect((await generate(automatic)).cached).toBe(false);
+      check(30);
+      expect((await generate(automatic)).cached).toBe(true);
+      expect((await generate(fixture(60, "gpu"))).cached).toBe(false);
+      check(60);
+      expect((await generate(automatic)).cached).toBe(true);
+    } finally { server.stop(true); }
   } finally { rmSync(root, { recursive: true, force: true }); }
 }, 30_000);

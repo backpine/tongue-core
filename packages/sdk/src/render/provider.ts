@@ -1,4 +1,5 @@
 import { Context, Effect, Layer } from "effect";
+import type { RenderVideo } from "./options.ts";
 import type { BackendPackage } from "./events.ts";
 import { listBackends } from "../backends.ts";
 import { BackendUnavailable } from "../errors.ts";
@@ -21,10 +22,12 @@ export interface RendererProvider {
   };
   readonly qualification?: "cached" | "fresh";
   readonly preparation?: Preparation;
+  readonly access?: { readonly name: string; readonly nodes: ReadonlyArray<{ readonly device: string; readonly status: string }> };
+  readonly hardwareDecode?: boolean;
   readonly fallbackReason?: string;
   readonly open: typeof openFilm;
   readonly backends: typeof listBackends;
-  readonly render: typeof renderLegacy;
+  readonly render: RenderVideo;
 }
 
 export interface RendererSelection {
