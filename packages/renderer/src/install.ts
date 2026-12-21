@@ -52,7 +52,7 @@ const verify = Effect.fn("Backend.verify")(function* (backend: Backend, bin: str
   if (pin !== undefined && pin !== hash(manifest)) return yield* invalid(backend, "Invalid backend manifest digest");
   for (const file of backends[backend].libraries) {
     const sha = yield* digest(join(bin, file));
-    if (!manifest.split("\n").includes(sha + "  " + file)) return yield* invalid(backend, "Checksum mismatch for " + file);
+    if (!manifest.split(/\r?\n/).includes(sha + "  " + file)) return yield* invalid(backend, "Checksum mismatch for " + file);
   }
   return hash(manifest);
 });

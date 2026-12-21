@@ -12,3 +12,4 @@ A bare `--out` file name no longer fails on Windows with `AlreadyExists: FileSys
 On Windows an `--encoder nvenc-h264` or `nvenc-hevc` pin without `--renderer` now uses the native NVIDIA renderer, which works with drivers older than FFmpeg's NVENC needs (570).
 `--renderer auto` (and a generic GPU request) selects NVIDIA on Windows, where it is the only native backend; Linux and macOS selection is unchanged.
 A failed render worker now reports its innermost error (for example `Device initialization · Cannot enumerate CUDA devices`) instead of the tail of its stack trace.
+Backend checksum manifests with Windows line endings are accepted.
