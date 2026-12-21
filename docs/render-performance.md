@@ -1,5 +1,8 @@
 # Render performance
 
+For the native AMD path, see the [51-studio GPU benchmark](amd-render-throughput.md).
+It includes cold and warm export rates, end-to-end timings, and output comparisons.
+
 How fast Tongue renders video, why, and what each change to the render pipeline did. Measured
 with [tools/render-bench](../tools/render-bench/README.md) on one machine: an AMD Ryzen 7 7730U
 laptop (8 cores, 16 threads, 30 GiB, an AMD GPU), Linux, ffmpeg 6.1.1. Numbers from another machine

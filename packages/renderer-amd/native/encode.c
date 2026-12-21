@@ -30,6 +30,7 @@ struct Encoder {
     Slot slot[DEPTH];
     VASurfaceID recon[REFS];
     unsigned sent, received;
+    GLsync pending;
     FILE *file;
 };
 
@@ -158,6 +159,10 @@ Encoder *encoder_open_rate(Device *device, const char *path, int width, int heig
 void encoder_close(Encoder *v) {
     if (!v)
         return;
+    if (v->pending) {
+        glFinish();
+        glDeleteSync(v->pending);
+    }
     if (v->file)
         fclose(v->file);
     if (v->display) {
@@ -384,16 +389,18 @@ static int receive_oldest(Encoder *v) {
     return rc;
 }
 
-int encoder_write(Encoder *v, GLuint root) {
-    if (v->sent - v->received == DEPTH) {
-        timing_drain();
-        if (receive_oldest(v) < 0) return -1;
-        timing_drained();
+// VA must not read the input until both GLES planes are complete.
+static int submit(Encoder *v, GLsync ready) {
+    timing_wait();
+    GLenum status = glClientWaitSync(ready, 0, GL_TIMEOUT_IGNORED);
+    glDeleteSync(ready);
+    if (status != GL_ALREADY_SIGNALED && status != GL_CONDITION_SATISFIED) {
+        glFinish();
+        return problem("VA input fence failed: %#x", status);
     }
-    Slot *s = &v->slot[v->sent % DEPTH];
-    if (draw_nv12(v->device, root, s->texture, v->coded_width, v->coded_height) < 0)
-        return -1;
+    timing_collect();
     timing_submit();
+    Slot *s = &v->slot[v->sent % DEPTH];
     Params p = {0};
     int rc = v->hevc ? hevc_params(v, &p, s->coded) : avc_params(v, &p, s->coded);
     if (!rc) {
@@ -416,7 +423,37 @@ int encoder_write(Encoder *v, GLuint root) {
     return rc;
 }
 
+// Keep a single converted picture in flight. The next draw can run while
+// the CPU submits the previous picture. Both use the existing three slots.
+int encoder_write(Encoder *v, GLuint root) {
+    unsigned next = v->sent + (v->pending != NULL);
+    if (next - v->received == DEPTH) {
+        timing_drain();
+        if (receive_oldest(v) < 0) return -1;
+        timing_drained();
+    }
+    Slot *s = &v->slot[next % DEPTH];
+    if (queue_nv12(v->device, root, s->texture, v->coded_width, v->coded_height) < 0)
+        return -1;
+    GLsync ready = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+    glFlush();
+    GLenum error = glGetError();
+    if (!ready || error) {
+        glFinish();
+        if (ready) glDeleteSync(ready);
+        return problem("VA input fence creation failed: %#x", error);
+    }
+    GLsync previous = v->pending;
+    v->pending = ready;
+    return previous ? submit(v, previous) : 0;
+}
+
 int encoder_finish(Encoder *v) {
+    if (v->pending) {
+        GLsync last = v->pending;
+        v->pending = NULL;
+        if (submit(v, last) < 0) return -1;
+    }
     timing_drain();
     while (v->received < v->sent)
         if (receive_oldest(v) < 0)

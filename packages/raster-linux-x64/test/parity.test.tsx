@@ -90,6 +90,15 @@ const blendCards = blends.map((blend, i) => (
 ));
 const shape = <div style={{ position: "absolute", left: 60, top: 40, fontFamily: inter, fontSize: 150, fontWeight: 900, color: "#000000", lineHeight: 1 }}>Mask</div>;
 const featureFilms: typeof films = [
+  { name: "projected borders, content inside a border and blur", frames: [0], plan: film(<Track><Clip duration={30}>{page("#102030",
+    <div style={{ position: "absolute", inset: 0, perspective: 820 }}>
+      <div style={{ position: "absolute", left: 22, top: 20, width: 510, height: 290, rotate: 17, turn: 29, borderRadius: 90, border: "3px solid #fff080" }} />
+      <div style={{ position: "absolute", left: 265, top: 80, width: 320, height: 200, turn: -25, borderRadius: 48, border: "5px solid #60b0f0" }}>
+        <div style={{ position: "absolute", left: 130, top: 72, width: 50, height: 50, background: "#ffffff" }} />
+      </div>
+      <div style={{ position: "absolute", left: 65, top: 80, width: 240, height: 240, turn: 15, borderRadius: 120, blur: 3, border: "7px solid #e05040" }} />
+    </div>,
+  )}</Clip></Track>) },
   { name: "dissolves, clip blends, shadows and strokes", frames: [10, 16, 40], plan: film(
     <Track>
       <Clip duration={10}>{page("#c0392b", card)}</Clip>
