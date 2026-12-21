@@ -118,7 +118,7 @@ impl<'a> Reader<'a> {
         if !(2..=16).contains(&n) {
             return Err(Fail::new(E_VALUE, format!("a gradient needs 2 to 16 stops, got {n}")));
         }
-        let mut stops = Vec::with_capacity(n as usize);
+        let mut stops = Vec::with_capacity(capacity(n)?);
         for _ in 0..n {
             stops.push(Stop { offset: self.f32()?, color: self.color()? });
         }
@@ -130,7 +130,7 @@ impl<'a> Reader<'a> {
         if n > MAX_VERBS {
             return Err(Fail::new(E_VALUE, format!("path has too many verbs ({n})")));
         }
-        let mut out = Vec::with_capacity(n.min(4096) as usize);
+        let mut out = Vec::with_capacity(capacity(n.min(4096))?);
         for _ in 0..n {
             let at = self.pos;
             out.push(match self.u32()? {
@@ -231,7 +231,7 @@ fn decode(r: &mut Reader) -> Result<Vec<Op>, Fail> {
                 let size = r.f32()?;
                 let color = r.color()?;
                 let n = r.glyph_count()?;
-                let mut run = Vec::with_capacity(n.min(65536) as usize);
+                let mut run = Vec::with_capacity(capacity(n.min(65536))?);
                 for _ in 0..n {
                     run.push((r.u32()?, r.f32()?, r.f32()?));
                 }
@@ -282,4 +282,8 @@ fn decode(r: &mut Reader) -> Result<Vec<Op>, Fail> {
         });
     }
     Ok(ops)
+}
+
+fn capacity(count: u32) -> Result<usize, Fail> {
+    usize::try_from(count).map_err(|_| Fail::new(E_VALUE, "list count exceeds host capacity"))
 }
