@@ -14,7 +14,7 @@ export interface RunOptions {
 }
 
 export function run(cmd: ReadonlyArray<string>, options: RunOptions): Ran {
-  const r = Bun.spawnSync([...cmd], { cwd: options.cwd, env: { ...process.env, ...options.env }, stdout: "pipe", stderr: "pipe" });
+  const r = Bun.spawnSync([...cmd], { cwd: options.cwd, env: { ...process.env, ...options.env }, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
   return { code: r.exitCode, out: (new TextDecoder().decode(r.stdout) + new TextDecoder().decode(r.stderr)).trim() };
 }
 

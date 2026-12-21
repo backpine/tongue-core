@@ -24,7 +24,7 @@ afterAll(clean);
 /** One MD5 per frame of a rendered video, of the part inside `crop` (ffmpeg's w:h:x:y). */
 const cropHashes = async (file: string, crop: string) => {
   const { stdout } = await run(runTool("ffmpeg", ["-v", "error", "-i", file, "-map", "0:v", "-vf", `crop=${crop}`, "-f", "framemd5", "-"]).pipe(Effect.scoped));
-  return stdout.split("\n").filter((l) => l !== "" && !l.startsWith("#")).map((l) => l.split(",").at(-1)?.trim() ?? "");
+  return stdout.split(/\r?\n/).filter((l) => l !== "" && !l.startsWith("#")).map((l) => l.split(",").at(-1)?.trim() ?? "");
 };
 
 describe("a scene showing several frames of one video", () => {

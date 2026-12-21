@@ -1,10 +1,11 @@
 import { Renderer } from "@tongue-core/sdk";
 import { Effect } from "effect";
 import { Command } from "effect/cli";
-import { rendererFlags, withRenderer } from "../renderer.ts";
+import { rendererFlags, resolveRenderer, withRenderer } from "../renderer.ts";
 import { report } from "../root.ts";
 
-export const doctor = Command.make("doctor", rendererFlags, Effect.fn("doctor")(function* ({ renderer }) {
+export const doctor = Command.make("doctor", rendererFlags, Effect.fn("doctor")(function* (flags) {
+  const renderer = resolveRenderer(flags);
   const provider = yield* Renderer;
   const backends = yield* provider.backends();
   const { backendPackage, id, protocol, device, native, fallbackReason } = provider;

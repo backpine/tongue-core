@@ -100,14 +100,14 @@ describe("rendering", () => {
     expect(decoders.starts).toBeGreaterThanOrEqual(1);
     expect(wall.setup + wall.drawing + wall.soundtrack + wall.join).toBeLessThanOrEqual(result.seconds + 0.01);
     const { stdout } = await run(runTool("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", out]).pipe(Effect.scoped));
-    expect(stdout.trim().split("\n").sort()).toEqual(["audio", "video"]);
+    expect(stdout.trim().split(/\r?\n/).sort()).toEqual(["audio", "video"]);
   }, 60_000);
 
   test("the frames don't depend on how many workers drew them, or in what pieces", async () => {
     const film = await run(openFilm(join(tiny, "film.tsx")));
     // Lossless, so the decoded frames are exactly what was drawn.
     const options = { raster: "wasm", encoder: "x264", settings: { preset: "ultrafast", crf: 0 }, segment: { min: 3, max: 5 } } satisfies Partial<Parameters<typeof renderVideo>[1]>;
-    const frames = async (out: string) => (await run(runTool("ffmpeg", ["-v", "error", "-i", out, "-map", "0:v", "-f", "framemd5", "-"]).pipe(Effect.scoped))).stdout.split("\n").filter((l) => l !== "" && !l.startsWith("#"));
+    const frames = async (out: string) => (await run(runTool("ffmpeg", ["-v", "error", "-i", out, "-map", "0:v", "-f", "framemd5", "-"]).pipe(Effect.scoped))).stdout.split(/\r?\n/).filter((l) => l !== "" && !l.startsWith("#"));
     const one = await run(renderVideo(film, { ...options, out: join(tiny, "out/one.mp4"), workers: 1 }));
     const three = await run(renderVideo(film, { ...options, out: join(tiny, "out/three.mp4"), workers: 3 }));
     expect(one.profile.pieces).toBe(1);

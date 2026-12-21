@@ -178,6 +178,10 @@ export const importRemoteAsset = Effect.fn("importRemoteAsset")(function* (proje
     cached = prepared.cached;
     duration = prepared.media.duration;
     original = { kind: asset.kind, name: asset.name, source: asset.source, hash: acquired.hash, bytes: acquired.bytes };
+    if (portable && !options.store && !options.publish) {
+      const first = prepared.media.files[0];
+      yield* publishMediaFile(first ? join(prepared.root, first.path) : prepared.root, first?.hash ?? "", first?.bytes ?? 0, options);
+    }
     files = yield* Effect.forEach(prepared.media.files, (file) => Effect.gen(function* () {
       const local = join(prepared.root, file.path);
       yield* cachePreparedFile(local, file.hash, options);

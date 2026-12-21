@@ -70,7 +70,7 @@ async function muxHevc(tools: Tools, raw: string, target: EncodeTarget): Promise
   // From the coded size, not the decoded one: hevc_metadata replaces the stream's window, and the
   // driver sometimes writes part of one (540 across is coded as 576 and windowed to 572).
   const probe = await run([tools.ffprobe, "-v", "error", "-select_streams", "v", "-show_entries", "stream=coded_width,coded_height", "-of", "csv=p=0", raw]);
-  const [width = 0, height = 0] = (probe.stdout.trim().split("\n")[0] ?? "").split(",").map(Number);
+  const [width = 0, height = 0] = (probe.stdout.trim().split(/\r?\n/)[0] ?? "").split(",").map(Number);
   if (width < target.width || height < target.height) throw new EncoderError(`${raw} is coded at ${width}×${height}, smaller than ${target.width}×${target.height}.`);
   const crop = width !== target.width || height !== target.height ? ["-bsf:v", `hevc_metadata=crop_right=${width - target.width}:crop_bottom=${height - target.height}`] : [];
   const mux = await run([tools.ffmpeg, "-hide_banner", "-v", "error", "-y", "-framerate", String(target.fps), "-i", raw, "-c", "copy", ...crop, "-tag:v", "hvc1", target.out]);

@@ -81,7 +81,7 @@ export function uniqueAssets(assets: ReadonlyArray<Asset>): ReadonlyArray<Asset>
 
 /** A name from a file path: `assets/Inter.woff2` → `inter`. */
 export const nameOf = (source: string): string =>
-  (source.split(/[?#]/)[0]?.split("/").pop() ?? source).replace(/\.[^.]+$/, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  (source.split(/[?#]/)[0]?.split(/[/\\]/).pop() ?? source).replace(/\.[^.]+$/, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 export interface AssetOptions extends AssetSourceOptions {
   /** Overrides the name taken from the file name. */
@@ -129,7 +129,7 @@ function validateSource(source: string, options: AssetOptions): void {
   if (!/^[a-z0-9][a-z0-9_-]*$/i.test(name)) throw new AssetError("An asset name uses letters, digits, hyphens or underscores; pass { name } for a URL without a file name.");
   if (source.length === 0) throw new AssetError("An asset needs a file path or an HTTP(S) URL.");
   if (options.sha256 !== undefined && !/^[0-9a-f]{64}$/.test(options.sha256)) throw new AssetError("An asset's sha256 must be 64 lowercase hexadecimal digits.");
-  if (/^[a-z][a-z0-9+.-]*:/i.test(source) && !/^https?:\/\//i.test(source)) throw new AssetError("Remote assets use HTTP(S) URLs.");
+  if (/^[a-z][a-z0-9+.-]*:/i.test(source) && !/^https?:\/\//i.test(source) && !/^[a-z]:[/\\]/i.test(source)) throw new AssetError("Remote assets use HTTP(S) URLs.");
   if (/^https?:\/\//i.test(source)) {
     let url: URL;
     try { url = new URL(source); }

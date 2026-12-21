@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { collectAssets, planFilm, type Asset, type FilmPlan, type MediaInfo } from "@tongue-core/film";
@@ -54,7 +54,13 @@ async function bundleFilm(film: string, workDir: string): Promise<string> {
     await mkdir(dirname(file), { recursive: true });
     const partial = `${file}.${process.pid}.tmp`;
     await writeFile(partial, code);
-    await rename(partial, file);
+    try {
+      await rename(partial, file);
+    } catch (error) {
+      await rm(partial, { force: true }).catch(() => undefined);
+      // Content-addressed: another worker may have written or opened the exact same file on Windows.
+      if (!existsSync(file)) throw error;
+    }
   }
   return file;
 }

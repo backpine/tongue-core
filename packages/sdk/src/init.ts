@@ -18,7 +18,7 @@ export const listTemplates = Effect.fn("listTemplates")(function* () {
 
 /** A template by name (built-in) or by path (a folder with a template.json). */
 export const readTemplate = Effect.fn("readTemplate")(function* (nameOrPath: string) {
-  const isPath = nameOrPath.startsWith(".") || isAbsolute(nameOrPath) || nameOrPath.includes("/");
+  const isPath = nameOrPath.startsWith(".") || isAbsolute(nameOrPath) || nameOrPath.includes("/") || nameOrPath.includes("\\");
   return yield* Effect.tryPromise({
     try: (): Promise<Template> => (isPath ? readTemplateFolder(resolve(nameOrPath)) : builtInTemplates.read(nameOrPath)),
     catch: (e) => (e instanceof TemplateError ? e : new TemplateError({ template: nameOrPath, message: e instanceof Error ? e.message : String(e) })),

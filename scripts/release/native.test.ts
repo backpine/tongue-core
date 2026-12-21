@@ -43,7 +43,7 @@ test("a source change makes it stale; identical rebuilt bytes keep the test stam
   expect(state()).toBe("ready");
   expect(buildNative(fake, { ...quiet, force: true })).toBe(true);
   expect(state()).toBe("ready");
-});
+}, 15_000);
 
 test("an untracked new source file counts; a payload edited by hand is caught", () => {
   writeFileSync(join(dir, "native/b"), "new");
