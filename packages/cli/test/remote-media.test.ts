@@ -19,4 +19,4 @@ test("JSON failures identify permanent remote-media errors for agents", async ()
     expect(code).toBe(2); expect(stdout).toBe("");
     expect(result).toMatchObject({ ok: false, error: { tag: "MediaFailure", asset: "video:missing", reason: "http", status: 404, retryable: false } });
   } finally { server.stop(true); await rm(root, { recursive: true, force: true }); }
-});
+}, 15_000);

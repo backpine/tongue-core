@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { isAbsolute, join, relative } from "node:path";
 import { must, run } from "./shell.ts";
 import { checkGpuExports } from "./gpu.ts";
 import { hostsOf, HOST, isJsonObject, readJsonObject, ReleaseError, ROOT, runsOn, text, type JsonObject, type Native } from "./workspace.ts";
@@ -49,7 +49,7 @@ export type NativeState =
   | { readonly kind: "unbuilt" };
 
 const sha256 = (data: string | Uint8Array): string => createHash("sha256").update(data).digest("hex");
-const packageDir = (p: Platform): string => (p.dir.startsWith("/") ? p.dir : join(ROOT, p.dir));
+const packageDir = (p: Platform): string => (isAbsolute(p.dir) ? p.dir : join(ROOT, p.dir));
 const nativeConfig = (p: Platform): Native => {
   if (!p.native) throw new ReleaseError(`${p.name} isn't a platform package (no "native" field)`);
   return p.native;
@@ -69,7 +69,7 @@ export function payloadFiles(p: Platform): { readonly files: ReadonlyArray<strin
   const missing: Array<string> = [];
   const walk = (path: string) => {
     if (statSync(path).isDirectory()) for (const name of readdirSync(path)) walk(join(path, name));
-    else files.push(relative(dir, path));
+    else files.push(relative(dir, path).replaceAll("\\", "/"));
   };
   for (const entry of payloadEntries(p)) {
     const path = join(dir, entry);

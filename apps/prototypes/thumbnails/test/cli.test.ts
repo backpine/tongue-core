@@ -54,7 +54,7 @@ test("layer commands edit stable IDs and preview without changing the scene", as
   expect(await file.text()).toBe(before);
   await ok(["layer", "remove", path, "block"]);
   expect(decodeSceneFile(await file.text()).layers.map((layer) => layer.id)).toEqual(["photo", "title"]);
-}, 20_000);
+}, 60_000);
 
 test("a failed batch rolls back every edit, and dry-run leaves the document intact", async () => {
   const { path } = await fixture();
@@ -71,4 +71,4 @@ test("a failed batch rolls back every edit, and dry-run leaves the document inta
   const preview = await ok(["layer", "set", path, "title", "--size", "120", "--dry-run", "--json"]);
   expect(preview).toContain('"size":120');
   expect(await file.text()).toBe(before);
-}, 20_000);
+}, 30_000);

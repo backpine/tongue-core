@@ -1,3 +1,4 @@
+import { basename } from "node:path";
 import { Config, Effect, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { messageOf, ToolFailure } from "./errors.ts";
@@ -18,7 +19,7 @@ export interface ToolResult {
 /** Runs a tool to completion; a non-zero exit is a ToolFailure carrying the end of its stderr. */
 export const runTool = Effect.fn("runTool")(function* (tool: string, args: ReadonlyArray<string>, options: { readonly cwd?: string } = {}) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const name = tool.split("/").pop() ?? tool;
+  const name = basename(tool);
   const handle = yield* spawner.spawn(ChildProcess.make(tool, [...args], { cwd: options.cwd })).pipe(
     Effect.mapError((e) => new ToolFailure({ tool: name, exitCode: -1, message: `${name} could not start: ${e.message}. Is it installed?` })),
   );
@@ -26,13 +27,13 @@ export const runTool = Effect.fn("runTool")(function* (tool: string, args: Reado
   const [stdout, stderr, exitCode] = yield* Effect.all([text(handle.stdout), text(handle.stderr), handle.exitCode], { concurrency: "unbounded" }).pipe(
     Effect.mapError((e) => new ToolFailure({ tool: name, exitCode: -1, message: e.message })),
   );
-  if (exitCode !== 0) return yield* new ToolFailure({ tool: name, exitCode, message: `${name} failed: ${stderr.trim().split("\n").slice(-6).join(" | ") || `exit ${exitCode}`}` });
+  if (exitCode !== 0) return yield* new ToolFailure({ tool: name, exitCode, message: `${name} failed: ${stderr.trim().split(/\r?\n/).slice(-6).join(" | ") || `exit ${exitCode}`}` });
   return { stdout, stderr };
 }, Effect.scoped);
 
 /** Runs a tool and returns its stdout as bytes (decoded media). */
 export const runToolBytes = (tool: string, args: ReadonlyArray<string>): Effect.Effect<Uint8Array, ToolFailure> => {
-  const name = tool.split("/").pop() ?? tool;
+  const name = basename(tool);
   return Effect.acquireUseRelease(
     Effect.try({
       try: () => Bun.spawn([tool, ...args], { stdin: "ignore", stdout: "pipe", stderr: "pipe" }),
@@ -45,7 +46,7 @@ export const runToolBytes = (tool: string, args: ReadonlyArray<string>): Effect.
       },
       catch: (e) => new ToolFailure({ tool: name, exitCode: -1, message: messageOf(e) }),
     }).pipe(Effect.flatMap(({ out, err, code }) =>
-      code === 0 ? Effect.succeed(out) : Effect.fail(new ToolFailure({ tool: name, exitCode: code, message: `${name} failed: ${err.trim().split("\n").slice(-6).join(" | ") || `exit ${code}`}` })))),
+      code === 0 ? Effect.succeed(out) : Effect.fail(new ToolFailure({ tool: name, exitCode: code, message: `${name} failed: ${err.trim().split(/\r?\n/).slice(-6).join(" | ") || `exit ${code}`}` })))),
     (proc) => Effect.sync(() => { if (proc.exitCode === null) proc.kill(); }),
   );
 };

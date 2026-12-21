@@ -30,7 +30,8 @@ export function members(root: string = ROOT): ReadonlyArray<Member> {
   for (const pattern of patterns) {
     if (typeof pattern !== "string") continue;
     for (const manifestPath of new Bun.Glob(pattern + "/package.json").scanSync({ cwd: root })) {
-      const path = manifestPath.slice(0, -"/package.json".length);
+      const normalized = manifestPath.replaceAll("\\", "/");
+      const path = normalized.slice(0, -"/package.json".length);
       found.push({ path, manifest: readJsonObject(join(root, manifestPath)) });
     }
   }
@@ -64,7 +65,8 @@ export function dependents(names: Iterable<string>, all: ReadonlyArray<Member>):
 export function owners(files: Iterable<string>, all: ReadonlyArray<Member>): ReadonlySet<string> {
   const out = new Set<string>();
   const within = (file: string, path: string) => file === path || file.startsWith(path + "/");
-  for (const file of files) {
+  for (const raw of files) {
+    const file = raw.replaceAll("\\", "/");
     for (const m of all) {
       if (within(file, m.path) || m.native?.inputs.some(input => within(file, input))) out.add(m.name);
     }

@@ -20,9 +20,10 @@ export const inventory = {
 };
 type Feature = keyof typeof inventory;
 const source = (name: string) => readFileSync(import.meta.dir + "/" + name);
+const textSource = (name: string) => readFileSync(import.meta.dir + "/" + name, "utf8").replaceAll("\r\n", "\n");
 const base = { width: 320, height: 180, frames: 30, fps: 30 };
-const pictures = source("studios/picture.tsx");
-const clips = source("studios/media.tsx");
+const pictures = textSource("studios/picture.tsx");
+const clips = textSource("studios/media.tsx");
 const font = "../../packages/engine/test/fixtures/fonts/";
 function group(module: "picture" | "media", names: string, ...features: Feature[]): Definition[] {
   return names.split(" ").map(id => {
@@ -32,7 +33,8 @@ function group(module: "picture" | "media", names: string, ...features: Feature[
       "studio.tsx": module === "picture" ? pictures : clips,
     };
     if (features.includes("text")) {
-      for (const name of ["Inter.woff2", "OFL-Inter.txt"]) files[name] = source(font + name);
+      files["Inter.woff2"] = source(font + "Inter.woff2");
+      files["OFL-Inter.txt"] = textSource(font + "OFL-Inter.txt");
     }
     if (features.includes("image")) files["tile.png"] = source("assets/tile.png");
     if (features.includes("video")) {
@@ -47,7 +49,7 @@ function group(module: "picture" | "media", names: string, ...features: Feature[
   });
 }
 export const catalog: ReadonlyArray<Definition> = [
-  { ...base, id: "clock", features: ["time", "encoding"], files: { "film.tsx": source("studios/clock.tsx") } },
+  { ...base, id: "clock", features: ["time", "encoding"], files: { "film.tsx": textSource("studios/clock.tsx") } },
   ...group("picture", "wrap align gap overflow", "layout"),
   ...group("picture", "weight kerning line-break caption", "text"),
   ...group("picture", "path border linear radial", "shapes"),

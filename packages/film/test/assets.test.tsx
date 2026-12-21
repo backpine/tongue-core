@@ -55,6 +55,8 @@ describe("a film's assets", () => {
     const source = collectAssetsSync(() => video("https://cdn.example/screen.mp4?signature=private#fragment", { sha256: "a".repeat(64) })).value;
     expect(source.name).toBe("screen");
     expect(source.sha256).toBe("a".repeat(64));
+    const winPath = collectAssetsSync(() => video("C:\\tmp\\clips\\bands.webm")).value;
+    expect(winPath.name).toBe("bands");
     expect(() => withTime(timeAt(0, 30), () => video("https://cdn.example/dynamic.mp4"))).toThrow("module scope");
     expect(() => video("ftp://example.com/file.mp4")).toThrow("HTTP(S)");
     expect(() => video("https://user:secret@example.com/file.mp4")).toThrow("authentication");
@@ -80,7 +82,10 @@ describe("a film's assets", () => {
   });
 
   test("two assets of one film can't share a name", () => {
-    const declared = [font("x/One.ttf", { name: "assets-clash" }), font("y/One.ttf", { name: "assets-clash" })];
+    const declared = [
+      collectAssetsSync(() => font("x/One.ttf", { name: "assets-clash" })).value,
+      collectAssetsSync(() => font("y/One.ttf", { name: "assets-clash" })).value,
+    ];
     expect(() => planFilm(film(), { assets: declared })).toThrow('Two font assets are both named "assets-clash" (x/One.ttf and y/One.ttf)');
   });
 });

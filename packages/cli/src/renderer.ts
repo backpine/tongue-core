@@ -28,14 +28,22 @@ function defaultRenderer(): "auto" | "ffmpeg" {
 
 export const rendererFlags = {
   renderer: Flag.Literals("renderer", ["auto", ...nativeNames, "ffmpeg"]).pipe(
-    Flag.withDefault(defaultRenderer()),
+    Flag.optional,
     Flag.withDescription("auto qualifies Metal on Apple silicon and AMD or software on Linux. Pin apple, amd, nvidia or cpu, or explicitly use the FFmpeg reference.")),
   device: Flag.String("device").pipe(Flag.withDescription("Require this Metal identifier, AMD render node or NVIDIA PCI address"), Flag.optional),
 };
 
 interface Flags {
-  readonly renderer: "auto" | NativeName | "ffmpeg";
+  readonly renderer: Option.Option<"auto" | NativeName | "ffmpeg">;
   readonly device: Option.Option<string>;
+}
+
+/** Explicit --renderer wins; otherwise --device or --hardware-decode asks for native auto, else the host default. */
+export function resolveRenderer(flags: Flags, video?: VideoOptions): "auto" | NativeName | "ffmpeg" {
+  const explicit = Option.getOrUndefined(flags.renderer);
+  if (explicit !== undefined) return explicit;
+  if (Option.isSome(flags.device) || video?.hardwareDecode) return "auto";
+  return defaultRenderer();
 }
 
 export const loadRenderer = (backend: string) => Effect.tryPromise({
@@ -45,7 +53,7 @@ export const loadRenderer = (backend: string) => Effect.tryPromise({
 
 export function withRenderer<A, E, R>(program: Effect.Effect<A, E, R>, flags: Flags, video?: VideoOptions, refresh = false) {
   return Effect.gen(function* () {
-    const { renderer } = flags;
+    const renderer = resolveRenderer(flags, video);
     const device = Option.getOrUndefined(flags.device);
     if (renderer === "ffmpeg") {
       if (video?.hardwareDecode) return yield* new InvalidRequest({ message: "--hardware-decode requires a native GPU renderer" });
