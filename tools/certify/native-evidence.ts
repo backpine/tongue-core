@@ -5,7 +5,7 @@ import { backends } from "../../packages/renderer/src/backends/definitions.ts";
 import type { Backend } from "../../packages/renderer/src/video/protocol.ts";
 import { nvidiaAddress } from "../../packages/renderer/src/gpu/nvidia.ts";
 import { SuiteError } from "./bundle.ts";
-import type { Run } from "./run.ts";
+import { studioWorkers, type Run } from "./run.ts";
 import { dependencies } from "./validation.ts";
 
 const row = Schema.Struct({
@@ -41,7 +41,7 @@ export const nativeEvidence = Effect.fn("certify.nativeEvidence")(function* (dir
   for (const movie of run.results) {
     const evidence = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(row))(yield* fs.readFileString(join(dir, movie.id + ".json")));
     const d = evidence.profile.device;
-    const count = movie.id === "parallel" ? Math.min(4, backends[backend].maxWorkers) : movie.id === "curtain" ? 2 : 1;
+    const count = studioWorkers(movie.id, backends[backend].maxWorkers);
     packages.add(d.backendPackage.sha256);
     const invalid = !validRoute(backend, d, movie.frames, count) ||
       (cpu ? d.node !== "cpu" || movie.raster !== "native" ||

@@ -105,7 +105,8 @@ export function renderer(
       out, width, height, frames, duration: frames / fps, raster, encoder, workers, seconds, fps: frames / seconds, sound: mixed.sound,
       profile: { stages, decoders, budget, pieces: results.length,
         device: {
-          backendPackage, hardwareDecode, preparedBy: backends[backend].id, preparationRevision: preparation.revision,
+          backendPackage, hardwareDecode, surfaceBudgetMiB: budgetMiB,
+          preparedBy: backends[backend].id, preparationRevision: preparation.revision,
           provider: backends[backend].id, node: device, workers: results.map(r => r.metrics),
         },
         wall: { setup: (drawing - started) / 1000, drawing: (drawn - drawing) / 1000,

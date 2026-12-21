@@ -5,6 +5,7 @@ import { frameSize, minimumSize, supportedRate, supportsAMD, surfaceBudget, type
 
 export interface Definition {
   readonly id: string;
+  readonly kind: "cpu" | "gpu";
   readonly vendor: string;
   readonly host: string;
   readonly libraries: readonly [string, ...string[]];
@@ -27,7 +28,7 @@ const input = "libtongue_input.so";
 const raster = "libgpu_raster.so";
 export const backends: Record<Backend, Definition> = {
   amd: {
-    id: "amd-linux-sdr", host: linux, vendor: "AMD", maxWorkers: 4, quality: "qp",
+    id: "amd-linux-sdr", kind: "gpu", host: linux, vendor: "AMD", maxWorkers: 4, quality: "qp",
     libraries: ["libtongue_amd.so", raster, input], output: 2, capabilities: 2, timers: true,
     encoders: { h264: "vaapi-h264", hevc: "vaapi-hevc" },
     supports: (size, fps, codec, outputs) => supportsAMD(size, fps, codec === "hevc", outputs),
@@ -35,7 +36,7 @@ export const backends: Record<Backend, Definition> = {
     surfaces: surfaceBudget, previewMiB: 256,
   },
   nvidia: {
-    id: "nvidia-linux-sdr", host: linux, vendor: "NVIDIA", maxWorkers: 2, quality: "qp",
+    id: "nvidia-linux-sdr", kind: "gpu", host: linux, vendor: "NVIDIA", maxWorkers: 2, quality: "qp",
     libraries: ["libtongue_nvidia.so", raster, input], output: 1, capabilities: 2, timers: true,
     encoders: { h264: "nvenc-h264", hevc: "nvenc-hevc" }, softwareVp9: true, roundTripHevc: true,
     supports({ width, height }, fps, codec, outputs) {
@@ -49,7 +50,7 @@ export const backends: Record<Backend, Definition> = {
     previewMiB: 1024,
   },
   apple: {
-    id: "apple-macos-sdr", host: "darwin-arm64", vendor: "Apple", maxWorkers: 2, quality: "automatic",
+    id: "apple-macos-sdr", kind: "gpu", host: "darwin-arm64", vendor: "Apple", maxWorkers: 2, quality: "automatic",
     libraries: ["libtongue_apple.dylib", "libtongue_input.dylib", "inspect", "audio"], output: 1, capabilities: 2,
     encoders: { h264: "videotoolbox-h264", hevc: "videotoolbox-hevc" }, roundTripHevc: true,
     supports: (size, fps, codec, outputs) => supportsApple(size, fps, outputs?.[codec]),
@@ -57,7 +58,7 @@ export const backends: Record<Backend, Definition> = {
     previewMiB: 256,
   },
   cpu: {
-    id: "cpu-linux-sdr", host: linux, vendor: "CPU", maxWorkers: 16, quality: "crf",
+    id: "cpu-linux-sdr", kind: "cpu", host: linux, vendor: "CPU", maxWorkers: 16, quality: "crf",
     libraries: ["libtongue_cpu.so", input], encoders: { h264: "x264", hevc: "x265" },
     supports({ width, height }, fps, codec) {
       const min = codec === "hevc" ? 64 : 2;

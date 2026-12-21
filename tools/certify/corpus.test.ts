@@ -1,11 +1,27 @@
 import { benchmarkCases } from "./benchmark.ts";
 import { variants } from "./matrix.ts";
+import { validRoute } from "./result.ts";
 import { Effect, FileSystem } from "effect";
 import { TongueServices } from "@tongue-core/sdk";
 import reference from "./reference.json";
 import { expect, test } from "bun:test";
 import { catalog, inventory } from "./catalog.ts";
 import { createBundle, validateCases } from "./bundle.ts";
+
+test("installed and workspace evidence checks each worker's share and actual surface budget", () => {
+  const worker = { device: "gpu", driver: "driver", decoded: 1, encoded: 1, retainedSurfaces: 0,
+    peakSurfaces: 2, surfaces: 2, hostFrames: 0, imports: 4, waits: 2, peakSurfaceKiB: 300 * 1024,
+    peakVramKiB: 100, peakGttKiB: 0, maxRssKiB: 2000, alphaFrames: 0, seeks: 0, hits: 0, holds: 0,
+    skipped: 0, starts: 1, softwareVideoFrames: 0, videoUploads: [] };
+  const route = { provider: "amd-linux-sdr", preparedBy: "amd-linux-sdr", node: "gpu",
+    backendPackage: { name: "@tongue-core/renderer-amd", api: 1, version: "1", sha256: "a".repeat(64) },
+    hardwareDecode: true, preparationRevision: "current", surfaceBudgetMiB: 300,
+    workers: [worker, { ...worker, encoded: 2 }] };
+  expect(validRoute("amd", route, 3, 2)).toBe(true);
+  expect(validRoute("amd", { ...route, workers: [...route.workers].reverse() }, 3, 2)).toBe(false);
+  expect(validRoute("amd", { ...route, surfaceBudgetMiB: 299 }, 3, 2)).toBe(false);
+  expect(validRoute("amd", { ...route, preparedBy: "cpu-linux-sdr" }, 3, 2)).toBe(false);
+});
 
 test("the first profile exercises every declared behavior with a named check", () => {
   expect(validateCases(catalog)).toBeUndefined();

@@ -27,7 +27,7 @@ export const planExport = Effect.fn("NativeVideo.plan")(function* (
     return yield* invalid("Invalid scale or frame range");
   const definition = backends[backend];
   const { maxWorkers: limit, quality, encoders, vendor } = definition;
-  const gpu = quality !== "crf";
+  const gpu = definition.kind === "gpu";
   const codec = requestedCodec(options);
   const { width, height } = sizeAtScale(timeline, scale);
   const fps = timeline.fps;

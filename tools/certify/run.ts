@@ -14,6 +14,11 @@ export const Run = Schema.Struct({
   platform: Schema.String, bun: Schema.String, results: Schema.Array(render),
 });
 
+/** Split two named fixtures to exercise worker joins. Keep other comparisons single-worker. */
+export function studioWorkers(id: string, limit: number) {
+  return Math.min(limit, id === "parallel" ? 4 : id === "curtain" ? 2 : 1);
+}
+
 export const run = Effect.fn("certify.run")(function* (root: string, digest: string, out: string, build: string, raster: "native" | "wasm" | "gpu" | "plan", only?: string, settings?: (id: string) => VideoOptions, concurrency = 1) {
   const fs = yield* FileSystem.FileSystem;
   const bundle = yield* readBundle(root, digest);

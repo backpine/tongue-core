@@ -19,6 +19,8 @@ The test prints a fresh `.bench/output-*` directory containing the movies and re
 After the last independent check passes, `evidence.json` records the suite digest,
 repository revision, working tree status, installed or workspace CLI, requested backend,
 limits, actual driver, package digest, preparation policy and per-case counters.
+The reader checks each worker's contiguous share of the film and compares peak
+surface memory with the per-worker budget recorded by the planner.
 Keep this with the run logs. The release stamp in `build.json` identifies the tested payload.
 
 Run `bun run verify:native` from the repository root on a Linux x64 AMD host. This

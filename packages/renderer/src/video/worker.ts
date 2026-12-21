@@ -9,7 +9,7 @@ import { backends, outputIssue } from "../backends/definitions.ts";
 import { frameSize } from "../gpu/output.ts";
 import { openDevice } from "../gpu/device.ts";
 import { openSoftware } from "../cpu/device.ts";
-import { Job, prefix, type Report, type Result } from "./protocol.ts";
+import { Job, MAX_SURFACE_MIB, prefix, type Report, type Result } from "./protocol.ts";
 
 const report = (event: Report) => console.log(prefix + JSON.stringify(event));
 
@@ -54,12 +54,12 @@ const run = Effect.gen(function* () {
   if (job.kind === "export") {
     const definition = backends[job.backend];
     const issue = outputIssue(definition, job, job.fps, job.codec, 1);
-    if (issue || (job.raster === "gpu") !== (definition.quality !== "crf"))
+    if (issue || (job.raster === "gpu") !== (definition.kind === "gpu"))
       return yield* Effect.fail(new Error(issue?.message ?? "Wrong raster for device"));
   }
   const validSize = job.kind === "export" || (job.backend !== "cpu" ? frameSize(job.width, job.height)
     : job.width >= 2 && job.height >= 2 && job.width <= 4096 && job.height <= 2304);
-  if (!validSize || job.budgetMiB < 1 || job.budgetMiB > 2048)
+  if (!validSize || job.budgetMiB < 1 || job.budgetMiB > MAX_SURFACE_MIB)
     return yield* Effect.fail(new Error("Invalid device limits"));
   const result = yield* Effect.acquireUseRelease(
     Effect.tryPromise(async () => job.backend === "cpu" ? openSoftware(job, bin) : openDevice(job, bin)),

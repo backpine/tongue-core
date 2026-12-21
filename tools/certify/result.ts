@@ -1,25 +1,30 @@
 import { Schema } from "effect";
 import type { RenderProfile } from "@tongue-core/sdk";
-import { Metrics, type Backend } from "../../packages/renderer/src/video/protocol.ts";
+import { MAX_SURFACE_MIB, Metrics, type Backend } from "../../packages/renderer/src/video/protocol.ts";
 import { backends, packageName } from "../../packages/renderer/src/backends/definitions.ts";
 
 // The same route and counters are required for an installed CLI and an SDK job.
 export const Device = Schema.Struct({
   provider: Schema.NonEmptyString, node: Schema.NonEmptyString,
   backendPackage: Schema.Struct({ name: Schema.String, api: Schema.Int, sha256: Schema.NonEmptyString, version: Schema.String }),
-  fallbackReason: Schema.optional(Schema.String), preparedBy: Schema.optional(Schema.String),
-  hardwareDecode: Schema.optional(Schema.Boolean), preparationRevision: Schema.optional(Schema.String),
+  fallbackReason: Schema.optional(Schema.String), preparedBy: Schema.NonEmptyString,
+  hardwareDecode: Schema.Boolean, preparationRevision: Schema.NonEmptyString,
+  surfaceBudgetMiB: Schema.Int,
   workers: Schema.Array(Metrics),
 });
 
 export function validRoute(backend: Backend, device: RenderProfile["device"], frames: number, workers: number) {
-  const cpu = backend === "cpu";
-  return device !== undefined && device.provider === backends[backend].id && !device.fallbackReason &&
+  const definition = backends[backend];
+  const cpu = definition.kind === "cpu";
+  const budget = device?.surfaceBudgetMiB;
+  return device !== undefined && device.provider === definition.id && device.fallbackReason === undefined &&
     device.backendPackage?.name === packageName(backend) && /^[a-f0-9]{64}$/.test(device.backendPackage.sha256) &&
-    (!device.preparedBy || device.preparedBy === device.provider) &&
-    workers > 0 && device.workers.length === workers &&
-    device.workers.reduce((total, w) => total + w.encoded, 0) === frames &&
-    device.workers.every(w => w.device === device.node && w.driver && !w.retainedSurfaces &&
+    device.preparedBy === device.provider && !!device.preparationRevision &&
+    budget !== undefined && Number.isInteger(budget) && budget > 0 && budget <= MAX_SURFACE_MIB &&
+    workers > 0 && workers <= Math.min(frames, definition.maxWorkers) && device.workers.length === workers &&
+    device.workers.every((w, i) => w.device === device.node && w.driver && !w.retainedSurfaces &&
+      w.encoded === Math.floor((i + 1) * frames / workers) - Math.floor(i * frames / workers) &&
+      w.peakSurfaceKiB <= budget * 1024 &&
       (cpu ? w.hostFrames === w.encoded && !w.imports : !w.hostFrames && w.imports > 0 && w.peakSurfaces > 0) &&
       (!device.hardwareDecode || (w.softwareVideoFrames === 0 && w.videoUploads?.length === 0)));
 }

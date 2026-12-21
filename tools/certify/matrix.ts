@@ -11,15 +11,15 @@ import { nativeRenderer } from "../../packages/renderer/src/native.ts";
 import { readBundle, sha, SuiteError, type Studio } from "./bundle.ts";
 
 export function variants(studio: Studio, index: number, backend: Backend): VideoOptions[] {
-  const { encoders, quality } = backends[backend];
-  const cpu = quality === "crf";
+  const { encoders, quality, kind, maxWorkers } = backends[backend];
+  const cpu = kind === "cpu";
   const result: VideoOptions[] = [];
   for (let size = 0; size < 4; size++) {
     for (let range = 0; range < 4; range++) {
       const frames = Math.min(studio.frames, 1 + range * 3);
       const room = studio.frames - frames;
       const from = range === 0 ? room : range === 1 ? 0 : Math.floor(room * (range - 1) / 3);
-      const multi = (index + size + range) % 7 === 0;
+      const multi = maxWorkers >= 2 && (index + size + range) % 7 === 0;
       result.push({
         from, to: from + frames, scale: (4 + size) / 5, workers: multi ? 2 : 1,
         audioBitrate: (64 + range * 64) + "k",

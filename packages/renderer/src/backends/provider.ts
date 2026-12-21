@@ -30,7 +30,7 @@ export const qualifiedProvider = Effect.fn("Native.provider")(function* (
   const cache = options.cache ?? process.env["TONGUE_MEDIA_CACHE"] ?? join(homedir(), ".cache/tongue");
   const media = yield* makeMedia(backend === "apple" ? { cache, bin, apple: true } : { cache });
   const key = [id, media.runtime, info.name, info.version, info.api, info.sha256, capabilities, "draw-probe-1"].join("/");
-  const gpu = definition.quality !== "crf";
+  const gpu = definition.kind === "gpu";
   const strict = options.hardwareDecode === true;
   if (strict && definition.softwareVp9 && capabilities !== definition.capabilities)
     return yield* new BackendUnavailable({ backend: id, message: "Upgrade the device package to verify hardware-only decode." });

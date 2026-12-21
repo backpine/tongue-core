@@ -91,6 +91,8 @@ export interface RenderProfile {
     readonly preparedBy?: string;
     readonly preparationRevision?: string;
     readonly hardwareDecode?: boolean;
+    /** Maximum allocation for each worker's video surface pool, in MiB. */
+    readonly surfaceBudgetMiB?: number;
     readonly backendPackage?: BackendPackage;
     readonly fallbackReason?: string;
     readonly node: string;
