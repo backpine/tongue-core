@@ -43,7 +43,7 @@ const program = Effect.gen(function* () {
     return yield* Effect.fail(new Error("Unexpected cold installation " + JSON.stringify(first)));
   const doctor = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Struct({
     backendPackage, native: Schema.Literal(true), qualification: Schema.Literal("fresh"),
-    access: apple ? Schema.optional(Schema.Undefined) : nvidia ? Schema.Struct({ name: Schema.Literal("NVIDIA") }) : Schema.Struct({ name: Schema.Literal("Tongue Renderer"), group: Schema.Literal("tongue-render") }),
+    access: apple || !gpu ? Schema.optional(Schema.Undefined) : nvidia ? Schema.Struct({ name: Schema.Literal("NVIDIA") }) : Schema.Struct({ name: Schema.Literal("Tongue Renderer"), group: Schema.Literal("tongue-render") }),
     provider: Schema.String, fallbackReason: Schema.optional(Schema.String),
   })))(yield* command(["doctor", ...pin]));
   if (doctor.backendPackage.source !== "cache" || doctor.backendPackage.sha256 !== first.backendPackage.sha256)

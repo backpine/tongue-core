@@ -70,6 +70,7 @@ export interface Workspace {
  *  from. Its payload is every "files" entry but README.md and src/; "scripts.build" builds it and
  *  "scripts.test" tests it, on a host its "os" and "cpu" allow. */
 export interface Native {
+  readonly device?: "amd" | "apple" | "nvidia";
   readonly inputs: ReadonlyArray<string>;
 }
 
@@ -79,7 +80,10 @@ export function nativeOf(manifest: JsonObject): Native | null {
   const inputs = isJsonObject(field) ? field["inputs"] : undefined;
   if (!Array.isArray(inputs) || inputs.length === 0 || !inputs.every((i): i is string => typeof i === "string"))
     throw new ReleaseError(`${text(manifest, "name") ?? "a package"}: "native" needs "inputs", a list of repo paths its payload is built from`);
-  return { inputs: inputs.filter((i): i is string => typeof i === "string") };
+  const device = isJsonObject(field) ? field["device"] : undefined;
+  if (device !== undefined && device !== "amd" && device !== "apple" && device !== "nvidia")
+    throw new ReleaseError("Invalid native device for " + text(manifest, "name"));
+  return { device, inputs: inputs.filter((i): i is string => typeof i === "string") };
 }
 
 /** What a dependency's "workspace:" range becomes when the package is published. A bare

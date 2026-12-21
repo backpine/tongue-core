@@ -5,7 +5,7 @@ import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { Effect, Schema } from "effect";
 import { TongueServices } from "@tongue-core/sdk";
-import { Metrics } from "../../packages/renderer/src/video/protocol.ts";
+import { Device, validRoute } from "./result.ts";
 import { readBundle, sha } from "./bundle.ts";
 import { inspect } from "./check.ts";
 import { decodeMovie } from "./reference.ts";
@@ -19,11 +19,7 @@ const out = resolve(folder);
 const cli = resolve(entry ?? "packages/cli/src/bin.ts");
 const parse = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Struct({
   raster: Schema.Literal("gpu"), encoder: Schema.Literal("nvenc-h264 qp 12"),
-  profile: Schema.Struct({ device: Schema.Struct({
-    provider: Schema.Literal("nvidia-linux-sdr"), node: Schema.NonEmptyString,
-    backendPackage: Schema.Struct({ name: Schema.Literal("@tongue-core/renderer-nvidia"), sha256: Schema.NonEmptyString }),
-    fallbackReason: Schema.optional(Schema.Never), workers: Schema.Array(Metrics),
-  }) }),
+  profile: Schema.Struct({ device: Device }),
 })));
 const run = Effect.gen(function* () {
   const { cases } = yield* readBundle(root, reference.digest);
@@ -42,6 +38,7 @@ const run = Effect.gen(function* () {
     assert.equal(result.exitCode, 0, c.id + " " + result.stderr);
     writeFileSync(join(dir, "result.json"), result.stdout);
     const { profile: { device } } = parse(result.stdout.toString());
+    assert(validRoute("nvidia", device, c.frames, 1));
     const worker = device.workers[0];
     assert(worker && device.workers.length === 1 && worker.device === device.node && worker.driver.includes(device.node));
     assert(worker.imports && worker.peakSurfaces && !worker.retainedSurfaces && !worker.hostFrames && worker.encoded === c.frames);

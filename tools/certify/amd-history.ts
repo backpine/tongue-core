@@ -19,7 +19,7 @@ const check = Effect.gen(function* () {
   const run = yield* readRun(dir, digest, cases);
   if (baseline.results.some(r => r.raster !== "native" || !r.encoder.startsWith("x264")) || cases.length !== 51)
     return yield* new SuiteError({ message: "Expected the 51 original CPU masters" });
-  const device = yield* nativeEvidence(dir, run, backend === "cpu");
+  const device = yield* nativeEvidence(dir, run, backend === "cpu" ? "cpu" : "amd");
   const rows = yield* Effect.forEach(cases, Effect.fnUntraced(function* (studio) {
     const { id, frames } = studio;
     const file = join(dir, id + ".mp4");

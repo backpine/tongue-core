@@ -3,6 +3,11 @@
 import assert from "node:assert/strict";
 import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { Device, validRoute } from "./result.ts";
+import { backends } from "../../packages/renderer/src/backends/definitions.ts";
 import { Schema } from "effect";
 import { outputCases } from "../../packages/renderer/test/output-cases.ts";
 
@@ -15,11 +20,9 @@ const root = mkdtempSync(resolve(".bench/output-"));
 console.log("Native output checks in " + root);
 const report = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Struct({
   raster: Schema.String, frames: Schema.Int, width: Schema.Int, height: Schema.Int,
-  profile: Schema.Struct({ device: Schema.Struct({
-    backendPackage: Schema.Struct({ name: Schema.String }), fallbackReason: Schema.optional(Schema.String),
-    workers: Schema.Array(Schema.Struct({ cpuVp9Frames: Schema.optional(Schema.Int), encoded: Schema.Int, decoded: Schema.Int, starts: Schema.Int, hostFrames: Schema.Int, retainedSurfaces: Schema.Int })),
-  }) }),
+  profile: Schema.Struct({ device: Device }),
 })));
+const cases: Array<{ name: string; frames: number; device: typeof Device.Type }> = [];
 function run(args: string[], cwd?: string) {
   const result = Bun.spawnSync(args, { cwd, stdout: "pipe", stderr: "pipe", env: { ...process.env,
     TONGUE_FFMPEG: "/unavailable/ffmpeg", TONGUE_FFPROBE: "/unavailable/ffprobe" } });
@@ -54,14 +57,23 @@ function check({ width, height, fps }: Case, codec: string, frames: number,
     'export default <Film width={' + width / scale + '} height={' + height / scale + '} fps={' + fps + '}><Track id="test">' + clip + '</Track></Film>;',
   ].join("\n"));
   const workers = frames > 10 ? 2 : 1;
-  const flags = codec === "h264" ? ["--renderer", nvidia ? backend : "auto"] : ["--renderer", backend, "--encoder", nvidia ? "nvenc-hevc" : apple ? "videotoolbox-hevc" : "vaapi-hevc"];
+  const flags = codec === "h264" ? ["--renderer", nvidia ? backend : "auto"] : ["--renderer", backend, "--encoder", backends[backend].encoders.hevc ?? "auto"];
+  const instrument = width === 1002 && !!input;
+  if (instrument) flags.push("--hardware-decode", "--gpu-timing");
   const json = run([process.execPath, cli, "render", file, "--json", "--scale", String(scale), "--workers", String(workers), "--out", out, ...flags], dir);
   writeFileSync(join(dir, "result.json"), json);
   const result = report(json.toString());
   const device = result.profile.device;
   assert.deepEqual([result.width, result.height, result.frames], [width, height, frames]);
   assert.equal(result.raster, "gpu");
-  assert.equal(device.backendPackage.name, "@tongue-core/renderer-" + backend);
+  if (instrument) for (const worker of device.workers) {
+    assert.equal(worker.softwareVideoFrames, 0);
+    assert.deepEqual(worker.videoUploads, []);
+    assert(worker.timing);
+    if (!apple) assert(worker.timing.wait !== null && worker.timing.submit !== null && worker.timing.drain !== null);
+  }
+  assert(validRoute(backend, device, frames, workers));
+  cases.push({ name, frames, device });
   assert.equal(device.fallbackReason, undefined);
   assert.equal(device.workers.length, workers);
   assert.equal(device.workers.reduce((sum, w) => sum + w.encoded, 0), frames);
@@ -164,6 +176,14 @@ export default <Film width={256} height={256} fps={30} background="#000000">
   assert.equal(result.profile.device.fallbackReason, undefined);
   assert(worker && worker.encoded === 6 && !worker.hostFrames && !worker.retainedSurfaces);
   assert.equal(worker.cpuVp9Frames, size < 128 ? 6 : 0);
+  assert.equal(worker.videoUploads?.[0]?.frames ?? 0, worker.cpuVp9Frames);
+  if (size < 128) {
+    assert(worker.softwareVideoFrames && worker.softwareVideoFrames >= 6);
+    const strict = Bun.spawnSync([process.execPath, cli, "render", "film.tsx", "--renderer", "nvidia", "--hardware-decode",
+      "--out", out, "--json"], { cwd: dir });
+    assert.notEqual(strict.exitCode, 0);
+    assert.match(strict.stdout.toString() + strict.stderr.toString(), /Hardware VP9 decode/);
+  }
   const pixels = run(["ffmpeg", "-v", "error", "-xerror", "-i", out, "-an", "-vf", "extractplanes=y", "-f", "rawvideo", "-"]);
   assert.equal(pixels.length, 6 * 256 * 256);
   for (let frame = 0; frame < 6; frame++) {
@@ -203,3 +223,14 @@ for (const spec of outputCases) {
   }
 }
 check({ width: 3840, height: 2160, fps: 30 }, "h264", 14, { scale: 2 });
+
+// Keep the run evidence separate from build.json. A change to the host or
+// fixture suite can require a new run without requiring a binary rebuild.
+const suite = createHash("sha256");
+for (const path of [import.meta.path, "packages/renderer/test/output-cases.ts", "tools/certify/result.ts",
+  "packages/renderer/fixtures/probe.mp4"]) suite.update(readFileSync(path));
+const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8" }).trim();
+const evidence = { suite: "native-output/2", digest: suite.digest("hex"), revision: git("rev-parse", "HEAD"),
+  dirty: Boolean(git("status", "--porcelain")), bun: Bun.version, requested: backend,
+  installation: process.argv[2] ? "installed" : "workspace", ffmpegPathsDisabled: true, cases };
+writeFileSync(join(root, "evidence.json"), JSON.stringify(evidence, null, 2));

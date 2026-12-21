@@ -65,10 +65,11 @@ const compare = Effect.fn("certify.compare")(function* (root: string, pin: strin
   const apple = raster === "apple";
   const amd = raster === "amd";
   const cpu = raster === "cpu";
-  const device = amd || cpu || apple ? yield* nativeEvidence(dir, run, cpu, apple) : undefined;
+  const nvidia = raster === "nvidia";
+  const device = amd || cpu || apple || nvidia ? yield* nativeEvidence(dir, run, raster) : undefined;
   const experimental = raster === "experiment";
   if (run.build !== build || !run.platform.trim() || !run.bun ||
-      baseline.results.some(r => r.raster !== "native" || r.encoder !== "x264 veryfast crf 0") || run.results.some(r => r.raster !== (apple || amd ? "gpu" : cpu ? "native" : raster) || r.encoder !== (apple ? "videotoolbox-h264" : cpu ? "x264 veryfast crf 12" : experimental || amd ? "vaapi-h264 qp 12" : "x264 veryfast crf 0")))
+      baseline.results.some(r => r.raster !== "native" || r.encoder !== "x264 veryfast crf 0") || run.results.some(r => r.raster !== (apple || amd || nvidia ? "gpu" : cpu ? "native" : raster) || r.encoder !== (nvidia ? "nvenc-h264 qp 12" : apple ? "videotoolbox-h264" : cpu ? "x264 veryfast crf 12" : experimental || amd ? "vaapi-h264 qp 12" : "x264 veryfast crf 0")))
     return yield* new SuiteError({ message: "Unexpected reference, candidate build, machine or backend" });
   const hashes = new Map(Object.entries(reference.hashes));
   const results = yield* Effect.forEach(cases, Effect.fnUntraced(function* (c) {
@@ -91,7 +92,7 @@ const compare = Effect.fn("certify.compare")(function* (root: string, pin: strin
       const picture = checkPicture(c, raw, yuv, raster);
       const sound = checkSound(audio, pcm);
       issues.push(...picture.errors);
-      const problem = apple || amd || cpu ? deliverySound(c.id, audio, pcm) : !experimental && sound.first !== null ? "audio" : undefined;
+      const problem = apple || amd || nvidia || cpu ? deliverySound(c.id, audio, pcm) : !experimental && sound.first !== null ? "audio" : undefined;
       if (problem) issues.push(problem);
       return { ...base, picture, sound, issues, waveform: [waveform(audio), waveform(pcm)] };
     });
@@ -114,7 +115,7 @@ const compare = Effect.fn("certify.compare")(function* (root: string, pin: strin
 
 if (import.meta.main) {
   const [root, pin, source, dir, build, raster] = process.argv.slice(2);
-  if (!root || !pin || !source || !dir || !build || !["native", "gpu", "wasm", "experiment", "amd", "cpu", "apple"].includes(raster ?? "") || !raster)
+  if (!root || !pin || !source || !dir || !build || !["native", "gpu", "wasm", "experiment", "amd", "cpu", "apple", "nvidia"].includes(raster ?? "") || !raster)
     throw new Error("Expected BUNDLE PINNED_RAW REFERENCE_RUN CANDIDATE EXPECTED_BUILD EXPECTED_RASTER");
   await Effect.runPromise(compare(root, pin, source, dir, build, raster).pipe(Effect.provide(TongueServices.layer)));
 }

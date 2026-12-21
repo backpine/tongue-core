@@ -1,13 +1,18 @@
 // Exercise the same deterministic trims on both devices. Each case is a real
 // export. The separately pinned studio suite owns pixel and audio comparisons.
 import { join, resolve } from "node:path";
-import { Effect, FileSystem } from "effect";
+import { validRoute } from "./result.ts";
+import { Backend } from "../../packages/renderer/src/video/protocol.ts";
+import { backends, requestedCodec } from "../../packages/renderer/src/backends/definitions.ts";
+import { Effect, FileSystem, Schema } from "effect";
 import { openFilm, rendererLayer, renderVideo, TongueServices, type VideoOptions } from "@tongue-core/sdk";
 import { makeMedia } from "../../packages/renderer/src/index.ts";
 import { nativeRenderer } from "../../packages/renderer/src/native.ts";
 import { readBundle, sha, SuiteError, type Studio } from "./bundle.ts";
 
-export function variants(studio: Studio, index: number, cpu: boolean): VideoOptions[] {
+export function variants(studio: Studio, index: number, backend: Backend): VideoOptions[] {
+  const { encoders, quality } = backends[backend];
+  const cpu = quality === "crf";
   const result: VideoOptions[] = [];
   for (let size = 0; size < 4; size++) {
     for (let range = 0; range < 4; range++) {
@@ -18,8 +23,8 @@ export function variants(studio: Studio, index: number, cpu: boolean): VideoOpti
       result.push({
         from, to: from + frames, scale: (4 + size) / 5, workers: multi ? 2 : 1,
         audioBitrate: (64 + range * 64) + "k",
-        encoder: cpu ? (range === 3 ? "x265" : "x264") : "vaapi-h264",
-        settings: cpu ? { crf: 12 + size, threads: 1 } : { qp: 12 + size },
+        encoder: cpu && range === 3 ? encoders.hevc : encoders.h264,
+        settings: cpu ? { crf: 12 + size, threads: 1 } : quality === "automatic" ? {} : { qp: 12 + size },
       });
     }
   }
@@ -29,21 +34,22 @@ export function variants(studio: Studio, index: number, cpu: boolean): VideoOpti
 const run = Effect.gen(function* () {
   const [root, digest, backend, count = "750"] = process.argv.slice(2);
   const limit = Number(count);
-  if (!root || !digest || (backend !== "amd" && backend !== "cpu") || !Number.isSafeInteger(limit) || limit < 1)
-    return yield* new SuiteError({ message: "Expected BUNDLE DIGEST amd|cpu [COUNT]" });
+  if (!root || !digest || !Schema.is(Backend)(backend) || !Number.isSafeInteger(limit) || limit < 1)
+    return yield* new SuiteError({ message: "Expected BUNDLE DIGEST amd|nvidia|apple|cpu [COUNT]" });
   const bundle = yield* readBundle(resolve(root), digest);
   if (limit > bundle.cases.length * 16) return yield* new SuiteError({ message: "Insufficient studio cases" });
   const fs = yield* FileSystem.FileSystem;
   const out = resolve(".bench/gpu/matrix");
   yield* fs.makeDirectory(out);
-  const media = yield* makeMedia({ cache: join(out, "cache") });
   const provider = yield* nativeRenderer({ renderer: backend });
+  const media = yield* makeMedia({ cache: join(out, "cache"), apple: backend === "apple",
+    ...(backend === "apple" ? { bin: provider.backendPackage?.directory } : {}) });
   const cpu = backend === "cpu";
   const policy = { native: true, gpuVideo: !cpu };
   const started = performance.now();
   let finished = 0;
   const rows = yield* Effect.forEach(bundle.cases, (studio, index) => Effect.gen(function* () {
-    const options = variants(studio, index, cpu).filter((_, i) => i * bundle.cases.length + index < limit);
+    const options = variants(studio, index, backend).filter((_, i) => i * bundle.cases.length + index < limit);
     if (!options.length) return [];
     const dir = join(out, studio.id);
     yield* fs.makeDirectory(dir);
@@ -59,15 +65,13 @@ const run = Effect.gen(function* () {
       const ticks = frames * 48000 / studio.fps;
       const [video, audio] = (yield* media.inspect(path)).streams;
       if (result.frames !== frames || result.workers !== Math.min(frames, request.workers ?? 1) ||
-          result.profile.device?.provider !== provider.id || result.profile.device.fallbackReason ||
-          !workers || workers.length !== result.workers || workers.some(w => w.retainedSurfaces || w.hostFrames !== (cpu ? w.encoded : 0)) ||
-          workers.reduce((total, w) => total + w.encoded, 0) !== frames ||
+          !workers || !validRoute(backend, result.profile.device, frames, result.workers) ||
           video?.duration_ts !== ticks || audio?.duration_ts !== ticks || audio.codec_name !== "aac" || audio.channels !== 2 ||
           video.width !== Math.round(studio.width * (request.scale ?? 1)) || video.height !== Math.round(studio.height * (request.scale ?? 1)) ||
-          video.codec_name !== (request.encoder === "x265" ? "hevc" : "h264"))
+          video.codec_name !== requestedCodec(request))
         return yield* new SuiteError({ message: "Invalid export " + name });
       if (++finished % 50 === 0) console.log(provider.id, finished, "exports");
-      return { name, request, frames, seconds: result.seconds, sha256: sha(yield* fs.readFile(path)),
+      return { name, request, frames, profile: result.profile, seconds: result.seconds, sha256: sha(yield* fs.readFile(path)),
         peakKiB: Math.max(...workers.map(w => w.maxRssKiB)) };
     }));
   }), { concurrency: 4 }).pipe(Effect.provide(rendererLayer({ provider, policy })));
