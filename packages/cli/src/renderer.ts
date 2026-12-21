@@ -38,11 +38,14 @@ interface Flags {
   readonly device: Option.Option<string>;
 }
 
-/** Explicit --renderer wins; otherwise --device or --hardware-decode asks for native auto, else the host default. */
-export function resolveRenderer(flags: Flags, video?: VideoOptions): "auto" | NativeName | "ffmpeg" {
+/** Explicit --renderer wins; otherwise --device or --hardware-decode asks for native auto, else the host default.
+ *  On Windows an NVENC pin also asks for native auto, which selects NVIDIA: the native package works
+ *  with older drivers than FFmpeg's own NVENC, which needs the newest API. */
+export function resolveRenderer(flags: Flags, video?: VideoOptions, platform: NodeJS.Platform = process.platform): "auto" | NativeName | "ffmpeg" {
   const explicit = Option.getOrUndefined(flags.renderer);
   if (explicit !== undefined) return explicit;
   if (Option.isSome(flags.device) || video?.hardwareDecode) return "auto";
+  if (platform === "win32" && video?.encoder?.startsWith("nvenc-")) return "auto";
   return defaultRenderer();
 }
 
