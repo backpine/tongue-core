@@ -14,6 +14,7 @@ import { sdkVersion } from "../version.ts";
 import { isRemoteSource } from "@tongue-core/project/media";
 import { mediaCacheDir, mediaLock, type MediaOptions } from "../media/cache.ts";
 import { snapshotAssets } from "../media/snapshot.ts";
+import { linkDir, linkTarget } from "../link.ts";
 
 // Building a film project on this machine: read its code, compile and bundle it, run the bundles,
 // import the assets they declare (media lengths go into film.json), extract film.json and write
@@ -55,16 +56,21 @@ export const fileModuleHost = (dir: string): ModuleHost => ({
 
 /** The folder of the @tongue-core/film this SDK uses: what a project's editor types come from. */
 const filmPackage = dirname(dirname(fileURLToPath(import.meta.resolve("@tongue-core/film"))));
+const pointsToFilm = (target: string | null) => target !== null && relative(target, filmPackage) === "";
 
 /** Points the project's `.tongue/types/film` at this SDK's @tongue-core/film (tsconfig.json reads it). */
 export const linkFilmTypes = Effect.fn("linkFilmTypes")(function* (root: string) {
   const fs = yield* FileSystem.FileSystem;
   const link = join(root, TYPES_LINK);
-  const current = yield* fs.readLink(link).pipe(Effect.orElseSucceed(() => null));
-  if (current === filmPackage) return;
-  yield* fs.remove(link, { force: true });
+  const current = yield* linkTarget(link);
+  if (pointsToFilm(current)) return;
+  if (current !== null) yield* fs.remove(link, { force: true });
   yield* fs.makeDirectory(dirname(link), { recursive: true });
-  yield* fs.symlink(filmPackage, link);
+  // A simultaneous build may have installed the same link after we checked.
+  yield* linkDir(filmPackage, link).pipe(Effect.catchIf(
+    (error) => error.reason._tag === "AlreadyExists",
+    (error) => Effect.flatMap(linkTarget(link), (target) => pointsToFilm(target) ? Effect.void : Effect.fail(error)),
+  ));
 });
 
 export interface BuiltProject {
@@ -115,7 +121,7 @@ export const writeBuildFiles = Effect.fn("writeBuildFiles")(function* (dir: stri
   }
   const assetsDir = join(dir, build.manifest.assets.dir);
   if (assets.kind === "link") {
-    yield* fs.symlink(assets.to, assetsDir);
+    yield* linkDir(assets.to, assetsDir);
     return;
   }
   for (const file of build.manifest.assets.files) {

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import type { AssetFile } from "@tongue-core/project";
 import { Effect, FileSystem } from "effect";
+import { linkFile } from "../link.ts";
 import { mediaCacheDir, type MediaOptions } from "./cache.ts";
 
 /** Expose a complete immutable directory once, including when multiple callers prepare it. */
@@ -33,7 +34,7 @@ export const snapshotAssets = Effect.fn("snapshotAssets")(function* (source: str
     for (const file of files) {
       const input = join(source, file.path), output = join(temporary, file.path);
       yield* fs.makeDirectory(dirname(output), { recursive: true });
-      if (remote.has(file.path)) yield* fs.symlink(yield* fs.realPath(input), output);
+      if (remote.has(file.path)) yield* linkFile(yield* fs.realPath(input), output);
       else yield* fs.copyFile(input, output);
     }
   }));

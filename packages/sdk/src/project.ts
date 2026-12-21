@@ -12,6 +12,7 @@ import { isRemoteSource, type MediaOriginal } from "@tongue-core/project/media";
 import { acquireMedia, mediaCacheDir, type MediaOptions } from "./media/cache.ts";
 import { createHash } from "node:crypto";
 import { assetSnapshot } from "./media/snapshot.ts";
+import { linkFile } from "./link.ts";
 
 // What a film lives in. A film project is a folder with a tongue.json: it is built (film.json and a
 // bundle per scene) and planned from the build. A build folder (what `tongue build` writes: a
@@ -173,7 +174,7 @@ const openBuildFolder = Effect.fn("openBuildFolder")(function* (project: Project
       const target = join(temporary, "assets", file.path);
       yield* fs.makeDirectory(paths.dirname(target), { recursive: true });
       if (file.url === undefined) yield* fs.copyFile(source, target);
-      else yield* fs.symlink(source, target);
+      else yield* linkFile(source, target);
     }), { concurrency: options.media?.concurrency ?? 4, discard: true }));
   }
   const film: OpenFilm = { project: { ...project, assetsDir }, plan, assets: plan.assets, imported, originals: opened.manifest.originals, media: options.media, source: { kind: "build", dir, manifest: BUILD_FILE } };

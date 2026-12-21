@@ -1,6 +1,6 @@
 import { MediaPreparation, preparationKey, withPreparationFallback } from "../import/preparation.ts";
 import { createHash, randomUUID } from "node:crypto";
-import { copyFile, mkdir, readFile, readdir, rename, rm, symlink } from "node:fs/promises";
+import { copyFile, mkdir, readFile, readdir, rename, rm } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
 import { importedFiles } from "@tongue-core/engine";
 import type { Asset } from "@tongue-core/film";
@@ -8,6 +8,7 @@ import type { AssetFile } from "@tongue-core/project";
 import { bindMediaPath, MediaFailure, MediaHash, MediaKind, MediaPath, MediaUrl, PreparedMedia, readMedia, type MediaOriginal } from "@tongue-core/project/media";
 import { Effect, Schema } from "effect";
 import { importLocalAssets, PROXY_VERSION } from "../import/local.ts";
+import { linkFileAsync } from "../link.ts";
 import { probeMedia } from "../import/media.ts";
 import type { Project } from "../project.ts";
 import { ffmpegPath, runTool } from "../tools.ts";
@@ -197,5 +198,5 @@ const linkImported = (root: string, path: string, source: string, asset: string,
   const target = join(root, path);
   await mkdir(dirname(target), { recursive: true });
   await rm(target, { force: true });
-  await symlink(source, target);
+  await linkFileAsync(source, target);
 });
