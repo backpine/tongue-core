@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { must, run } from "./shell.ts";
+import { checkGpuExports } from "./gpu.ts";
 import { hostsOf, HOST, isJsonObject, readJsonObject, ReleaseError, ROOT, runsOn, text, type JsonObject, type Native } from "./workspace.ts";
 
 // Native payloads. A platform package (one with a "native" field) ships binaries that only its own
@@ -171,12 +172,14 @@ export function buildNative(p: Platform, options: { readonly force: boolean; rea
   const inputs = inputsDigest(p, root);
   const state = before ? nativeState(p, root) : null;
   if (!options.force && state && (state.kind === "ready" || state.kind === "untested")) {
+    checkGpuExports(packageDir(p), p.native?.device);
     options.log(`  up to date  ${p.name}  (${state.kind})`);
     return false;
   }
   options.log(`  building    ${p.name}  (${state ? state.kind : "unbuilt"})`);
   const built = run(["bun", "run", "build"], { cwd: packageDir(p) });
   if (built.code !== 0) throw new ReleaseError(`${p.name}: the build failed:\n${built.out.slice(-4000)}`);
+  checkGpuExports(packageDir(p), p.native?.device);
   const files = hashPayload(p);
   const digest = digestOf(files);
   const tested = before?.tested && before.tested.files === digest ? before.tested : null;

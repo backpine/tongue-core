@@ -1,0 +1,33 @@
+// Inspect the actual exports without opening the driver or requiring a GPU on the build host.
+import { join } from "node:path";
+import { backends } from "../../packages/renderer/src/backends/definitions.ts";
+import { symbols } from "../../packages/renderer/src/gpu/abi.ts";
+import { must } from "./shell.ts";
+import { type Native, ReleaseError } from "./workspace.ts";
+
+export function missingExports(required: readonly string[], output: string, apple: boolean) {
+  const names = new Set(output.split("\n").map(line => {
+    const name = line.trim().split(/\s+/).pop() ?? "";
+    return apple ? name.replace(/^_/, "") : name;
+  }));
+  return required.filter(name => !names.has(name));
+}
+
+export function checkGpuExports(dir: string, backend: Native["device"]) {
+  if (!backend) return;
+  const definition = backends[backend];
+  const apple = backend === "apple";
+  const check = (file: string, required: string[]) => {
+    const flags = apple ? ["-gUj"] : ["-D", "-g", "--defined-only"];
+    const output = must(["nm", ...flags, file], { cwd: join(dir, "target/bin") });
+    const missing = missingExports(required, output, apple);
+    if (missing.length) throw new ReleaseError(file + " is missing " + missing.join(", "));
+  };
+  const required = [...symbols.driver];
+  if (definition.capabilities) required.push(...symbols.capabilities);
+  if (definition.softwareVp9) required.push(...symbols.software);
+  if (definition.timers) required.push(...symbols.timer);
+  if (apple) required.push(...symbols.raster);
+  else check("libgpu_raster.so", symbols.raster);
+  check(definition.libraries[0], required);
+}

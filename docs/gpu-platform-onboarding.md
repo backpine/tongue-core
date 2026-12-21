@@ -93,7 +93,9 @@ Use Effect schemas or type guards at JSON, worker and native boundaries. Follow 
   Keep the meaning of every released word. Version additions and negotiate the layout
   before calling any new symbol. Version 2 of `tongue.capabilities` takes an explicit
   size and returns both encoder axes and optional VP9 decoder limits. The host still
-  supports earlier limits calls. Update the [contract tests](../packages/renderer/test/contracts.test.ts)
+  supports earlier limits calls. `bun run build:native` uses `nm` to check the exported
+  symbols against the [worker bindings](../packages/renderer/src/gpu/abi.ts) even
+  when reusing an existing build. Update the [contract tests](../packages/renderer/test/contracts.test.ts)
   and exercise the packaged library on its target device.
 - **Implement the device.** Use [AMD's adapter](../packages/renderer/src/gpu/device.ts)
   as the example for `VideoDevice` and `VideoSession`. On AMD the
