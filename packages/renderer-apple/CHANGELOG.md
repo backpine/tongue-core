@@ -1,5 +1,11 @@
 # @tongue-core/renderer-apple
 
+## 0.1.2
+
+### Patch Changes
+
+- ed9ffeb: Skip transparent regions of large rounded borders in the shared GPU rasterizer. On Linux, avoid oversized textures for these layers and skip unused depth passes. On AMD, overlap drawing the next frame with submitting the previous frame to the hardware encoder.
+
 ## 0.1.1
 
 ### Patch Changes
