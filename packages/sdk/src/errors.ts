@@ -18,6 +18,7 @@ export class FilmFailure extends Schema.TaggedError<FilmFailure>()("FilmFailure"
 /** An asset couldn't be imported (missing file, unreadable format). */
 export class AssetFailure extends Schema.TaggedError<AssetFailure>()("AssetFailure", {
   asset: Schema.String,
+  deviceFailure: Schema.optional(Schema.Boolean),
   message: Schema.String,
 }) {}
 

@@ -1,4 +1,4 @@
-import { MediaPreparation } from "../import/preparation.ts";
+import { MediaPreparation, preparationKey, withPreparationFallback } from "../import/preparation.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { copyFile, mkdir, readFile, readdir, rename, rm, symlink } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
@@ -62,7 +62,7 @@ export const publishMediaFile = (file: string, hash: string, bytes: number, opti
 const generated = Effect.fn("generatedMedia")(function* (asset: Asset, original: { readonly file: string; readonly hash: string }, options: MediaOptions) {
   const recipe = mediaRecipe(asset);
   const provider = yield* MediaPreparation;
-  const root = join(mediaCacheDir(options), "prepared", createHash("sha256").update(`${original.hash}\0${recipe}${provider?.revision ?? ""}`).digest("hex"));
+  const root = join(mediaCacheDir(options), "prepared", createHash("sha256").update(`${original.hash}\0${recipe}${preparationKey(asset.kind, provider)}`).digest("hex"));
   const readPrepared = async (): Promise<LocalPrepared | null> => {
     try {
       const json: unknown = JSON.parse(await readFile(join(root, "prepared.json"), "utf8"));
@@ -133,7 +133,7 @@ const generated = Effect.fn("generatedMedia")(function* (asset: Asset, original:
     });
     return yield* build.pipe(Effect.ensuring(Effect.promise(() => rm(temporary, { recursive: true, force: true }))));
   }));
-});
+}, withPreparationFallback);
 
 /** Prepare once at ingestion; save this manifest at a stable URL for future builds. */
 export const prepareMedia = Effect.fn("prepareMedia")(function* (asset: Asset, configuration: MediaOptions = {}) {

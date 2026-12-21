@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { Effect, FileSystem } from "effect";
 import { PROXY_SEGMENT_SECONDS, type VideoAlpha } from "@tongue-core/engine";
-import { AssetFailure } from "@tongue-core/sdk";
+import { AssetFailure, RenderFailure } from "@tongue-core/sdk";
 import { fitEven, type MediaFacts, type Preparation, type ProxyInput } from "@tongue-core/sdk/renderer";
 import { MEDIA_PROTOCOL, type makeMedia } from "../index.ts";
 import type { Backend, EncodeLimit } from "./protocol.ts";
@@ -18,7 +18,8 @@ function sourceRate(rate: string | undefined, frames: string | undefined, second
   return supportedRate(fps) && Math.round(seconds * fps) === Number(frames) ? fps : 30;
 }
 const error = (asset: string, message: string) => new AssetFailure({ asset, message });
-const assetError = (cause: { readonly message: string }, file: string) => error(file, cause.message);
+const assetError = (cause: { readonly message: string }, file: string) =>
+  new AssetFailure({ asset: file, message: cause.message, deviceFailure: cause instanceof RenderFailure });
 
 // Packed VP9 alpha doubles the encoded height. An extreme aspect ratio
 // can require a longer proxy to keep the short dimension encodable.

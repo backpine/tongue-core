@@ -80,18 +80,13 @@ export const nativeRenderer = Effect.fn("Native.select")(function* (options: Nat
     Effect.flatMap(cpu => cpu.preparation ? Effect.succeed(cpu.preparation) : Effect.fail(error)),
     Effect.mapError(() => error),
   );
-  const preparation: Preparation = {
-    ...media,
-    poster: (...args) => media.poster(...args).pipe(Effect.catch(error =>
-      Effect.flatMap(retry(error), cpu => cpu.poster(...args)))),
-    proxy: (...args) => media.proxy(...args).pipe(Effect.catch(error =>
-      Effect.flatMap(retry(error), cpu => cpu.proxy(...args)))),
-  };
+  const preparation: Preparation = { ...media, fallback: retry };
   const softwareFilms = new WeakMap<OpenFilm, string>();
   const provider: RendererProvider = {
     ...primary, gpuVideo: false, preparation,
     open: (path, opts) => primary.open(path, opts).pipe(Effect.catchTag("AssetFailure", error =>
       Effect.gen(function* () {
+        if (!error.deviceFailure) return yield* error;
         const cpu = yield* software.pipe(Effect.mapError(() => error));
         const film = yield* cpu.open(path, opts);
         softwareFilms.set(film, error.message);
