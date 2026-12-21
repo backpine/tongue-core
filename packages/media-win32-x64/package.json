@@ -13,6 +13,8 @@
   ],
   "files": [
     "target/bin",
+    "target/sources",
+    "audio-sources.sha256",
     "README.md"
   ],
   "scripts": {
@@ -23,6 +25,7 @@
     "inputs": [
       "packages/media-win32-x64/build.ts",
       "packages/media-win32-x64/vcpkg.json",
+      "packages/media-win32-x64/audio-sources.sha256",
       "scripts/msvc.ts",
       "crates/media"
     ]

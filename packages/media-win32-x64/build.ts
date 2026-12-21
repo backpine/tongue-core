@@ -1,9 +1,9 @@
 // Builds target/bin for @tongue-core/media-win32-x64 on Windows x64: the same audio and inspect
 // helpers as media-linux-x64, built with MSVC against libsndfile, soxr and fdk-aac from vcpkg.
 // Windows has no rpath, so the helpers' DLLs sit beside them.
-import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { msvcEnv, run, stage, vcpkg, type Env } from "../../scripts/msvc.ts";
+import { msvcEnv, run, sha256, stage, vcpkg, vcpkgRoot, type Env } from "../../scripts/msvc.ts";
 
 const here = import.meta.dir;
 const root = join(here, "../..");
@@ -47,3 +47,39 @@ stage(bin, [
   ...[...needed].sort().map((name): [string, string] => [join(libraries, name), name]),
   ...licenses.map((port): [string, string] => [join(prefix, "share", port, "copyright"), `licenses/${port}.txt`]),
 ], "manifest.sha256");
+
+// Stage corresponding source archives and vcpkg port patches for libraries whose licences require
+// source availability alongside binaries: libsndfile (LGPL-2.1), soxr (LGPL-2.1+) and fdk-aac
+// (Fraunhofer FDK AAC licence). FLAC, ogg, opus and vorbis are BSD-3-Clause (notices in licenses/).
+const manifestRaw: unknown = JSON.parse(readFileSync(join(here, "vcpkg.json"), "utf8"));
+const baseline = typeof manifestRaw === "object" && manifestRaw !== null && !Array.isArray(manifestRaw)
+  ? Reflect.get(manifestRaw, "builtin-baseline") : undefined;
+if (typeof baseline !== "string" || !baseline) throw new Error("vcpkg.json is missing builtin-baseline");
+const sources = join(here, "target/sources");
+mkdirSync(sources, { recursive: true });
+const pinned = readFileSync(join(here, "audio-sources.sha256"), "utf8").split(/\r?\n/)
+  .map(line => line.trim()).filter(Boolean)
+  .map((line): readonly [string, string] => {
+    const [hash, file] = line.split(/\s+/);
+    if (!hash || !file) throw new Error(`Invalid line in audio-sources.sha256: ${line}`);
+    return [hash, file];
+  });
+const expectedSources = new Set(pinned.map(([, file]) => file));
+for (const entry of readdirSync(sources)) {
+  if (!expectedSources.has(entry)) rmSync(join(sources, entry), { recursive: true, force: true });
+}
+const vcpkgDir = vcpkgRoot();
+const portSuffix = "-vcpkg-port.tar.gz";
+for (const [hash, file] of pinned) {
+  const dest = join(sources, file);
+  if (file.endsWith(portSuffix)) {
+    const port = file.slice(0, -portSuffix.length);
+    run("git", ["-C", vcpkgDir, "archive", "--format=tar.gz", "-o", dest, baseline, "--", `ports/${port}`]);
+  } else if (!existsSync(dest) || sha256(dest) !== hash) {
+    const downloaded = join(vcpkgDir, "downloads", file);
+    if (!existsSync(downloaded)) throw new Error(`Missing vcpkg source archive: ${downloaded}`);
+    copyFileSync(downloaded, dest);
+  }
+  const actual = sha256(dest);
+  if (actual !== hash) throw new Error(`Checksum mismatch for target/sources/${file}: got ${actual}, expected ${hash}`);
+}

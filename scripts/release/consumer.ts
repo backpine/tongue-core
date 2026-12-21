@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { Schema } from "effect";
+import { packageName } from "../../packages/renderer/src/backends/definitions.ts";
 import type { Packed } from "./pack.ts";
 import { must } from "./shell.ts";
 import { newest, type Published } from "./registry.ts";
@@ -54,10 +55,11 @@ export function checkInstall(all: readonly Packed[], published: Published) {
   const cli = "@tongue-core/cli";
   const version = (name: string) => selected.get(name)?.staged.workspace.version ?? newest(published, name);
   const available = availableDevices();
-  const devices = [...available].filter(id => selected.has("@tongue-core/renderer-" + id));
+  const devices = [...available].filter(id => selected.has(packageName(id)));
   const apple = devices.includes("apple");
   const cpu = selected.has("@tongue-core/renderer-cpu") || selected.has("@tongue-core/media-linux-x64");
-  const testCli = devices.length > 0 || cpu || selected.has(cli) || selected.has("@tongue-core/renderer");
+  const mediaWin = selected.has("@tongue-core/media-win32-x64");
+  const testCli = devices.length > 0 || cpu || mediaWin || selected.has(cli) || selected.has("@tongue-core/renderer");
   const cliVersion = version(cli);
   const appleVersion = version("@tongue-core/renderer-apple");
   if (testCli && !cliVersion) throw new ReleaseError("Missing CLI for consumer tests");
@@ -86,7 +88,7 @@ export function checkInstall(all: readonly Packed[], published: Published) {
         const installed = readJsonObject(join(cwd, "node_modules", p.name, "package.json"));
         if (installed["version"] !== p.staged.workspace.version) throw new ReleaseError("Wrong version of " + p.name);
       }
-      const bin = join(cwd, "node_modules/.bin/tongue");
+      const bin = join(cwd, "node_modules/.bin/" + (process.platform === "win32" ? (tool === "npm" ? "tongue.cmd" : "tongue.exe") : "tongue"));
       const tongue = (...args: string[]) => must([bin, "--json", ...args], options);
       if (testCli && !must([bin, "--version"], options).includes(String(cliVersion)))
         throw new ReleaseError("Unexpected installed CLI version");
@@ -94,11 +96,14 @@ export function checkInstall(all: readonly Packed[], published: Published) {
         checkApple(tongue, appleVersion, cwd);
         console.log("  " + tool + " automatic H.264 and pinned HEVC passed");
       }
-      for (const backend of [cpu ? "cpu" : "", ...devices.filter(id => id !== "apple")].filter(Boolean)) {
+      const backendsToCheck: Array<"cpu" | "amd" | "nvidia"> = [];
+      if (cpu) backendsToCheck.push("cpu");
+      for (const id of devices) if (id !== "apple") backendsToCheck.push(id);
+      for (const backend of backendsToCheck) {
         const info = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Struct({
           backendPackage: Schema.Struct({ name: Schema.String, version: Schema.String, source: Schema.Literal("package") }),
         })))(tongue("doctor", "--renderer", backend)).backendPackage;
-        const name = "@tongue-core/renderer-" + backend;
+        const name = packageName(backend);
         if (info.name !== name || info.version !== version(name)) throw new ReleaseError("Wrong installed " + name);
       }
       console.log("  " + tool + " clean install passed");

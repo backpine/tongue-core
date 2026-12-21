@@ -13,7 +13,7 @@ export function run(cmd: string, args: readonly string[], options: { cwd?: strin
   // Resolve tools such as cl.exe on the given environment's PATH, not this process's.
   const exe = Bun.which(cmd, { PATH: env["PATH"] ?? env["Path"] ?? "" }) ?? cmd;
   const result = Bun.spawnSync([exe, ...args], {
-    cwd: options.cwd, env,
+    cwd: options.cwd, env, stdin: "ignore",
     stdout: options.capture ? "pipe" : "inherit", stderr: "inherit",
   });
   if (result.exitCode !== 0) throw new Error(`${cmd} ${args.join(" ")} exited with ${result.exitCode}`);
@@ -26,8 +26,11 @@ function currentEnv(): Env {
   return env;
 }
 
+let cachedMsvcEnv: Env | undefined;
+
 /** The environment of vcvars64.bat from the newest Visual Studio with the x64 C++ tools. */
 export function msvcEnv(): Env {
+  if (cachedMsvcEnv) return cachedMsvcEnv;
   if (process.platform !== "win32" || process.arch !== "x64") throw new Error("Build this package on Windows x64");
   const vswhere = join(process.env["ProgramFiles(x86)"] ?? "C:\\Program Files (x86)", "Microsoft Visual Studio\\Installer\\vswhere.exe");
   if (!existsSync(vswhere)) throw new Error("Install Visual Studio Build Tools 2022 with the C++ workload (vswhere.exe is missing)");
@@ -45,6 +48,7 @@ export function msvcEnv(): Env {
     const at = line.indexOf("=");
     if (at > 0) env[line.slice(0, at)] = line.slice(at + 1);
   }
+  cachedMsvcEnv = env;
   return env;
 }
 
@@ -56,9 +60,13 @@ export function msvcTool(name: string): [string] {
   return [exe];
 }
 
+export function vcpkgRoot(): string {
+  return process.env["VCPKG_ROOT"] ?? "C:\\tools\\vcpkg";
+}
+
 /** Install the package's vcpkg.json dependencies (x64-windows) and return the prefix. */
 export function vcpkg(manifestDir: string, installRoot: string): string {
-  const root = process.env["VCPKG_ROOT"] ?? "C:\\tools\\vcpkg";
+  const root = vcpkgRoot();
   const tool = join(root, "vcpkg.exe");
   if (!existsSync(tool)) throw new Error(`vcpkg not found at ${root}. Install it and set VCPKG_ROOT.`);
   run(tool, ["install", "--triplet", "x64-windows", "--x-manifest-root", manifestDir, "--x-install-root", installRoot, "--disable-metrics"]);

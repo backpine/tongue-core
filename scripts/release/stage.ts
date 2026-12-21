@@ -1,4 +1,4 @@
-import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { must } from "./shell.ts";
 import { isJsonObject, OUT, ReleaseError, resolveRange, ROOT, workspaces, writeJson, type Json, type JsonObject, type Workspace } from "./workspace.ts";
@@ -19,7 +19,7 @@ export interface Staged {
 
 export const STAGE = join(OUT, "stage");
 
-const TSC = join(ROOT, "node_modules/.bin/tsc");
+const TSC = join(ROOT, process.platform === "win32" ? "node_modules/.bin/tsc.exe" : "node_modules/.bin/tsc");
 /** A relative import of a .ts or .tsx file: "from" or "import(" or a bare "import", the quote, the path. */
 const RELATIVE_TS = /(from\s*|import\s*\(\s*|import\s+)(["'])(\.{1,2}\/[^"']+)\.tsx?\2/g;
 
@@ -54,12 +54,34 @@ export function versionsOf(overrides: ReadonlyArray<Workspace>): ReadonlyMap<str
   return new Map([...workspaces(), ...overrides].map(w => [w.name, w.version]));
 }
 
+function linkNodeModules(from: string, to: string): void {
+  if (process.platform !== "win32") return symlinkSync(from, to);
+  // Windows junctions do not re-base relative symlinks inside them (Bun's .bun store links), so
+  // mirror each package entry as a junction to its resolved realpath.
+  mkdirSync(to, { recursive: true });
+  for (const name of readdirSync(from)) {
+    if (name === ".bin") continue;
+    const src = join(from, name);
+    const dst = join(to, name);
+    if (name.startsWith("@")) {
+      mkdirSync(dst, { recursive: true });
+      for (const sub of readdirSync(src)) {
+        const target = realpathSync(join(src, sub));
+        if (statSync(target).isDirectory()) symlinkSync(target, join(dst, sub), "junction");
+      }
+    } else {
+      const target = realpathSync(src);
+      if (statSync(target).isDirectory()) symlinkSync(target, dst, "junction");
+    }
+  }
+}
+
 function stage(w: Workspace, built: ReadonlyArray<Staged>, stageDir: string, configs: string, versions: ReadonlyMap<string, string>): Staged {
   const dir = join(stageDir, w.short);
   mkdirSync(dir, { recursive: true });
   // The package's own node_modules, so its declarations find what they import (React's types) when
   // the packages after it compile against them. Packing leaves node_modules out.
-  if (existsSync(join(w.dir, "node_modules"))) symlinkSync(join(w.dir, "node_modules"), join(dir, "node_modules"));
+  if (existsSync(join(w.dir, "node_modules"))) linkNodeModules(join(w.dir, "node_modules"), join(dir, "node_modules"));
   if (filesOf(w).includes("src")) compile(w, dir, built, configs);
   for (const entry of filesOf(w)) {
     if (entry === "src") continue;
@@ -71,7 +93,7 @@ function stage(w: Workspace, built: ReadonlyArray<Staged>, stageDir: string, con
   cpSync(join(ROOT, "LICENSE"), join(dir, "LICENSE"));
   const manifest = publishManifest(w, versions);
   writeJson(join(dir, "package.json"), manifest);
-  for (const bin of binTargets(manifest)) chmodSync(join(dir, bin), 0o755);
+  if (process.platform !== "win32") for (const bin of binTargets(manifest)) chmodSync(join(dir, bin), 0o755);
   return { workspace: w, dir, manifest };
 }
 
