@@ -63,7 +63,7 @@ export const supervise = Effect.fn("NativeVideo.supervise")(function* (
   }));
   const [exit, log] = yield* Effect.all([handle.exitCode, Fiber.join(stderr)]).pipe(Effect.timeout("10 seconds"));
   const result = results[0];
-  if (exit !== 0 || !result) return yield* fail("Video worker exited " + exit + " · " + log.trim());
+  if (exit !== 0 || !result) return yield* fail("Video worker exited " + exit + " · " + workerReason(log));
   if (job.kind === "export" && frames !== job.to - job.from) return yield* fail("Incomplete frame range");
   const error = checkResult(job, result);
   if (error) return yield* error;
@@ -89,3 +89,10 @@ export const runWorker = Effect.fn("NativeVideo.worker")(function* (job: Job, pr
   const idleMs = job.kind === "proxy" ? 7200000 : job.kind === "export" ? 180000 : 60000;
   return yield* supervise(job, command, idleMs, progress).pipe(permits(job.backend).withPermits(1));
 });
+
+/** An uncaught error in the worker prints Bun's source excerpt and stack before its message.
+ *  Report the last `error:` line, the innermost cause, or the whole tail when there is none. */
+export function workerReason(log: string): string {
+  const errors = log.split(/\r?\n/).filter(line => line.startsWith("error: ") && !line.includes("An error occurred in Effect."));
+  return errors.at(-1)?.slice("error: ".length).trim() ?? log.trim();
+}
