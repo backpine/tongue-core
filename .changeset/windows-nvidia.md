@@ -7,3 +7,4 @@
 ---
 
 Render with NVIDIA on Windows x64. `--renderer nvidia` now qualifies and renders on Windows with the new `@tongue-core/renderer-nvidia-win32-x64` package: the same NVDEC, CUDA, GLES and NVENC code as Linux, on an OpenGL ES 3.2 context from WGL, with the audio and inspect helpers in `@tongue-core/media-win32-x64`. On laptops with integrated graphics the worker asks for the NVIDIA GPU and checks that OpenGL and CUDA share it. Windows needs NVIDIA driver 551.76 or newer. Native workers and media helpers no longer inherit stdin, and renames of freshly written files retry briefly on Windows while another process still holds them. NVIDIA stays opt-in; automatic selection is unchanged.
+A bare `--out` file name no longer fails on Windows with `AlreadyExists: FileSystem.makeDirectory (.)`.

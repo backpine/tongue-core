@@ -1,4 +1,4 @@
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { sizeAtScale, type FrameSize } from "@tongue-core/engine";
 import { Cause, Effect, Fiber, FileSystem, Queue, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
@@ -176,7 +176,8 @@ export const renderLegacy = Effect.fn("renderLegacy")(function* (film: OpenFilm,
   const renders = join(film.project.workDir, "render");
   yield* fs.makeDirectory(renders, { recursive: true });
   const work = yield* fs.makeTempDirectoryScoped({ directory: renders, prefix: "render-" });
-  yield* fs.makeDirectory(dirname(out), { recursive: true });
+  // Resolved: Bun on Windows fails a recursive mkdir of "." (a bare --out file name) with EEXIST.
+  yield* fs.makeDirectory(dirname(resolve(out)), { recursive: true });
 
   const most = raster.maxWorkers ?? Infinity;
   const segmentSize = options.segment ?? { min: Math.max(1, Math.round(plan.fps / 4)), max: Math.max(1, Math.round(plan.fps / 2)) };
