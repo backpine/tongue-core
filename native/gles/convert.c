@@ -101,7 +101,8 @@ int unpack_textures(Device *d, int src_width, int src_height, const GLuint color
 }
 
 
-int draw_nv12(Device *d, GLuint root, const GLuint textures[2], int width, int height) {
+// The caller owns synchronization with the external encoder.
+int queue_nv12(Device *d, GLuint root, const GLuint textures[2], int width, int height) {
     if (!root || eglGetCurrentContext() != d->context)
         return problem("no composite or lost GLES context");
     timing_conversion();
@@ -130,11 +131,20 @@ int draw_nv12(Device *d, GLuint root, const GLuint textures[2], int width, int h
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glBindVertexArray(0);
+    timing_converted();
+    GLenum e = glGetError();
+    if (!e && !rc) return 0;
+    glFinish(); // A failed second plane can leave writes to the first in flight.
+    return e ? problem("NV12 pack error %#x", e) : rc;
+}
+
+int draw_nv12(Device *d, GLuint root, const GLuint textures[2], int width, int height) {
+    if (queue_nv12(d, root, textures, width, height) < 0) return -1;
     timing_wait();
     glFinish();
     timing_collect();
     GLenum e = glGetError();
-    return e ? problem("NV12 pack error %#x", e) : rc;
+    return e ? problem("NV12 wait error %#x", e) : 0;
 }
 
 // A preview is the only job allowed to read a still back. Export sessions

@@ -8,6 +8,7 @@
 
 use std::collections::HashMap;
 
+use crate::border::Border;
 use raster::geom::{Affine, Homography, IRect};
 use raster::image::Image;
 use raster::layer::{reach, Blend, Effects};
@@ -53,6 +54,7 @@ struct LayerState {
     /// Where the current clip stack sits in the parameters (written when it changes).
     clip_off: i32,
     dirty: IRect,
+    border: Option<Border>,
 }
 
 /// What a draw does to the pixels already there.
@@ -67,7 +69,7 @@ enum DrawHow {
 }
 
 enum Cmd {
-    Clear { target: usize, color: [f32; 4] },
+    Clear { target: usize, color: [f32; 4], sparse: bool },
     Draw { target: usize, first: usize, count: usize, image: Option<u32>, layer: Option<usize>, how: DrawHow },
     /// Copies a target, so a blend mode can read what it is drawing onto.
     Backdrop { from: usize, to: usize },
@@ -316,12 +318,17 @@ impl GpuRaster {
     // Layer sampling uses integer texel coordinates clipped to its logical
     // rect. Reuse the smallest fitting allocation across animated sizes. The
     // root and YUV output still have exact backing dimensions.
-    fn layer_target(&mut self, r: IRect) -> Result<Target, String> {
+    fn layer_target(&mut self, r: IRect, sparse: bool) -> Result<Target, String> {
         let w = r.x1.checked_sub(r.x0).ok_or("layer width overflow")?.max(0);
         let h = r.y1.checked_sub(r.y0).ok_or("layer height overflow")?.max(0);
+        // Clearing an oversized texture costs more than drawing a thin
+        // border. For sparse layers cap that waste at one extra layer area.
+        // Keep the regular pool policy for general layers and blur scratch.
+        let area = |t: &Target| i64::from(t.storage.0) * i64::from(t.storage.1);
         let best = self.pool.iter().enumerate()
             .filter(|(_, t)| t.storage.0 >= w && t.storage.1 >= h)
-            .min_by_key(|(_, t)| i64::from(t.storage.0) * i64::from(t.storage.1))
+            .min_by_key(|(_, t)| area(t))
+            .filter(|(_, t)| !sparse || area(t) <= 2 * i64::from(w) * i64::from(h))
             .map(|(i, _)| i);
         let mut target = match best {
             Some(i) => self.pool.remove(i),
@@ -577,6 +584,7 @@ impl GpuRaster {
         let clip = layer.clips.iter().fold(IRect::ALL, |acc, c| acc.intersect(&c.bounds));
         let b = bbox.intersect(&layer.rect).intersect(&clip);
         if !b.is_empty() {
+            layer.border = None;
             layer.dirty = layer.dirty.union(&b);
         }
         b
@@ -606,6 +614,26 @@ impl GpuRaster {
             }
         }
         self.cmds.push(Cmd::Draw { target: layer.target, first: i, count: 1, image, layer: source, how: DrawHow::Over(None) });
+    }
+
+    // Partition just the last instance. Each piece retains its depth and belongs
+    // to the same batch. Bound expansion even for very long display lists.
+    fn trim_border(&mut self, border: Border, b: IRect, projection: Option<&Homography>) {
+        if self.instances.len() >= 32768 || b.x1 - b.x0 > 4096 || b.y1 - b.y0 > 4096 {
+            return;
+        }
+        let Some(Cmd::Draw { count, .. }) = self.cmds.last_mut() else { return };
+        let Some(mut instance) = self.instances.pop() else { return };
+        let start = self.instances.len();
+        border.tiles(b, projection, &mut |r| {
+            instance[..4].copy_from_slice(&[r.x0, r.y0, r.x1, r.y1]);
+            self.instances.push(instance);
+        });
+        let n = self.instances.len() - start;
+        *count = *count - 1 + n;
+        if *count == 0 {
+            self.cmds.pop();
+        }
     }
 
     /// A layer's composite, in the way its blend mode needs. Normal shares a batch with its
@@ -653,9 +681,9 @@ impl GpuRaster {
         self.seq = 1;
         let frame = IRect::new(0, 0, w as i32, h as i32);
         self.rects.push(frame);
-        self.cmds.push(Cmd::Clear { target: 0, color: clear });
+        self.cmds.push(Cmd::Clear { target: 0, color: clear, sparse: false });
         let no_fx = Effects { opacity: 1.0, brightness: 1.0, saturate: 1.0, blur: 0.0, contrast: 1.0, hue_cos: 1.0, hue_sin: 0.0, blend: Blend::Normal };
-        let mut layers = vec![LayerState { target: 0, rect: frame, scale: 1.0, effects: no_fx, clips: Vec::new(), clip_off: 0, dirty: IRect::EMPTY }];
+        let mut layers = vec![LayerState { target: 0, rect: frame, scale: 1.0, effects: no_fx, clips: Vec::new(), clip_off: 0, dirty: IRect::EMPTY, border: None }];
         let mut raw = Affine::IDENTITY;
         let mut t = Affine::IDENTITY;
         for op in &ops {
@@ -820,9 +848,9 @@ impl GpuRaster {
                     self.rects.push(r);
                     self.covers.push(Vec::new());
                     if !r.is_empty() {
-                        self.cmds.push(Cmd::Clear { target, color: [0.0; 4] });
+                        self.cmds.push(Cmd::Clear { target, color: [0.0; 4], sparse: false });
                     }
-                    layers.push(LayerState { target, rect: r, scale: s, effects: *effects, clips: Vec::new(), clip_off: 0, dirty: IRect::EMPTY });
+                    layers.push(LayerState { target, rect: r, scale: s, effects: *effects, clips: Vec::new(), clip_off: 0, dirty: IRect::EMPTY, border: None });
                     t = scaled(&raw, s);
                 }
                 Op::PopLayer { projective } => {
@@ -891,6 +919,11 @@ impl GpuRaster {
                                         self.composite_params(&fx);
                                         let parent = Self::layer(&mut layers)?;
                                         self.add_composite(parent, b, 6, off, layer.target, fx.blend);
+                                        if sigma < 0.3 && fx.blend == Blend::Normal {
+                                            if let Some(border) = layer.border {
+                                                self.trim_border(border, b, Some(&inv));
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -939,6 +972,7 @@ impl GpuRaster {
         let scale = t.scale();
         let rr = RRect::new(x, y, w, h, radii);
         let layer = Self::layer(layers)?;
+        let first = layer.dirty.is_empty();
         let b = Self::visible(layer, t.bounds(x, y, w, h, 1.0));
         if b.is_empty() {
             return Ok(());
@@ -961,7 +995,19 @@ impl GpuRaster {
             }
         };
         let layer = Self::layer(layers)?;
+        let border = stroke.and_then(|width| Border::new(inv, rr, width, scale));
+        if first && border.is_some() {
+            if let Some(Cmd::Clear { target, sparse, .. }) = self.cmds.last_mut() {
+                *sparse = *target == layer.target;
+            }
+        }
         self.add(layer, b, kind, off, None, None);
+        if let Some(border) = border {
+            self.trim_border(border, b, None);
+            if first {
+                layer.border = Some(border);
+            }
+        }
         // An opaque solid fill hides everything drawn before it in this layer where it covers.
         if let (None, Paint::Solid(c)) = (stroke, paint) {
             if c[3] >= 1.0 {
@@ -1067,10 +1113,10 @@ impl GpuRaster {
         }
     }
 
-    fn ensure(&mut self, targets: &mut [Option<Target>], i: usize) -> Result<(), String> {
+    fn ensure(&mut self, targets: &mut [Option<Target>], i: usize, sparse: bool) -> Result<(), String> {
         if targets[i].is_none() {
             let r = self.rects[i];
-            targets[i] = Some(self.layer_target(r)?);
+            targets[i] = Some(self.layer_target(r, sparse)?);
         }
         Ok(())
     }
@@ -1107,17 +1153,23 @@ impl GpuRaster {
     fn run(&mut self, cmd: &Cmd, targets: &mut [Option<Target>], image_loc: GLint, layer_loc: GLint) -> Result<(), String> {
         {
             match cmd {
-                Cmd::Clear { target, color } => {
-                    self.ensure(targets, *target)?;
+                Cmd::Clear { target, color, sparse } => {
+                    self.ensure(targets, *target, *sparse)?;
                     if let Some(t) = &targets[*target] {
+                        let (first, count) = self.cover_ranges[*target];
                         unsafe {
                             glBindFramebuffer(FRAMEBUFFER, t.fbo);
                             glViewport(0, 0, t.w, t.h);
                             glClearColor(color[0], color[1], color[2], color[3]);
-                            glDepthMask(1);
-                            glClear(COLOR_BUFFER_BIT | DEPTH_BUFFER_BIT);
+                            // Only the opaque cover pass writes depth. A pooled
+                            // target with no covers never reads its old depth.
+                            if count == 0 {
+                                glClear(COLOR_BUFFER_BIT);
+                            } else {
+                                glDepthMask(1);
+                                glClear(COLOR_BUFFER_BIT | DEPTH_BUFFER_BIT);
+                            }
                         }
-                        let (first, count) = self.cover_ranges.get(*target).copied().unwrap_or((0, 0));
                         if count > 0 {
                             let r = self.rects[*target];
                             Self::bind_target(t, &self.progs.depth, (r.x0, r.y0));
@@ -1137,8 +1189,8 @@ impl GpuRaster {
                     }
                 }
                 Cmd::Backdrop { from, to } => {
-                    self.ensure(targets, *from)?;
-                    self.ensure(targets, *to)?;
+                    self.ensure(targets, *from, false)?;
+                    self.ensure(targets, *to, false)?;
                     if let (Some(a), Some(b)) = (&targets[*from], &targets[*to]) {
                         unsafe {
                             glBindFramebuffer(READ_FRAMEBUFFER, a.fbo);
@@ -1148,7 +1200,7 @@ impl GpuRaster {
                     }
                 }
                 Cmd::Draw { target, first, count, image, layer, how } => {
-                    self.ensure(targets, *target)?;
+                    self.ensure(targets, *target, false)?;
                     let r = self.rects[*target];
                     let t = match &targets[*target] {
                         Some(t) => t,
@@ -1184,7 +1236,7 @@ impl GpuRaster {
                         }
                         Self::attribs(*first);
                         // A mask covers everything its layer drew, whatever comes after it.
-                        if *how != DrawHow::Mask {
+                        if *how != DrawHow::Mask && self.cover_ranges[*target].1 > 0 {
                             glEnable(DEPTH_TEST);
                         }
                         glDepthFunc(GEQUAL);
@@ -1198,7 +1250,7 @@ impl GpuRaster {
                 Cmd::Blur { target, region, sigma } => {
                     let r = self.rects[*target];
                     let local = IRect::new(region.x0 - r.x0, region.y0 - r.y0, region.x1 - r.x0, region.y1 - r.y0);
-                    let tmp = self.layer_target(r)?;
+                    let tmp = self.layer_target(r, false)?;
                     if let Some(t) = &targets[*target] {
                         self.blur(t, &tmp, local, *sigma);
                     }

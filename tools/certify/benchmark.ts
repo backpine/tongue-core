@@ -1,5 +1,6 @@
 // Run this script from a clean installed CLI directory. Each input is a studio directory containing film.tsx.
 // Run untraced on the reference host. The separate isolation test proves native dependencies.
+import { createHash } from "node:crypto";
 import { basename, join } from "node:path";
 import { BunServices } from "@effect/platform-bun";
 import { Console, Effect, FileSystem, Schema, Stream } from "effect";
@@ -29,29 +30,33 @@ const benchmark = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const [out, count, repeats, ...studios] = process.argv.slice(2);
-  const frames = Number(count), runs = Number(repeats);
-  if (!out || !studios.length || !Number.isInteger(frames) || frames < 1 || !Number.isInteger(runs) || runs < 1)
-    return yield* Effect.fail(new Error("Expected fresh output directory, frames, runs and studio paths"));
+  const limit = count === "full" ? undefined : Number(count), runs = Number(repeats);
+  if (!out || !studios.length || (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) || !Number.isInteger(runs) || runs < 1)
+    return yield* Effect.fail(new Error("Expected fresh output directory, frame count or full, runs and studio paths"));
+  const range = limit === undefined ? [] : ["--to", String(limit)];
   yield* fs.makeDirectory(out);
   const variants = benchmarkCases(process.env["TONGUE_BENCH_GPU"] ?? "amd",
     process.env["TONGUE_BENCH_NATIVE_ONLY"] === "1", process.env["TONGUE_GPU_TIMING"] === "1");
   const run = Effect.fn("benchmark.render")(function* ({ name, flags, backend }: Variant, film: string, movie: string) {
     const start = performance.now();
     const p = yield* spawner.spawn(ChildProcess.make(process.execPath, ["node_modules/.bin/tongue", "--json", "render",
-      film, "--to", String(frames), "--workers", "1", "--out", movie, ...flags]));
+      film, ...range, "--workers", "1", "--out", movie, ...flags]));
     const [stdout, stderr, status] = yield* Effect.all([p.stdout.pipe(Stream.decodeText(), Stream.mkString),
       p.stderr.pipe(Stream.decodeText(), Stream.mkString), p.exitCode], { concurrency: 3 });
     const wall = (performance.now() - start) / 1000;
     if (status) return yield* Effect.fail(new Error(name + " " + stderr.slice(-1300)));
     const data = yield* parse(stdout);
-    const device = data.profile.device;
-    if (data.frames !== frames || data.width !== 1920 || data.height !== 1080 || data.workers !== 1 ||
+    const frames = data.frames, device = data.profile.device;
+    if (frames < 1 || (limit !== undefined && frames !== limit) || data.width !== 1920 || data.height !== 1080 || data.workers !== 1 ||
         (backend ? !validRoute(backend, device, frames, 1) : device !== undefined))
       return yield* Effect.fail(new Error("Invalid sample " + stdout));
-    return { wall, seconds: data.seconds, encoder: data.encoder, raster: data.raster, flags, profile: data.profile,
+    // Read after stopping both clocks and before the next run replaces the file.
+    const hash = createHash("sha256");
+    yield* Stream.runForEach(fs.stream(movie), chunk => Effect.sync(() => { hash.update(chunk); }));
+    return { frames, sha256: hash.digest("hex"), wall, seconds: data.seconds, encoder: data.encoder, raster: data.raster, flags, profile: data.profile,
       cliFps: frames / wall, exportFps: frames / data.seconds };
   }, Effect.scoped);
-  type Sample = Effect.Success<ReturnType<typeof run>> & { studio: string; variant: string; run: number; frames: number };
+  type Sample = Effect.Success<ReturnType<typeof run>> & { studio: string; variant: string; run: number };
   const rows: Sample[] = [];
   // Separate imports protect the warm cache from other providers' asset revisions.
   for (const studio of studios) {
@@ -62,10 +67,13 @@ const benchmark = Effect.gen(function* () {
       yield* fs.remove(join(dir, ".tongue"), { recursive: true, force: true });
       cases.push({ ...variant, film: join(dir, "film.tsx"), movie: dir + ".mp4" });
     }
+    let expected = limit;
     for (let i = 0; i <= runs; i++) {
       for (const entry of (i % 2 ? [...cases].reverse() : cases)) {
         const measurement = yield* run(entry, entry.film, entry.movie);
-        const row = { studio: basename(studio), variant: entry.name, frames, run: i, ...measurement };
+        expected ??= measurement.frames;
+        if (measurement.frames !== expected) return yield* Effect.fail(new Error("Duration changed for " + studio));
+        const row = { studio: basename(studio), variant: entry.name, run: i, ...measurement };
         rows.push(row);
         yield* Console.log(JSON.stringify(row));
         yield* fs.writeFileString(join(out, "measurements.json"), JSON.stringify(rows, null, 2));

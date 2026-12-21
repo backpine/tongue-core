@@ -47,7 +47,7 @@ void gpu_release(Device *, int, int, VASurfaceID);
 int gpu_import(Device *, VASurfaceID, int, int, bool, GLuint[2]);
 int gpu_wait(Device *, VASurfaceID);
 int unpack_textures(Device *, int, int, const GLuint[2], const GLuint *, GLuint, int, int);
-int draw_nv12(Device *, GLuint, const GLuint[2], int, int);
+int queue_nv12(Device *, GLuint, const GLuint[2], int, int);
 
 typedef struct Encoder Encoder;
 Encoder *encoder_open(Device *, const char *, int, int, int, int, int);

@@ -68,7 +68,7 @@ function check({ width, height, fps }: Case, codec: Codec, frames: number,
   const encoder = definition.encoders[codec];
   assert(encoder, "Undeclared codec " + codec);
   const flags = codec === "h264" ? ["--renderer", nvidia ? backend : "auto"] : ["--renderer", backend, "--encoder", encoder];
-  const instrument = width === 1002 && !!input;
+  const instrument = (width === 1002 && !!input) || frames <= 4;
   if (instrument) flags.push("--hardware-decode", "--gpu-timing");
   const json = run([process.execPath, cli, "render", file, "--json", "--scale", String(scale), "--workers", String(workers), "--out", out, ...flags], dir);
   writeFileSync(join(dir, "result.json"), json);
@@ -205,6 +205,13 @@ export default <Film width={256} height={256} fps={30} background="#000000">
   console.log("ok vp9-alpha-reverse-" + size);
 }
 
+if (backend === "amd") {
+  // Finish with only a pending picture, with submitted and pending
+  // pictures, and just after the three-slot queue wraps.
+  for (const codec of codecs(definition)) {
+    for (const frames of [1, 2, 4]) check({ width: 352 + frames * 2, height: 224, fps: 30 }, codec, frames);
+  }
+}
 if (nvidia) {
   const boundary = 2 * Math.ceil(Math.max(limits.vp9?.minWidth ?? 128, limits.vp9?.minHeight ?? 128) / 2);
   for (const size of new Set([64, 128, boundary, boundary - 2])) if (size >= 2) checkNvidiaVp9(size);

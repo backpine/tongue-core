@@ -137,7 +137,7 @@ impl GpuRaster {
             }
             for command in &self.cmds {
                 match *command {
-                    Cmd::Clear { target, color } => {
+                    Cmd::Clear { target, color, .. } => {
                         if targets[target] == 0 {
                             targets[target] = alloc(target)?;
                         }

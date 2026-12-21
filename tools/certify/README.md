@@ -217,7 +217,13 @@ Use the same installed CLI on a machine with FFmpeg, ffprobe and access to the A
 ```sh
 cp -r "$history/bundle"/{bars,cuts,flight} "$installed/"
 (cd "$installed" && bun "$benchmark" results 90 3 bars cuts flight)
+(cd "$installed" && TONGUE_BENCH_NATIVE_ONLY=1 bun "$benchmark" movies full 1 bars cuts flight)
 ```
+
+Use `full` to render the entire duration of each studio. For same-device comparisons,
+match the frame count and MP4 `sha256` in `measurements.json` by studio, variant and
+run before comparing speeds. Hashing happens after the CLI exits and is excluded
+from the elapsed time. Different encoders can produce different bitstreams.
 
 Set `TONGUE_BENCH_GPU` to `amd` (the default), `nvidia` or `apple`.
 Use `TONGUE_BENCH_NATIVE_ONLY=1` to run only that device. Set `TONGUE_GPU_TIMING=1`

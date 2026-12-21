@@ -4,7 +4,10 @@
 #include "timing.h"
 
 typedef struct {
-    GLuint queries[2];
+    // The AMD encoder may queue the next picture before collecting this one.
+    // Two (draw, conversion) pairs. Their first indices alternate between 0 and 2.
+    GLuint queries[4];
+    unsigned writing, reading;
     bool enabled, valid;
     double wait, submit, drain, started;
     uint64_t draw_ns, convert_ns, frames;
@@ -23,20 +26,24 @@ int gpu_timing_begin(void) {
     if (!epoxy_has_gl_extension("GL_EXT_disjoint_timer_query")) return 0;
     GLint ignored;
     glGetIntegerv(GL_GPU_DISJOINT_EXT, &ignored);
-    glGenQueriesEXT(2, timer.queries);
+    glGenQueriesEXT(4, timer.queries);
     timer.valid = true;
     return 1;
 }
 void gpu_timing_draw(int begin) {
     if (!timer.valid) return;
-    if (begin) glBeginQueryEXT(GL_TIME_ELAPSED_EXT, timer.queries[0]);
+    if (begin) glBeginQueryEXT(GL_TIME_ELAPSED_EXT, timer.queries[timer.writing]);
     else glEndQueryEXT(GL_TIME_ELAPSED_EXT);
 }
 void timing_conversion(void) {
-    if (timer.valid) glBeginQueryEXT(GL_TIME_ELAPSED_EXT, timer.queries[1]);
+    if (timer.valid) glBeginQueryEXT(GL_TIME_ELAPSED_EXT, timer.queries[timer.writing + 1]);
+}
+void timing_converted(void) {
+    if (!timer.valid) return;
+    glEndQueryEXT(GL_TIME_ELAPSED_EXT);
+    timer.writing ^= 2;
 }
 void timing_wait(void) {
-    if (timer.valid) glEndQueryEXT(GL_TIME_ELAPSED_EXT);
     if (timer.enabled) timer.started = now_ms();
 }
 void timing_collect(void) {
@@ -49,10 +56,11 @@ void timing_collect(void) {
     GLuint64 times[2];
     for (unsigned i = 0; i < 2; i++) {
         GLuint ready;
-        glGetQueryObjectuivEXT(timer.queries[i], GL_QUERY_RESULT_AVAILABLE_EXT, &ready);
+        glGetQueryObjectuivEXT(timer.queries[timer.reading + i], GL_QUERY_RESULT_AVAILABLE_EXT, &ready);
         if (!ready) { timer.valid = false; return; }
-        glGetQueryObjectui64vEXT(timer.queries[i], GL_QUERY_RESULT_EXT, &times[i]);
+        glGetQueryObjectui64vEXT(timer.queries[timer.reading + i], GL_QUERY_RESULT_EXT, &times[i]);
     }
+    timer.reading ^= 2;
     timer.draw_ns += times[0];
     timer.convert_ns += times[1];
     timer.frames++;
@@ -69,7 +77,7 @@ int gpu_timing_end(double *out, unsigned words) {
     out[3] = timer.draw_ns / 1000000.0;
     out[4] = timer.convert_ns / 1000000.0;
     out[5] = timer.frames;
-    if (timer.queries[0]) glDeleteQueriesEXT(2, timer.queries);
+    if (timer.queries[0]) glDeleteQueriesEXT(4, timer.queries);
     int valid = timer.valid;
     memset(&timer, 0, sizeof timer);
     return valid;
