@@ -14,6 +14,7 @@ import { sdkVersion } from "../version.ts";
 import { isRemoteSource } from "@tongue-core/project/media";
 import { mediaCacheDir, mediaLock, type MediaOptions } from "../media/cache.ts";
 import { snapshotAssets } from "../media/snapshot.ts";
+import { linkDir, linkTarget } from "../link.ts";
 
 // Building a film project on this machine: read its code, compile and bundle it, run the bundles,
 // import the assets they declare (media lengths go into film.json), extract film.json and write
@@ -60,11 +61,10 @@ const filmPackage = dirname(dirname(fileURLToPath(import.meta.resolve("@tongue-c
 export const linkFilmTypes = Effect.fn("linkFilmTypes")(function* (root: string) {
   const fs = yield* FileSystem.FileSystem;
   const link = join(root, TYPES_LINK);
-  const current = yield* fs.readLink(link).pipe(Effect.orElseSucceed(() => null));
-  if (current === filmPackage) return;
+  if ((yield* linkTarget(link)) === filmPackage) return;
   yield* fs.remove(link, { force: true });
   yield* fs.makeDirectory(dirname(link), { recursive: true });
-  yield* fs.symlink(filmPackage, link);
+  yield* linkDir(filmPackage, link);
 });
 
 export interface BuiltProject {
@@ -115,7 +115,7 @@ export const writeBuildFiles = Effect.fn("writeBuildFiles")(function* (dir: stri
   }
   const assetsDir = join(dir, build.manifest.assets.dir);
   if (assets.kind === "link") {
-    yield* fs.symlink(assets.to, assetsDir);
+    yield* linkDir(assets.to, assetsDir);
     return;
   }
   for (const file of build.manifest.assets.files) {
