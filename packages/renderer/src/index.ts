@@ -71,7 +71,7 @@ export interface MediaOptions {
 export interface Stem { readonly path: string; readonly gain: number }
 
 // Windows keeps the helpers' libraries beside them; every manifest entry is checked.
-const windowsMedia = (manifest: string) => manifest.split(/\r?\n/).filter(line => /^[a-f0-9]{64}  \S/.test(line)).map(line => line.slice(66));
+const windowsMedia = (lines: readonly string[]) => lines.filter(line => /^[a-f0-9]{64}  \S/.test(line)).map(line => line.slice(66));
 
 export const makeMedia = Effect.fn("NativeMedia.install")(function* (options: MediaOptions) {
   const fs = yield* FileSystem.FileSystem;
@@ -88,11 +88,12 @@ export const makeMedia = Effect.fn("NativeMedia.install")(function* (options: Me
   });
   const exe = (name: string) => windows ? name + ".exe" : name;
   const manifest = yield* fs.readFileString(join(bin, apple ? "apple.sha256" : "manifest.sha256"));
-  const required = apple ? ["inspect", "audio"] : windows ? ["inspect.exe", "audio.exe", ...windowsMedia(manifest)]
+  const lines = manifest.split(/\r?\n/);
+  const required = apple ? ["inspect", "audio"] : windows ? ["inspect.exe", "audio.exe", ...windowsMedia(lines)]
     : ["inspect", "audio", "lib/libfdk-aac.so.2", "lib/libsndfile.so.1", "lib/libsoxr.so.0"];
   for (const name of new Set(required)) {
     const hash = yield* digest(join(bin, name));
-    if (!manifest.split("\n").includes(hash + "  " + name)) return yield* failed("install", "Checksum mismatch for " + name);
+    if (!lines.includes(hash + "  " + name)) return yield* failed("install", "Checksum mismatch for " + name);
   }
   const runtime = createHash("sha256").update(manifest).digest("hex");
   const cache = resolve(options.cache, "pcm-v" + MEDIA_PROTOCOL, runtime);

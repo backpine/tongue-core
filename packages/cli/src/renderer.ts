@@ -11,12 +11,12 @@ type NativeName = typeof nativeNames[number];
 
 // Public releases without the separate package keep their existing default.
 // An installed native package must qualify, even if its binaries are damaged.
-function defaultRenderer(): "auto" | "ffmpeg" {
+function defaultRenderer(platform: NodeJS.Platform): "auto" | "ffmpeg" {
   const native = Schema.Struct({ dependencies: Schema.Struct({ "@tongue-core/renderer": Schema.String }) });
   const pkg = readFileSync(new URL("../package.json", import.meta.url), "utf8");
   if (Option.isSome(Schema.decodeUnknownOption(Schema.fromJsonString(native))(pkg)) ||
       process.env["TONGUE_RENDERER_CATALOG"] || process.env["TONGUE_RENDERER_SHA256"]) return "auto";
-  if (!(process.platform === "darwin" && process.arch === "arm64" && parseInt(release(), 10) >= 23 || process.platform === "linux" && process.arch === "x64")) return "ffmpeg";
+  if (!(platform === "darwin" && process.arch === "arm64" && parseInt(release(), 10) >= 23 || platform === "linux" && process.arch === "x64")) return "ffmpeg";
   try {
     const entry = Bun.resolveSync("@tongue-core/renderer/native", import.meta.dir);
     const built = nativeNames.some(id => existsSync(join(dirname(entry), "../../renderer-" + id, "target/bin", id + ".sha256")));
@@ -46,7 +46,7 @@ export function resolveRenderer(flags: Flags, video?: VideoOptions, platform: No
   if (explicit !== undefined) return explicit;
   if (Option.isSome(flags.device) || video?.hardwareDecode) return "auto";
   if (platform === "win32" && video?.encoder?.startsWith("nvenc-")) return "auto";
-  return defaultRenderer();
+  return defaultRenderer(platform);
 }
 
 export const loadRenderer = (backend: string) => Effect.tryPromise({

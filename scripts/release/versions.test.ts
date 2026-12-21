@@ -76,8 +76,11 @@ test("published ranges: code dependencies pin the version in the repo, platform 
   const host = publishManifest(renderer, versions);
   expect(strings(host, "dependencies").get("@tongue-core/sdk")).toBe("^" + version("@tongue-core/sdk"));
   expect(strings(host, "optionalDependencies").get("@tongue-core/renderer-apple")).toBe("^0.1.0");
-  expect(strings(host, "optionalDependencies").get("@tongue-core/renderer-nvidia-win32-x64")).toBe("^0.1.0");
-  expect(strings(host, "optionalDependencies").get("@tongue-core/media-win32-x64")).toBe("^0.1.0");
+  for (const name of ["@tongue-core/renderer-nvidia-win32-x64", "@tongue-core/media-win32-x64"]) {
+    const range = strings(host, "optionalDependencies").get(name);
+    expect(range).toMatch(/^\^\d+\.\d+\.\d+$/);
+    expect(Bun.semver.satisfies(version(name), range ?? "")).toBe(true);
+  }
   expect(strings(publishManifest(cli, versions), "optionalDependencies").get("@tongue-core/renderer")).toBe("^" + version("@tongue-core/renderer"));
   for (const w of all.filter(w => w.native)) {
     const manifest = publishManifest(w, versions);

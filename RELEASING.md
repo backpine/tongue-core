@@ -1,7 +1,7 @@
 # The publishing lifecycle
 
-How Tongue's packages go from a change to npm, from either machine: the Linux box (linux-x64,
-with an AMD GPU) or the Mac (darwin-arm64). This is the reference for people and agents working
+How Tongue's packages go from a change to npm on Linux x64, Windows x64 or Apple silicon.
+This is the reference for people and agents working
 on releases. The tools are in `scripts/` (a map is at the end), and every rule below is enforced
 by them. If a rule here and the code disagree, the code is wrong or this file is out of date: fix
 one of them.
@@ -56,6 +56,9 @@ There are two kinds of package.
   |---|---|---|---|
   | `renderer-apple` | darwin-arm64 | `target/bin` (Metal, VideoToolbox, media tools) | Apple silicon |
   | `renderer-amd` | linux-x64 | `target/bin` (VA-API, GPU raster) | an AMD GPU and access to `/dev/dri/renderD*` (the `render` group) |
+  | `renderer-nvidia` | linux-x64 | `target/bin` (NVDEC, GLES, NVENC) | a supported NVIDIA GPU and driver |
+  | `renderer-nvidia-win32-x64` | win32-x64 | `target/bin` (NVDEC, GLES, NVENC) | a supported NVIDIA GPU and driver 551.76 or newer |
+  | `media-win32-x64` | win32-x64 | `target/bin`, `target/sources` (audio tools, libraries and sources) | Windows x64 |
   | `renderer-cpu` | linux-x64 | `target/bin` (software codecs) | Ubuntu 24.04 libraries |
   | `media-linux-x64` | linux-x64 | `target/bin`, `target/sources` (audio tools, their libraries and sources) | Ubuntu 24.04 |
   | `raster-linux-x64` | linux-x64 | `lib/` (native and GPU rasters) | an x64 CPU, a Vulkan GPU for the GPU raster |
@@ -121,6 +124,8 @@ building anything:
 
 Some details:
 
+- The source digest normalizes CRLF to LF in UTF-8 text so Windows and Linux checkouts agree.
+  Binary inputs and every file in the built payload are hashed byte for byte.
 - A rebuild that produces identical bytes keeps the test stamp, so `build:native --force` on clean
   source doesn't cost you a hardware run.
 - Payloads are committed in place. `.gitignore` ignores `target/` everywhere except

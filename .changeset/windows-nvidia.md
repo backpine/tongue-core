@@ -1,6 +1,5 @@
 ---
 "@tongue-core/renderer": minor
-"@tongue-core/renderer-nvidia": patch
 "@tongue-core/renderer-nvidia-win32-x64": minor
 "@tongue-core/media-win32-x64": minor
 "@tongue-core/sdk": patch

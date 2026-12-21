@@ -76,16 +76,21 @@ class WindowsPipe implements PipeBackend {
       });
     });
 
-    const proc = start(pipeName);
-    const first = await Promise.race([connected.then(() => "connected"), proc.exited.then(() => "exited")]);
-    if (first === "exited" && backend.socket === null) {
-      // A fast single-frame decode can connect, fill the OS pipe buffer and exit before the
-      // connection event reaches JS; give the event loop a brief turn to deliver it.
-      await Promise.race([connected.catch(() => undefined), new Promise<void>((resolve) => setTimeout(resolve, 20))]);
+    try {
+      const proc = start(pipeName);
+      const first = await Promise.race([connected.then(() => "connected"), proc.exited.then(() => "exited")]);
+      if (first === "exited" && backend.socket === null) {
+        // A short decode may exit before JS receives the connection event.
+        await Promise.race([connected, new Promise<void>((resolve) => setTimeout(resolve, 20))]);
+      }
+      if (backend.socket === null) backend.ended = true;
+      return { backend, proc };
+    } catch (error) {
+      await backend.close();
+      throw error;
+    } finally {
+      if (server.listening) server.close();
     }
-    if (server.listening) server.close();
-    if (backend.socket === null) backend.ended = true;
-    return { backend, proc };
   }
 
   private attach(socket: Socket): void {

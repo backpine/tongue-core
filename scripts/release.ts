@@ -37,7 +37,7 @@ bun run release pack [packages…]
   Tarballs of the current versions in dist/release/tarballs, to install in another project.`;
 
 const short = (name: string) => name.replace(SCOPE + "/", "");
-const pad = (s: string, n: number) => s.padEnd(n);
+const pad = (s: string, n: number) => s.padEnd(Math.max(n, s.length + 1));
 
 /** The publish plan with every pending platform package's native state, computed once. */
 function planWith(proposed: ReadonlyArray<Workspace>, published: Published, options: Parameters<typeof planRelease>[3]) {
