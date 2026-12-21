@@ -1,0 +1,18 @@
+{
+  "inputs": "7d1bb749bfb8bebcb686374d327ea2452b782baa601d830d12ea79d9e7a1937b",
+  "files": {
+    "target/bin/gpu_raster.dll": "577d2c9954c4bb3fbdb2694d726bd4eebec03813546fdd15bf3d903e7fb09c9d",
+    "target/bin/nvidia.sha256": "db3e65d536e28388185d6453f84cb89a74647fead32d191aad253df71369c50d",
+    "target/bin/tongue_input.dll": "4552aeeee6d95c0ef034de684785d9608812983afc9b06f9d9c882fcb22c2a44",
+    "target/bin/tongue_nvidia.dll": "06c4941fb4d22b2457ad96c408bf4ab80acd72de5486339c6668d39903a4c624"
+  },
+  "built": {
+    "host": "win32-x64",
+    "at": "2026-12-21T17:52:42.285Z"
+  },
+  "tested": {
+    "files": "e1163808c4eae52a24d3b4ea38e21f1f479b8c13e9c5b4deaaed080cc5ef632b",
+    "host": "win32-x64",
+    "at": "2026-12-21T18:09:50.856Z"
+  }
+}
