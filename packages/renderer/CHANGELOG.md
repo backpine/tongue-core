@@ -1,5 +1,17 @@
 # @tongue-core/renderer
 
+## 0.3.0
+
+### Minor Changes
+
+- 058cda3: Keep video metadata and preview segments together when native preparation falls back to CPU. Validate drawing instructions consistently across WebAssembly, CPU and GPU. Share device planning and qualification across native renderers. Add optional hardware-only video decoding and GPU timing, and report the selected provider, device limits and video uploads.
+
+### Patch Changes
+
+- Updated dependencies [058cda3]
+  - @tongue-core/engine@0.1.0
+  - @tongue-core/sdk@0.2.0
+
 ## 0.2.0
 
 ### Minor Changes

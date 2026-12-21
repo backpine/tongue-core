@@ -59,7 +59,7 @@
     },
     "packages/cli": {
       "name": "@tongue-core/cli",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "bin": {
         "tongue": "./src/bin.ts",
       },
@@ -75,7 +75,7 @@
     },
     "packages/engine": {
       "name": "@tongue-core/engine",
-      "version": "0.1.0-rc.15",
+      "version": "0.1.0",
       "dependencies": {
         "@tongue-core/film": "workspace:^",
       },
@@ -107,14 +107,14 @@
     },
     "packages/raster-linux-x64": {
       "name": "@tongue-core/raster-linux-x64",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "devDependencies": {
         "@tongue-core/sdk": "workspace:*",
       },
     },
     "packages/renderer": {
       "name": "@tongue-core/renderer",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@tongue-core/engine": "workspace:^",
         "@tongue-core/film": "workspace:^",
@@ -126,15 +126,15 @@
       },
       "optionalDependencies": {
         "@tongue-core/media-linux-x64": "workspace:^0.1.0",
-        "@tongue-core/renderer-amd": "workspace:^0.1.0-rc.16",
+        "@tongue-core/renderer-amd": "workspace:^0.1.1",
         "@tongue-core/renderer-apple": "workspace:^0.1.0",
-        "@tongue-core/renderer-cpu": "workspace:^0.1.0-rc.15",
+        "@tongue-core/renderer-cpu": "workspace:^0.1.0",
         "@tongue-core/renderer-nvidia": "workspace:^0.2.0",
       },
     },
     "packages/renderer-amd": {
       "name": "@tongue-core/renderer-amd",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "devDependencies": {
         "@tongue-core/cli": "workspace:*",
         "@tongue-core/renderer": "workspace:*",
@@ -142,7 +142,7 @@
     },
     "packages/renderer-apple": {
       "name": "@tongue-core/renderer-apple",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "devDependencies": {
         "@tongue-core/cli": "workspace:*",
         "@tongue-core/renderer": "workspace:*",
@@ -150,7 +150,7 @@
     },
     "packages/renderer-cpu": {
       "name": "@tongue-core/renderer-cpu",
-      "version": "0.1.0-rc.15",
+      "version": "0.1.0",
       "devDependencies": {
         "@tongue-core/cli": "workspace:*",
         "@tongue-core/renderer": "workspace:*",
@@ -158,7 +158,7 @@
     },
     "packages/renderer-nvidia": {
       "name": "@tongue-core/renderer-nvidia",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "devDependencies": {
         "@tongue-core/cli": "workspace:*",
         "@tongue-core/renderer": "workspace:*",
@@ -166,7 +166,7 @@
     },
     "packages/sdk": {
       "name": "@tongue-core/sdk",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "dependencies": {
         "@effect/platform-bun": "4.0.6",
         "@effect/platform-node-shared": "4.0.6",
@@ -181,7 +181,7 @@
         "effect": "4.0.6",
       },
       "optionalDependencies": {
-        "@tongue-core/raster-linux-x64": "workspace:^0.1.0",
+        "@tongue-core/raster-linux-x64": "workspace:^0.1.1",
       },
       "peerDependencies": {
         "effect": "4.0.6",
