@@ -5,16 +5,17 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } fro
 import { join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { EncodeLimit } from "../../packages/renderer/src/video/protocol.ts";
+import { EncodeLimit, type Codec } from "../../packages/renderer/src/video/protocol.ts";
 import { minimumSize } from "../../packages/renderer/src/gpu/output.ts";
 import { Device, validRoute } from "./result.ts";
-import { backends } from "../../packages/renderer/src/backends/definitions.ts";
+import { backends, codecs } from "../../packages/renderer/src/backends/definitions.ts";
 import { Schema } from "effect";
 import { outputCases } from "../../packages/renderer/test/output-cases.ts";
 
 const apple = process.env["TONGUE_TEST_APPLE"] === "1";
 const nvidia = process.env["TONGUE_TEST_NVIDIA"] === "1";
 const backend = nvidia ? "nvidia" : apple ? "apple" : "amd";
+const definition = backends[backend];
 const cli = resolve(process.argv[2] ?? "packages/cli/src/bin.ts");
 mkdirSync(".bench", { recursive: true });
 const root = mkdtempSync(resolve(".bench/output-"));
@@ -34,12 +35,13 @@ const probe = (path: string, stream: string, keys: string) =>
   run(["ffprobe", "-v", "error", "-select_streams", stream, "-show_entries", "stream=" + keys, "-of", "csv=p=0", path]).toString().trim();
 
 const diagnosis = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Struct({
-  backends: Schema.Struct({ limits: Schema.Struct({ h264: EncodeLimit, hevc: EncodeLimit, vp9: Schema.optional(EncodeLimit) }) }),
+  backends: Schema.Struct({ limits: Schema.Struct({ h264: EncodeLimit, hevc: Schema.optional(EncodeLimit), vp9: Schema.optional(EncodeLimit) }) }),
 })));
 const { limits } = diagnosis(run([process.execPath, cli, "doctor", "--renderer", backend, "--json"]).toString()).backends;
+for (const codec of codecs(definition)) assert(limits[codec], "Missing qualified limits for " + codec);
 
 interface Case { width: number; height: number; fps: number }
-function check({ width, height, fps }: Case, codec: string, frames: number,
+function check({ width, height, fps }: Case, codec: Codec, frames: number,
   { input, second, scale = 1 }: { input?: string; second?: string; scale?: number } = {}) {
   const name = [width, height, fps, codec, second ? "crossfade" : input ? "roundtrip" : "encode", scale].join("-");
   const dir = join(root, name);
@@ -62,8 +64,10 @@ function check({ width, height, fps }: Case, codec: string, frames: number,
     'const s=scene({name:"pulses",duration:' + frames + ',render:()=> <Stage><Fill color={now().frame%2?"#ffffff":"#000000"}/></Stage>});',
     'export default <Film width={' + width / scale + '} height={' + height / scale + '} fps={' + fps + '}><Track id="test">' + clip + '</Track></Film>;',
   ].join("\n"));
-  const workers = frames > 10 ? 2 : 1;
-  const flags = codec === "h264" ? ["--renderer", nvidia ? backend : "auto"] : ["--renderer", backend, "--encoder", backends[backend].encoders.hevc ?? "auto"];
+  const workers = Math.min(definition.maxWorkers, frames > 10 ? 2 : 1);
+  const encoder = definition.encoders[codec];
+  assert(encoder, "Undeclared codec " + codec);
+  const flags = codec === "h264" ? ["--renderer", nvidia ? backend : "auto"] : ["--renderer", backend, "--encoder", encoder];
   const instrument = width === 1002 && !!input;
   if (instrument) flags.push("--hardware-decode", "--gpu-timing");
   const json = run([process.execPath, cli, "render", file, "--json", "--scale", String(scale), "--workers", String(workers), "--out", out, ...flags], dir);
@@ -208,14 +212,14 @@ if (nvidia) {
   const spec = { width: 320, height: 180, fps: 30 };
   const source = check(spec, "h264", 10);
   check(spec, "h264", 10, { input: source });
-  check(spec, "hevc", 12, { input: source, second: source });
+  if (definition.encoders.hevc) check(spec, "hevc", 12, { input: source, second: source });
 }
 for (const spec of outputCases) {
   const pair = [];
-  for (const codec of ["h264", "hevc"]) {
+  for (const codec of codecs(definition)) {
     const long = spec.fps === 60 && spec.width === 1920;
     const frames = long ? 246 : spec.width <= 1920 ? 16 : 8;
-    const min = minimumSize(codec === "hevc" ? limits.hevc : limits.h264);
+    const min = minimumSize(limits[codec]);
     const size = { ...spec, width: Math.max(spec.width, min.width), height: Math.max(spec.height, min.height) };
     const name = check(size, codec, frames);
     pair.push(name);
@@ -224,8 +228,8 @@ for (const spec of outputCases) {
   }
   if (spec.width === 3840 && spec.fps === 30) {
     const [input, second] = pair;
-    assert(input && second);
-    check(spec, "h264", 12, { input, second });
+    assert(input);
+    check(spec, "h264", 12, { input, second: second ?? input });
   }
 }
 check({ width: 3840, height: 2160, fps: 30 }, "h264", 14, { scale: 2 });
@@ -234,6 +238,7 @@ check({ width: 3840, height: 2160, fps: 30 }, "h264", 14, { scale: 2 });
 // fixture suite can require a new run without requiring a binary rebuild.
 const suite = createHash("sha256");
 for (const path of [import.meta.path, "packages/renderer/test/output-cases.ts", "tools/certify/result.ts",
+  "packages/renderer/src/backends/definitions.ts",
   "packages/renderer/fixtures/probe.mp4"]) suite.update(readFileSync(path));
 const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8" }).trim();
 const evidence = { suite: "native-output/2", digest: suite.digest("hex"), revision: git("rev-parse", "HEAD"),
