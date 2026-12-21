@@ -1,5 +1,5 @@
 #include "device.h"
-#include "../../renderer/native/input.h"
+#include "../../../native/include/input.h"
 
 enum { AVC = 1, HEVC = 2, VP9 = 3, MAX_SLOTS = 32, MAX_PACKET = 48 << 20 };
 
@@ -203,6 +203,7 @@ static int submit(Decoder *d) {
             return problem("NVDEC failed on packet %d lane %d (%d)", d->cursor, i, rc);
         }
     }
+    if (d->small_vp9) d->lane[0].device->software_frames++;
     d->cursor++;
     return 0;
 }
@@ -281,7 +282,7 @@ fail:
     return NULL;
 }
 int decoder_draw(Decoder *d, int tick, GLuint target, uint32_t *stats, unsigned n) {
-    if (tick < 0 || tick >= d->last || !target || n != 7) return problem("Invalid NVDEC frame request");
+    if (tick < 0 || tick >= d->last || !target || n != GPU_EVENTS) return problem("Invalid NVDEC frame request");
     memset(stats, 0, n * sizeof *stats);
     int a = 0, b = d->info.count;
     while (a + 1 < b) {
@@ -291,19 +292,19 @@ int decoder_draw(Decoder *d, int tick, GLuint target, uint32_t *stats, unsigned 
     }
     int want = d->order[a].packet;
     if (want == d->previous) {
-        stats[4]++;
+        stats[GPU_HOLD]++;
         return 0;
     }
     bool hit = true;
     for (int i = 0; i < d->lanes; i++) if (lookup(&d->lane[i], want) < 0) hit = false;
-    if (hit) stats[3]++;
+    if (hit) stats[GPU_HIT]++;
     else {
         if (want < d->cursor || want > d->cursor + MAX_SLOTS) {
             int start = want;
             while (start && !d->keys[start]) start--;
             if (want < d->cursor || start > d->cursor) {
                 if (reset(d, start)) return -1;
-                stats[1]++;
+                stats[GPU_SEEK]++;
             }
         }
         while (d->cursor <= want) if (submit(d)) return -1;
@@ -331,7 +332,8 @@ int decoder_draw(Decoder *d, int tick, GLuint target, uint32_t *stats, unsigned 
         if (cuvidUnmapVideoFrame64(l->codec, ptr)) return problem("Cannot release NVDEC frame");
         if (rc) return rc;
     }
-    stats[6] = d->small_vp9; // One uploaded color/mask pair, excluding holds.
+    if (d->small_vp9) d->lane[0].device->uploads++;
+    stats[GPU_DETAIL] = d->small_vp9; // One uploaded color/mask pair, excluding holds.
     d->previous = want;
     return unpack_textures(d->lane[0].device, d->info.width, d->info.height, d->lane[0].planes.textures,
         d->lanes == 2 ? d->lane[1].planes.textures : NULL, target, d->width, d->height);

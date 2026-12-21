@@ -3,14 +3,17 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 const source = readFileSync(join(import.meta.dir, "../../../crates/gpu-raster/src/shaders.rs"), "utf8");
-function section(start: string, end: string) {
+function section(name: string) {
+  const start = "// BEGIN " + name + "\n";
+  const end = "// END " + name + "\n";
   const from = source.indexOf(start);
-  const to = source.indexOf(end, from);
-  if (from < 0 || to < 0) throw new Error("Missing shader section " + start);
-  return source.slice(from, to);
+  const to = source.indexOf(end);
+  if (from < 0 || to <= from || source.lastIndexOf(start) !== from || source.lastIndexOf(end) !== to)
+    throw new Error("Missing or duplicate shader section " + name);
+  return source.slice(from + start.length, to);
 }
-const functions = section("vec2 applyInv", '"#;') + section("float expD", "void main()");
-const draw = section("  vec2 p = gl_FragCoord.xy + uOrigin;", '\n}\n"#');
+const functions = section("geometry") + section("paint");
+const draw = section("draw");
 const body = (functions + "\nfloat4 evaluate() {\n" + draw + "\n}")
   .replaceAll(/\bivec(\d)/g, "int$1").replaceAll(/\bvec(\d)/g, "float$1")
   .replaceAll("discard;", "discard_fragment();")
@@ -20,6 +23,7 @@ const body = (functions + "\nfloat4 evaluate() {\n" + draw + "\n}")
   .replace("texelFetch(uLayer, q - int2(sr.xy), 0)", "uLayer.read(uint2(q - int2(sr.xy)))")
   .replace("texelFetch(uBackdrop, int2(gl_FragCoord.xy), 0)", "uBackdrop.read(uint2(gl_FragCoord.xy))");
 const template = readFileSync(join(import.meta.dir, "raster.metal"), "utf8");
+if (template.split("// DRAW_FUNCTIONS").length !== 2) throw new Error("Expected one Metal shader insertion point");
 const code = template.replace("// DRAW_FUNCTIONS", () => body);
 if (/texelFetch|textureSize|outColor/.test(code)) throw new Error("Unhandled GLES binding");
 console.log("static NSString *const shaderSource = @" + JSON.stringify(code) + ";");

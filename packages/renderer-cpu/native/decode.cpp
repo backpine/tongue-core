@@ -7,7 +7,7 @@
 #include <vpx/vp8dx.h>
 #include <wels/codec_api.h>
 extern "C" {
-#include "../../renderer/native/input.h"
+#include "../../../native/include/input.h"
 }
 
 namespace {

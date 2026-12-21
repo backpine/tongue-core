@@ -1,3 +1,4 @@
+#include "../../../native/gles/timing.h"
 // An IDR every two seconds, one previous reference and no frame reordering.
 #define _GNU_SOURCE
 #include "device.h"
@@ -384,11 +385,15 @@ static int receive_oldest(Encoder *v) {
 }
 
 int encoder_write(Encoder *v, GLuint root) {
-    if (v->sent - v->received == DEPTH && receive_oldest(v) < 0)
-        return -1;
+    if (v->sent - v->received == DEPTH) {
+        timing_drain();
+        if (receive_oldest(v) < 0) return -1;
+        timing_drained();
+    }
     Slot *s = &v->slot[v->sent % DEPTH];
     if (draw_nv12(v->device, root, s->texture, v->coded_width, v->coded_height) < 0)
         return -1;
+    timing_submit();
     Params p = {0};
     int rc = v->hevc ? hevc_params(v, &p, s->coded) : avc_params(v, &p, s->coded);
     if (!rc) {
@@ -407,13 +412,16 @@ int encoder_write(Encoder *v, GLuint root) {
     for (int i = 0; i < p.n; i++)
         if (vaDestroyBuffer(v->display, p.ids[i]) != VA_STATUS_SUCCESS && !rc)
             rc = problem("VA parameter cleanup failed");
+    timing_submitted();
     return rc;
 }
 
 int encoder_finish(Encoder *v) {
+    timing_drain();
     while (v->received < v->sent)
         if (receive_oldest(v) < 0)
             return -1;
+    timing_drained();
     int rc = fclose(v->file);
     v->file = NULL;
     return rc ? problem("VA spool close failed") : 0;

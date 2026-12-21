@@ -14,7 +14,7 @@
   "tongue": {
     "backend": "apple",
     "api": 1,
-    "output": 1,
+    "output": 2,
     "media": 1,
     "render": 1
   },
@@ -27,14 +27,17 @@
     "target/bin/apple.sha256"
   ],
   "scripts": {
-    "build": "bash ../renderer/build-apple.sh",
+    "build": "bash build.sh",
     "test": "bun test && cd ../.. && TONGUE_TEST_APPLE=1 bun tools/certify/output.ts"
   },
   "native": {
+    "device": "apple",
     "inputs": [
       "packages/renderer-apple/native",
-      "packages/renderer/build-apple.sh",
-      "packages/renderer/native",
+      "packages/renderer-apple/build.sh",
+      "native/include/input.h",
+      "native/include/gpu.h",
+      "native/include/capabilities.h",
       "crates/gpu-raster",
       "crates/raster",
       "crates/media"

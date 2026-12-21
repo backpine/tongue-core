@@ -4,11 +4,11 @@
 static int preview(Device *d, Decoder *decoder, int w, int h, int alpha, int tick, uint8_t *pixels, size_t size,
                    const char *dir, int segment, int hevc, int fps, uint32_t input, uint32_t output) {
     int frames = decoder_frames(decoder);
-    uint32_t stats[7];
+    uint32_t stats[GPU_EVENTS];
     REQUIRE(input && frames > 0 && frames <= fps * 7200, "Invalid preview");
     if (pixels) {
         REQUIRE(size == w * h * 4 && tick >= 0, "Invalid poster");
-        if (decoder_draw(decoder, MIN(tick, frames - 1), input, stats, 7))
+        if (decoder_draw(decoder, MIN(tick, frames - 1), input, stats, GPU_EVENTS))
             return -1;
         [textures[@(input)] getBytes:pixels
                          bytesPerRow:w * 4
@@ -37,7 +37,7 @@ static int preview(Device *d, Decoder *decoder, int w, int h, int alpha, int tic
         int rc = 0;
         for (int f = from; !rc && f < MIN(frames, from + segment); f++)
             @autoreleasepool {
-                rc = decoder_draw(decoder, f, input, stats, 7);
+                rc = decoder_draw(decoder, f, input, stats, GPU_EVENTS);
                 if (!rc) {
                     Compute c = kernel(@"preview");
                     [c setTexture:textures[@(input)] atIndex:0];

@@ -22,6 +22,7 @@ typedef struct {
     uint64_t bytes, peak_bytes, budget;
     uint32_t peak_vram_kib, peak_gtt_kib;
 } Device;
+#include "../../../native/include/gpu.h"
 
 int problem(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 const char *gpu_error(void);

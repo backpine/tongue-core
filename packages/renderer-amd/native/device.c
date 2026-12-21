@@ -88,7 +88,7 @@ Device *gpu_open(const char *node, unsigned budget_mib) {
 }
 
 const char *gpu_driver(Device *d) { return vaQueryVendorString(d->va); }
-int gpu_protocol(void) { return 1; }
+int gpu_protocol(void) { return GPU_API; }
 
 // Sample the one DRM client shared by VA and EGL. Summing duplicate file
 // descriptors would count the same client several times. Some kernels omit this.
@@ -108,9 +108,19 @@ static void sample_memory(Device *d) {
 }
 
 int gpu_metrics(Device *d, uint32_t *out, unsigned count) {
-    uint32_t counters[] = {d->live, d->peak, d->allocated, d->imports, d->syncs,
-                           d->encoded, d->decoded, d->readbacks, (d->peak_bytes + 1023) >> 10,
-                           d->peak_vram_kib, d->peak_gtt_kib};
+    uint32_t counters[GPU_METRICS] = {
+        [GPU_LIVE] = d->live,
+        [GPU_PEAK] = d->peak,
+        [GPU_TOTAL] = d->allocated,
+        [GPU_IMPORTS] = d->imports,
+        [GPU_WAITS] = d->syncs,
+        [GPU_ENCODED] = d->encoded,
+        [GPU_FRAMES] = d->decoded,
+        [GPU_READBACKS] = d->readbacks,
+        [GPU_SURFACE_KIB] = (d->peak_bytes + 1023) >> 10,
+        [GPU_VRAM_KIB] = d->peak_vram_kib,
+        [GPU_GTT_KIB] = d->peak_gtt_kib,
+    };
     if (count != sizeof counters / sizeof *out) return problem("invalid metrics ABI");
     memcpy(out, counters, sizeof counters);
     return 0;
@@ -215,3 +225,5 @@ release:
     for (unsigned i = 0; i < desc.num_objects && i < 4; i++) close(desc.objects[i].fd);
     return rc;
 }
+
+#include "../../../native/include/capabilities.h"

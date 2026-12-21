@@ -24,15 +24,15 @@
     "target/bin/cpu.sha256"
   ],
   "scripts": {
-    "build": "bash ../renderer/build-cpu.sh",
+    "build": "bash build.sh",
     "test": "bun test"
   },
   "native": {
     "inputs": [
       "packages/renderer-cpu/native",
-      "packages/renderer/build-cpu.sh",
-      "packages/renderer/video.sha256",
-      "packages/renderer/native",
+      "packages/renderer-cpu/build.sh",
+      "packages/renderer-cpu/video.sha256",
+      "native/include/input.h",
       "crates/media"
     ]
   },

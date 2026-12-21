@@ -21,7 +21,10 @@ test("a changed file belongs to its workspace and to the platform packages built
   expect(shorts(owners(["packages/cli/src/main.ts"], all))).toEqual(["cli"]);
   expect(shorts(owners(["crates/media/src/lib.rs"], all))).toEqual(["media-linux-x64", "renderer-amd", "renderer-apple", "renderer-cpu", "renderer-nvidia"]);
   expect(shorts(owners(["crates/raster/src/paint.rs"], all))).toEqual(["raster-linux-x64", "renderer-amd", "renderer-apple", "renderer-nvidia"]);
-  expect(shorts(owners(["packages/renderer/build-cpu.sh"], all))).toEqual(["renderer", "renderer-cpu"]);
+  expect(shorts(owners(["packages/renderer-cpu/build.sh"], all))).toEqual(["renderer-cpu"]);
+  expect(shorts(owners(["native/gles/convert.c"], all))).toEqual(["renderer-amd", "renderer-nvidia"]);
+  expect(shorts(owners(["native/include/gpu.h"], all))).toEqual(["renderer-amd", "renderer-apple", "renderer-nvidia"]);
+  expect(shorts(owners(["packages/renderer-amd/native/encode.c"], all))).toEqual(["renderer-amd"]);
   expect(shorts(owners(["scripts/verify.ts", "RELEASING.md"], all))).toEqual([]);
 });
 

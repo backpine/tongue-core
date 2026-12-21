@@ -14,7 +14,7 @@
   "tongue": {
     "backend": "amd",
     "api": 1,
-    "output": 2,
+    "output": 3,
     "media": 1,
     "render": 1
   },
@@ -26,14 +26,18 @@
     "target/bin/amd.sha256"
   ],
   "scripts": {
-    "build": "bash ../renderer/build-amd.sh",
+    "build": "bash build.sh",
     "test": "cd ../.. && bun tools/certify/output.ts"
   },
   "native": {
+    "device": "amd",
     "inputs": [
       "packages/renderer-amd/native",
-      "packages/renderer/build-amd.sh",
-      "packages/renderer/native",
+      "packages/renderer-amd/build.sh",
+      "native/include/input.h",
+      "native/include/gpu.h",
+      "native/include/capabilities.h",
+      "native/gles",
       "crates/gpu-raster",
       "crates/raster",
       "crates/media"

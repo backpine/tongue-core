@@ -11,11 +11,22 @@ int problem(const char *fmt, ...) {
     return -1;
 }
 const char *gpu_error(void) { return message; }
-int gpu_protocol(void) { return 1; }
+int gpu_protocol(void) { return GPU_API; }
 const char *gpu_driver(Device *d) { return d->driver; }
 int gpu_metrics(Device *d, uint32_t *out, unsigned n) {
-    uint32_t values[] = {d->live, d->peak, d->allocated, d->imports, d->syncs,
-        d->encoded, d->decoded, d->readbacks, (d->peak_bytes + 1023) / 1024, 0, 0};
+    uint32_t values[GPU_METRICS] = {
+        [GPU_LIVE] = d->live,
+        [GPU_PEAK] = d->peak,
+        [GPU_TOTAL] = d->allocated,
+        [GPU_IMPORTS] = d->imports,
+        [GPU_WAITS] = d->syncs,
+        [GPU_ENCODED] = d->encoded,
+        [GPU_FRAMES] = d->decoded,
+        [GPU_READBACKS] = d->readbacks,
+        [GPU_SURFACE_KIB] = (d->peak_bytes + 1023) / 1024,
+        [GPU_VRAM_KIB] = 0,
+        [GPU_GTT_KIB] = 0,
+    };
     if (n != sizeof values / sizeof *values) return problem("metrics ABI mismatch");
     memcpy(out, values, sizeof values);
     return 0;
@@ -158,3 +169,14 @@ int upload_host(Device *d, Planes *p, const uint8_t *y, size_t pitch, const uint
 int pack_planes(Device *d, Planes *p, CUarray output) {
     return transfer(d, p, 0, 0, output, NULL, NULL);
 }
+
+// Count completed color/mask pairs, including packets skipped while seeking.
+int gpu_software_video(Device *d, uint32_t *out, unsigned n) {
+    if (!d || !out || n != 2) return problem("Invalid software video counters");
+    out[0] = d->software_frames;
+    out[1] = d->uploads;
+    return 0;
+}
+
+#define TONGUE_NVDEC
+#include "../../../native/include/capabilities.h"

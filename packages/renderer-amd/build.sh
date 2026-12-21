@@ -2,9 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p target/.deps
-# libtongue_input comes from the media crate; the media payload itself is built by build.sh.
 cargo build --locked --release --manifest-path ../../crates/media/Cargo.toml
-bin=$PWD/../renderer-amd/target/bin
+bin=$PWD/target/bin
 mkdir -p "$bin"
 deps=$PWD/target/.deps
 (
@@ -17,15 +16,9 @@ deps=$PWD/target/.deps
 cargo rustc --crate-type cdylib --manifest-path ../../crates/gpu-raster/Cargo.toml --release --lib --locked
 cp ../../crates/gpu-raster/target/release/libgpu_raster.so "$bin/"
 cp ../../crates/media/target/release/libtongue_input.so "$bin/"
-python3 - "$deps/shaders.h" <<'PY'
-from pathlib import Path
-import json,sys
-with open(sys.argv[1],"w") as out:
-    for file in sorted(Path("../renderer-amd/native/shaders").glob("*")):
-        print("static const char "+file.name.replace(".","_")+"[] = "+json.dumps(file.read_text())+";",file=out)
-PY
+python3 ../../native/gles/embed.py > target/.deps/shaders.h
 cc -std=c17 -O3 -Wall -Wextra -Werror -fPIC -shared -Wl,-z,defs -DGST_USE_UNSTABLE_API \
-   -I"$deps" -isystem "$deps/usr/include" ../renderer-amd/native/*.c -o "$bin/libtongue_amd.so" \
+   -I"$deps" -isystem "$deps/usr/include" -Inative native/*.c ../../native/gles/*.c -o "$bin/libtongue_amd.so" \
    $(pkg-config --cflags --libs gstreamer-codecparsers-1.0 epoxy libdrm gbm) -l:libva.so.2 -l:libva-drm.so.2 \
    -L"$bin" -ltongue_input -Wl,-rpath,'$ORIGIN'
 cd "$bin"

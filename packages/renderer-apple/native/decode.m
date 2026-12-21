@@ -188,9 +188,9 @@ static int convert(Decoder *d, DecodedPicture *p, Texture dst) {
 }
 int decoder_draw(Decoder *d, int index, uint32_t target, uint32_t *stats, unsigned slots) {
     @autoreleasepool {
-        REQUIRE(slots == 7 && stats && index >= 0 && index < d->frames && textures[@(target)],
+        REQUIRE(slots == GPU_EVENTS && stats && index >= 0 && index < d->frames && textures[@(target)],
                 "Invalid frame %d", index);
-        memset(stats, 0, 7 * sizeof *stats);
+        memset(stats, 0, GPU_EVENTS * sizeof *stats);
         int lo = 0, hi = d->info.count;
         while (lo + 1 < hi) {
             int m = (lo + hi) / 2;
@@ -202,16 +202,16 @@ int decoder_draw(Decoder *d, int index, uint32_t target, uint32_t *stats, unsign
         int want = d->timeline[lo].packet;
         DecodedPicture *p = &d->cache[want % d->capacity];
         if (p->packet == want) {
-            stats[3]++;
+            stats[GPU_HIT]++;
             if (want == d->previous)
-                stats[4]++;
+                stats[GPU_HOLD]++;
         } else {
             int key = want;
             while (key > 0 && !d->keys[key])
                 key--;
             if (want < d->cursor || key > d->cursor) {
                 d->cursor = key;
-                stats[1]++;
+                stats[GPU_SEEK]++;
                 for (int i = 0; i < d->capacity; i++)
                     drop(d, &d->cache[i]);
             }
@@ -227,7 +227,7 @@ int decoder_draw(Decoder *d, int index, uint32_t target, uint32_t *stats, unsign
                     return -1;
                 next->packet = d->cursor;
                 if (d->cursor < want)
-                    stats[5]++;
+                    stats[GPU_SKIP]++;
             }
         }
         d->previous = want;

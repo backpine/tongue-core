@@ -2,7 +2,7 @@
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 #import <VideoToolbox/VideoToolbox.h>
-#import "../../renderer/native/input.h"
+#import "../../../native/include/input.h"
 
 // A worker process owns exactly one device. Metal resources live in that
 // context, with integer names shared only with its Rust display-list planner.
@@ -11,6 +11,7 @@ typedef struct {
     size_t used, high, limit, metal;
     CVMetalTextureCacheRef cache;
 } Device;
+#include "../../../native/include/gpu.h"
 typedef struct Encoder Encoder;
 typedef struct Decoder Decoder;
 typedef id<MTLTexture> Texture;
