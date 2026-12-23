@@ -1,0 +1,19 @@
+{
+  "inputs": "92c67f6872d9651f3bd42520f341c3879cef08b832fc796579f85c908ae2a41a",
+  "files": {
+    "target/bin/apple.sha256": "0cf6676507088f7c2aa8ef7b3d1dbcd079a6206d6d6d738f76ff38b086046168",
+    "target/bin/audio": "c4956d32cadb376dcc41424922fc45ebe96f0d822ee12c1940a6088d92b7f482",
+    "target/bin/inspect": "ae7957cc371acbeefd00f6c5dc67861ca7cf626840e8600e103ef0ccb54f2462",
+    "target/bin/libtongue_apple.dylib": "d460a3208473481dce73b29772f58f20dc26b607f95899db3360f53cd3c4ad41",
+    "target/bin/libtongue_input.dylib": "219719daaa60c9f9f0e31919d1393afc49ae61c0d6c2c59c58ab517174f3e201"
+  },
+  "built": {
+    "host": "darwin-arm64",
+    "at": "2026-12-23T02:06:17.216Z"
+  },
+  "tested": {
+    "files": "f5c8e69f8c52d06ee126783ac85d719df6aa1cb9484db9c2719ba95c3ab88ca3",
+    "host": "darwin-arm64",
+    "at": "2026-12-23T02:08:28.937Z"
+  }
+}
