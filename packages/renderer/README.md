@@ -121,7 +121,7 @@ An 8 GiB sparse MP4 exercises seek and extent handling. A six-minute WAV exercis
 
 ## NVIDIA on Linux x64
 
-Use `--renderer nvidia` for native NVIDIA import, Studio previews and export. The ordinary Linux `auto` order stays AMD then software. An explicit `nvenc-h264` or `nvenc-hevc` encoder on the native host also selects NVIDIA. Pin a device with a PCI address from the access report, for example `--device 0000:01:00.0`. A failed pin or export stops the job.
+On Linux, `auto` tries AMD, then NVIDIA, then software, and keeps the first that qualifies. A machine whose only supported GPU is NVIDIA therefore uses it for import, Studio previews and export without a flag. When both an AMD and an NVIDIA GPU qualify, AMD is used, including integrated AMD graphics. Use `--renderer nvidia` to choose NVIDIA there, or to stop instead of falling back. `--hardware-decode`, `--raster gpu` and `--qp` without a vendor follow the same order but never use software. An explicit `nvenc-h264` or `nvenc-hevc` encoder on the native host also selects NVIDIA. Pin a device with a PCI address from the access report, for example `--device 0000:01:00.0`. A failed pin or export stops the job.
 
 ```sh
 bun packages/cli/src/bin.ts doctor --renderer nvidia --json
@@ -289,14 +289,14 @@ The [release process](../../RELEASING.md) versions these npm packages separately
 | `@tongue-core/media-win32-x64` | Audio and inspect helpers for Windows x64 |
 | `@tongue-core/renderer-cpu` | Native software decoder and encoder, paired with SDK rasterization |
 
-On first use, the offline host checks AMD device access and selects the newest package in
+On first use, the offline host checks access to AMD devices, then NVIDIA, and selects the newest package in
 the local catalog matching the platform, backend API, media protocol and SDK render protocol.
 It verifies the catalog against the install manifest, then checks the archive digest before
 reading package metadata. It writes only known libraries and their checksum manifest to a
 temporary folder and verifies the bytes before renaming it into place. Each worker receives
 the selected directory explicitly. Backend API checks also run against the loaded library.
-Automatic selection can qualify software when AMD is unavailable. Pinning AMD fails with the
-diagnosis instead. Use `tongue renderer install --renderer cpu` to prepare software in advance.
+Automatic selection can qualify software when neither GPU is available, and reports why each was passed over.
+Pinning AMD or NVIDIA fails with the diagnosis instead. Use `tongue renderer install --renderer cpu` to prepare software in advance.
 
 The installation defaults to `$XDG_CACHE_HOME/tongue/renderers` or `~/.cache/tongue/renderers`.
 Set `TONGUE_RENDERER_HOME` to choose another trusted, user-writable location. Never point it at

@@ -72,7 +72,7 @@ advance, run `tongue renderer install --renderer nvidia`, `tongue renderer insta
 Add `--json` to inspect the package version, digest and cache directory. The CLI
 uses the archives in the bundle, so keep them with the installation for repairs.
 
-- On Linux x64, `--renderer auto` qualifies AMD first and uses native software when the device is unavailable or the output is outside the AMD profile. This is the native install's default. It never chooses FFmpeg.
+- On Linux x64, `--renderer auto` qualifies AMD first, then NVIDIA. It uses native software when neither qualifies or the output is outside the selected GPU's profile. On a machine with both, AMD is used and `--renderer nvidia` switches. This is the native install's default. It never chooses FFmpeg.
 - `--renderer nvidia` requires [NVIDIA on Linux x64](../renderer/README.md#nvidia-on-linux-x64). Use `tongue doctor --renderer nvidia --json` to find the PCI address for `--device`. H.264 is the default. Use `--encoder nvenc-hevc` for HEVC.
 - `--renderer amd` requires AMD. Use `--device /dev/dri/renderD128` to require a specific node. A hardware encoder or GPU raster also requires hardware.
 - `--renderer cpu` uses the native software codecs with the native or WebAssembly raster. Explicit x264, x265, CRF or software raster settings select software in auto mode.
