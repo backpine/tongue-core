@@ -450,7 +450,7 @@ tongue render my-film                        # out/my-film.mp4
 On [Apple silicon](docs/apple-renderer.md), the CLI qualifies Metal and VideoToolbox
 automatically for SDR video. It renders anywhere Bun runs with the WebAssembly raster. On Linux x64 it also installs
 `@tongue-core/raster-linux-x64`: the native and GPU rasters (2–3× faster) and hardware encoders.
-On [NVIDIA Linux x64](packages/renderer/README.md#nvidia-on-linux-x64), run `tongue doctor --renderer nvidia` and use `--renderer nvidia` for native NVDEC, GPU composition and NVENC.
+On [NVIDIA Linux x64](packages/renderer/README.md#nvidia-on-linux-x64), the native renderer uses NVDEC, GPU composition and NVENC automatically when no AMD GPU qualifies. Check it with `tongue doctor`, or pin it with `--renderer nvidia`.
 The libraries (`@tongue-core/film`, `project`, `engine`, `ui`) are compiled ES modules with types,
 for Bun, Node, browsers and any bundler. Templates: `blank`, `promo` and `social-post`
 (`tongue templates`).
