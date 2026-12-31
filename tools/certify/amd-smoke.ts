@@ -2,10 +2,20 @@
 import { join, resolve } from "node:path";
 import { Effect, FileSystem, Stream } from "effect";
 import { openFilm, rendererLayer, renderVideo, renderVideoEvents, TongueServices } from "@tongue-core/sdk";
+import { demuxMp4 } from "@tongue-core/engine";
 import { nativeRenderer } from "../../packages/renderer/src/native.ts";
 import { SuiteError } from "./bundle.ts";
 
 const fail = (message: string) => new SuiteError({ message });
+// VideoToolbox can vary the packet sizes when rebuilding the same proxy.
+// Require a complete keyframe-led track with the original dimensions and timing.
+function proxyLayout(bytes: Uint8Array) {
+  const { codec, width, height, timescale, samples } = demuxMp4(bytes);
+  if (!samples[0]?.key || samples.some(s => !s.size || s.offset + s.size > bytes.length))
+    throw new Error("Incomplete proxy track");
+  return JSON.stringify([codec, width, height, timescale, samples.map(s => [s.dts, s.cts, s.duration])]);
+}
+
 const run = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const apple = process.argv[3] === "apple";
@@ -40,11 +50,13 @@ const run = Effect.gen(function* () {
     const asset = join(warm.project.assetsDir, "video/stripe");
     for (const part of ["poster.qoi", "proxy/00000.mp4"]) {
       const path = join(asset, part);
-      const size = (yield* fs.stat(path)).size;
+      const original = yield* fs.readFile(path);
       if (part === "poster.qoi") yield* fs.remove(path);
       else yield* fs.writeFileString(path, "truncated");
       const repaired = yield* openFilm(filmPath);
-      if (!repaired.imported.imported.length || (yield* fs.stat(path)).size !== size)
+      const restored = yield* fs.readFile(path);
+      const complete = part === "poster.qoi" ? Buffer.from(original).equals(restored) : proxyLayout(original) === proxyLayout(restored);
+      if (!repaired.imported.imported.length || !complete)
         return yield* fail("Did not repair cached " + part);
     }
     const unsupported = yield* Effect.result(renderVideo(warm, { out, encoder: cpu ? "vaapi-h264" : "x264" }));
