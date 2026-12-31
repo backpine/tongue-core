@@ -29,7 +29,7 @@ function defaultRenderer(platform: NodeJS.Platform): "auto" | "ffmpeg" {
 export const rendererFlags = {
   renderer: Flag.Literals("renderer", ["auto", ...nativeNames, "ffmpeg"]).pipe(
     Flag.optional,
-    Flag.withDescription("auto qualifies Metal on Apple silicon, AMD or software on Linux, and NVIDIA on Windows. Pin apple, amd, nvidia or cpu, or explicitly use the FFmpeg reference.")),
+    Flag.withDescription("auto qualifies Metal on Apple silicon, NVIDIA on Windows, and AMD, then NVIDIA, then software on Linux. Pin apple, amd, nvidia or cpu, or explicitly use the FFmpeg reference.")),
   device: Flag.String("device").pipe(Flag.withDescription("Require this Metal identifier, AMD render node or NVIDIA PCI address"), Flag.optional),
 };
 

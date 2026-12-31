@@ -70,9 +70,10 @@ vendor-specific hardware pins when adding a new ID. Keep the existing defaults c
    preparation revision, film opener, capability report and export setup. The CLI reads
    the access report from the selected provider.
 3. Keep explicit renderer and device requests strict. For `auto`, define a deterministic
-   order among compatible devices. Allow native software fallback only when available
-   and permitted, and report `fallbackReason`. If import must restart, use the new
-   provider's cache revision. Commit to a device before launching export workers.
+   order among compatible devices. On Linux it is AMD, then NVIDIA, then software.
+   Allow native software fallback only when available and permitted, and report
+   `fallbackReason`. If import must restart, use the new provider's cache revision.
+   Commit to a device before launching export workers.
    A failed or cancelled export must never trigger a second render.
 
 Use Effect schemas or type guards at JSON, worker and native boundaries. Follow the
