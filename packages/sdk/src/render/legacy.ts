@@ -147,6 +147,7 @@ const inOrder = (pieces: ReadonlyArray<Piece>, from: number, to: number): Effect
 
 /** Renders a film to video, telling `emit` how it goes. */
 export const renderLegacy = Effect.fn("renderLegacy")(function* (film: OpenFilm, options: VideoOptions, emit: (event: RenderEvent) => Effect.Effect<void>) {
+  if (options.appleH264Quality !== undefined) return yield* new InvalidRequest({ message: "Apple H.264 quality requires the native Apple renderer" });
   if (options.hardwareDecode) return yield* new InvalidRequest({ message: "Hardware decode requires a native GPU provider" });
   const fs = yield* FileSystem.FileSystem;
   const started = performance.now();

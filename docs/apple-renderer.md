@@ -30,6 +30,60 @@ The SDK keeps its standalone default. Select `nativeRenderer()` from
 `@tongue-core/renderer/native` and provide the resulting SDK `rendererLayer`
 around import and export together. Use `{ renderer: "apple" }` to pin it.
 
+## H.264 delivery quality
+
+Use `tongue render my-film --renderer apple --apple-h264-quality standard --out film.mp4 --json`
+for a smaller MP4. With the native Apple provider in the SDK, use
+`renderVideo(film, { appleH264Quality: "standard" })`. The option requires Apple H.264.
+Combining it with HEVC, software encoding, QP or CRF fails. It has no effect on the
+separate 2.5 Mbps proxy path or AAC settings.
+
+- **Standard** sets only VideoToolbox's average bitrate for rate control. Actual size
+  depends on the content. Check `profile.device.appleH264.targetBps` for the video
+  target and use `ffprobe` to measure the resulting stream.
+- **Maximum** sets only Quality 1.0. Pass `maximum` or omit the option to retain the
+  original behavior. This can produce very large files. The encoder decides whether
+  it can achieve lossless compression.
+
+| Output | 24, 25 or 30 fps | 50 or 60 fps |
+| --- | ---: | ---: |
+| 720p | 7 Mbps | 10 Mbps |
+| 1080p | 12 Mbps | 18 Mbps |
+| 4K UHD | 34 Mbps | 51 Mbps |
+
+Targets use the final scaled pixel count divided by 1920 × 1080, raised to the
+power 0.75 and multiplied by 12 Mbps (18 Mbps above 30 fps). Round to the nearest
+Mbps with a 1 Mbps minimum. Portrait uses the same budget. Each worker encodes a
+separate time range at the full target.
+
+The Apple package must support output protocol 2. Earlier packages lack the
+rate-controlled H.264 entry point and fail the renderer's compatibility check.
+Update the renderer and its Apple package together.
+
+### Measurements on Apple silicon
+
+We compared the same 1,065 frames of `apps/demo/src/film.tsx` at 1080p30 with two
+workers on macOS 27.3.1. The reference was the previous encoder at `61f706c`.
+SSIM and PSNR compare decoded frames against that export. The 16 Mbps run used a
+temporary change to the base target for evaluation.
+
+| Mode | Video Mbps | MP4 size | SSIM | PSNR |
+| --- | ---: | ---: | ---: | ---: |
+| Previous default | 45.36 | 202.74 MB | 1 | Identical |
+| Maximum | 45.37 | 202.77 MB | 1 | Identical |
+| Standard, 12 Mbps target | 11.51 | 52.51 MB | 0.9974 | 50.15 dB |
+| Trial, 16 Mbps target | 14.19 | 64.41 MB | 0.9979 | 51.70 dB |
+
+The 12 Mbps target kept small text legible. Fast motion over detailed foliage
+softened fine texture. Use Maximum for a master when preserving that detail
+matters more than size.
+
+A separate duration test repeated the first 32 seconds of the demo's `launch.mp4`
+and trimmed the export to 9,382 frames (312.73 seconds). Standard produced
+480.03 MB at 11.94 Mbps video, down from 1,801.57 MB. The AAC packets matched
+across all three runs. Maximum matched all decoded reference frames. File size
+depends on the scene and device.
+
 ## Scope and fallback
 
 - The profile accepts limited-range SDR AVC and HEVC MP4 and paired VP9
@@ -81,7 +135,7 @@ Run performance tests alone. The installed regression rebuilds the kit,
 exercises installation, upgrades, cache repair, interruption and failed
 publication, then runs output tests and all 47 reference films. It records
 the loader trace, movie profiles and an offline comparison report under
-`.bench/apple.*/`. The benchmark uses the same 360-frame, 1080p30 camera clip
+`.bench/apple.*/`. The benchmark uses the same 360-frame, 1080p30 synthetic test clip
 and overlay for every renderer. It records the cold CLI wall time, median
 of three warm runs, worker memory and sample MP4s in `.bench/apple-speed-*/`.
 The codecs have different quality controls. Compare file sizes alongside fps.

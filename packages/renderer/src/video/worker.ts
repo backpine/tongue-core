@@ -52,6 +52,8 @@ const run = Effect.gen(function* () {
     ? join(import.meta.dir, "../../../renderer-" + job.backend + "/target/bin") : undefined);
   if (!bin) return yield* Effect.fail(new Error("Missing backend path"));
   if (job.kind === "export") {
+    if (job.appleH264Bps !== undefined && (job.backend !== "apple" || job.codec !== "h264" || job.qp !== 0))
+      return yield* Effect.fail(new Error("Average bitrate requires Apple H.264"));
     const definition = backends[job.backend];
     const issue = outputIssue(definition, job, job.fps, job.codec, 1);
     if (issue || (job.raster === "gpu") !== (definition.kind === "gpu"))

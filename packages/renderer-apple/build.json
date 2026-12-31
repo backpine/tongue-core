@@ -1,19 +1,19 @@
 {
-  "inputs": "92c67f6872d9651f3bd42520f341c3879cef08b832fc796579f85c908ae2a41a",
+  "inputs": "510204123e3ae8b065e81cc76d9c72088a074e64a20646760895214039421ccd",
   "files": {
-    "target/bin/apple.sha256": "0cf6676507088f7c2aa8ef7b3d1dbcd079a6206d6d6d738f76ff38b086046168",
+    "target/bin/apple.sha256": "f614f81472908384f4766c1b657f0b15a461b95ea492258aba0e41b1a0923557",
     "target/bin/audio": "c4956d32cadb376dcc41424922fc45ebe96f0d822ee12c1940a6088d92b7f482",
     "target/bin/inspect": "ae7957cc371acbeefd00f6c5dc67861ca7cf626840e8600e103ef0ccb54f2462",
-    "target/bin/libtongue_apple.dylib": "d460a3208473481dce73b29772f58f20dc26b607f95899db3360f53cd3c4ad41",
-    "target/bin/libtongue_input.dylib": "219719daaa60c9f9f0e31919d1393afc49ae61c0d6c2c59c58ab517174f3e201"
+    "target/bin/libtongue_apple.dylib": "05b5dc17ca355e593fef7d7cc23ef08b06b81c9de29cd77e8241953256f7dae1",
+    "target/bin/libtongue_input.dylib": "f6f0e65e2f165b578d9a93d307a4193857a41688170617c0bb42118b6d72a8eb"
   },
   "built": {
     "host": "darwin-arm64",
-    "at": "2026-12-23T02:06:17.216Z"
+    "at": "2026-12-31T04:36:13.089Z"
   },
   "tested": {
-    "files": "f5c8e69f8c52d06ee126783ac85d719df6aa1cb9484db9c2719ba95c3ab88ca3",
+    "files": "610751a7bb863123570e871cd3e62a2b653024487555023eba82243d80af362e",
     "host": "darwin-arm64",
-    "at": "2026-12-23T02:08:28.937Z"
+    "at": "2026-12-31T04:44:01.478Z"
   }
 }

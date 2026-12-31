@@ -28,6 +28,8 @@ export interface VideoOptions {
   /** Segment length bounds in frames: how much a worker is given to draw at a time (default a
    *  quarter to half a second). Smaller segments share the work out more evenly at the end. */
   readonly segment?: { readonly min: number; readonly max: number };
+  /** Native Apple H.264 exports only. Omit to preserve the original maximum-quality setting. */
+  readonly appleH264Quality?: "standard" | "maximum";
   readonly audioBitrate?: string;
   /** Sound processing: stems of selected clips, and the whole mix, through processors, in order
    *  (see Sound and AudioProcessor). Default: none, and the soundtrack is mixed as it always is. */

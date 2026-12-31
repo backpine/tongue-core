@@ -26,6 +26,7 @@ cli = ["bun", "packages/cli/src/bin.ts"]
 (root / "doctor.json").write_bytes(subprocess.check_output(cli + ["doctor", "--json"]))
 for name, workers, flags in [
     ("auto", 2, []),
+    ("standard", 2, ["--renderer", "apple", "--apple-h264-quality", "standard"]),
     ("apple", 1, ["--renderer", "apple"]),
     ("hevc", 2, ["--renderer", "apple", "--encoder", "videotoolbox-hevc"]),
     ("x264", 2, ["--renderer", "ffmpeg", "--raster", "native", "--encoder", "x264"]),
@@ -43,6 +44,8 @@ for name, workers, flags in [
         assert result["raster"] == ("native" if name == "x264" else "gpu")
         if name != "x264":
             device = result["profile"]["device"]
+            if name == "standard":
+                assert device["appleH264"] == {"quality": "standard", "targetBps": 12000000}
             assert device["provider"] == "apple-macos-sdr" and not device.get("fallbackReason")
             assert sum(w["encoded"] for w in device["workers"]) == 360
             assert all(w["decoded"] and not w["hostFrames"] and not w["retainedSurfaces"] for w in device["workers"])
@@ -52,4 +55,4 @@ for name, workers, flags in [
     wall = statistics.median(r["wall"] for r in rows[1:])
     peak = max((w["maxRssKiB"] for r in rows for w in r["result"]["profile"].get("device", {}).get("workers", [])), default=0)
     print(f'{name} {workers} workers, cold {rows[0]["wall"]:.2f}s, warm {wall:.2f}s, '
-          f'export {med:.2f}s, {360/med:.1f} fps, peak native worker RSS {round(peak/1024,1) if peak else "unavailable"} MiB', flush=True)
+          f'export {med:.2f}s, {360/med:.1f} fps, {movie.stat().st_size/1e6:.1f} MB, peak native worker RSS {round(peak/1024,1) if peak else "unavailable"} MiB', flush=True)

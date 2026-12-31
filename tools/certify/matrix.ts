@@ -24,7 +24,7 @@ export function variants(studio: Studio, index: number, backend: Backend): Video
         from, to: from + frames, scale: (4 + size) / 5, workers: multi ? 2 : 1,
         audioBitrate: (64 + range * 64) + "k",
         encoder: cpu && range === 3 ? encoders.hevc : encoders.h264,
-        settings: cpu ? { crf: 12 + size, threads: 1 } : quality === "automatic" ? {} : { qp: 12 + size },
+        settings: cpu ? { crf: 12 + size, threads: 1 } : quality === "videotoolbox" ? {} : { qp: 12 + size },
       });
     }
   }

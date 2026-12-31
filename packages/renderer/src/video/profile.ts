@@ -8,6 +8,14 @@ import type { EncodeLimits } from "../gpu/output.ts";
 
 const invalid = (message: string) => new InvalidRequest({ message });
 
+function appleRateControl(width: number, height: number, fps: number, mode: VideoOptions["appleH264Quality"]):
+  { quality: "standard"; targetBps: number } | { quality: "maximum" } {
+  if (mode !== "standard") return { quality: "maximum" };
+  // Scale with the delivered frame area and allow extra bits for high frame rates.
+  const rate = 12 * (width * height / (1920 * 1080)) ** 0.75 * (fps > 30 ? 1.5 : 1);
+  return { quality: "standard", targetBps: Math.max(1, Math.round(rate)) * 1_000_000 };
+}
+
 interface Timeline {
   readonly width: number;
   readonly height: number;
@@ -36,8 +44,12 @@ export const planExport = Effect.fn("NativeVideo.plan")(function* (
   if (options.segment) return yield* invalid("Native workers require contiguous ranges");
   if (options.encoder && options.encoder !== "auto" && options.encoder !== encoders[codec])
     return yield* invalid(vendor + " requires a compatible encoder");
+  const mode = options.appleH264Quality;
+  if (mode !== undefined && (backend !== "apple" || codec !== "h264" || (mode !== "standard" && mode !== "maximum")))
+    return yield* invalid("Apple quality requires native H.264 and either standard or maximum");
+  const appleH264 = backend === "apple" && codec === "h264" ? appleRateControl(width, height, fps, mode) : undefined;
   const settings = options.settings ?? {};
-  const qp = quality === "automatic" ? 0 : gpu ? settings.qp ?? 12 : settings.crf ?? 14;
+  const qp = quality === "videotoolbox" ? 0 : gpu ? settings.qp ?? 12 : settings.crf ?? 14;
   const preset = settings.preset ?? "veryfast";
   const threads = settings.threads ?? 2;
   const gop = settings.gop ?? 2 * fps;
@@ -46,8 +58,8 @@ export const planExport = Effect.fn("NativeVideo.plan")(function* (
     raster = "gpu";
     if (options.raster && options.raster !== "auto" && options.raster !== "gpu")
       return yield* invalid(vendor + " requires the GPU raster");
-    if (quality === "automatic" && Object.keys(settings).length)
-      return yield* invalid(vendor + " uses automatic quality. Omit encoder settings.");
+    if (quality === "videotoolbox" && Object.keys(settings).length)
+      return yield* invalid(vendor + " does not accept QP, CRF or other encoder settings. Use appleH264Quality for H.264.");
     if (quality === "qp" && (!Number.isInteger(qp) || qp < 1 || qp > 51 || Object.keys(settings).some(key => key !== "qp")))
       return yield* invalid(vendor + " supports constant QP from 1 to 51");
   } else {
@@ -59,7 +71,7 @@ export const planExport = Effect.fn("NativeVideo.plan")(function* (
         !["ultrafast","superfast","veryfast","faster","fast","medium","slow","slower","veryslow"].includes(preset))
       return yield* invalid("Invalid software settings. Use CRF 0–51, a supported preset, GOP and thread count.");
   }
-  const encoder = encoders[codec] + (quality === "automatic" ? "" : gpu ? " qp " + qp : " " + preset + " crf " + qp);
+  const encoder = encoders[codec] + (quality === "videotoolbox" ? "" : gpu ? " qp " + qp : " " + preset + " crf " + qp);
   const bitrate = options.audioBitrate ?? "320k";
   const bps = /^\d+k?$/.test(bitrate) ? Number(bitrate.replace("k", "000")) : 0;
   if (bps < 64000 || bps > 512000) return yield* invalid("Expected 64–512 kbps AAC");
@@ -88,5 +100,5 @@ export const planExport = Effect.fn("NativeVideo.plan")(function* (
   const budget = { limit: reason, perWorker, available };
   const boundary = (i: number) => from + Math.floor(i * frames / workers);
   const pieces = Array.from({ length: workers }, (_, i) => ({ from: boundary(i), to: boundary(i + 1) }));
-  return { budgetMiB: surfaces, codec, width, height, from, to, frames, workers, scale, qp, bps, bitrate, pieces, perWorker, budget, raster, encoder, preset, gop, threads, fps };
+  return { appleH264, budgetMiB: surfaces, codec, width, height, from, to, frames, workers, scale, qp, bps, bitrate, pieces, perWorker, budget, raster, encoder, preset, gop, threads, fps };
 });

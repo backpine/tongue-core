@@ -86,3 +86,10 @@ test("the NVIDIA catalog requires its own backend and output revision", () => {
   expect(selectPackage({ format: 1, packages: [cpu, wrong] }, "nvidia")).toBeUndefined();
   expect(selectPackage({ format: 1, packages: [entry, wrong] }, "nvidia")).toEqual(entry);
 });
+
+test("Apple exports require the bitrate-capable output protocol, even for cached packages", () => {
+  const entry: Entry = { ...cpu, name: packageName("apple"), tongue: { ...cpu.tongue, backend: "apple", output: 2 } };
+  const old = { ...entry, tongue: { ...entry.tongue, output: 1 } };
+  expect(selectPackage({ format: 1, packages: [old] }, "apple")).toBeUndefined();
+  expect(selectPackage({ format: 1, packages: [old, entry] }, "apple")).toEqual(entry);
+});

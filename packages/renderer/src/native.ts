@@ -22,13 +22,18 @@ export interface NativeOptions extends LinuxGPUOptions {
 
 export function requiredBackend(options: VideoOptions) {
   const { encoder, raster, settings } = options;
+  if (options.appleH264Quality !== undefined) {
+    if ((encoder && encoder !== "auto" && encoder !== "videotoolbox-h264") ||
+        (raster && raster !== "auto" && raster !== "gpu") || Object.keys(settings ?? {}).length) return "conflict";
+    return "apple";
+  }
   const software = encoder === "x264" || encoder === "x265" || raster === "native" || raster === "wasm" ||
     (settings && Object.keys(settings).some(key => key !== "qp"));
   const hardware = options.hardwareDecode || raster === "gpu" || settings?.qp != null || (encoder && !["x264", "x265", "auto"].includes(encoder));
   if (hardware && software) return "conflict";
   if (encoder && encoder !== "auto") {
     const backend = Backend.literals.find(key => backends[key].encoders[requestedCodec(options)] === encoder);
-    if (!backend || (backends[backend].quality === "automatic" && settings?.qp != null)) return "conflict";
+    if (!backend || (backends[backend].quality === "videotoolbox" && settings?.qp != null)) return "conflict";
     return backend;
   }
   return hardware ? "gpu" : software ? "cpu" : "auto";

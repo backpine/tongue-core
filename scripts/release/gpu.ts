@@ -2,6 +2,7 @@
 import { join } from "node:path";
 import { backends, rasterLibrary } from "../../packages/renderer/src/backends/definitions.ts";
 import { symbols } from "../../packages/renderer/src/gpu/abi.ts";
+import { appleEncoderSymbol } from "../../packages/renderer/src/apple/abi.ts";
 import { msvcTool } from "../msvc.ts";
 import { must } from "./shell.ts";
 import { type Native, ReleaseError } from "./workspace.ts";
@@ -31,7 +32,7 @@ export function checkGpuExports(dir: string, backend: Native["device"]) {
   if (definition.capabilities) required.push(...symbols.capabilities);
   if (definition.softwareVp9) required.push(...symbols.software);
   if (definition.timers) required.push(...symbols.timer);
-  if (apple) required.push(...symbols.raster);
+  if (apple) required.push(...symbols.raster, appleEncoderSymbol);
   else check(rasterLibrary(backend), symbols.raster);
   check(definition.libraries[0], required);
 }

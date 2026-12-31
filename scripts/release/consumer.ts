@@ -20,6 +20,10 @@ const movie = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Struct({
   raster: Schema.Literal("gpu"), encoder: Schema.String, frames: Schema.Literal(30),
   profile: Schema.Struct({ device: Schema.Struct({
     provider: Schema.Literal("apple-macos-sdr"), backendPackage: identity,
+    appleH264: Schema.optional(Schema.Union([
+      Schema.Struct({ quality: Schema.Literal("standard"), targetBps: Schema.Int.check(Schema.isGreaterThan(0)) }),
+      Schema.Struct({ quality: Schema.Literal("maximum") }),
+    ])),
     workers: Schema.Array(Schema.Struct({
       encoded: Schema.Int, hostFrames: Schema.Literal(0), retainedSurfaces: Schema.Literal(0),
     })),
@@ -30,16 +34,19 @@ function checkApple(tongue: (...args: string[]) => string, expected: string, cwd
   const report = doctor(tongue("doctor"));
   if (report.backendPackage.version !== expected) throw new ReleaseError("Wrong Apple backend version");
   tongue("init", "promo", "--template", "promo");
-  for (const codec of ["h264", "hevc"]) {
-    const flags = codec === "h264" ? [] : ["--renderer", "apple", "--encoder", "videotoolbox-hevc"];
-    const file = codec + ".mp4";
+  for (const mode of ["default", "standard", "maximum", "hevc"]) {
+    const codec = mode === "hevc" ? "hevc" : "h264";
+    const flags = mode === "hevc" ? ["--renderer", "apple", "--encoder", "videotoolbox-hevc"]
+      : mode === "default" ? [] : ["--apple-h264-quality", mode];
+    const file = mode + ".mp4";
     const result = movie(tongue("render", "promo", "--from", "0", "--to", "30", "--workers", "2", "--out", file, ...flags));
     const device = result.profile.device;
     const stream = must(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
       "stream=codec_name,nb_frames", "-of", "csv=p=0", file], { cwd });
-    if (result.encoder !== "videotoolbox-" + codec || device.backendPackage.sha256 !== report.backendPackage.sha256 ||
+    const quality = mode === "hevc" ? undefined : mode === "default" ? "maximum" : mode;
+    if (device.appleH264?.quality !== quality || result.encoder !== "videotoolbox-" + codec || device.backendPackage.sha256 !== report.backendPackage.sha256 ||
         device.workers.length !== 2 || device.workers.some(w => w.encoded !== 15) || stream !== codec + ",30")
-      throw new ReleaseError("Failed Apple export check for " + codec);
+      throw new ReleaseError("Failed Apple export check for " + mode);
   }
 }
 
@@ -94,7 +101,7 @@ export function checkInstall(all: readonly Packed[], published: Published) {
         throw new ReleaseError("Unexpected installed CLI version");
       if (testCli && appleVersion && process.platform === "darwin" && process.arch === "arm64") {
         checkApple(tongue, appleVersion, cwd);
-        console.log("  " + tool + " automatic H.264 and pinned HEVC passed");
+        console.log("  " + tool + " default, Standard and Maximum H.264 and pinned HEVC passed");
       }
       const backendsToCheck: Array<"cpu" | "amd" | "nvidia"> = [];
       if (cpu) backendsToCheck.push("cpu");

@@ -27,11 +27,13 @@ static int preview(Device *d, Decoder *decoder, int w, int h, int alpha, int tic
     if (tick >= 0)
         frames = 1;
     int height = alpha ? h * 2 : h;
+    // Proxies leave room for audio and HTTP latency at four-times playback.
+    const int bitrate = tick < 0 ? 2500000 : 0;
     for (int from = 0; from < frames; from += segment) {
         char path[4096];
         int n = snprintf(path, sizeof path, "%s/%05d.bin", dir, from / segment);
         REQUIRE(n > 0 && n < sizeof path, "Preview path too long");
-        Encoder *enc = open_encoder(d, path, w, height, tick < 0, hevc, (fps + 1) / 2, fps);
+        Encoder *enc = open_encoder(d, path, w, height, bitrate, hevc, (fps + 1) / 2, fps);
         if (!enc)
             return -1;
         int rc = 0;

@@ -42,11 +42,13 @@ const progress = (label: string, tty: boolean) => {
 };
 
 function videoOptions(flags: {
+  readonly appleH264Quality: Option.Option<"standard" | "maximum">;
   readonly hardwareDecode: boolean; readonly gpuTiming: boolean;
   readonly scale: number; readonly raster: "auto" | RasterName; readonly encoder: "auto" | EncoderName;
   readonly crf: Option.Option<number>; readonly preset: Option.Option<string>; readonly qp: Option.Option<number>;
 }) {
   return {
+    ...Option.match(flags.appleH264Quality, { onNone: () => ({}), onSome: appleH264Quality => ({ appleH264Quality }) }),
     hardwareDecode: flags.hardwareDecode, gpuTiming: flags.gpuTiming,
     scale: flags.scale, raster: flags.raster, encoder: flags.encoder,
     settings: {
@@ -73,12 +75,14 @@ export const render = Command.make("render", { ...rendererFlags,
     Flag.withDefault("auto"),
   ),
   encoder: Flag.Literals("encoder", encoders).pipe(Flag.withDescription("Who encodes (auto: the first that works on this machine)"), Flag.withDefault("auto")),
+  appleH264Quality: Flag.Literals("apple-h264-quality", ["standard", "maximum"]).pipe(
+    Flag.withDescription("Apple H.264 delivery quality (standard targets a smaller file, maximum preserves the original default)"), Flag.optional),
   hardwareDecode: Flag.Boolean("hardware-decode").pipe(Flag.withDefault(false), Flag.withDescription("Require hardware video decoding during native import and export")),
   gpuTiming: Flag.Boolean("gpu-timing").pipe(Flag.withDefault(false), Flag.withDescription("Collect device timings when supported")),
   workers: Flag.Int("workers").pipe(Flag.withSchema(Schema.Int.pipe(Schema.check(Schema.isGreaterThan(0)))), Flag.withDescription("Render processes (automatically limited by film length, processor and memory)"), Flag.optional),
   crf: Flag.Int("crf").pipe(Flag.withDescription("x264 quality: lower is better and bigger (default 14)"), Flag.optional),
   preset: Flag.String("preset").pipe(Flag.withDescription("x264 preset (default veryfast)"), Flag.optional),
-  qp: Flag.Int("qp").pipe(Flag.withDescription("Hardware encoders' constant QP (native default 12)"), Flag.optional),
+  qp: Flag.Int("qp").pipe(Flag.withDescription("AMD and NVIDIA constant QP (native default 12)"), Flag.optional),
 }, Effect.fn("render")(function* (flags) {
   const film = yield* openFilm(flags.film, yield* openOptions(flags));
   const range = yield* parseRange(film.plan, {
@@ -97,10 +101,12 @@ export const render = Command.make("render", { ...rendererFlags,
   // The stream always ends with Done when the render succeeds.
   if (Option.isNone(last) || last.value._tag !== "Done") return;
   const result = last.value.result;
+  const apple = result.profile.device?.appleH264;
   yield* report(result, [
     `${result.out}`,
     `  ${result.width}×${result.height} · ${result.frames} frames · ${result.duration.toFixed(2)} s`,
     `  ${result.seconds.toFixed(1)} s to render (${result.fps.toFixed(1)} fps) · ${result.raster} raster · ${result.encoder} · ${result.workers} worker${result.workers === 1 ? "" : "s"}`,
+    ...(apple ? [apple.quality === "standard" ? `  Standard · ${apple.targetBps / 1_000_000} Mbps video target` : "  Maximum · VideoToolbox quality 1.0"] : []),
     ...(result.profile.device?.fallbackReason ? ["  Software selected because " + result.profile.device.fallbackReason] : []),
     ...result.sound.map((s) => `  sound: ${s.stem} through ${s.processor}${s.cached ? " (reused)" : ` (${s.seconds.toFixed(1)} s)`}`),
   ].join("\n"));

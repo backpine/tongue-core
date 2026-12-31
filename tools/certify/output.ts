@@ -42,8 +42,8 @@ for (const codec of codecs(definition)) assert(limits[codec], "Missing qualified
 
 interface Case { width: number; height: number; fps: number }
 function check({ width, height, fps }: Case, codec: Codec, frames: number,
-  { input, second, scale = 1 }: { input?: string; second?: string; scale?: number } = {}) {
-  const name = [width, height, fps, codec, second ? "crossfade" : input ? "roundtrip" : "encode", scale].join("-");
+  { input, second, scale = 1, standard = false }: { input?: string; second?: string; scale?: number; standard?: boolean } = {}) {
+  const name = [width, height, fps, codec, standard ? "standard" : second ? "crossfade" : input ? "roundtrip" : "encode", scale].join("-");
   const dir = join(root, name);
   mkdirSync(dir);
   writeFileSync(join(dir, "package.json"), JSON.stringify({ private: true, type: "module" }));
@@ -68,6 +68,7 @@ function check({ width, height, fps }: Case, codec: Codec, frames: number,
   const encoder = definition.encoders[codec];
   assert(encoder, "Undeclared codec " + codec);
   const flags = codec === "h264" ? ["--renderer", nvidia ? backend : "auto"] : ["--renderer", backend, "--encoder", encoder];
+  if (standard) flags.push("--apple-h264-quality", "standard");
   const instrument = (width === 1002 && !!input) || frames <= 4;
   if (instrument) flags.push("--hardware-decode", "--gpu-timing");
   const json = run([process.execPath, cli, "render", file, "--json", "--scale", String(scale), "--workers", String(workers), "--out", out, ...flags], dir);
@@ -99,8 +100,11 @@ function check({ width, height, fps }: Case, codec: Codec, frames: number,
   if (width * height >= 3840 * 2160) {
     const level = codec === "h264" ? (fps === 60 ? 52 : 51) : (fps === 60 ? 153 : 150);
     const actual = Number(probe(out, "v:0", "level"));
-    // VideoToolbox auto-level can choose 5.2 even at 30 fps, depending on quality.
-    if (apple && fps !== 60) assert((codec === "h264" ? [51, 52] : [150, 153]).includes(actual), "Unexpected 4K level " + actual);
+    // On newer macOS, the original Quality 1.0 path can signal High 4:4:4
+    // Predictive at level 6.0. Keep Standard on the usual High profile levels.
+    if (apple && codec === "h264" && !standard && actual === 60)
+      assert.equal(probe(out, "v:0", "profile"), "High 4:4:4 Predictive");
+    else if (apple && fps !== 60) assert((codec === "h264" ? [51, 52] : [150, 153]).includes(actual), "Unexpected 4K level " + actual);
     else assert.equal(actual, level);
   }
   const samples = run(["ffmpeg", "-v", "error", "-xerror", "-i", out, "-an", "-vf", "crop=2:2:iw-2:ih-2",
@@ -233,6 +237,7 @@ for (const spec of outputCases) {
     if (long || spec.width === 128 || spec.height === 128 || spec.width === 1002 || spec.height === 3840 || (spec.width === 3840 && spec.fps === 30))
       check(size, codec, frames, { input: name });
   }
+  if (apple && spec.width === 3840) check(spec, "h264", 12, { standard: true });
   if (spec.width === 3840 && spec.fps === 30) {
     const [input, second] = pair;
     assert(input);

@@ -42,7 +42,7 @@ void metal_release(uint32_t);
 Compute kernel(NSString *);
 void dispatch(Compute, size_t, size_t);
 int commit(void);
-Encoder *open_encoder(Device *, const char *, int, int, bool, int, int, int);
+Encoder *open_encoder(Device *, const char *, int, int, int, int, int, int);
 int encoder_write(Encoder *, uint32_t);
 int encoder_finish(Encoder *);
 void encoder_close(Encoder *);

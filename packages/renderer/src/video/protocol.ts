@@ -20,6 +20,7 @@ const shared = {
 };
 export const VideoJob = Schema.Struct({
   gpuTiming: Schema.optional(Schema.Boolean),
+  appleH264Bps: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2147483647 }))),
   ...shared, kind: Schema.Literal("export"), source, assetsDir: Schema.String,
   inputs: Schema.Record(Schema.String, Schema.String),
   fps: Schema.Int, raster: Schema.Literals(["gpu", "native", "wasm"]),

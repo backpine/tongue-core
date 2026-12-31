@@ -62,7 +62,9 @@ reports the selected device, available codecs and any reason for using software.
 The CLI includes the native host as an optional dependency. Without it the default is FFmpeg.
 On Apple silicon with macOS 14 or newer, auto selects Metal and VideoToolbox after qualification.
 Pin it with `--renderer apple`, optionally with the `--device` ID from doctor. Delivery defaults to
-H.264. Use `--encoder videotoolbox-hevc` for HEVC. On macOS software options in auto mode
+H.264. Use `--apple-h264-quality standard` for a smaller file (12 Mbps target at 1080p30).
+Omit the option or pass `--apple-h264-quality maximum` for the original high-quality export.
+Use `--encoder videotoolbox-hevc` for HEVC. On macOS software options in auto mode
 select FFmpeg before import. Native jobs require compatible inputs and output dimensions.
 On Linux x64, install both with `bun add @tongue-core/cli@next @tongue-core/renderer@next`.
 Run `bun run tongue doctor --json` from the project to check the selected backend.

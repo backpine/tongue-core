@@ -68,6 +68,7 @@ export function renderer(
     const results = yield* Effect.forEach(pieces, (piece, i) => Effect.gen(function* () {
       const path = join(work, i + ".bin");
       const result = yield* worker({
+        appleH264Bps: plan.appleH264?.quality === "standard" ? plan.appleH264.targetBps : undefined,
         kind: "export", hardwareDecode, gpuTiming: options.gpuTiming, backend, fps, raster, preset, gop, threads, protocol: MEDIA_PROTOCOL, device, budgetMiB, width, height, codec, scale, qp, ...piece, out: path,
         source: film.source, assetsDir: film.project.assetsDir, inputs,
       }, n => {
@@ -105,6 +106,7 @@ export function renderer(
       out, width, height, frames, duration: frames / fps, raster, encoder, workers, seconds, fps: frames / seconds, sound: mixed.sound,
       profile: { stages, decoders, budget, pieces: results.length,
         device: {
+          appleH264: plan.appleH264,
           backendPackage, hardwareDecode, surfaceBudgetMiB: budgetMiB,
           preparedBy: backends[backend].id, preparationRevision: preparation.revision,
           provider: backends[backend].id, node: device, workers: results.map(r => r.metrics),

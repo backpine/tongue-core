@@ -5,6 +5,7 @@ import { encodeVerbs, type LoadedAssets, type PathVerb, type VideoFrameRequest }
 import { join } from "node:path";
 import { backends, rasterLibrary } from "../backends/definitions.ts";
 import { gpu as layout, deviceMetrics, capabilities, uploads } from "./layout.ts";
+import { loadAppleEncoder } from "../apple/abi.ts";
 import { loadCapabilities, loadDriver, loadRaster, loadSoftwareCounters, loadTimer, preloadDependencies } from "./abi.ts";
 import { BACKEND_API } from "../video/protocol.ts";
 import type { Job, VideoJob } from "../video/protocol.ts";
@@ -58,8 +59,12 @@ export function openDevice(job: Job, bin: string): VideoDevice {
     const root = gpu.tongue_gpu_attach();
     if (!root) throw failure("Raster initialization");
     surface = root;
-    const output = driver.encoder_open_rate(current(), string0(request.out), request.width, request.height,
-      request.qp, Number(request.codec === "hevc"), request.gop, request.fps);
+    const bps = request.appleH264Bps;
+    const output = bps === undefined
+      ? driver.encoder_open_rate(current(), string0(request.out), request.width, request.height,
+          request.qp, Number(request.codec === "hevc"), request.gop, request.fps)
+      : loadAppleEncoder(path)(current(), string0(request.out), request.width,
+          request.height, bps, request.gop, request.fps);
     if (!output) throw failure("Encoder initialization");
     encoder = output;
     const live = () => {

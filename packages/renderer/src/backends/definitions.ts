@@ -12,7 +12,7 @@ export interface Definition {
   readonly output?: number;
   readonly capabilities?: number;
   readonly maxWorkers: number;
-  readonly quality: "qp" | "automatic" | "crf";
+  readonly quality: "qp" | "videotoolbox" | "crf";
   readonly encoders: { readonly h264: EncoderName; readonly hevc?: EncoderName };
   readonly supports: (size: EncodeLimit, fps: number, codec: Codec, outputs?: EncodeLimits) => boolean;
   readonly surfaces: (width: number, height: number, pixels: number, hevc: boolean) => number;
@@ -59,8 +59,8 @@ export const backends: Record<Backend, Definition> = {
     previewMiB: 1024,
   },
   apple: {
-    id: "apple-macos-sdr", kind: "gpu", host: "darwin-arm64", vendor: "Apple", maxWorkers: 2, quality: "automatic",
-    libraries: ["libtongue_apple.dylib", "libtongue_input.dylib", "inspect", "audio"], output: 1, capabilities: 2,
+    id: "apple-macos-sdr", kind: "gpu", host: "darwin-arm64", vendor: "Apple", maxWorkers: 2, quality: "videotoolbox",
+    libraries: ["libtongue_apple.dylib", "libtongue_input.dylib", "inspect", "audio"], output: 2, capabilities: 2,
     encoders: { h264: "videotoolbox-h264", hevc: "videotoolbox-hevc" }, roundTripHevc: true,
     supports: (size, fps, codec, outputs) => supportsApple(size, fps, outputs?.[codec]),
     surfaces: (w, h, pixels) => Math.max(256, Math.ceil((pixels * 24 + w * h * 12) / 1048576) + 32),

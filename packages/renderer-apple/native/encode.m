@@ -83,7 +83,7 @@ void encoder_close(Encoder *e) {
         fclose(e->file);
     free(e);
 }
-static int setup(Encoder *e, int w, int h, int gop, bool proxy) {
+static int setup(Encoder *e, int w, int h, int gop, int bitrate) {
     CFDictionaryRef spec =
         setting(kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder, kCFBooleanTrue);
     CFDictionaryRef attrs = pixel_attributes();
@@ -103,22 +103,32 @@ static int setup(Encoder *e, int w, int h, int gop, bool proxy) {
     VT(VTSessionSetProperty(s, kVTCompressionPropertyKey_TransferFunction,
                             kCVImageBufferTransferFunction_ITU_R_709_2));
     VT(VTSessionSetProperty(s, kVTCompressionPropertyKey_YCbCrMatrix, kCVImageBufferYCbCrMatrix_ITU_R_709_2));
-    // Four-times playback must leave room for audio and HTTP latency on a
-    // 4 MB/s connection. Delivery instead uses the reference-tested quality.
+    // Use only one rate control property. A zero target keeps the original
+    // maximum-quality path for final exports and qualification probes.
     double quality = 1.0;
-    int bitrate = 2500000;
+    CFStringRef key = bitrate ? kVTCompressionPropertyKey_AverageBitRate : kVTCompressionPropertyKey_Quality;
     CFNumberRef rate = CFNumberCreate(NULL, kCFNumberIntType, &e->fps),
                 interval = CFNumberCreate(NULL, kCFNumberIntType, &gop);
-    CFNumberRef q = proxy ? CFNumberCreate(NULL, kCFNumberIntType, &bitrate)
-                          : CFNumberCreate(NULL, kCFNumberDoubleType, &quality);
+    CFNumberRef q = bitrate ? CFNumberCreate(NULL, kCFNumberIntType, &bitrate)
+                            : CFNumberCreate(NULL, kCFNumberDoubleType, &quality);
     rc = VTSessionSetProperty(s, kVTCompressionPropertyKey_ExpectedFrameRate, rate);
     if (!rc)
         rc = VTSessionSetProperty(s, kVTCompressionPropertyKey_MaxKeyFrameInterval, interval);
     if (!rc)
-        rc = VTSessionSetProperty(
-            s, proxy ? kVTCompressionPropertyKey_AverageBitRate : kVTCompressionPropertyKey_Quality, q);
+        rc = VTSessionSetProperty(s, key, q);
     CFRelease(rate);
     CFRelease(interval);
+    if (!rc && bitrate) {
+        CFTypeRef applied = NULL;
+        rc = VTSessionCopyProperty(s, key, NULL, &applied);
+        bool matches = applied && CFEqual(applied, q);
+        if (applied)
+            CFRelease(applied);
+        if (rc || !matches) {
+            CFRelease(q);
+            return problem("VideoToolbox did not accept %d bps (%d)", bitrate, rc);
+        }
+    }
     CFRelease(q);
     REQUIRE(!rc, "VideoToolbox settings (%d)", rc);
     VT(VTCompressionSessionPrepareToEncodeFrames(s));
@@ -131,9 +141,16 @@ Encoder *encoder_open_rate(Device *d, const char *path, int w, int h, int qp, in
         problem("VideoToolbox does not support QP");
         return NULL;
     }
-    return open_encoder(d, path, w, h, false, hevc, gop, fps);
+    return open_encoder(d, path, w, h, 0, hevc, gop, fps);
 }
-Encoder *open_encoder(Device *d, const char *path, int w, int h, bool proxy, int hevc, int gop, int fps) {
+Encoder *apple_encoder_open_h264(Device *d, const char *path, int w, int h, int bitrate, int gop, int fps) {
+    if (bitrate <= 0) {
+        problem("Expected a positive H.264 bitrate");
+        return NULL;
+    }
+    return open_encoder(d, path, w, h, bitrate, 0, gop, fps);
+}
+Encoder *open_encoder(Device *d, const char *path, int w, int h, int bitrate, int hevc, int gop, int fps) {
     @autoreleasepool {
         Encoder *e = calloc(1, sizeof *e);
         if (!e)
@@ -141,7 +158,7 @@ Encoder *open_encoder(Device *d, const char *path, int w, int h, bool proxy, int
         e->device = d;
         e->fps = fps;
         e->hevc = hevc;
-        if (setup(e, w, h, gop, proxy)) {
+        if (setup(e, w, h, gop, bitrate)) {
             encoder_close(e);
             return NULL;
         }

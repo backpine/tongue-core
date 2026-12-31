@@ -93,6 +93,8 @@ export interface RenderProfile {
     readonly hardwareDecode?: boolean;
     /** Maximum allocation for each worker's video surface pool, in MiB. */
     readonly surfaceBudgetMiB?: number;
+    /** VideoToolbox H.264 rate control. The target is a long-term average in bits per second. */
+    readonly appleH264?: { readonly quality: "standard"; readonly targetBps: number } | { readonly quality: "maximum" };
     readonly backendPackage?: BackendPackage;
     readonly fallbackReason?: string;
     readonly node: string;
