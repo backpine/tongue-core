@@ -1,5 +1,16 @@
 # @tongue-core/renderer
 
+## 0.5.0
+
+### Minor Changes
+
+- ed96db5: Add Standard and Maximum H.264 exports on Apple silicon. Set `appleH264Quality` in the SDK or `--apple-h264-quality standard` in the CLI for smaller delivery files. Maximum and omitted quality retain the previous VideoToolbox setting. The renderer requires the new Apple output protocol.
+
+### Patch Changes
+
+- Updated dependencies [ed96db5]
+  - @tongue-core/sdk@0.3.0
+
 ## 0.4.0
 
 ### Minor Changes
